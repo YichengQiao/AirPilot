@@ -1,0 +1,10 @@
+/freefall/
+/trial/
+/WINDOWS-PLAN.md
+/out/
+/dist/
+/.build/
+*.user
+*.pdb
+.vs/
+.env

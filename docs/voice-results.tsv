@@ -1,0 +1,31 @@
+﻿index	match	locale	prompt	transcript	error
+1	PASS	zh-CN	高亮标题	高亮标题	—
+2	PASS	zh-CN	在标题填入周五例会	在标题填入周五例会	—
+3	PASS	zh-CN	高亮备注	高亮备注	—
+4	PASS	zh-CN	点击保存	点击保存	—
+5	PASS	zh-CN	聚焦备注	聚焦备注	—
+6	PASS	zh-CN	向下滚动	向下滚动	—
+7	PASS	zh-CN	向上滚动一格	向上滚动一格	—
+8	PASS	zh-CN	再来一次	再来一次	—
+9	PASS	zh-CN	撤销	撤销	—
+10	MISS	zh-CN	下一页	夏夜	—
+11	PASS	zh-CN	下一个标签页	下一个标签页	—
+12	PASS	zh-CN	放大	放大	—
+13	PASS	zh-CN	缩小	缩小	—
+14	PASS	zh-CN	刷新	刷新	—
+15	PASS	zh-CN	停止	停止	—
+16	PASS	zh-CN	在备注填入明天上午十点	在备注填入明天上午十点	—
+17	PASS	zh-CN	在标题填入项目计划	在标题填入项目计划	—
+18	PASS	zh-CN	在备注填入三点开会	在备注填入三点开会	—
+19	PASS	zh-CN	在标题填入AI会议	在标题填入AI会议	—
+20	PASS	zh-CN	向下滚动三格	向下滚动三格	—
+21	PASS	zh-CN	在备注填入会议纪要	在备注填入会议纪要	—
+22	MISS	zh-CN	在备注填入会议记要	在备注填入会议纪要	—
+23	PASS	zh-CN	在标题填入周五下午四点	在标题填入周五下午四点	—
+24	PASS	zh-CN	全选	全选	—
+25	PASS	zh-CN	取消	取消	—
+26	PASS	en-US	Highlight Title	Highlight Title	—
+27	PASS	en-US	Click Save	Click Save	—
+28	PASS	en-US	Highlight Notes	Highlight Notes	—
+29	PASS	en-US	Scroll down	Scroll down	—
+30	MISS	en-US	Page up		Speech unclear. Try again or type the request.

@@ -1,0 +1,45 @@
+using System.Collections.Generic;
+
+namespace AirPilot
+{
+    public sealed class Target
+    {
+        public long Handle, Born;
+        public int Pid;
+        public string Name = "", Title = "";
+        public override string ToString() { return Title + "  ·  " + Name; }
+    }
+
+    public sealed class Node
+    {
+        public int Id, X, Y, W, H;
+        public string Role = "", Name = "", Value = "";
+        public bool Editable, Enabled;
+    }
+
+    // Node and pointer coordinates are physical pixels relative to the window.
+    public sealed class Shot
+    {
+        public Target Target;
+        public int Left, Top, Width, Height;
+        public List<Node> Nodes = new List<Node>();
+        public byte[] Jpeg;
+        public bool Sensitive;
+    }
+
+    public sealed class Step
+    {
+        public string Op = "", Text = "", Why = "";
+        public int Id, X = -1, Y = -1, X2 = -1, Y2 = -1, Amount;
+    }
+    public sealed class Receipt
+    {
+        public bool Verified;
+        public string Detail = "";
+    }
+    public sealed class ModelConfig
+    {
+        public string Provider = "", Endpoint = "", Model = "", Key = "";
+        public bool SendImage;
+    }
+}

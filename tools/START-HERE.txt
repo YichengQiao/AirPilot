@@ -1,0 +1,35 @@
+AirPilot  ·  Windows x64  ·  0.1.0
+
+Unzip the entire folder. Start AirPilot.exe on Windows 10/11 with .NET
+Framework 4.8. No administrator access or API key is needed for practice.
+
+1. Choose Practice or run AirPilot.exe --demo. Stay in Preview first.
+2. Try “Highlight Title” and “Fill Notes with Friday at 10”.
+3. Try Background in the practice window and approve the proposed change.
+4. Hold Ctrl + Alt + V, speak, then review the transcript. Press Enter to run.
+   Ctrl + Alt + Space shows AirPilot. Press Esc twice to stop.
+
+Speech requires a matching Windows recognizer or a local Whisper service.
+Review the destination before enabling a remote model. Submitted content
+and, when enabled, window images can be sent to the configured service.
+
+Install.ps1 and Uninstall.ps1 are optional. Portable mode works without
+running scripts. Keep Windows protections enabled. These builds are unsigned.
+AirPilot.Mcp.exe is an optional stdio helper for local proposals.
+
+----
+
+解压整个文件夹后运行 AirPilot.exe。需要 Windows 10/11 x64 和 .NET
+Framework 4.8。练习模式无需管理员权限或 API 密钥。
+
+1. 打开练习窗口或运行 AirPilot.exe --demo，先使用预览模式。
+2. 输入「高亮标题」或「在备注填入周五上午十点」。
+3. 在练习窗口尝试后台模式，核对内容再确认执行。
+4. 按住 Ctrl + Alt + V 说话，松开后核对文字，按 Enter 提交。
+   Ctrl + Alt + Space 唤起窗口，连按两次 Esc 停止。
+
+语音识别需要相应的 Windows 语音包或本机 Whisper 服务。启用远程模型前请核对
+服务地址。提交的内容和经你允许的窗口图像可能会发送到该服务。
+
+便携模式无需执行安装脚本。此版本未签名，请保留 Windows 安全防护。
+AirPilot.Mcp.exe 用于接收可选的本机 MCP 提案。
