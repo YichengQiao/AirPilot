@@ -122,6 +122,101 @@ internal static class VoiceTests
         }
     }
 
+    static TcpClient PendingRequest(TcpListener listener, bool inspect = false)
+    {
+        var pending = listener.AcceptTcpClientAsync();
+        Check(pending.Wait(5000), "Missing transcription request");
+        TcpClient client = pending.Result;
+        var stream = client.GetStream();
+        stream.ReadTimeout = 5000;
+        using (var reader = new StreamReader(stream, Encoding.GetEncoding(28591), false, 1024, true))
+        {
+            string line;
+            int length = 0;
+            Check(reader.ReadLine() == "POST /v1/audio/transcriptions HTTP/1.1", "Wrong path");
+            while (!String.IsNullOrEmpty(line = reader.ReadLine()))
+            {
+                if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                    length = Int32.Parse(line.Split(':')[1]);
+                if (line.StartsWith("Expect:", StringComparison.OrdinalIgnoreCase))
+                {
+                    byte[] ack = Encoding.ASCII.GetBytes("HTTP/1.1 100 Continue\r\n\r\n");
+                    stream.Write(ack, 0, ack.Length);
+                }
+            }
+            Check(length > 0 && length < 100000, "Unexpected request size");
+            var body = new char[length];
+            Check(reader.ReadBlock(body, 0, length) == length, "Incomplete request");
+            if (inspect)
+            {
+                var payload = new string(body);
+                Check(length > 32000 && payload.Contains("RIFF") && payload.Contains("voice.wav") &&
+                    payload.Contains("whisper-1") && payload.Contains("\r\nzh\r\n"), "Multipart payload");
+            }
+        }
+        return client;
+    }
+
+    static void Reply(TcpClient client, string label)
+    {
+        var body = "{\"text\":\"" + label + "\"}";
+        var bytes = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " +
+            body.Length + "\r\n\r\n" + body);
+        client.GetStream().Write(bytes, 0, bytes.Length);
+    }
+
+    static void RestartCheck()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var transcript = new List<string>();
+            int stoppedCount = 0;
+            using (var ready = new AutoResetEvent(false))
+            using (var stopped = new AutoResetEvent(false))
+            using (var input = new VoiceInput((send, stop, continuous) => {
+                send(Enumerable.Repeat((byte)60, 6400).ToArray());
+                ready.Set();
+                while (!stop()) Thread.Sleep(1);
+            }) { Language = "en-US", Endpoint = "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port })
+            {
+                input.Final += s => { lock (transcript) transcript.Add(s); };
+                input.Error += s => { lock (transcript) transcript.Add("ERROR: " + s); };
+                input.Stopped += () => { Interlocked.Increment(ref stoppedCount); stopped.Set(); };
+                Action utterance = () => {
+                    input.Start(false);
+                    Check(ready.WaitOne(5000), "Capture did not restart");
+                    input.Finish();
+                };
+                for (int i = 0; i < 24; i++)
+                {
+                    utterance();
+                    using (var old = PendingRequest(listener))
+                    {
+                        if (i % 2 == 0) {
+                            input.Cancel();
+                            Check(stopped.WaitOne(1000), "Cancellation missed");
+                        }
+                        utterance();
+                        using (var current = PendingRequest(listener))
+                        {
+                            try { Reply(old, "stale"); }
+                            catch (IOException) { } // Cancelled socket closed by the client.
+                            Reply(current, "current-" + i);
+                        }
+                    }
+                    Check(stopped.WaitOne(5000), "Restart did not complete");
+                    lock (transcript)
+                        Check(transcript.Count == i + 1 && transcript[i] == "current-" + i, "Stale transcript or error");
+                }
+                Check(stoppedCount == 36, "Stale completion after restart");
+                Console.WriteLine("PASS 24 stop/restart cycles (12 cancellations, 12 supersessions, 24 delayed replies)");
+            }
+        }
+        finally { listener.Stop(); }
+    }
+
     static void EndpointCheck(bool redirect)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -131,30 +226,9 @@ internal static class VoiceTests
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
             var server = Task.Run(() =>
             {
-                using (var client = listener.AcceptTcpClient())
+                using (var client = PendingRequest(listener, true))
                 using (var stream = client.GetStream())
-                using (var reader = new StreamReader(stream, Encoding.GetEncoding(28591)))
                 {
-                    stream.ReadTimeout = 5000;
-                    Check(reader.ReadLine() == "POST /v1/audio/transcriptions HTTP/1.1", "Wrong path");
-                    int length = 0;
-                    string line;
-                    while (!String.IsNullOrEmpty(line = reader.ReadLine()))
-                    {
-                        if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
-                            length = Int32.Parse(line.Split(':')[1]);
-                        if (line.StartsWith("Expect:", StringComparison.OrdinalIgnoreCase))
-                        {
-                            byte[] ack = Encoding.ASCII.GetBytes("HTTP/1.1 100 Continue\r\n\r\n");
-                            stream.Write(ack, 0, ack.Length);
-                        }
-                    }
-                    Check(length > 32000, "Missing multipart body");
-                    var body = new char[length];
-                    Check(reader.ReadBlock(body, 0, length) == length, "Truncated audio");
-                    var payload = new string(body);
-                    Check(payload.Contains("RIFF") && payload.Contains("voice.wav") && payload.Contains("whisper-1")
-                        && payload.Contains("\r\nzh\r\n"), "Multipart payload");
                     string response = "{\"text\":\"确认测试\"}";
                     string status = redirect ? "302 Found\r\nLocation: http://127.0.0.1:" + port + "/other" : "200 OK";
                     var reply = Encoding.UTF8.GetBytes("HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: " +
@@ -182,6 +256,7 @@ internal static class VoiceTests
                 Rejected(() => new LoopbackWhisper(bad, "", "", "en-US"));
             EndpointCheck(false);
             EndpointCheck(true);
+            RestartCheck();
             File.WriteAllText(path, "invalid");
             Rejected(() => SpeechAudio.ReadFile(path));
             var pcm = Enumerable.Repeat((byte)60, 1600).ToArray();

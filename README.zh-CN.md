@@ -3,17 +3,25 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.1.0/AirPilot-0.1.0-win-x64.zip"><strong>下载 Windows x64 便携版</strong></a>
+  <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.1.0/AirPilot-0.1.0-win-x64.zip"><strong>下载 v0.1.0 Windows x64 便携版</strong></a>
   &nbsp; · &nbsp; <a href="README.md">English</a>
   &nbsp; · &nbsp; <a href="#从源码运行">源码构建</a>
   &nbsp; · &nbsp; <a href="PLAN.md">换机开发与路线图</a>
 </p>
 
-**AirPilot 是一款 Windows 原生语音与屏幕助手。** 选中一个窗口，说「在标题填入周五例会」，先看它标出哪个输入框。确认写入后，再说「改成周一早会」，它会检查上一次编辑的字段和内容。第一次体验可以全程离线打字，无需注册或配置密钥。
+**AirPilot 是一款 Windows 原生语音与屏幕助手。** 选中一个窗口，试试「在标题填入项目复盘，然后在备注填入周五上午十点，然后点击保存」。窗口里会出现三个编号，你可以逐项确认，也能随时叫停。练习便笺支持全程离线打字，无需注册或配置密钥。
 
-![从预览标题、确认写入、追问修改到指引保存和单次执行](docs/media/demo-zh.gif)
+![同一句指令标出三个控件，逐项核对两次填写，并在确认后点击一次保存](docs/media/steps-zh.gif)
 
-*动图由桌面测试中的八组实际画面合成，每步展示两秒。练习便笺是独立进程，关窗后内容消失。*
+*动图展示的是 [0.2.0 开发版](#从源码运行)，取自六组桌面测试画面，每帧两秒。已发布的 [v0.1.0 便携版](https://github.com/YichengQiao/AirPilot/releases/tag/v0.1.0) 支持[单步操作与追问](docs/media/demo-zh.gif)。*
+
+## 在开发版中试试多步指令
+
+打开练习便笺，选择「预览」或「指引」。输入时稍作停顿，就能看到匹配的控件。Windows 语音识别返回中间结果时也能显示标注。草稿预览只在本机匹配控件，不截屏、不调用模型。
+
+- 用「然后」连接 2 至 6 步，每步指定不同的控件，点击放在最后。文字本身包含「然后」时可以加引号，例如 `在备注填入“先写，然后读”`。
+- 选择「后台」逐项确认。若等待保存时手动修改了先前的字段，剩余动作会停止。已完成的修改会保留。
+- 使用模型时，如果点击后无法自动判断结果，请先在目标应用查看。点「已核对，继续」会重新读取所选窗口，请求模型规划下一步。
 
 ## 试试这四步
 
@@ -48,20 +56,22 @@
 需要 Windows 10 或 11 x64、.NET Framework 4.8、Git 和 PowerShell。使用系统 C# 编译器和 WPF，无需还原 NuGet 包。
 
 ```powershell
-git clone https://github.com/YichengQiao/AirPilot.git
+git clone -b codex/voice-guided-tasks https://github.com/YichengQiao/AirPilot.git
 cd AirPilot
 .\build.ps1
 .\out\AirPilot.exe --zh --demo
 ```
 
-## 首版验证范围
+## 实测范围
 
 | 测试 | 开发机上的结果 |
 | --- | --- |
 | [Windows 控件](docs/native-tests.md) | 专用 WinForms 窗口中 30 项操作各跑 3 轮，90 次通过。另有 20 轮边界检查。 |
+| [应用兼容性](docs/compatibility.md) | Edge 离线表单 11 项、开源编辑器 simple-notepad 7 项通过。 |
+| [多步指令](tests/SequenceTests.cs) | 中英文覆盖编号预览、中途取消、过期值和保存前手动修改字段。 |
 | [桌面交互](tests/InteractiveTests.cs) | 中英文练习便笺均通过预览、取消、追问、指引和单次保存验证。 |
 | [中英文语音](docs/voice.md) | 30 条合成语音有 27 条匹配。真人声和环境噪声仍需验证。 |
-| [模型规划](docs/models.md) | 已测协议样例和本地 CPU 小模型写入中英文练习便笺。云服务尚未逐家实测。 |
+| [模型规划](docs/models.md) | 本机视觉模型在两种布局下找到了指定色块，在中英文便笺里选对了保存按钮。云服务尚未逐家实测。 |
 
 想参与开发，可以从[换机步骤和开发计划](PLAN.md)开始。反馈兼容性时，请附 Windows 版本、应用版本、显示缩放、可公开的示例指令和实际结果。请勿上传个人截图、凭据或私密信息。
 

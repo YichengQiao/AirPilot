@@ -19,13 +19,14 @@ namespace AirPilot
         public static int Main(string[] args)
         {
             Preferences.Isolated = true;
+            if(args.Contains("--checks")) return Cockpit.CheckSequences();
             bool cn=args.Contains("--zh");
             var app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
             int status=1;
             var window=new Cockpit(new Preferences { Chinese=cn }, true);
             window.Loaded+=async delegate {
                 try {
-                    await window.Exercise(cn);
+                    await window.Exercise(cn,args.Contains("--steps"));
                     Console.WriteLine("PASS desktop workflow");
                     status=0;
                 } catch(Exception e) { Console.WriteLine(e); }
@@ -54,6 +55,7 @@ namespace AirPilot
             Ui.ToPng(frame,Path.Combine(folder,name+".png"),2);
             if(overlay!=null && overlay.IsVisible)
                 Ui.ToPng(overlay,Path.Combine(folder,name+"-overlay.png"),1.25);
+            else File.Delete(Path.Combine(folder,name+"-overlay.png"));
             if(target!=null && Desktop.Current(target)) {
                 var shot=await Snapshot(target,true,CancellationToken.None);
                 if(shot.Jpeg!=null)File.WriteAllBytes(Path.Combine(folder,name+"-app.jpg"),shot.Jpeg);
@@ -68,8 +70,12 @@ namespace AirPilot
         }
         void Accept()
         {
-            var b=Visuals(feed).OfType<Button>().FirstOrDefault(btn=>btn.Content as string==L("确认执行","Run once"));
-            Check(b!=null,"Review action accessible");
+            ChooseAnswer(L("确认执行","Run once"));
+        }
+        void ChooseAnswer(string label)
+        {
+            var b=Visuals(feed).OfType<Button>().FirstOrDefault(btn=>btn.Content as string==label);
+            Check(b!=null,"Review accessible · "+label);
             b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
         async Task SendExample(string text)
@@ -78,7 +84,7 @@ namespace AirPilot
             await Until(()=>job==null || decision!=null);
             await Task.Delay(100);
         }
-        internal async Task Exercise(bool cn)
+        internal async Task Exercise(bool cn,bool sequence)
         {
             folder=Path.GetFullPath(".build/shots-"+(cn?"zh":"en"));Directory.CreateDirectory(folder);
             await Snap("home");
@@ -96,6 +102,10 @@ namespace AirPilot
                     }
                     Check(fixture!=null,"Unique practice process");
                     Select(fixture);Activate();
+                    if(sequence) {
+                        await ExerciseSequence();
+                        return;
+                    }
                     string field=L("标题","Title");
                     string value=L("周五例会","Weekly review");
                     string request=L("在标题填入周五例会","Fill Title with Weekly review");

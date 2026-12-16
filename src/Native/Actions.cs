@@ -196,13 +196,20 @@ namespace AirPilot
 
         public static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token)
         {
+            return Execute(shot,step,drive,token,null);
+        }
+
+        internal static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
+                                        Func<Shot,bool> checkSequence)
+        {
             using (new PhysicalPixels())
             {
                 Guard(shot, token);
                 Rules.Validate(shot, step);
                 if (!Rules.Writes(step)) throw new InvalidOperationException("This is a guidance step.");
                 Shot now = ReadTree(shot.Target, token);
-                if (!SameSurface(shot, now) || !Rules.StillBound(shot, now, step))
+                if (!SameSurface(shot, now) || !Rules.StillBound(shot, now, step) ||
+                    (checkSequence!=null && !checkSequence(now)))
                     throw new InvalidOperationException("Something changed. Preview the target again.");
                 Node node = Rules.Bound(now, step);
                 if (node != null && (step.Op == "type" || step.Op == "keys" || step.Op == "drag"))

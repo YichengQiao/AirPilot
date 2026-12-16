@@ -21,6 +21,10 @@ jobs:
           persist-credentials: false
       - name: Compile the desktop and MCP binaries
         run: .\build.ps1
+      - name: Check bilingual commands and marker positions
+        run: |
+          .\build.ps1 -TestHost
+          .\.build\InteractiveTests.exe --checks
       - name: Test planner using local fixtures
         run: .\tests\ModelTests.ps1
       - name: Test local proposal bridge

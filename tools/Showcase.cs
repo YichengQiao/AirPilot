@@ -100,7 +100,7 @@ internal static class Showcase
         dc.PushClip(new RectangleGeometry(rect,radius,radius));dc.DrawImage(img,rect);dc.Pop();
         return rect;
     }
-    static RenderTargetBitmap Compose(string key,string caption,int index)
+    static RenderTargetBitmap Compose(string key,string caption,int index,int count)
     {
         var ui=Asset(key+".png"); var note=Asset(key+"-app.jpg");
         bool hasOverlay=File.Exists(Path.Combine(folder,key+"-overlay.png"));
@@ -117,27 +117,33 @@ internal static class Showcase
             var r=Place(dc,note,52,113,514,574,13);
             if(hasOverlay) dc.DrawImage(Asset(key+"-overlay.png"),r);
             Place(dc,ui,622,91,465,605,24);
-            for(int i=0;i<8;i++)
-                dc.DrawRoundedRectangle(B(i<index?"#91F5DA":"#584F7B"),null,new Rect(53+i*130,719,121,4),2,2);
+            double pitch=1040.0/count;
+            for(int i=0;i<count;i++)
+                dc.DrawRoundedRectangle(B(i<index?"#91F5DA":"#584F7B"),null,new Rect(53+i*pitch,719,pitch-9,4),2,2);
         });
     }
-    static void Story()
+    static void Story(bool steps)
     {
         string[] keys={"ready","preview","review","result","notes","guide","approve-save","saved"};
         string[] captions=zh?new[]{"在练习窗口输入指令","预览将要更改的控件","确认本次写入","读回并核对标题","改写标题，补充备注","指引模式标出保存按钮","切回后台模式，确认保存","在便笺中查看保存结果"}:
             new[]{"Give a command","Preview the target","Approve one change","Read the title back","Revise the title and add a note","Point to Save in Guide","Approve Save in Background","Check the result in the note"};
-        string frames=Path.GetFullPath(".build/movie-"+lang);
+        if(steps)
+        {
+            keys=new[]{"sequence-ready","sequence-preview","sequence-first","sequence-second","sequence-third","sequence-complete"};
+            captions=zh?new[]{"一句话安排三步","按编号预览目标","确认填写标题","核对标题，确认填写备注","最后一步，确认保存","查看便笺里的保存次数"}:
+                new[]{"Three steps in one request","Preview the numbered targets","Approve the title","Review the next field","Approve a single click","Check the save count"};
+        }
+        string frames=Path.GetFullPath(".build/"+(steps?"steps-":"movie-")+lang);
         Directory.CreateDirectory(frames);
         var gif=new GifBitmapEncoder();
         for(int i=0;i<keys.Length;i++){
-            var image=Compose(keys[i],captions[i],i+1);
+            var image=Compose(keys[i],captions[i],i+1,keys.Length);
             var meta=new BitmapMetadata("gif");
-            meta.SetQuery("/grctlext/Delay",(ushort)(i==2?230:180));
+            meta.SetQuery("/grctlext/Delay",(ushort)200);
             meta.SetQuery("/grctlext/Disposal",(byte)1);
             gif.Frames.Add(BitmapFrame.Create(image,null,meta,null));
             string file=Path.Combine(frames,"scene-"+i+".png");
             Png(image,file);
-            for(int j=0;j<8;j++) File.Copy(file,Path.Combine(frames,"f"+(i*8+j).ToString("000")+".png"),true);
         }
         using(var ms=new MemoryStream()){
             gif.Save(ms); var bytes=ms.ToArray();
@@ -152,18 +158,20 @@ internal static class Showcase
             }
             if(count!=keys.Length)throw new InvalidDataException("Unexpected GIF structure");
             byte[] loop={33,255,11,78,69,84,83,67,65,80,69,50,46,48,3,1,0,0,0};
-            using(var file=File.Create("docs/media/demo-"+lang+".gif")){
+            using(var file=File.Create("docs/media/"+(steps?"steps-":"demo-")+lang+".gif")){
                 file.Write(bytes,0,header);file.Write(loop,0,loop.Length);file.Write(bytes,header,bytes.Length-header);
             }
         }
     }
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
+        bool steps=Array.IndexOf(args,"--steps")>=0;
         Directory.CreateDirectory("docs/media");
         foreach(string current in new[]{"zh","en"}) {
             lang=current;zh=lang=="zh";folder=Path.GetFullPath(".build/shots-"+lang);
-            Banner();Story();
+            if(!steps)Banner();
+            Story(steps);
         }
     }
 }

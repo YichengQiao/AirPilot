@@ -20,7 +20,8 @@ static class VoiceBenchmark
     };
     static readonly string[] En = {"Highlight Title", "Click Save", "Highlight Notes", "Scroll down", "Page up"};
 
-    static int passed, total;
+    static int passed, total, errors;
+    static string endpoint = "";
     static readonly List<string> results = new List<string>();
     static void Measure(string locale, string[] prompts, string folder)
     {
@@ -28,7 +29,7 @@ static class VoiceBenchmark
         {
             var voice = synth.GetInstalledVoices().Where(v => v.Enabled && v.VoiceInfo.Culture.Name == locale)
                 .OrderBy(v => v.VoiceInfo.Name.Contains("Zira") ? 0 : 1).FirstOrDefault();
-            if (voice == null || !VoiceInput.Languages().Contains(locale))
+            if (voice == null || (endpoint.Length == 0 && !VoiceInput.Languages().Contains(locale)))
             {
                 Console.WriteLine("SKIPPED " + locale + " · missing voice or recognizer");
                 return;
@@ -42,32 +43,40 @@ static class VoiceBenchmark
                 synth.Speak(prompt);
                 synth.SetOutputToNull();
                 using (var stopped = new ManualResetEvent(false))
-                using (var input = new VoiceInput { Language = locale })
+                using (var input = new VoiceInput { Language = locale, Endpoint = endpoint })
                 {
                     string error = "", transcript = "";
                     input.Final += text => transcript = text;
                     input.Error += err => error = err;
                     input.Stopped += () => stopped.Set();
                     input.LoadWave(path);
-                    if (!stopped.WaitOne(15000)) throw new TimeoutException(prompt);
+                    if (!stopped.WaitOne(endpoint.Length > 0 ? 50000 : 15000)) throw new TimeoutException(prompt);
+                    if (error.Length > 0) errors++;
                     bool ok = error.Length == 0 && String.Equals(prompt, transcript, StringComparison.OrdinalIgnoreCase);
                     if (ok) passed++;
                     string line = String.Join("\t", total.ToString(), ok ? "PASS" : "MISS", locale, prompt, transcript,
                         error.Length == 0 ? "—" : error);
                     Console.WriteLine(line);
                     results.Add(line);
+                    if (endpoint.Length > 0 && errors >= 3) return;
                 }
             }
         }
     }
     static int Main(string[] args)
     {
+        if (args.Length > 1) endpoint = args[1];
         Directory.CreateDirectory(args[0]);
         results.Add("index\tmatch\tlocale\tprompt\ttranscript\terror");
-        Measure("zh-CN", Zh, args[0]);
-        Measure("en-US", En, args[0]);
+        try
+        {
+            Measure("zh-CN", Zh, args[0]);
+            Measure("en-US", En, args[0]);
+        }
+        catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
         File.WriteAllLines(Path.Combine(args[0], "voice-results.tsv"), results, new UTF8Encoding(true));
         Console.WriteLine("Synthetic WAV exact match {0}/{1} · {2} omitted", passed, total, Zh.Length + En.Length - total);
+        if (endpoint.Length > 0) return errors != 0 || total != Zh.Length + En.Length ? 1 : 0;
         return total > 0 && passed == 0 ? 1 : 0;
     }
 }

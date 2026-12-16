@@ -30,6 +30,9 @@ namespace AirPilot
         sealed class Frame
         {
             public Dictionary<int, Anchor> Anchors = new Dictionary<int, Anchor>();
+            // A foreign child may already have suppressed the image before a
+            // password field appears. Keep its identity, never its name/value.
+            public readonly List<string> ProtectedIds = new List<string>();
             public int Visited;
             public string Caption, Class;
             public int[] Root;
@@ -44,7 +47,8 @@ namespace AirPilot
             Frame a, b;
             return Frames.TryGetValue(before, out a) && Frames.TryGetValue(after, out b) &&
                 a.Caption == b.Caption && a.Class == b.Class && a.Root != null &&
-                b.Root != null && a.Root.SequenceEqual(b.Root);
+                b.Root != null && a.Root.SequenceEqual(b.Root) &&
+                a.ProtectedIds.SequenceEqual(b.ProtectedIds);
         }
 
         static byte[] Digest(string value)
@@ -104,6 +108,8 @@ namespace AirPilot
                 // Never read the name, value, or descendants of a protected field.
                 // An embedded foreign process must not be included in an image.
                 shot.Sensitive = true;
+                if (c.IsPassword && c.ProcessId == shot.Target.Pid)
+                    frame.ProtectedIds.Add(string.Join(".", e.GetRuntimeId()));
                 return;
             }
             string role = Role(c.ControlType);
@@ -123,6 +129,7 @@ namespace AirPilot
                 if (e.Current.IsPassword)
                 {
                     shot.Sensitive = true;
+                    frame.ProtectedIds.Add(string.Join(".", a.RuntimeId));
                     return;
                 }
                 node.Name = Clip((e.Current.Name ?? "").Trim(), 180);
@@ -132,6 +139,7 @@ namespace AirPilot
                     if (SecretLabel.IsMatch(node.Name) || (edit != IntPtr.Zero && ProtectedEdit(edit)))
                     {
                         shot.Sensitive = true;
+                        frame.ProtectedIds.Add(string.Join(".", a.RuntimeId));
                         return;
                     }
                     ValuePattern p = Pattern<ValuePattern>(e, ValuePattern.Pattern);

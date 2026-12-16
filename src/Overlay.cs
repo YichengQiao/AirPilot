@@ -15,12 +15,14 @@ namespace AirPilot
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr z, int x, int y, int cx, int cy, uint flags);
         readonly Shot shot;
         readonly Step step;
+        readonly Step[] sequence;
+        internal int MarkerCount { get { return sequence==null?1:sequence.Length; } }
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
         readonly string label;
         readonly DateTime end;
-        public Overlay(Shot s, Step a, string caption, int ms)
+        public Overlay(Shot s, Step a, string caption, int ms, Step[] steps=null)
         {
-            shot = s; step = a; label = caption; end = DateTime.UtcNow.AddMilliseconds(ms);
+            shot = s; step = a; label = caption; sequence=steps; end = DateTime.UtcNow.AddMilliseconds(ms);
             Title = "AirPilot pointer"; WindowStyle = WindowStyle.None; AllowsTransparency = true;
             ResizeMode = ResizeMode.NoResize; ShowActivated = false; Topmost = true; ShowInTaskbar = false;
             Background = Brushes.Transparent; IsHitTestVisible = false; Focusable = false;
@@ -42,11 +44,42 @@ namespace AirPilot
             timer.Start(); Closed += delegate { timer.Stop(); };
         }
 
+        // UI Automation uses window-relative physical pixels. WPF lays out the
+        // overlay in local DIPs, even on monitors left of the primary display.
+        internal static Rect Marker(Node n,double sx,double sy)
+        {
+            return new Rect(n.X*sx-4,n.Y*sy-4,n.W*sx+8,n.H*sy+8);
+        }
+        void Numbered(DrawingContext dc,double sx,double sy)
+        {
+            var ink=Ui.B("#393873");
+            var violet=Ui.B("#6255EC");
+            var line=new Pen(violet,2.5);
+            var halo=new Pen(Brushes.White,5);
+            var wash=Ui.B("#156754FF");
+            var font=new Typeface(Ui.Font,FontStyles.Normal,FontWeights.Bold,FontStretches.Normal);
+            for(int i=0;i<sequence.Length;i++)
+            {
+                var node=Rules.Bound(shot,sequence[i]);
+                if(node==null)continue;
+                Rect r=Marker(node,sx,sy);
+                dc.DrawRoundedRectangle(null,halo,r,9,9);
+                dc.DrawRoundedRectangle(wash,line,r,9,9);
+                double x = r.Left>31 ? r.Left-3 : r.Right+31<ActualWidth?r.Right+3:r.Left+13;
+                var center=new Point(Math.Max(15,Math.Min(ActualWidth-15,x)),
+                    Math.Max(15,Math.Min(ActualHeight-15,r.Top+Math.Min(17,r.Height/2))));
+                dc.DrawEllipse(ink,new Pen(Brushes.White,2.5),center,13,13);
+                var number=new FormattedText((i+1).ToString(),System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,font,14,Brushes.White,VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                dc.DrawText(number,new Point(center.X-number.Width/2,center.Y-number.Height/2));
+            }
+        }
         protected override void OnRender(DrawingContext dc)
         {
             base.OnRender(dc);
             if (ActualWidth < 20 || ActualHeight < 20) return;
             double sx = ActualWidth/shot.Width, sy = ActualHeight/shot.Height;
+            if (sequence!=null) { Numbered(dc,sx,sy);return; }
             Node n = Rules.Bound(shot,step);
             double x = n == null ? step.X : n.X, y = n == null ? step.Y : n.Y;
             if (x < 0 || y < 0) { x=shot.Width/2; y=shot.Height/2; }
@@ -63,7 +96,7 @@ namespace AirPilot
                 dc.DrawLine(pen,p,q); dc.DrawLine(pen,q,q+u*17+v*9); dc.DrawLine(pen,q,q+u*17-v*9);
                 r = new Rect(q,new Size(1,1));
             } else {
-                if (n!=null) r = new Rect(x*sx-4,y*sy-4,n.W*sx+8,n.H*sy+8);
+                if (n!=null) r = Marker(n,sx,sy);
                 else if(step.Op=="highlight" && step.X2>=0 && step.Y2>=0)
                     r = new Rect(new Point(x*sx,y*sy),new Point(step.X2*sx,step.Y2*sy));
                 else r = new Rect(x*sx-17,y*sy-17,34,34);

@@ -116,6 +116,50 @@ namespace AirPilot
             win.Background = Brushes.Transparent; win.UseLayoutRounding = true;
             TextOptions.SetTextFormattingMode(win, TextFormattingMode.Display);
             win.Icon = Logo(64).Source;
+            if (!SystemParameters.HighContrast)
+                win.Resources[typeof(ScrollBar)] = ScrollSkin();
+        }
+        static Style scrollSkin;
+        static Style ScrollSkin()
+        {
+            if(scrollSkin==null)scrollSkin=(Style)XamlReader.Parse(
+                @"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>
+                    <Style.Triggers>
+                      <Trigger Property='Orientation' Value='Vertical'>
+                        <Setter Property='Width' Value='12'/>
+                        <Setter Property='Template'><Setter.Value>
+                          <ControlTemplate TargetType='ScrollBar'>
+                            <Grid Background='Transparent'>
+                              <Grid.Resources>
+                                <ControlTemplate x:Key='Page' TargetType='RepeatButton'>
+                                  <Border Background='Transparent'/>
+                                </ControlTemplate>
+                              </Grid.Resources>
+                              <Track x:Name='PART_Track' Orientation='Vertical' IsDirectionReversed='True'>
+                                <Track.DecreaseRepeatButton>
+                                  <RepeatButton Template='{StaticResource Page}' Command='ScrollBar.PageUpCommand' Focusable='False'/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                  <Thumb MinHeight='18'><Thumb.Template><ControlTemplate TargetType='Thumb'>
+                                    <Border x:Name='Grip' Background='#555B78' Margin='3,2' CornerRadius='3'/>
+                                    <ControlTemplate.Triggers>
+                                      <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Grip' Property='Background' Value='#999ADC'/></Trigger>
+                                      <Trigger Property='IsDragging' Value='True'><Setter TargetName='Grip' Property='Background' Value='#AAA7FF'/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                  </ControlTemplate></Thumb.Template></Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                  <RepeatButton Template='{StaticResource Page}' Command='ScrollBar.PageDownCommand' Focusable='False'/>
+                                </Track.IncreaseRepeatButton>
+                              </Track>
+                            </Grid>
+                          </ControlTemplate>
+                        </Setter.Value></Setter>
+                      </Trigger>
+                    </Style.Triggers>
+                  </Style>");
+            return scrollSkin;
         }
         public static Border Shell(UIElement child)
         {

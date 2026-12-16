@@ -69,7 +69,7 @@ namespace AirPilot
                 if (e.Key == Key.Escape) {
                     if (picker) HidePicker();
                     else if(job!=null || recording || decision!=null) Stop();
-                    else if (overlay!=null && overlay.IsVisible) Unmark();
+                    else if (overlay!=null && overlay.IsVisible) {CancelDraft();Unmark();}
                     else if (input.Text.Length>0) input.Clear();
                     else Minimize();
                     e.Handled=true;
@@ -118,7 +118,10 @@ namespace AirPilot
             input.PreviewKeyDown += (s,e) => {
                 if(e.Key==Key.Enter && Keyboard.Modifiers!=ModifierKeys.Shift) { e.Handled=true; Submit(); }
             };
-            input.TextChanged += delegate { if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed; };
+            input.TextChanged += delegate {
+                if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+                DraftChanged();
+            };
             placeholder=Ui.Txt(L("想让我做什么？","What would you like to do?"),14,Ui.Muted).Margin(2,0,0,0);
             placeholder.IsHitTestVisible=false;
             var edit=new Grid(); edit.Children.Add(input); edit.Children.Add(placeholder);
@@ -172,7 +175,8 @@ namespace AirPilot
             feed.Children.Add(Ui.Txt(L("试试这些指令","Try a command"),12,Ui.Muted,true).Margin(4,0,0,5));
             Example("\uE7C9",L("高亮标题","Highlight Title"),L("标注","Point"));
             Example("\uE70F",L("在标题填入周五例会","Fill Title with Weekly review"),L("填写","Fill"));
-            Example("\uE74B",L("点击保存","Click Save"),L("点击","Click"));
+            Example("\uE8FD",L("在标题填入周五例会，然后在备注填入十点，然后点击保存",
+                "Fill Title with Weekly review, then fill Notes with 10 AM, then click Save"),L("多步","Steps"));
         }
         void Example(string icon,string command,string kind)
         {
@@ -214,6 +218,7 @@ namespace AirPilot
         void Popup(string title)
         {
             if(job!=null || recording) return;
+            CancelDraft();
             selectionGeneration++;
             StopInspect();
             Compact(false); picker=true; pop.Children.Clear(); page.Children[1].Visibility=Visibility.Visible;
@@ -241,6 +246,7 @@ namespace AirPilot
         internal async Task<bool> PracticeAsync()
         {
             if(job!=null || recording || quitting) return false;
+            CancelDraft();
             HidePicker();
             int generation=++selectionGeneration;
             try {
@@ -263,6 +269,7 @@ namespace AirPilot
         internal void Select(Target value)
         {
             if(job!=null || recording) return;
+            CancelDraft();
             selectionGeneration++;
             HidePicker(); target=value; previous=null; Unmark(); Welcome(); Refresh();
             input.Focus();
@@ -270,6 +277,7 @@ namespace AirPilot
         void SelectMode(string id)
         {
             if(job!=null)return;
+            CancelDraft();
             mode=id; modes.Mark(id); HidePicker(); Unmark(); Refresh();
             status.Text=mode=="preview"?L("只预览，不执行","Plans only · no input"):
                 mode=="guide"?L("标注与讲解，不执行","Point & explain only"):
@@ -315,6 +323,7 @@ namespace AirPilot
         void Configure()
         {
             if(job!=null || recording) return;
+            CancelDraft();
             selectionGeneration++; HidePicker(); Unmark(); voice.Silence();
             var settings=prefs.SettingsDraft();
             if(new Settings(settings,this).ShowDialog()==true){

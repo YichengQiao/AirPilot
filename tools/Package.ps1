@@ -12,8 +12,9 @@ $files = [ordered]@{
     'Install.ps1'      = Join-Path $PSScriptRoot 'Install.ps1'
     'Uninstall.ps1'    = Join-Path $PSScriptRoot 'Uninstall.ps1'
 }
-$version = [version](Get-Item -LiteralPath $files['AirPilot.exe']).VersionInfo.FileVersion
-$name = 'AirPilot-' + $version.ToString(3) + '-win-x64.zip'
+$version = (Get-Item -LiteralPath $files['AirPilot.exe']).VersionInfo.ProductVersion
+if ($version -notmatch '^\d+\.\d+\.\d+(-[a-z0-9.-]+)?$') { throw 'Unexpected AirPilot product version.' }
+$name = 'AirPilot-' + $version + '-win-x64.zip'
 $folder = Join-Path $root 'dist'
 [IO.Directory]::CreateDirectory($folder) | Out-Null
 $zip = Join-Path $folder $name

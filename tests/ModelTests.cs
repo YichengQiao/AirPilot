@@ -137,6 +137,29 @@ class ModelTests
             Reject(() => Planner.ParseProposal(item,Form(),"background",false), "invalid action");
         Reject(() => Planner.ParseProposal(Answer,Form(),"guide",true), "guide");
         Reject(() => Planner.ParseProposal(Json(new { op = "click", x = 960,y = 25 }),Form(),"drive", true), "outside window");
+        // Non-square, odd physical dimensions make it easy to detect swapped axes
+        // or a division by 1000 that sends the final coordinate outside the client.
+        var large = Form();
+        large.Width = 1921; large.Height = 1201; large.Left = -2000; large.Top = 300;
+        var drag = Planner.ParseProposal(Json(new { op="drag", x=0, y=0, x2=1000, y2=1000 }),
+            large,"drive",true,true);
+        Check(drag.X==0 && drag.Y==0 && drag.X2==1920 && drag.Y2==1200, "window-relative corners");
+        var point = Planner.ParseProposal(Json(new { op="point", x=250,y=750 }),large,"guide",true,true);
+        Check(point.X==480 && point.Y==900, "scale each physical axis independently");
+        var raw = Planner.ParseProposal(Json(new { op="click", x=1500, y=999 }),large,"drive",true);
+        Check(raw.X==1500 && raw.Y==999, "physical coordinate path");
+        Check(Planner.Context(Form(),"point","","guide",true,false,true).Contains("\"bounds\":[72,75,95,84]"),
+            "normalized UIA bounds cover original control");
+        foreach (var item in new [] {Json(new {op="click", x=1001, y=500}),
+            Json(new {op="point", x=500}), Json(new {op="click", id=2, x=-1, y=-1}),
+            Json(new {op="click", id=0, x=500,y=500}), Json(new {op="point", x=0, y=0, x2=-1}),
+            Json(new {op="highlight",x=0,y=0,x2=500,y2=1001}), Json(new {op="drag",x=1,y=2,x2=3})})
+            Reject(()=>Planner.ParseProposal(item,large,"preview",true,true),"invalid grid or ambiguous target");
+        Reject(()=>Planner.ParseProposal(Json(new {op="point",x=0,y=0}),large,"guide",false,true),
+            "grid requires an image");
+        var tiny=Form(); tiny.Width=60; tiny.Height=60;
+        Reject(()=>Planner.ParseProposal(Json(new {op="drag",x=0,y=0,x2=1,y2=1}),tiny,"drive",true,true),
+            "collapsed drag");
     }
     static void Loopback(int status, bool cancel, bool sensitive, bool image)
     {

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.1.0/AirPilot-0.1.0-win-x64.zip"><strong>Download for Windows x64</strong></a>
+  <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.1.0/AirPilot-0.1.0-win-x64.zip"><strong>Download v0.1.0 for Windows x64</strong></a>
   &nbsp; · &nbsp; <a href="README.zh-CN.md">简体中文</a>
   &nbsp; · &nbsp; <a href="#build-from-source">Build</a>
   &nbsp; · &nbsp; <a href="PLAN.md">Roadmap</a>
@@ -15,11 +15,19 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-258275"></a>
 </p>
 
-**AirPilot is a native voice and screen assistant for Windows.** Pick a window and say “Fill Title with Weekly review.” AirPilot shows you the field. Approve the edit, then say “Change to Monday sync.” The first run works offline with typed commands, without an account or API key.
+**AirPilot is a native voice and screen assistant for Windows.** Pick a window and try “Fill Title with Project review, then fill Notes with Friday at 10, then click Save.” Numbers appear on the actual controls. Review each step and stop anywhere. The practice note works offline without an account or API key.
 
-![AirPilot previews the Title field, asks for approval, fills a practice note, points to Save, then clicks it once after approval.](docs/media/demo-en.gif)
+![AirPilot marks three controls on the practice note, verifies two edits and asks before clicking Save.](docs/media/steps-en.gif)
 
-*Eight screenshots from the desktop test, shown at two seconds per step. The practice note runs in its own process and discards its contents on close.*
+*The six screenshots above show the [0.2.0 development build](#build-from-source), two seconds per frame. The [v0.1.0 download](https://github.com/YichengQiao/AirPilot/releases/tag/v0.1.0) runs [one instruction at a time](docs/media/demo-en.gif).*
+
+## Try a sequence in the development build
+
+Open the practice note. In **Preview** or **Guide**, pause while typing to see the matched controls. Windows speech can do the same as partial transcripts arrive. Drafts use local control names only. AirPilot takes no screenshots and calls no model for this preview.
+
+- Join two to six actions on different named controls with “then”. Keep button clicks last. Use quotes to keep a phrase like “Write, then read” together.
+- In **Background**, check each proposed change. AirPilot rechecks the fields before it clicks. If you edit a field while Save is pending, the remaining steps stop. Completed changes stay in place.
+- A configured planner may need your help after it clicks a button. Check the result in the app and choose **Verified, continue** to share a fresh observation for the next step.
 
 ## Try the practice note
 
@@ -39,7 +47,7 @@ Hold **Ctrl + Alt + V** to speak, release to check the transcript, then press **
 | Background | Fill a named field, toggle a checkbox, invoke a button or scroll without moving your pointer. Support depends on the app's controls. |
 | Drive | Approve one foreground action, including supported keyboard and pointer operations. Move the mouse or press a key to interrupt. |
 
-AirPilot binds a task to one window, checks the target again after approval and stops when it cannot verify a model-driven action. **Check the destination app after a click.** A button accepting a click does not prove that a document was saved. Some custom-drawn, elevated and GPU-rendered windows provide limited controls or blank images.
+AirPilot binds a task to one window, checks the target again after approval and pauses when it cannot verify a model-driven action. **Check the destination app after a click.** A button accepting a click does not prove that a document was saved. Some custom-drawn, elevated and GPU-rendered windows provide limited controls or blank images.
 
 ## Bring a model when you need one
 
@@ -54,7 +62,7 @@ When you allow a model for a task, it can receive your request, recent steps, th
 Use Windows 10 or 11 x64 with .NET Framework 4.8, Git and PowerShell. The build uses the Windows C# compiler and WPF. No NuGet restore is needed.
 
 ```powershell
-git clone https://github.com/YichengQiao/AirPilot.git
+git clone -b codex/voice-guided-tasks https://github.com/YichengQiao/AirPilot.git
 cd AirPilot
 .\build.ps1
 .\out\AirPilot.exe --en --demo
@@ -65,9 +73,11 @@ cd AirPilot
 | Check | Evidence on the development PC |
 | --- | --- |
 | [Windows controls](docs/native-tests.md) | 30 actions × 3 runs passed in dedicated WinForms windows, plus 20 rounds of boundary checks. |
+| [Application checks](docs/compatibility.md) | 11 checks passed in an offline Edge form and 7 in the open-source simple-notepad editor. |
+| [Sequences](tests/SequenceTests.cs) | Both languages covered numbered previews, partial cancellation, stale values and a change while Save was pending. |
 | [Desktop workflow](tests/InteractiveTests.cs) | English and Chinese practice runs checked preview, cancellation, follow-up edits, guidance and exactly one save. |
 | [Speech](docs/voice.md) | 27 of 30 synthesized clips matched. Human voices and room noise still need testing. |
-| [Model planning](docs/models.md) | Protocol fixtures and a local CPU model writing to two practice windows. Live cloud accounts remain unverified. |
+| [Model planning](docs/models.md) | A local vision model found the right region in two layouts and selected Save in both languages. Live cloud accounts remain unverified. |
 
 To contribute, start with the [handoff and test plan](PLAN.md). Reports with a Windows build, app version, display scale, a harmless command and the observed result are especially useful. Leave out private screenshots, keys and personal data.
 

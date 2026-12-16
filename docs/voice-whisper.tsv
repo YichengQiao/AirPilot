@@ -1,0 +1,31 @@
+﻿index	match	locale	prompt	transcript	error	parserAccepted	sameAction
+1	PASS	zh-CN	高亮标题	高亮标题	—	YES	YES
+2	PASS	zh-CN	在标题填入周五例会	在标题填入周五例会	—	YES	YES
+3	PASS	zh-CN	高亮备注	高亮备注	—	YES	YES
+4	PASS	zh-CN	点击保存	点击保存	—	YES	YES
+5	PASS	zh-CN	聚焦备注	聚焦备注	—	YES	YES
+6	PASS	zh-CN	向下滚动	向下滚动	—	YES	YES
+7	PASS	zh-CN	向上滚动一格	向上滚动一格	—	YES	YES
+8	PASS	zh-CN	再来一次	再来一次	—	YES	YES
+9	PASS	zh-CN	撤销	撤销	—	YES	YES
+10	PASS	zh-CN	下一页	下一页	—	YES	YES
+11	PASS	zh-CN	下一个标签页	下一个标签页	—	YES	YES
+12	PASS	zh-CN	放大	放大	—	YES	YES
+13	PASS	zh-CN	缩小	缩小	—	YES	YES
+14	PASS	zh-CN	刷新	刷新	—	YES	YES
+15	PASS	zh-CN	停止	停止	—	YES	YES
+16	MISS	zh-CN	在备注填入明天上午十点	再备注填入明天上午 10 点	—	YES	NO
+17	PASS	zh-CN	在标题填入项目计划	在标题填入项目计划	—	YES	YES
+18	MISS	zh-CN	在备注填入三点开会	再备注填入 3 点开会	—	YES	NO
+19	MISS	zh-CN	在标题填入AI会议	再标题填入 AI 会议	—	YES	NO
+20	PASS	zh-CN	向下滚动三格	向下滚动三格	—	YES	YES
+21	MISS	zh-CN	在备注填入会议纪要	再备注填入会议计要	—	YES	NO
+22	MISS	zh-CN	在备注填入会议记要	再备注填入会议计要	—	YES	NO
+23	MISS	zh-CN	在标题填入周五下午四点	再标题填入周五下午四点	—	YES	YES
+24	PASS	zh-CN	全选	全选	—	YES	YES
+25	PASS	zh-CN	取消	取消	—	YES	YES
+26	PASS	en-US	Highlight Title	Highlight title	—	YES	YES
+27	MISS	en-US	Click Save	Click save.	—	YES	YES
+28	PASS	en-US	Highlight Notes	Highlight notes	—	YES	YES
+29	MISS	en-US	Scroll down	Scroll down.	—	YES	YES
+30	MISS	en-US	Page up	PageUp	—	YES	YES

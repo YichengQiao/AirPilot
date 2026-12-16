@@ -53,6 +53,10 @@ namespace AirPilot
                     data.Add(new StringContent(model), "model");
                     data.Add(new StringContent("json"), "response_format");
                     if (language.Length == 2) data.Add(new StringContent(language), "language");
+                    // whisper.cpp otherwise switches between simplified and traditional
+                    // characters on short commands, which can break UI label matching.
+                    if (language == "zh" && endpoint.AbsolutePath.EndsWith("/inference", StringComparison.Ordinal))
+                        data.Add(new StringContent("简体中文电脑操作 点击 滚动 输入 填入 高亮 标题 备注 保存 会议"), "prompt");
                     using (var response = http.PostAsync(endpoint, data, stop).GetAwaiter().GetResult())
                     {
                         stop.ThrowIfCancellationRequested();

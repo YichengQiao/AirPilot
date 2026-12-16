@@ -1,15 +1,20 @@
-# AirPilot 开发交接 · v0.1.0
+# AirPilot 开发交接 · v0.1.0 初版与 0.2.0-dev
 
 [简体中文首页](README.zh-CN.md) · [English](README.md) · [Windows builds](https://github.com/YichengQiao/AirPilot/actions/workflows/windows.yml)
 
-**Start here on a second PC.** Build the tagged preview, run both practice workflows, then test a real microphone and a second display. The next milestone is reliable bilingual use in real Windows apps. Feature parity with Freefall on macOS remains a goal.
+**Start here on a second PC.** The first release is [v0.1.0](https://github.com/YichengQiao/AirPilot/releases/tag/v0.1.0). The development branch includes live local hints, multi-step tasks and local vision and speech tests. Continue from that branch for the second-machine checks. Feature parity with Freefall on macOS remains a goal.
 
-## 1. 换机后先复现首版
+## 1. 换机后从哪里继续
+
+| 版本 | 用途 |
+| --- | --- |
+| [v0.1.0](https://github.com/YichengQiao/AirPilot/tree/v0.1.0) · `d5ce998` | 已发布的首版。下载包支持单步操作和追问，未签名 |
+| [codex/voice-guided-tasks](https://github.com/YichengQiao/AirPilot/tree/codex/voice-guided-tasks) | 继续开发用。包含本计划和首版之后的改动，尚未合并到主分支或发布新版 |
 
 在 Windows 10/11 x64 上使用 PowerShell、Git 和 .NET Framework 4.8。桌面要处于登录、解锁状态。无需安装 Visual Studio、Python、Node 或模型。只想试用时直接下载[便携版](https://github.com/YichengQiao/AirPilot/releases/tag/v0.1.0)。
 
 ```powershell
-git clone https://github.com/YichengQiao/AirPilot.git
+git clone -b codex/voice-guided-tasks https://github.com/YichengQiao/AirPilot.git
 cd AirPilot
 git log -1 --oneline
 git rev-parse v0.1.0
@@ -17,15 +22,24 @@ git rev-parse v0.1.0
 .\out\AirPilot.exe --zh --demo
 ```
 
-以上命令运行主分支。严格复现首版时，在构建前执行 `git switch --detach v0.1.0`。要继续开发，先从托盘退出程序，再回到最新主分支创建工作分支。
+上面的命令直接运行开发版。如果新电脑已经克隆过仓库，先确认工作区干净，再在仓库内执行下列命令。严格复现首版可单独执行 `git switch --detach v0.1.0` 后重新构建。
 
 ```powershell
-git switch main
+git fetch origin --tags
+git switch codex/voice-guided-tasks
 git pull --ff-only
-git switch -c codex/windows-field-tests
 ```
 
 第一次验收请用「练习便笺」。先在预览中输入 `在标题填入周五例会`，确认标题为空。切到后台确认执行，再输入 `改成周一早会`。切到指引后说或输入 `点击保存`，确认保存计数不变。回到后台批准一次，计数应变为 1。
+
+开发版额外验收可用 `在标题填入项目复盘，然后在备注填入周五上午十点，然后点击保存`。预览应标出三个编号。后台逐步批准，等待最后一次确认时手动改掉标题，再批准保存。预期保存被拒绝，手动改动仍在，计数保持不变。
+
+### 已有证据
+
+- 中英文多步测试覆盖指令拆分、引号、中途停止、审批后改值、重复点击，以及确认点击结果后继续请求模型。一次英文测试因目标窗口移位或缩放触发保护，重新运行通过。
+- [真实应用测试](docs/compatibility.md)通过了 Edge 离线表单 11 项和开源 simple-notepad 编辑器 7 项。微软新版记事本、真实切换浏览器标签页仍待测试。
+- [本机视觉模型](docs/models.md)通过两次色块换位定位和两种语言的练习便笺点击测试，定位框边缘仍有误差。便笺规划在本机 CPU 上约需 9 秒。
+- [语音测试](docs/voice.md)覆盖 30 条合成录音。Windows 识别器有 27 条原文匹配，本地 Whisper 识别后有 25 条操作及填写内容完全匹配。指标不同，不能直接比较。
 
 - 不用搬运 `out`、`dist`、`.build`。编译和测试会重建这些目录。模型运行时、权重、语音包单独配置。
 - 不用复制 `%LOCALAPPDATA%\AirPilot\settings.bin`。它用原 Windows 账户的 DPAPI 加密。请在新电脑上重新配置模型、密钥和语音识别器。
@@ -49,8 +63,11 @@ git switch -c codex/windows-field-tests
 
 ```powershell
 .\build.ps1 -TestHost
+.\.build\InteractiveTests.exe --checks
 .\.build\InteractiveTests.exe --zh
 .\.build\InteractiveTests.exe
+.\.build\InteractiveTests.exe --zh --steps
+.\.build\InteractiveTests.exe --en --steps
 .\tests\NativeSmoke.ps1
 .\tests\NativeMatrix.ps1
 ```
@@ -58,12 +75,14 @@ git switch -c codex/windows-field-tests
 - `.\tests\NativeSmoke.ps1 -Drive` 会控制前台鼠标、键盘。只在可独占的测试桌面上运行。
 - `.\tests\VoiceBenchmark.ps1` 需要相应 Windows 语音引擎。[合成语音结果](docs/voice.md)不能代替真人测试。
 - [本机模型复现步骤](docs/models.md)包括 CPU 推理服务和真实练习窗口写入。云端适配器目前主要由协议样例覆盖。
-- `.\tools\Showcase.ps1` 读取中英文交互测试的截图，重新生成 `docs/media`。发布前检查每一帧，只保留合成示例内容。
-- Windows CI 覆盖构建、模型协议、MCP 和打包。桌面、麦克风和真实模型测试需要另外执行。
+- `.\tests\AppTests.ps1 -Editor` 运行离线 Edge 表单及开源编辑器测试。首次下载编辑器源码。详见[测试隔离和清理](docs/compatibility.md)。
+- `.\tests\VoiceWhisper.ps1 -Install` 首次下载独立推理程序和模型，只处理合成语音。运行前先阅读[语音设置](docs/voice.md)。
+- `.\tools\Showcase.ps1 -Steps` 读取双语多步测试截图，重新生成多步动图。发布前检查每一帧，只保留合成示例内容。
+- Windows CI 覆盖构建、指令与标注计算、模型协议、MCP 和打包。桌面、麦克风和真实模型测试需要另外执行。
 
 ## 3. 下一台电脑的第一项工作
 
-**先做一份第二台电脑的兼容性报告。** 建议新建 `docs/compatibility.md`，记录 Windows build、应用版本、屏幕数量、缩放、识别器、语言、输入方式及失败原因。只记录虚构示例。每种任务分别记录成功、主动拒绝、误操作和耗时。
+**第一项任务是在第二台电脑复测，再补真人语音和双屏验证。** 从开发分支创建 `git switch -c codex/windows-field-tests`。在现有 [docs/compatibility.md](docs/compatibility.md) 末尾追加第二台电脑的 Windows build、应用版本、屏幕数量、缩放、识别器、语言、输入方式及失败原因。只记录虚构示例。每种任务分别记录成功、主动拒绝、误操作和耗时。
 
 | 优先级 | 提议的任务 | 合并前的验收条件 |
 | --- | --- | --- |

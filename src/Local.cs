@@ -86,7 +86,19 @@ namespace AirPilot
             }
             m = M(s, @"^(?:在|往|向|把|将)?(.{1,48}?)(?:输入框|文本框|框|栏|里|中)?\s*(填入|填写|输入|写入|改成|设为|改为|追加|替换为)\s*[:：]?\s*([\s\S]+)$");
             if (m.Success && !M(s, "^(输入|写入|填写|追加|填入)").Success)
-                return Named(shot, m.Groups[1].Value, m.Groups[2].Value == "追加" ? "append" : "set", Clean(m.Groups[3].Value));
+            {
+                string name=m.Groups[1].Value;
+                // Speech can render 在 as 再. Only accept the alternate prefix
+                // for an exact, unique field. Never alter the dictated value.
+                if (name.StartsWith("再",StringComparison.Ordinal) && name.Length>1 &&
+                    !shot.Nodes.Any(n=>n.Editable && Key(n.Name).Contains(Key(name))))
+                {
+                    string rest=Key(name.Substring(1));
+                    if (rest.Length>0 && shot.Nodes.Count(n=>n.Editable && n.Enabled && Key(n.Name)==rest)==1)
+                        name=name.Substring(1);
+                }
+                return Named(shot,name,m.Groups[2].Value=="追加"?"append":"set",Clean(m.Groups[3].Value));
+            }
             m = M(s, @"^(fill|set|append)\s+(.{1,60}?)\s+(?:to|with|=)\s+([\s\S]+)$");
             if (m.Success) return Named(shot, m.Groups[2].Value, m.Groups[1].Value.ToLowerInvariant() == "append" ? "append" : "set", Clean(m.Groups[3].Value));
             m = M(s, @"^(输入|填写|填入|写入|追加|type\s+|append\s+)\s*[:：]?\s*([\s\S]+)$");
@@ -128,6 +140,7 @@ namespace AirPilot
             {"刷新","f5"}, {"refresh","f5"}, {"上一个标签页","ctrl+shift+tab"},
             {"下一个标签页","ctrl+tab"}, {"next tab","ctrl+tab"}, {"previous tab","ctrl+shift+tab"},
             {"全选","ctrl+a"}, {"select all","ctrl+a"}, {"上一页","pageup"}, {"下一页","pagedown"},
+            {"pageup","pageup"}, {"pagedown","pagedown"},
             {"page up","pageup"}, {"page down","pagedown"}, {"回到顶部","ctrl+home"}, {"到底部","ctrl+end"}
         };
     }

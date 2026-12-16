@@ -28,7 +28,9 @@ namespace AirPilot
                         if (quitting || !prefs.AllowBridge || job!=null || recording || decision!=null ||
                             OwnedWindows.Count>0 || !string.IsNullOrWhiteSpace(input.Text) ||
                             string.IsNullOrWhiteSpace(proposal) || proposal.Length>4000) return false;
-                        Reveal(); Compact(false); SelectMode("preview"); Use(proposal);
+                        Reveal(); Compact(false); SelectMode("preview");
+                        suppressDraft=true;
+                        try { Use(proposal); } finally { suppressDraft=false; }
                         Notice(L("本机 MCP 提案 · 请核对文字并手动发送。","Local MCP suggestion · review and send manually."),true);
                         return true;
                     }));
@@ -83,6 +85,7 @@ namespace AirPilot
         }
         void StartVoice(bool continuous,string path)
         {
+            CancelDraft();
             selectionGeneration++;
             HidePicker();
             if(continuous && target==null){ Notice(L("请先选择一个窗口。","Choose a window first."),true);return; }
@@ -110,6 +113,7 @@ namespace AirPilot
         }
         void Stop()
         {
+            CancelDraft();
             selectionGeneration++;
             if(inspection!=null) HidePicker();
             bool hadWork=recording||job!=null;
@@ -125,7 +129,16 @@ namespace AirPilot
         void Mark(Shot shot,Step step,string text,int ms)
         {
             Unmark();
-            overlay=new Overlay(shot,step,Short(text,65),ms);
+            OpenOverlay(new Overlay(shot,step,Short(text,65),ms));
+        }
+        void MarkList(Shot shot,Step[] steps,int ms)
+        {
+            Unmark();
+            OpenOverlay(new Overlay(shot,steps[0],"",ms,steps));
+        }
+        void OpenOverlay(Overlay value)
+        {
+            overlay=value;
             var layer=overlay;
             layer.Closed+=delegate { if(overlay==layer) {overlay=null;Refresh();} };
             overlay.Show(); Refresh();
@@ -213,6 +226,7 @@ namespace AirPilot
         }
         async void Dispatch(string request, bool requireReview=false)
         {
+            CancelDraft();
             int sequence=++dispatchSequence, generation=voiceGeneration;
             if (job!=null) {
                 var running=job; CancelTask();
@@ -260,6 +274,38 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
             return await work;
         }
+        static Step Remember(Step step,Node node)
+        {
+            return new Step { Op=step.Op, Id=step.Id, Text=step.Text, Amount=step.Amount, Why=node==null?"":node.Name };
+        }
+        void ReviewAgain(Target chosen,string request)
+        {
+            var run=Ui.Btn(L("切换到后台并重新预览","Review in Background"),()=>{
+                if(job!=null || recording || target!=chosen) return;
+                SelectMode("background"); Dispatch(request,true); },Ui.Panel,Ui.Violet,35);
+            run.HorizontalAlignment=HorizontalAlignment.Left;
+            feed.Children.Add(run.Margin(0,10,0,0)); Bottom();
+        }
+        async Task<Receipt> ApplyApproved(Shot scene,Step step,bool driving,CancellationToken stop,
+                                          Func<Shot,bool> checkSequence=null)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(driving) {
+                if(shortcuts==null || !shortcuts.Watch(true))throw new InvalidOperationException(
+                    L("无法监测键鼠中断，已禁用接管。","Cannot monitor takeover. Drive is disabled."));
+                shortcuts.TakingControl=true;
+            }
+            try {
+                var current=await Snapshot(scene.Target,false,stop);
+                if (!Rules.StillBound(scene,current,step) || (checkSequence!=null && !checkSequence(current))) {
+                    Notice(L("窗口或控件已变化，请重新预览。","Target changed. Preview again."),true);return null;
+                }
+                status.Text=L("正在执行…","Working…");
+                var receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving,stop,checkSequence),stop);
+                stop.ThrowIfCancellationRequested();
+                return receipt;
+            } finally { if(shortcuts!=null)shortcuts.TakingControl=false; }
+        }
         internal async Task ProcessTask(Target chosen,string request,string actionMode,CancellationToken stop,bool requireReview=false)
         {
             bool driving=actionMode=="drive";
@@ -269,6 +315,7 @@ namespace AirPilot
             string prior="";
             bool model=false;
             string approvedTitle=null;
+            string[] clauses=LocalSequence.Split(request);
             for(int turn=0;turn<12;turn++) {
                 stop.ThrowIfCancellationRequested();
                 status.Text=L("正在读取所选窗口…","Reading window…");
@@ -277,7 +324,13 @@ namespace AirPilot
                 chosen.Title=scene.Target.Title;
                 targetName.Text=scene.Target.Title;
                 Step step=null;
-                if (!model) step=Local.Parse(scene,request,previous);
+                if (!model) {
+                    if(clauses.Length>1 && (config.Provider=="local" || Local.Parse(scene,clauses[0],previous)!=null)) {
+                        await SequenceAsync(scene,request,clauses,actionMode,stop);
+                        return;
+                    }
+                    if(clauses.Length==1) step=Local.Parse(scene,request,previous);
+                }
                 if (step==null) {
                     if(config.Provider=="local") {
                         Notice(L("没有找到唯一匹配的控件。可使用控件名称或编号，复杂任务请在设置里选择模型。",
@@ -321,13 +374,7 @@ namespace AirPilot
                     Reply(action);
                     if(step.Why.Length>0) Notice(step.Why);
                     if (preview && !restricted && Rules.Writes(step) && !live)
-                    {
-                        var run=Ui.Btn(L("切换到后台并重新预览","Review in Background"),()=>{
-                            if(job!=null || recording || target!=chosen) return;
-                            SelectMode("background"); Dispatch(request,true); },Ui.Panel,Ui.Violet,35);
-                        run.HorizontalAlignment=HorizontalAlignment.Left;
-                        feed.Children.Add(run.Margin(0,10,0,0)); Bottom();
-                    }
+                        ReviewAgain(chosen,request);
                     return;
                 }
                 if(!driving && (step.Op=="keys" || step.Op=="drag" || step.Op=="type" || step.Op=="double" ||
@@ -340,39 +387,37 @@ namespace AirPilot
                     string scope=Short(scene.Target.Title,70);
                     bool accept;
                     try {
-                        accept=await Ask((driving?L("接管","Drive"):L("后台","Background"))+"  ·  "+scope,
+                        string position=model?L("第 "+(turn+1)+" 步","Step "+(turn+1))+"  ·  ":"";
+                        accept=await Ask(position+(driving?L("接管","Drive"):L("后台","Background"))+"  ·  "+scope,
                             action+(model && step.Why.Length>0?"\n"+step.Why:""),
                             driving?L("允许接管一次","Allow Drive once"):L("确认执行","Run once"),stop);
                     } finally { Unmark(); }
                     if(!accept) {Notice(L("已取消本步。","Step canceled."));return;}
                 }
-                stop.ThrowIfCancellationRequested();
-                if(driving) {
-                    if(shortcuts==null || !shortcuts.Watch(true))throw new InvalidOperationException(
-                        L("无法监测键鼠中断，已禁用接管。","Cannot monitor takeover. Drive is disabled."));
-                    shortcuts.TakingControl=true;
-                }
-                Receipt receipt;
-                try {
-                    var current=await Snapshot(chosen,false,stop);
-                    if (!Rules.StillBound(scene,current,step)) {
-                        Notice(L("窗口或控件已变化，请重新预览。","Target changed. Preview again."),true);return;
-                    }
-                    status.Text=L("正在执行…","Working…");
-                    receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving,stop),stop);
-                } finally { if(shortcuts!=null)shortcuts.TakingControl=false; }
-                stop.ThrowIfCancellationRequested();
+                Receipt receipt=await ApplyApproved(scene,step,driving,stop);
+                if(receipt==null)return;
                 Notice(action);
                 string detail=receipt.Detail;
                 if (receipt.Verified && Ui.Chinese) detail=step.Op=="set" || step.Op=="append" ? "已读回并核对文字。" : "已核对操作结果。";
                 if (!receipt.Verified && Ui.Chinese) detail="指令已发出，请检查目标窗口。";
                 if(receipt.Verified) Reply(detail); else Notice(detail,true);
                 if(!model) {
-                    previous=receipt.Verified ? new Step { Op=step.Op, Id=step.Id, Text=step.Text, Amount=step.Amount, Why=node==null?"":node.Name } : null;
+                    previous=receipt.Verified ? Remember(step,node) : null;
                     return;
                 }
                 log.AppendLine(action+" => "+receipt.Detail);
-                if(!receipt.Verified) return;
+                if (!receipt.Verified) {
+                    // UIA Invoke may return before the destination finishes.
+                    // Only a person can confirm this effect. Never retry it.
+                    if (step.Op!="click" || node==null || turn==11) return;
+                    status.Text=L("等待你核对结果…","Waiting for you to check the result…");
+                    bool resume=await Ask(L("目标窗口已按预期变化吗？","Did the window change as expected?"),
+                        L("请在目标应用中核对结果。继续将重新读取所选窗口并请求模型规划下一步，后续操作仍需确认。",
+                          "Check the app first. Continuing shares a fresh view with the selected model. The next action still needs approval."),
+                        L("已核对，继续","Verified, continue"),stop);
+                    if(!resume) { Notice(L("任务已结束。","Task ended."));return; }
+                    log.AppendLine("The user confirmed this click produced the intended result. Do not repeat it.");
+                }
                 await Task.Delay(170,stop);
             }
             Notice(L("已达到 12 步上限。","Reached the 12-step limit."),true);

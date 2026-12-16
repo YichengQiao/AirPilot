@@ -3,7 +3,8 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$zip = Join-Path $root 'dist\AirPilot-0.1.0-win-x64.zip'
+$version = (Get-Item -LiteralPath (Join-Path $root 'out\AirPilot.exe')).VersionInfo.ProductVersion
+$zip = Join-Path $root "dist\AirPilot-$version-win-x64.zip"
 $id = [Guid]::NewGuid().ToString('N')
 $test = [IO.Path]::GetFullPath((Join-Path $root ".build\package-$id"))
 $extract = Join-Path $test 'unpacked'

@@ -22,7 +22,13 @@ namespace AirPilot
             return new Failure("Expected one valid step. No action was taken.");
         }
 
-        internal static Step ParseProposal(string response, Shot shot, string mode, bool image)
+        static int WindowPixel(int coordinate, int size)
+        {
+            if (coordinate < 0 || coordinate > 1000 || size < 1) throw InvalidProposal();
+            return (int)((coordinate * (size - 1L) + 500L) / 1000L);
+        }
+
+        internal static Step ParseProposal(string response, Shot shot, string mode, bool image, bool grid = false)
         {
             var s = (response ?? "").Trim();
             const string fence = "\u0060\u0060\u0060";
@@ -89,8 +95,19 @@ namespace AirPilot
             var node = shot.Nodes.Take(150).FirstOrDefault(n => step.Id > 0 && n.Id == step.Id);
             if (step.Id != 0 && (node == null || (!readOnly && !node.Enabled)))
                 throw new Failure("Model selected an unavailable control.");
-            bool xy = step.X != -1 || step.Y != -1;
-            bool xy2 = step.X2 != -1 || step.Y2 != -1;
+            bool xy = names.Contains("x") || names.Contains("y");
+            bool xy2 = names.Contains("x2") || names.Contains("y2");
+            if (names.Contains("id") && step.Id <= 0) throw InvalidProposal();
+            if (grid && xy)
+            {
+                step.X = WindowPixel(step.X, shot.Width);
+                step.Y = WindowPixel(step.Y, shot.Height);
+                if (xy2)
+                {
+                    step.X2 = WindowPixel(step.X2, shot.Width);
+                    step.Y2 = WindowPixel(step.Y2, shot.Height);
+                }
+            }
             if ((xy || xy2) && (!image || node != null || !xy
                 || step.X < 0 || step.Y < 0 || step.X >= shot.Width || step.Y >= shot.Height
                 || (xy2 && (step.X2 < 0 || step.Y2 < 0 || step.X2 >= shot.Width || step.Y2 >= shot.Height))))

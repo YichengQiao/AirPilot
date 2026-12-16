@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>AirPilot-TEST_ID</title>
+<style>
+  body { margin: 30px; font: 18px "Segoe UI", sans-serif; }
+  label, p { display: block; margin: 12px 0; }
+  input, button { font: inherit; }
+</style>
+<h1>AirPilot offline practice</h1>
+<label>Topic <input id="topic" autocomplete="off"></label>
+<label>备注 <input id="notes" autocomplete="off"></label>
+<label><input type="checkbox" id="pin"> Pin draft</label>
+<button id="apply">Review draft</button>
+<button id="swap">Replace field</button>
+<button id="lock">Protected view</button>
+<p id="mirror">Draft empty</p>
+<p id="review">Reviews 0</p>
+<p id="generation">Field 1</p>
+<script>
+  const get = id => document.getElementById(id);
+  let reviews = 0;
+  function mirror() {
+    get("mirror").textContent = "Draft " + get("topic").value + " / " +
+      get("notes").value + " / " + (get("pin").checked ? "pinned" : "loose");
+  }
+  document.addEventListener("input", mirror);
+  get("apply").onclick = () => get("review").textContent = "Reviews " + (++reviews);
+  get("swap").onclick = () => {
+    const field = get("topic");
+    field.replaceWith(field.cloneNode(true));
+    get("generation").textContent = "Field 2";
+  };
+  get("lock").onclick = () => {
+    const secret = document.createElement("input");
+    secret.type = "password";
+    secret.setAttribute("aria-label", "SyntheticCanary");
+    secret.value = "OfflineCanary";
+    document.body.appendChild(secret);
+    get("generation").textContent = "Synthetic lock active";
+  };
+</script>
+</html>

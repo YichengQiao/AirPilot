@@ -10,8 +10,9 @@ using System.Diagnostics;
 [assembly: AssemblyTitle("AirPilot")]
 [assembly: AssemblyProduct("AirPilot")]
 [assembly: AssemblyDescription("A window-scoped voice and screen assistant for Windows")]
-[assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyFileVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyFileVersion("0.2.0.0")]
+[assembly: AssemblyInformationalVersion("0.2.0-dev")]
 namespace AirPilot
 {
     internal static class Program
