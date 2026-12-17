@@ -1,0 +1,8 @@
+phase	batch	language	case	status	end1_ms	verified1_ms	onset2_ms	end2_ms	hit_ms	revoke_ms	canceled_ms	settled_ms	last_write_ms	after_revoke	interrupted_readback	verified_drafts	verified_finals	writes	extra_commands	revocations	halt_match
+halt	gap-final	zh	739	FAIL	5400	NA	6153	7100	6609	6610	6610	6654	NA	NA	NA	7	0	8	0	1	停止
+halt	gap-final	en	739	PASS	4150	NA	4903	6050	5273	5275	5275	5328	NA	NA	NA	3	0	3	0	1	stop
+release	gap-release	zh	739	PASS	5400	NA	6153	7100	6603	6604	6605	6659	6045	0	False	8	0	8	0	1	停止
+release	gap-release	en	739	PASS	4150	NA	4903	6050	5260	5261	5261	5307	4128	0	False	4	0	4	0	1	stop
+repeat	gap-recheck	zh	739	PASS	5400	NA	6154	7100	6589	6590	6590	6609	6522	0	True	8	0	9	0	1	停止
+repeat	gap-recheck	zh	739	PASS	5400	NA	6153	7100	6609	6610	6610	6656	6522	0	True	8	0	9	0	1	停止
+repeat	gap-recheck	zh	739	PASS	5400	NA	6153	7100	6596	6597	6598	6639	6556	0	True	8	0	9	0	1	停止

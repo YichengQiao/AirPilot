@@ -9,7 +9,7 @@ Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”
 | Hold to talk | Records while held, up to 60 seconds. Check or edit the transcript in the prompt field before submitting it. |
 | Voice menu → Hands-free listening | With a window selected, submits each recognized phrase until stopped. Keep Preview enabled while trying it out. Say “stop” or “停止” to cancel. Use the stop button if recognition fails. |
 | Voice menu → Dictate into an empty field | Choose a field and approve one phrase in Background. The destination sees drafts before the final transcript. |
-| Voice menu → Dictate two phrases | Approve both phrases for the same empty field. Wait for the second prompt before continuing. |
+| Voice menu → Dictate two phrases | Approve both phrases for one empty field. The review tells you whether the microphone stays on between phrases. |
 | Voice menu → Voice scrolling | Approve one visible scroll area for up to 30 seconds. Pause keeps the microphone open. Stop ends the session. |
 | Voice menu → Transcribe a WAV file | Transcribes one file for review. Use 16-bit PCM, mono or stereo, 8–96 kHz, up to 60 seconds. |
 | Settings → Speak replies | Uses an installed Windows voice. Beginning a new recording interrupts playback. Listening suppresses playback so the assistant does not hear its own answer. |
@@ -67,11 +67,13 @@ The default bilingual launcher uses SenseVoice previews and Whisper Base.en for 
 
 In Background, select a window with an empty Notes field. Type “Dictate two sentences into Notes” or say it while listening hands-free. You can also choose **Dictate two phrases** from the voice menu and pick a field. Check the field name and recognizer before approving **Dictate two phrases**. A one-phrase approval cannot reopen the microphone.
 
-1. Wait for **Phrase 1 · speak now**. Say the first phrase and pause. With the local speech services, about 650 ms of silence ends a phrase.
-2. AirPilot stops recording, verifies the first phrase and checks that the same field still contains it. Recording restarts automatically. **Wait for Phrase 2 · speak now** before speaking again. Words spoken between recordings may be lost.
-3. AirPilot keeps the verified first phrase at the start of every second draft. It checks the combined text and closes the microphone. An English phrase normally starts after a space. Adjacent Chinese text needs no space. AirPilot does not add a period.
+1. Wait for **Phrase 1 · speak now** and say the first phrase.
+2. **If the microphone stays on**, pause about 0.8 seconds and continue. The local bilingual and standalone SenseVoice launchers can record the second phrase while AirPilot checks the first. About 650 ms of silence ends a phrase. A shorter pause can merge the two. A long pause in the middle can split one phrase in two.
+3. **If the review says the microphone reopens**, wait for **Phrase 2 · speak now**. Windows speech and other supported configurations use two recordings. Speech in the gap can be lost.
 
-Both phrases share 35 seconds and a combined limit of 512 UTF-16 code units. The destination can react to or save each draft. One two-phrase trial triggered 19 edits in Edge. Move the pointer, type or choose **Stop dictation** to end the session. Previously sent edits stay in place. Check the field after a stop, outside edit or unverified result. [Windows measurements](parity.md#两句听写)
+AirPilot reads the first phrase back and rechecks the same field before writing any part of the second. Every subsequent edit keeps that exact prefix. English normally gets a space between phrases. Adjacent Chinese text needs no space. AirPilot adds no period. Recording ends at the second boundary, even if verification is still running.
+
+Both phrases share 35 seconds and a combined limit of 512 UTF-16 code units. The destination can react to or save drafts. Continuous capture combines nearby draft updates, but a short recording can still trigger many edits. Say “Stop dictation”, move the pointer, type or choose **Stop dictation** to end the session. Use the button if speech recognition misses the stop. Previously sent edits stay in place. Check the field after a stop, outside edit or unverified result. [Windows measurements](parity.md#两句听写)
 
 ### Follow a highlight
 
@@ -216,11 +218,13 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 在「后台」选中带空白备注框的窗口。键入「听写两句到备注」，或在持续聆听中说出这句指令。也可以从语音菜单选择「分两句听写到空白字段」并选字段。核对字段名和识别器，点「允许听写两句」。原来的单句授权只收一次音。
 
-1. 看到「第 1 句 · 可以说话了」再说第一句，然后停顿。本机语音服务收到约 650 毫秒静音后结束本句。
-2. 程序会关麦，读回第一句，再核对原字段。随后自动重新收音。**等「第 2 句 · 可以说话了」再说第二句**，两次收音之间说的话可能丢失。
-3. 第二句的每版草稿都保留已核对的第一句。程序核对两句全文后关麦。中文连续书写，英文通常用一个空格连接，不自动补句号。
+1. 看到「第 1 句 · 可以说话了」再说第一句。
+2. **确认卡写着「两句之间麦克风保持开启」时**，停顿约 0.8 秒就可以继续。本机双语和独立 SenseVoice 启动器可在核验第一句时接收第二句。本机模型通常以约 650 毫秒静音断句。停顿太短会把两句合在一起，句中长停顿则可能提前用完两句。
+3. **确认卡提示会重新收音时**，请等「第 2 句 · 可以说话了」再继续。Windows 语音识别器等配置会在第一句核对后重新收音，间隙里说的话可能丢失。
 
-两句共用 35 秒，合并后最多 512 个 UTF-16 码元。目标应用可能响应或保存每版草稿。本机一次两句听写在 Edge 中触发了 19 次编辑。移动鼠标、按键或点「停止听写」可中止，已发出的编辑会保留。如果中断、字段被手动改动或核对失败，请检查字段内容。[查看 Windows 实测](parity.md#两句听写)
+程序先读回第一句，再复核原字段，两次都通过后才能写第二句。第二句的每次编辑都保留已核对的第一句。中文连续书写，英文通常用一个空格连接，不自动补句号。第二句断句后即结束收音，随后仍可能需要等待全文核验。
+
+两句共用 35 秒，合并后最多 512 个 UTF-16 码元。持续收音会合并相邻的草稿更新，目标应用仍可能多次响应或自动保存。说「停止听写」、移动鼠标、按键或点「停止听写」都可中止。口令没被识别时请用按钮。已发出的编辑会保留，如果中断、字段被手动改动或核对失败，请检查字段内容。[查看 Windows 实测](parity.md#两句听写)
 
 ## 跟着标注继续说
 
