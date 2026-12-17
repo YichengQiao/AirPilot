@@ -19,6 +19,12 @@ During hands-free listening, click the window name at the top of the panel. You 
 
 Choose a window yourself. **Switch & listen** starts a fresh session with the same speech settings once AirPilot verifies the window. **Resume here** starts over in the original window. **Back** leaves the microphone off. Earlier commands do not carry over. During dictation, “Switch windows” is part of the text.
 
+### Copy a field to another window
+
+Select a window with a short, readable **Code** field. In Background, say or type “Copy Code to Notes in another window”. Choose the destination yourself. The list shows window titles, process IDs and window handles. AirPilot reads the destination fields only after you choose a window. Check both identities and the full replacement before pressing **Run once**. Choosing a window grants no permission to write.
+
+This replaces one uniquely named field. Each field must be readable in full and contain at most 512 UTF-16 code units. Protected fields and source text with hidden formatting controls are excluded. The field value stays on this PC and bypasses the clipboard and planner. Speaking again while listening hands-free can interrupt the copy until the write is sent. AirPilot cannot recall a write already sent. Later commands still go to the original window. To change that, say “Switch windows”.
+
 ### Voice scrolling
 
 Open either practice file in Edge and add `?lang=en` to the local URL. Place Edge and AirPilot side by side so the panel leaves the entire scroll area visible. Select the Edge window in Background.
@@ -34,7 +40,7 @@ A new phrase pauses movement while AirPilot listens. An unclear phrase leaves it
 
 Two matching interim directions can move the area by half a view before you finish. A scroll already sent to Windows can finish after you pause or stop. A later correction cannot undo it. Scrolling can load more content. A change in page, area or scroll position can end the session. AirPilot uses the app’s accessibility controls. It does not click, type, capture images, send these words to the planner or save them in command history.
 
-On two [local Edge runs](parity.md#短句滚动与否定口令), AirPilot verified movement 36–56 ms before the end of the synthesized “Scroll down” and 275–354 ms before the end of “Please scroll down a little”. Your voice, the page and CPU load can change the timing. A short command can finish before the page moves. If the result is unclear, say “Pause” or “Stop” before trying again.
+Short commands can finish before the page moves. In [local Edge tests](parity.md#从页面中间向上滚动), the 750 ms synthesized “Scroll up” consistently finished before AirPilot verified the first movement. “Please scroll up a bit” gave the recognizer more time and moved the page just once. Your voice, the page and CPU load can change the timing. If the result is unclear, say “Pause” or “Stop” before trying again.
 
 ### Dictate one phrase
 
@@ -147,6 +153,12 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 请手动选择目标窗口。点「切换并聆听」，核实窗口后会沿用原来的语音配置重新收音。点「原窗口 · 继续聆听」可在原窗口重新开始。点「返回」则保持麦克风关闭。旧指令不会继续执行。听写时说的「切换窗口」会作为正文处理。
 
+## 复制字段到另一个窗口
+
+选中有「代号」字段的来源窗口，在「后台」说出或键入「把代号复制到另一个窗口的备注」。列表会显示窗口标题、进程号和窗口句柄。只有手选目标窗口后，程序才读取它的字段。选窗口不会批准写入。核对来源、目标和替换后的完整内容，再点「确认执行」。
+
+每次只能替换一个字段。两端都要有唯一的字段名，原值能完整读取，各自不超过 512 个 UTF-16 代码单元。受保护的字段和带隐藏控制字符的来源正文不可复制。字段值只在本机处理，不走剪贴板或规划模型。持续聆听时，写入发出前检测到新语音会停止复制。已经发给应用的写入无法撤回。下一条指令仍在原窗口执行。需要在新窗口继续时，单独说「切换窗口」。
+
 ## 语音滚动
 
 用 Edge 打开下面任一练习页，把浏览器和 AirPilot 面板并排放好，确保滚动区域完整可见。选中该窗口，切到「后台」。
@@ -162,7 +174,7 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 连续两次识别到一致方向时，程序可在说完前先移动半屏。临时转写可能听错。已发给系统的滚动无法撤回，可能在暂停或停止后才生效。滚动可能触发网页加载。换页、区域改变或外部滚动都可能结束本次授权。此模式只通过应用提供的无障碍接口滚动，不点击、不输入、不截图，也不会将滚动口令交给规划模型或写入指令历史。
 
-两轮[本机 Edge 合成语音实测](parity.md#短句滚动与否定口令)中，「向下滚动」在说完前 36–73 毫秒核实移动，「请向下滚动一点」提前了 167–171 毫秒。口音、页面和电脑负载都会影响速度，短句仍可能说完才滚动。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
+短句可能说完才滚动。[本机 Edge 合成语音实测](parity.md#从页面中间向上滚动)中，「向上滚动」在并行运行其他检查时出现过延迟。「请往上滚一点」给识别器留出了更多时间，且只移动一次。口音、页面和电脑负载都会影响速度。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
 
 ## 实时听写一句
 

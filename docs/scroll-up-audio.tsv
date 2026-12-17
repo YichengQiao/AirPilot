@@ -1,0 +1,73 @@
+language	phrase	model_language	trim_ms	quiet_tail_ms	audio_ms	vs_end_ms	decode_ms	partial	direction
+en	Scroll up	auto	0	300	450	-300	33.7	Scroll.	-
+en	Scroll up	auto	0	300	500	-250	36.8	Scroll.	-
+en	Scroll up	auto	0	300	550	-200	36.5	Scroll.	-
+en	Scroll up	auto	0	300	600	-150	35.7	Scroll up.	up
+en	Scroll up	auto	0	300	650	-100	34.0	Scroll up.	up
+en	Scroll up	auto	0	300	700	-50	34.5	Scroll up.	up
+en	Scroll up	auto	0	400	450	-300	33.7	Scroll.	-
+en	Scroll up	auto	0	400	500	-250	35.3	Scroll.	-
+en	Scroll up	auto	0	400	550	-200	35.4	Scroll.	-
+en	Scroll up	auto	0	400	600	-150	33.1	Scroll up.	up
+en	Scroll up	auto	0	400	650	-100	36.3	Scroll up.	up
+en	Scroll up	auto	0	400	700	-50	38.2	Scroll up.	up
+en	Scroll up	auto	0	500	450	-300	37.4	Scroll.	-
+en	Scroll up	auto	0	500	500	-250	36.5	Scroll.	-
+en	Scroll up	auto	0	500	550	-200	38.6	Scroll.	-
+en	Scroll up	auto	0	500	600	-150	35.9	Scroll up.	up
+en	Scroll up	auto	0	500	650	-100	44.1	Scroll up.	up
+en	Scroll up	auto	0	500	700	-50	43.1	Scroll up.	up
+en	Scroll up	auto	150	300	450	-300	30.5	Scroll.	-
+en	Scroll up	auto	150	300	500	-250	28.1	Scroll.	-
+en	Scroll up	auto	150	300	550	-200	28.9	Scroll.	-
+en	Scroll up	auto	150	300	600	-150	32.2	Scroll up.	up
+en	Scroll up	auto	150	300	650	-100	32.6	Scroll up.	up
+en	Scroll up	auto	150	300	700	-50	36.8	Scroll up.	up
+en	Scroll up	auto	150	400	450	-300	28.7	Scroll.	-
+en	Scroll up	auto	150	400	500	-250	31.7	Scroll.	-
+en	Scroll up	auto	150	400	550	-200	31.6	Scroll.	-
+en	Scroll up	auto	150	400	600	-150	32.8	Scroll up.	up
+en	Scroll up	auto	150	400	650	-100	33.6	Scroll up.	up
+en	Scroll up	auto	150	400	700	-50	38.3	Scroll up.	up
+en	Scroll up	auto	150	500	450	-300	31.0	Scroll.	-
+en	Scroll up	auto	150	500	500	-250	33.9	Scroll.	-
+en	Scroll up	auto	150	500	550	-200	34.9	Scroll.	-
+en	Scroll up	auto	150	500	600	-150	37.0	Scroll up.	up
+en	Scroll up	auto	150	500	650	-100	39.2	Scroll up.	up
+en	Scroll up	auto	150	500	700	-50	36.3	Scroll up.	up
+en	Scroll up	en	0	300	450	-300	47.5	Scroll.	-
+en	Scroll up	en	0	300	500	-250	42.8	Scroll.	-
+en	Scroll up	en	0	300	550	-200	50.0	Scroll.	-
+en	Scroll up	en	0	300	600	-150	44.6	Scroll up.	up
+en	Scroll up	en	0	300	650	-100	40.6	Scroll up.	up
+en	Scroll up	en	0	300	700	-50	39.3	Scroll up.	up
+en	Scroll up	en	0	400	450	-300	39.7	Scroll.	-
+en	Scroll up	en	0	400	500	-250	39.2	Scroll.	-
+en	Scroll up	en	0	400	550	-200	46.3	Scroll.	-
+en	Scroll up	en	0	400	600	-150	44.5	Scroll up.	up
+en	Scroll up	en	0	400	650	-100	60.8	Scroll up.	up
+en	Scroll up	en	0	400	700	-50	41.6	Scroll up.	up
+en	Scroll up	en	0	500	450	-300	41.1	Scroll.	-
+en	Scroll up	en	0	500	500	-250	50.5	Scroll.	-
+en	Scroll up	en	0	500	550	-200	50.8	Scroll.	-
+en	Scroll up	en	0	500	600	-150	54.8	Scroll up.	up
+en	Scroll up	en	0	500	650	-100	65.7	Scroll up.	up
+en	Scroll up	en	0	500	700	-50	69.7	Scroll up.	up
+en	Scroll up	en	150	300	450	-300	40.0	Scroll.	-
+en	Scroll up	en	150	300	500	-250	37.9	Scroll.	-
+en	Scroll up	en	150	300	550	-200	46.1	Scroll.	-
+en	Scroll up	en	150	300	600	-150	51.3	Scroll up.	up
+en	Scroll up	en	150	300	650	-100	47.8	Scroll up.	up
+en	Scroll up	en	150	300	700	-50	46.9	Scroll up.	up
+en	Scroll up	en	150	400	450	-300	39.7	Scroll.	-
+en	Scroll up	en	150	400	500	-250	41.4	Scroll.	-
+en	Scroll up	en	150	400	550	-200	47.6	Scroll.	-
+en	Scroll up	en	150	400	600	-150	39.9	Scroll up.	up
+en	Scroll up	en	150	400	650	-100	42.7	Scroll up.	up
+en	Scroll up	en	150	400	700	-50	62.0	Scroll up.	up
+en	Scroll up	en	150	500	450	-300	58.5	Scroll.	-
+en	Scroll up	en	150	500	500	-250	53.5	Scroll.	-
+en	Scroll up	en	150	500	550	-200	54.3	Scroll.	-
+en	Scroll up	en	150	500	600	-150	53.9	Scroll up.	up
+en	Scroll up	en	150	500	650	-100	47.2	Scroll up.	up
+en	Scroll up	en	150	500	700	-50	49.7	Scroll up.	up

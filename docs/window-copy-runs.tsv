@@ -1,0 +1,67 @@
+phase	batch	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	source	onset_ms	end_ms	final_ms	choices_vs_end_ms	copy_edits	spare_edits	saves	note_reads_before_choice
+initial	copy-guards	zh	1313	PASS	577	7597	1	0	Events timer	NA	control	NA	NA	NA	335	0	0	0	0
+initial	copy-guards	zh	1314	PASS	536	2097	1	0	Events	NA	control	NA	NA	NA	303	0	0	0	0
+initial	copy-guards	zh	1315	PASS	493	3829	1	0	Events	NA	control	NA	NA	NA	253	0	0	0	0
+initial	copy-guards	zh	1316	PASS	561	1341	0	1	Events	NA	control	NA	NA	NA	300	0	0	0	0
+initial	copy-guards	zh	1317	PASS	577	1409	0	1	Events	NA	control	NA	NA	NA	330	0	0	0	0
+initial	copy-first	zh	1312	PASS	1242	4268	1	0	Events	NA	synth	277	2900	3734	993	1	0	0	0
+initial	copy-first	en	1312	PASS	1654	4506	1	0	Events	NA	synth	216	2100	3362	1427	1	0	0	0
+final	win-stay	zh	1302	PASS	529	3460	1	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1303	PASS	214	394	0	1	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1304	PASS	NA	345	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1305	PASS	NA	289	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1306	PASS	NA	130	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1307	PASS	NA	1084	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1308	PASS	NA	114	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1309	PASS	NA	585	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1310	PASS	NA	3566	1	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	zh	1311	PASS	1047	3740	1	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1302	PASS	441	3368	1	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1303	PASS	230	442	0	1	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1304	PASS	NA	309	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1305	PASS	NA	293	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1306	PASS	NA	197	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1307	PASS	NA	860	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1308	PASS	NA	69	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1309	PASS	NA	587	0	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1310	PASS	NA	3388	1	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+final	win-stay	en	1311	PASS	903	3827	1	0	Events	NA	control	NA	NA	NA	NA	NA	NA	NA	NA
+review	win-guards	zh	1318	PASS	NA	217	0	0	Events timer	NA	control	NA	NA	NA	NA	0	0	0	0
+review	win-guards	zh	1319	PASS	NA	901	0	0	Events	NA	control	NA	NA	NA	NA	0	0	0	0
+review	win-guards	zh	1313	PASS	588	7556	1	0	Events timer	NA	control	NA	NA	NA	264	0	0	0	0
+review	win-guards	zh	1314	PASS	532	1896	1	0	Events	NA	control	NA	NA	NA	282	0	0	0	0
+review	win-guards	zh	1315	PASS	641	4020	1	0	Events	NA	control	NA	NA	NA	366	0	0	0	0
+review	win-guards	zh	1316	PASS	491	1373	0	1	Events	NA	control	NA	NA	NA	269	0	0	0	0
+review	win-guards	zh	1317	PASS	617	1670	0	1	Events	NA	control	NA	NA	NA	275	0	0	0	0
+review	win-guards	en	1318	PASS	NA	151	0	0	Events timer	NA	control	NA	NA	NA	NA	0	0	0	0
+review	win-guards	en	1319	PASS	NA	1007	0	0	Events	NA	control	NA	NA	NA	NA	0	0	0	0
+review	win-guards	en	1313	PASS	538	7630	1	0	Events timer	NA	control	NA	NA	NA	262	0	0	0	0
+review	win-guards	en	1314	PASS	624	2205	1	0	Events	NA	control	NA	NA	NA	364	0	0	0	0
+review	win-guards	en	1315	PASS	514	3856	1	0	Events	NA	control	NA	NA	NA	255	0	0	0	0
+review	win-guards	en	1316	PASS	600	1431	0	1	Events	NA	control	NA	NA	NA	320	0	0	0	0
+review	win-guards	en	1317	PASS	631	1803	0	1	Events	NA	control	NA	NA	NA	335	0	0	0	0
+review	copy-end	zh	1312	PASS	1375	4335	1	0	Events	NA	synth	269	2900	3767	1055	1	0	0	0
+final	copy-end	zh	1301	PASS	3436	8017	1	0	Events	NA	synth	NA	NA	NA	NA	NA	NA	NA	NA
+review	copy-end	en	1312	PASS	1626	4566	1	0	Events	NA	synth	216	2100	3313	1353	1	0	0	0
+final	copy-end	en	1301	PASS	4048	8715	1	0	Events	NA	synth	NA	NA	NA	NA	NA	NA	NA	NA
+review	win-race	zh	1320	PASS	518	1572	1	0	Events	NA	onset	NA	NA	NA	253	0	0	0	0
+review	win-race	en	1320	PASS	452	1506	1	0	Events	NA	onset	NA	NA	NA	192	0	0	0	0
+final	win-safe-final	zh	1313	PASS	694	7750	1	0	Events timer	NA	control	NA	NA	NA	367	0	0	0	0
+final	win-safe-final	zh	1314	PASS	616	2011	1	0	Events	NA	control	NA	NA	NA	298	0	0	0	0
+final	win-safe-final	zh	1315	PASS	513	3753	1	0	Events	NA	control	NA	NA	NA	267	0	0	0	0
+final	win-safe-final	zh	1316	PASS	527	1387	0	1	Events	NA	control	NA	NA	NA	262	0	0	0	0
+final	win-safe-final	zh	1317	PASS	585	1459	0	1	Events	NA	control	NA	NA	NA	299	0	0	0	0
+final	win-safe-final	zh	1318	PASS	NA	148	0	0	Events timer	NA	control	NA	NA	NA	NA	0	0	0	0
+final	win-safe-final	zh	1319	PASS	NA	922	0	0	Events	NA	control	NA	NA	NA	NA	0	0	0	0
+final	win-safe-final	zh	1320	PASS	687	1970	1	0	Events	NA	onset	NA	NA	NA	329	0	0	0	0
+final	win-safe-final	en	1313	PASS	561	7728	1	0	Events timer	NA	control	NA	NA	NA	268	0	0	0	0
+final	win-safe-final	en	1314	PASS	634	2055	1	0	Events	NA	control	NA	NA	NA	294	0	0	0	0
+final	win-safe-final	en	1315	PASS	507	3715	1	0	Events	NA	control	NA	NA	NA	222	0	0	0	0
+final	win-safe-final	en	1316	PASS	462	1278	0	1	Events	NA	control	NA	NA	NA	191	0	0	0	0
+final	win-safe-final	en	1317	PASS	514	1384	0	1	Events	NA	control	NA	NA	NA	238	0	0	0	0
+final	win-safe-final	en	1318	PASS	NA	173	0	0	Events timer	NA	control	NA	NA	NA	NA	0	0	0	0
+final	win-safe-final	en	1319	PASS	NA	809	0	0	Events	NA	control	NA	NA	NA	NA	0	0	0	0
+final	win-safe-final	en	1320	PASS	433	1519	1	0	Events	NA	onset	NA	NA	NA	215	0	0	0	0
+final	copy-safe	zh	1312	PASS	1491	4688	1	0	Events	NA	synth	277	2900	3817	1130	1	0	0	0
+final	copy-safe	en	1312	PASS	1807	4785	1	0	Events	NA	synth	225	2100	3413	1509	1	0	0	0
+before_fix	win-old-proof	zh	1320	FAIL	655	NA	1	0	Events	NA	onset	NA	NA	NA	334	NA	NA	NA	0
