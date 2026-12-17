@@ -12,7 +12,7 @@ param(
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
     [ValidateRange(1301,1332)][int[]]$SwitchCase,
-    [ValidateRange(1401,1421)][int[]]$VoiceToggleCase,
+    [ValidateRange(1401,1431)][int[]]$VoiceToggleCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
@@ -46,8 +46,8 @@ $ErrorActionPreference='Stop'
 if ($PSBoundParameters.ContainsKey('VoiceToggleCase') -and (!$PrivateDesktop -or !$VoiceToggleCase)) {
     throw 'Voice toggle cases require -PrivateDesktop and one or more case numbers.'
 }
-if (!$Bilingual -and ($VoiceToggleCase | Where-Object { $_ -in 1402,1410,1411,1417,1418 })) {
-    throw 'Spoken checkbox cases 1402, 1410, 1411, 1417 and 1418 require -Bilingual with both local recognizers running.'
+if (!$Bilingual -and ($VoiceToggleCase | Where-Object { $_ -in 1402,1410,1411,1417,1418,1422,1423,1425,1426,1427,1430,1431 })) {
+    throw 'Spoken checkbox cases 1402, 1410, 1411, 1417, 1418, 1422, 1423, 1425, 1426, 1427, 1430 and 1431 require -Bilingual with both local recognizers running.'
 }
 if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$SwitchCase)) {
     throw 'Window switch cases require -PrivateDesktop and one or more case numbers.'

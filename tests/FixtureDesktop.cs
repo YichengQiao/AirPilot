@@ -55,12 +55,13 @@ namespace AirPilot
         }
 
         internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1332; }
-        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1421; }
+        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1431; }
         internal static bool IsSpokenToggle(int test)
         {
-            return test==1402 || test==1410 || test==1411 || test==1417 || test==1418;
+            return test==1402 || test==1410 || test==1411 || test==1417 || test==1418 ||
+                test==1422 || test==1423 || (test>=1425 && test<=1427) || test==1430 || test==1431;
         }
-        internal static bool InitiallyChecked(int test) { return test==1412 || test==1418; }
+        internal static bool InitiallyChecked(int test) { return test==1412 || test==1418 || test==1426; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=740; }
         internal static bool IsScrollCase(int test) { return test>=801 && test<=843; }
         internal static bool IsSpokenScroll(int test)
