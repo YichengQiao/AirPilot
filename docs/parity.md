@@ -2,6 +2,69 @@
 
 本清单记录 Windows 上的实测结果，尚无两端对测结果。[OpenAI 官方 Skydive 说明](https://learn.chatgpt.com/docs/features/skydive)介绍了实时语音和屏幕输入、跨应用操作、键入接续、标注、人工接管与停止。下面的通过条件由本项目制定。官方说明没有承诺逐项满足这些条件，清单也不能证明 AirPilot 已达到同等体验。
 
+## 独立桌面上的双语回归
+
+2026-12-17，在这台 Windows 11 电脑上用 Edge 159.0.4402.55 实测。每题都新建一个[非交互桌面](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createdesktopw)，将测试面板和使用临时配置的 Edge [启动到同一桌面](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/ns-processthreadsapi-startupinfow)。检查两个窗口的桌面归属和练习页标识，退出时关闭本次进程。这个桌面仍使用当前 Windows 账户。它能隔开工作窗口的遮挡，但不能证明用户在显示器上看到相同的效果。
+
+只对本机离线表单操作。中文使用 4 线程 SenseVoiceSmall int8，英语使用同一引擎做片段识别、6 线程 Whisper Base.en 做整句识别。音频来自本机语音合成，其他测试直接投递受控事件。测试程序操作审批卡，未使用真实麦克风、全局输入钩子或实体键鼠。
+
+### 结果和失败记录
+
+本轮使用 `5d9edf7` 的程序代码，按文件核对了各测试目录下的 71 个程序源文件。不同分组在独立进程内运行。首次汇总 **125/126**，修复测试端的读回问题并重跑受影响分组后，最终 **126/126**。
+
+| 用例 | 最终通过 | 核实内容 |
+| --- | ---: | --- |
+| 501–515 | 30/30 | 切换标签页、移位、遮挡、改口和标注丢失。若两秒仍没有绘制回执，撤下卡片并拒绝追问 |
+| 701–718 | 36/36 | 批准前保护、听写、人工改值、停止和撤权。静音两次分别在 35,009、35,049 ms 截止，均无事件 |
+| 1101–1115 | 30/30 | 语音纠正待批准的编辑或中断后续动作，过期的批准不能沿用 |
+| 1201–1215 | 30/30 | 两句话之间保持目标，或在改值、遮挡、指代不清时拒绝接续 |
+
+[分组记录](isolated-voice-runs.tsv)共 352 条，保留了 12 条失败。表中 `phase` 区分以下批次。
+
+* `baseline` 是旧版对照 2/4。`trial` 是开发中的多种实现 188/197。六条时序未达标的尝试涉及听写或两句接续，另有一次未找到测试窗口、两次遮挡检查误用了旧提示语。`retry` 单列中文 708 的一次复查。
+* `precheck` 是首次汇总中受影响的 12 项，11/12。英文 502 在切回原标签页后，Windows 自动化接口解码控件树失败。测试现用已有的限时只读方法再取一份独立样本，核对相同页面、字段、按钮及事件。没有重复切页。最终 `final` 用 `pid-edges-check` 这 12 项替换 `precheck`，加上其余 114 项，每种语言每题仅一次。
+* `repeat` 是独立复测，切页 4/4、接续 4/4、听写 4/4。听写首稿在正文说完前 533–1,814 ms 核实。复测不计入 126 项。
+
+`first_review_ms`、`result_ms` 和 `first_marker_ms` 沿用各题的计时起点。701、713 的 `partial_ms` 到 `ui_ms` 从正文音频开始计算，`draft_vs_end_ms` 和 `final_vs_end_ms` 相对正文结束，负数表示提前。1211 的 `outline_ms` 和 `second_onset_ms` 从两句音频开始计算。`NA` 表示该项不适用或未取得。只收录练习页事件、计时和结果。
+
+### 听写速度
+
+同一份正文，中文 5,400 毫秒、英文 4,150 毫秒。以投送音频为起点，首稿必须已写入、读回，并在再次读取完整控件树后核实。基线为 `8e36b2a` 的程序代码，测试端加装相同的独立桌面启动机制。新版使用[逐次记录](isolated-voice-runs.tsv)中 `dk-direct-dict` 的四项，每项各一次。多组测试有重叠运行，以下数据只说明本机样本。
+
+| 开始听写的方式 | 基线首稿核实 | 新版首稿核实 | 新版比说完早 | 说完到新版终稿核实 |
+| --- | ---: | ---: | ---: | ---: |
+| 中文键入请求 701 | 4,245 ms | 3,501 ms | 1,899 ms | 3,572 ms |
+| 中文语音请求 713 | 4,282 ms | 3,466 ms | 1,934 ms | 3,618 ms |
+| 英文键入请求 701 | 4,152 ms | 3,318 ms | 832 ms | 4,181 ms |
+| 英文语音请求 713 | 4,189 ms | 3,539 ms | 611 ms | 4,036 ms |
+
+基线英文两条分别晚 2 和 39 毫秒，未过说完前核实的门槛。新版面板收到首段识别用时 463–673 毫秒，写入和第一次读回仍占 2,019–2,031 毫秒。本节不与[交互桌面计时](#windows-单屏结果)合并。
+
+保留派发前两次独立读树、现场检查和写后复核。每次核对窗口都对目标进程打开临时句柄，检查[启动时间](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes)、[程序路径中的文件名](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-queryfullprocessimagenamew)、窗口所属进程和进程是否仍存活。逐层检查控件时，在[读取上一级](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.treewalker.getparent?view=windowsdesktop-9.0)的同一次调用中取得保护属性，不缓存祖先名称或正文。英文独立片段识别器在 400、600 毫秒取前两次连续有声样本，之后恢复 300 毫秒间隔。
+
+### 两句话的时间边界
+
+第 1211 项两句话之间仍为 700 毫秒静音。以首个有声帧的起点判断第二句话何时开始。早期中文轮廓在 1,610 毫秒出现，晚于第二句起点 1,603 毫秒，程序拒绝写入。改为在第一个 50 毫秒静音帧满足最小间隔时就发起预览，保留 100 毫秒处的机会和 650 毫秒分句条件。`dk-direct-pair` 中中文、英文轮廓分别在 1,391、1,496 毫秒出现，比第二句开始早 211 和 256 毫秒。两次都在整句确认和新审批后只写入一次备注。
+
+### 复现
+
+用 Windows PowerShell 在仓库根目录按组执行。`-PrivateDesktop` 只接受下列四类用例，每次指定一类。测试程序不会切换当前桌面。安装本机识别器和语音合成包的步骤见[语音说明](voice.md)。
+
+```powershell
+.\tests\BrowserLab.ps1 -PrivateDesktop -DictationCase (702..712 + 714..718)
+.\tests\BrowserLab.ps1 -PrivateDesktop -GuideCase (501..506 + 508..515)
+.\tests\BrowserLab.ps1 -PrivateDesktop -RevisionCase (1101..1108 + 1110..1115)
+.\tests\BrowserLab.ps1 -PrivateDesktop -HandoffCase (1201..1210 + 1212..1215)
+.\tools\LocalSpeech.ps1 -EnglishOnly -OnReady {
+    .\tools\LocalSense.ps1 -Port 18244 -OnReady {
+        .\tests\BrowserLab.ps1 -PrivateDesktop -Bilingual -DictationCase 701,713
+        .\tests\BrowserLab.ps1 -PrivateDesktop -Bilingual -GuideCase 507
+        .\tests\BrowserLab.ps1 -PrivateDesktop -Bilingual -RevisionCase 1109
+        .\tests\BrowserLab.ps1 -PrivateDesktop -Bilingual -HandoffCase 1211
+    }
+}
+```
+
 ## 混合缩放双屏实测
 
 2026-12-17，在 Windows 11 的两块实际屏幕上运行。主屏 3840 × 2160，150%，工作区从 (0, 0) 到 (3768, 2160)。左屏 3840 × 2400，250%，工作区从 (−3840, −125) 到 (−120, 2275)。测试只调整独立 Edge 练习页和 AirPilot 测试面板的位置，没有修改系统缩放、使用实体键鼠或打开麦克风。
@@ -281,6 +344,8 @@
 | 705–709 | 模拟鼠标、键盘、第二次开口，点击停止按钮或提供停止口令，均不再写入 |
 | 710、711 | 页面地址改变、语音未识别后，旧的整句和迟到的片段不再写入 |
 | 714 | 授权后全程静音，等待实际的 35 秒截止时间，检查没有字段事件 |
+| 715、716 | 终稿赶在草稿发出前到达时只写终稿。若草稿已发出，先独立复核，再修正一次 |
+| 717、718 | 分别在草稿和终稿派发前撤回授权，延迟取消通知。即使令牌尚未取消也不能写入或重试 |
 
 ### Windows 单屏结果
 
@@ -577,7 +642,7 @@ Windows 变化通知只起唤醒作用，程序对选定的单个字段订阅，
 
 ### 逐次结果与限制
 
-[逐次记录](voice-revision-runs.tsv)保留了开发过程中 311 次浏览器用例，包括对照组和复测。132 次通过，179 次失败。1101–1115 与 1201–1215 每题中英文各有至少一次通过，合计覆盖 60 种组合。各批次使用的代码、屏幕和启动方式有变化，未在同一版本一次性跑通全部组合。
+[早期逐次记录](voice-revision-runs.tsv)保留了开发过程中 311 次浏览器用例，包括对照组和复测。132 次通过，179 次失败。1101–1115 与 1201–1215 每题中英文各有至少一次通过，合计覆盖 60 种组合。这批记录使用了不同的代码、屏幕和启动方式。后续在[独立桌面](#独立桌面上的双语回归)用同一版本重新验证了这 60 种组合。
 
 | 失败记录 | 次数 | 解释 |
 | --- | ---: | --- |

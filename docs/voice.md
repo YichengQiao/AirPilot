@@ -25,7 +25,9 @@ Two matching interim directions can move the area by half a view before you fini
 
 Try an empty **Notes** field in the practice note. In Background, type “Dictate into Notes” or use the voice menu and choose **Dictate into an empty field**. In Preview or Guide, use **Review in Background** first. Check the outlined field, application and recognizer. Select **Dictate one phrase** and wait for **Speak now**. Try “Tomorrow morning we will review the new project plan and prepare the meeting notes.” You can also request dictation from hands-free mode. Approval ends that command session and starts a separate recording for the text. The microphone closes after one phrase. Start hands-free listening again for more spoken commands.
 
-The recognizer can show tentative words in the panel before anything is written. Two consecutive hypotheses must agree on a prefix before AirPilot offers that draft to the field. The final transcript can revise the entire draft. A short phrase or a recognizer without partial results can produce only the final edit. Dictated content is treated literally. A phrase like “Click Save” becomes text. Stop and cancel commands are reserved. A later “Change to Monday” requires a new approval.
+The panel shows tentative words as you speak. Two consecutive transcripts must agree on the beginning of the phrase before AirPilot offers a draft to the field. When recording ends, AirPilot skips any draft it has yet to send. If a write is already in progress, AirPilot checks the result before replacing it with the final transcript. An external edit or a mismatch stops dictation. Short phrases may produce only the final edit.
+
+Dictated content is treated literally. A phrase like “Click Save” becomes text. Stop and cancel commands are reserved. A later “Change to Monday” requires a new approval.
 
 Only use ordinary fields where temporary text is acceptable. A website or app can react to each draft or save it. The microphone and editing permission expire after 35 seconds. With the local services, roughly 650 ms of silence or 25 seconds of speech closes the phrase. A long pause can therefore finish a sentence early. Keep the window and field visible. Moving the pointer, typing or pressing **Stop dictation** cancels subsequent work. AirPilot does not undo text already sent. Review any partial or unverified result before continuing.
 
@@ -36,6 +38,8 @@ The default bilingual launcher uses SenseVoice previews and Whisper Base.en for 
 Ask “Where is the Title field?” or say “Highlight Notes”. Wait until the outline and **Following** appear. In hands-free mode, pause between the two phrases. You can also type either one. Try “What is in it?”, “Type Friday here” or “Highlight it again”. For a visible button, try “Highlight Save”, then “Click it”. For a checkbox, try “Toggle it”.
 
 For a single field edit, you can start “Type Friday here” or “Append Friday here” once the listening outline is visible on Notes. AirPilot must recognize two separate phrases. The first must name the field exactly, and both checks must find the same visible field in the same place with the same value. Review the field and text before approving. If the outline appeared after you started talking, name the field again. For reading, toggling or clicking, wait for **Following**.
+
+While the panel says **Aligning the marker…**, wait for the outline. If it cannot align within two seconds, AirPilot removes it. Let the window settle and ask again by name.
 
 Following checks the selected window's accessible controls locally for up to 20 seconds per mark. Keep the control visible. Choosing **Stop following** clears the mark. The pointer can follow a layout change. A pending approval stays tied to its original position. A detected value change invalidates the reply even if the old value comes back. Ask again by name if the mark disappears or the value needs checking.
 
@@ -132,7 +136,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 1. 双击 [Start-Dictation.cmd](../Start-Dictation.cmd) 使用 CPU 双语模式，或用 [Start-AirPilot.cmd](../Start-AirPilot.cmd) 同时开启本机视觉模型。选择练习便笺，保持「备注」为空。把模式切到「后台」。可以在语音菜单中选「实时听写到空白字段」，也可以输入或在持续聆听时说「听写到备注」。预览或指引中先选「切换到后台并核对」。
 2. 核对字段标注、应用和识别器，点「允许听写一句」。看到「可以说话了」再说「明天上午我们一起讨论新的项目计划和下周的工作安排」。如果从持续聆听发起，授权后会结束原来的指令会话，用独立录音接收一句正文。听写结束后麦克风关闭。
-3. 面板显示临时转写。相邻两次识别的一致部分可先写入，整句转写能修正草稿。短句或不支持片段转写的引擎可能只写一次。「点击保存」会作为正文写入，不会触发按钮。停止、取消等口令保留。完成后输入「改成周一例会」会重新请求批准。
+3. 面板显示临时转写。相邻两次识别开头一致的部分可先写入。收音结束后，尚未发出的草稿会跳过。已经发出的草稿要先读回核对，才能用整句修正。字段被手动改过或读回不符时，听写会停止。短句可能只写一次。
+4. 「点击保存」会作为正文写入，不会触发按钮。停止、取消等口令保留。完成后输入「改成周一例会」会重新请求批准。
 
 目标应用可读取每一版草稿，也可能自动保存或触发响应。请仅在能接受临时内容的普通空白字段使用。移动鼠标、按键或点「停止听写」会停止后续写入，已写文字保留。已发出的系统调用可能在停止后才完成。遇到未核实结果，请检查字段。不要在付款、密码或其他私密页面使用。
 
@@ -143,6 +148,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 先说「高亮备注」或「标题输入框在哪里」。等标注和「正在跟随」出现，再说「这里的内容是什么」「在这里填入周五」或「再标一下」。按钮可以说「点击它」，复选框可以说「切换它」。两句之间留出停顿，也可以随时改用键盘。持续聆听期间不会朗读结果。
 
 如果只想填写或追加一个字段，看到「聆听中」的框已圈住备注，就可以接着说「在这里填入周五」或「在这里追加周五」。识别器要能分出两句话，第一句必须准确说出字段名。程序会核实字段仍然可见、位置和值都没变，再请你单独确认内容。若开口时还没画出框，请重新说出字段名。读取、点击和切换仍要等到「正在跟随」出现。
+
+看到「正在对齐标注…」时，请等轮廓显示后再继续。两秒内仍未对齐，标注会撤下。等窗口停止移动或缩放后，再说一次控件名。
 
 每次标注最多跟随 20 秒。点「结束跟随」可提前撤下。标注会跟随同一控件移动，确认卡仍只对核对时的位置有效。切换页面或遮住目标可能结束跟随。检测到字段改值后，即使恢复原值，也要重新标注。抽查间隔内发生并恢复的变化可能漏检。
 
