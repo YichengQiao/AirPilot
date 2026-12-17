@@ -44,6 +44,16 @@ namespace AirPilot
         const uint WaitTimeout=258;
         static string workerDesktop,workerEdge,switchId;
 
+        internal static bool PrivateWorker
+        {
+            get {
+                if(workerDesktop==null)return false;
+                if(!Named(GetThreadDesktop(GetCurrentThreadId()),workerDesktop))
+                    throw new InvalidOperationException("The worker left its private desktop.");
+                return true;
+            }
+        }
+
         internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1311; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=722; }
         internal static bool IsScrollCase(int test) { return test>=801 && test<=832; }

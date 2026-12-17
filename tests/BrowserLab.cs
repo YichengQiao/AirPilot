@@ -33,6 +33,32 @@ namespace AirPilot
 
     public static partial class Desktop
     {
+        // A temporary startup window may be the process's MainWindowHandle.
+        // Only inspect windows of the pinned child on this run's desktop.
+        internal static IntPtr PrivateEdgeWindow(int pid,string run,out string title,out bool visible)
+        {
+            if(!FixtureDesktop.PrivateWorker)throw new InvalidOperationException("Private worker required.");
+            var windows=new List<IntPtr>();
+            if(!EnumWindows((window,unused)=>{
+                if(Owner(window)==pid)windows.Add(window);
+                return true;
+            },IntPtr.Zero))throw new InvalidOperationException("Cannot enumerate the private desktop.");
+            var found=IntPtr.Zero;
+            title=null;visible=false;
+            foreach(var window in windows) {
+                if(!Visible(window) || WindowClass(window)!="Chrome_WidgetWin_1")continue;
+                FixtureDesktop.CheckWindow(window,pid);
+                visible=true;
+                var caption=new StringBuilder(512);
+                if(GetWindowText(window,caption,caption.Capacity)==0)continue;
+                string text=caption.ToString();
+                if(!text.Contains("AirPilot Lab "+run))continue;
+                if(found!=IntPtr.Zero)throw new InvalidOperationException("Multiple marked fixture windows.");
+                found=window;title=text;
+            }
+            return found;
+        }
+
         internal static void GuideFixture(Shot s)
         {
             var root=new IntPtr(s.Target.Handle);
@@ -62,15 +88,25 @@ namespace AirPilot
         static async Task<Target> StableWindow(Process edge)
         {
             Target previous=null;
-            int stable=0,seen=0;
-            for(int i=0;i<100;i++) {
+            int stable=0,seen=0,visible=0;
+            // Startup precedes approval and every measured speech interval.
+            int attempts=FixtureDesktop.PrivateWorker?170:100;
+            for(int i=0;i<attempts;i++) {
                 await Task.Delay(120);
                 edge.Refresh();
                 if(edge.HasExited)break;
-                var handle=edge.MainWindowHandle;
+                IntPtr handle;
+                string title;
+                if(FixtureDesktop.PrivateWorker) {
+                    bool any;
+                    handle=Desktop.PrivateEdgeWindow(edge.Id,RunId,out title,out any);
+                    if(any)visible++;
+                } else {
+                    handle=edge.MainWindowHandle;
+                    title=edge.MainWindowTitle;
+                }
                 if(handle==IntPtr.Zero) { previous=null;continue; }
                 FixtureDesktop.CheckWindow(handle,edge.Id);
-                string title=edge.MainWindowTitle;
                 if(!title.Contains(RunId)) { previous=null;continue; }
                 seen++;
                 var t=new Target { Pid=edge.Id,Born=edge.StartTime.ToUniversalTime().Ticks,
@@ -82,7 +118,7 @@ namespace AirPilot
                 previous=t;
             }
             throw new InvalidOperationException("Dedicated Edge window unavailable. Marked samples="+seen+
-                ", stable samples="+(previous==null?0:stable)+", exited="+edge.HasExited);
+                ", stable samples="+(previous==null?0:stable)+", visible private samples="+visible+", exited="+edge.HasExited);
         }
 
         // Edge helpers may still be releasing profile files after the main
