@@ -43,9 +43,9 @@ A new phrase pauses movement while AirPilot listens. An unclear phrase leaves it
 
 Two matching interim directions can move the area by half a view before you finish. A scroll already sent to Windows can finish after you pause or stop. A later correction cannot undo it. Scrolling can load more content. A change in page, area or scroll position can end the session. AirPilot uses the app’s accessibility controls. It does not click, type, capture images, send these words to the planner or save them in command history.
 
-Short commands can finish before the page moves. In [local Edge tests](parity.md#从页面中间向上滚动), the 750 ms synthesized “Scroll up” consistently finished before AirPilot verified the first movement. “Please scroll up a bit” gave the recognizer more time and moved the page just once. Your voice, the page and CPU load can change the timing. If the result is unclear, say “Pause” or “Stop” before trying again.
+AirPilot may start checking the approved page when it hears “Scroll” or “Please, scroll”. Neither phrase counts as a direction. With the local speech launcher, the second match must include new voiced audio. Extra silence cannot confirm a move. An empty or failed preview clears any tentative direction and cancels a step that has yet to be sent.
 
-Hearing just “Scroll” can start a read-only check of the approved page. It never counts as a direction. An empty or failed preview breaks a pair of tentative directions and cancels any pending step from it. Very short commands can still finish before the first movement is verified.
+In [local Edge tests](parity.md#短口令的滚动时机), the first movement could be verified before the end of a 750 ms synthesized “Scroll up”. Some runs finished later. Your voice, the page and CPU load affect timing. Say “Please scroll up a bit” for one step. If the result is unclear, say “Pause” or “Stop” before trying again.
 
 ### Dictate one phrase
 
@@ -195,9 +195,9 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 连续两次识别到一致方向时，程序可在说完前先移动半屏。临时转写可能听错。已发给系统的滚动无法撤回，可能在暂停或停止后才生效。滚动可能触发网页加载。换页、区域改变或外部滚动都可能结束本次授权。此模式只通过应用提供的无障碍接口滚动，不点击、不输入、不截图，也不会将滚动口令交给规划模型或写入指令历史。
 
-短句可能说完才滚动。[本机 Edge 合成语音实测](parity.md#从页面中间向上滚动)中，「向上滚动」在并行运行其他检查时出现过延迟。「请往上滚一点」给识别器留出了更多时间，且只移动一次。口音、页面和电脑负载都会影响速度。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
+刚听到「请向上」或英文 “Please, scroll” 时，程序可提前核对已批准的整页。这些片段都不算方向确认。使用本机语音启动器时，第二次识别必须包含新的有声音频。只增加静音不能确认滚动。临时转写为空或识别失败会打断方向判断，撤销尚未派发的试滚。
 
-只听到英文 “Scroll” 时，程序可提前核对已批准的整页，不能据此移动。临时转写为空或识别失败会打断方向判断，撤销尚未派发的试滚。很短的口令仍可能在说完后才完成首次滚动核验。
+[本机 Edge 合成语音实测](parity.md#短口令的滚动时机)中，英文 “Scroll up” 只有 750 毫秒，程序已能在说完前核实首次移动，部分轮次仍有延迟。口音、页面和电脑负载都会影响速度。只想移动一次时，可说「请往上滚一点」。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
 
 ## 实时听写一句
 
