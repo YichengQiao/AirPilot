@@ -60,7 +60,7 @@ namespace AirPilot
         {
             public bool Incomplete,NoArtwork,ArtworkOnly;
             public int SelectedBrowserTab;
-            public string Caption="Fixture";
+            public string Caption="Fixture",Class="TestWindow";
             public int[] Root={1,2};
             public readonly Dictionary<int,Anchor> Anchors=new Dictionary<int,Anchor>();
             public readonly HashSet<int> DocumentControls=new HashSet<int>();
@@ -108,14 +108,16 @@ namespace AirPilot
             return scene;
         }
 
-        // Model the two callbacks of background Execute separately. The
-        // provider has no focus, key, retry or clipboard implementation.
+        // Model Execute's independent re-read, last dispatch boundary and
+        // exact provider echo. No keyboard or classic edit fallback.
         static Receipt Execute(Shot first,Step step,bool drive,CancellationToken stop,
-            Func<Shot,bool> approve,object listItem,Action sending)
+            Func<Shot,bool> approve,object listItem,Action sending,bool requireValuePattern)
         {
-            if(drive || step.Op!="set" || step.Id!=field.Id || approve==null || sending==null || listItem!=null)
+            if(!requireValuePattern || first!=scene || drive || listItem!=null ||
+                step.Op!="set" || step.Id!=field.Id || approve==null || sending==null)
                 throw new Exception("Expected a single guarded background set");
             if(beforeApproval!=null)beforeApproval();
+            reads++;
             if(!approve(scene))throw new InvalidOperationException();
             if(beforeSend!=null)beforeSend();
             sending();
@@ -215,12 +217,12 @@ namespace AirPilot
             Check(!DictationCandidate(scene,field),"Secondary browser popup");
         }
 
-        static Func<string,CancellationToken,Receipt> Start(bool edge=false)
+        static DictationWriter Start(bool edge=false)
         {
             Reset(edge);
             return Dictation(scene,field,active);
         }
-        static void Revoked(Func<string,CancellationToken,Receipt> write,string why)
+        static void Revoked(DictationWriter write,string why)
         {
             int previousWrites=writes,previousReads=reads;
             Refuse<InvalidOperationException>(()=>write("another phrase",active),"Reused "+why);
@@ -241,11 +243,13 @@ namespace AirPilot
             Drift("window movement",()=>scene.Left++);
             Drift("process restart",()=>scene.Target.Born++);
             Drift("window replacement",()=>scene.Target.Handle++);
+            Drift("root replacement",()=>frame.Root[0]++);
+            Drift("window class changed",()=>frame.Class="Other");
             Drift("same-caption tab change",()=>scene.Surface="page B",true);
             Drift("manual edit",()=>Put("edited"));
             Drift("bad digest",()=>frame.Anchors[1].ValueDigest[0]++);
             Drift("replacement",()=>{ field.RuntimeKey="7,8";frame.Anchors[1].RuntimeId=new[]{7,8}; });
-            Drift("duplicate during Execute",()=>beforeApproval=()=>other.Name="Title");
+            Drift("duplicate before dispatch",()=>beforeApproval=()=>other.Name="Title");
             Drift("missing scope",()=>scope=false,true);
             Drift("lost visibility",()=>visible=false);
             Drift("covered field",()=>beforeSend=()=>clear=false);
@@ -267,10 +271,10 @@ namespace AirPilot
             Check(reads==1 && writes==0,"Initialization wrote or skipped revalidation");
             var approved=field;
             Reset(true); // a fresh provider tree with the same window, page and runtime IDs
-            Check(write("Draft",active).Verified && field.Value=="Draft" && writes==1 && approved.Value=="",
+            Check(write("Draft",active).Verified && field.Value=="Draft" && writes==1 && approved.Value=="" && reads==3,
                 "Did not bind a fresh tree, or mutated the approval");
-            Check(write("Draft",active).Verified && writes==1,"Replayed identical draft");
-            Check(write("Final phrase.",active).Verified && field.Value=="Final phrase." && writes==2,"Full replacement");
+            Check(write("Draft",active).Verified && writes==1 && reads==4,"Replayed identical draft");
+            Check(write("Final phrase.",active).Verified && field.Value=="Final phrase." && writes==2 && reads==7,"Full replacement");
             Put("Final phrase. ");
             Refuse<InvalidOperationException>(()=>write("Correction",active),"Ignored an extra space");
             Check(writes==2,"Overwrote a manual correction");
@@ -304,7 +308,56 @@ namespace AirPilot
             Refuse<InvalidOperationException>(()=>write("first",active),"Outer write survived re-entry");
             Check(writes==0,"Concurrent writes");
             Revoked(write,"concurrent call");
+            write=Start();
+            Refuse<InvalidOperationException>(()=>write("first",active,delegate {
+                Refuse<InvalidOperationException>(()=>write("second",active),"Re-entry during draft check");
+                return true;
+            }),"Outer write survived re-entry during draft check");
+            Check(writes==0,"Concurrent draft escaped final check");
+            Revoked(write,"re-entry in draft check");
+            foreach(bool draft in new[]{true,false}) {
+                write=Start();
+                Func<bool> retired=draft?(Func<bool>)(()=>false):null;
+                Refuse<InvalidOperationException>(()=>write("late",active,retired,()=>false),"Revoked owner");
+                Check(writes==0,"Dispatched after owner was detached");
+                Revoked(write,"owner detached before cancellation");
+            }
         }
+        static void WithdrawnDraft()
+        {
+            var write=Start(true);
+            bool current=true;
+            beforeSend=()=>current=false;
+            Check(write("Late draft",active,()=>current)==null && writes==0 && reads==3 &&
+                field.Value=="","A retired draft reached the provider");
+            beforeSend=null;
+            Check(write("Complete phrase",active).Verified && writes==1 && reads==6 &&
+                field.Value=="Complete phrase","The final did not bind to the original empty field");
+
+            write=Start();
+            Check(write("First",active).Verified,"Expected a verified draft");
+            Check(write("First stale",active,()=>false)==null && writes==1 && field.Value=="First",
+                "Stale draft replaced prior text");
+            Put("User edit");
+            Refuse<InvalidOperationException>(()=>write("Final",active),"Final overwrote an external edit");
+            Check(field.Value=="User edit" && writes==1,"Retired draft lost field protection");
+            Revoked(write,"external edit after a retired draft");
+
+            write=Start();
+            current=true;
+            afterSend=()=>current=false;
+            Check(write("In flight",active,()=>current).Verified && reads==4 && writes==1 && !current,
+                "A draft already dispatched must be independently verified");
+            afterSend=null;
+            Check(write("Final",active).Verified && writes==2 && field.Value=="Final",
+                "The final failed to replace the verified draft");
+
+            write=Start();
+            beforeSend=()=>live.Text.Value="Updated";
+            Refuse<InvalidOperationException>(()=>write("Draft",active,()=>false),"Stale grant mistaken for withdrawal");
+            Revoked(write,"manual edit during withdrawal");
+        }
+
         static void TextChecks()
         {
             foreach(var text in new[]{"hello  world","  中文！ ","🚀",new string('a',512),"i\u0301","❤️","👩‍💻"}) {
@@ -322,7 +375,7 @@ namespace AirPilot
         static int Main()
         {
             try {
-                Candidates();Binding();Updates();TextChecks();
+                Candidates();Binding();Updates();WithdrawnDraft();TextChecks();
                 Console.WriteLine("PASS {0} in-memory dictation guard checks. No desktop, microphone or input.",checks);
                 return 0;
             } catch(Exception e) {

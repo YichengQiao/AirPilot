@@ -3,15 +3,16 @@
 param(
     [ValidateSet('both','zh','en')][string]$Language='both',
     [ValidateScript({($_ -ge 1 -and $_ -le 10) -or $_ -in 15,16,18,27,28,29,30})][int[]]$Case=((1..10)+15+16+18),
-    [ValidateRange(501,514)][int[]]$GuideCase,
+    [ValidateRange(501,515)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
-    [ValidateRange(701,714)][int[]]$DictationCase,
+    [ValidateRange(701,718)][int[]]$DictationCase,
     [ValidateRange(801,816)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
     [switch]$HandoffAudioOnly,
+    [switch]$PrivateDesktop,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
     [switch]$ScrollSafetyOnly,
     [switch]$ChoiceSafetyOnly,
@@ -40,6 +41,15 @@ param(
     [switch]$BuildOnly
 )
 $ErrorActionPreference='Stop'
+if ($PrivateDesktop) {
+    # Resolve conflicting selectors before any optional fixture preparation.
+    $selectors=@($PSBoundParameters.Keys | Where-Object { $_ -ne 'BuildOnly' -and $_ -match '(Case|Only)$' })
+    if ($ManualTakeover -or $AttendedDrive -or $selectors.Count -ne 1 -or
+        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase' -or
+        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase)) {
+        throw 'Choose exactly one isolated guide, dictation, handoff or revision case group for the separate desktop.'
+    }
+}
 if ($Sense -and $Bilingual) { throw 'Choose one speech profile.' }
 if ($HandoffCase -and ($ManualTakeover -or $AttendedDrive -or $DriveSignalCase -or $TakeoverCase -or $SheetCase -or $DisplayCase -or $RevisionCase)) {
     throw 'Spoken handoff checks require their own isolated Edge run.'
@@ -99,6 +109,7 @@ $labSources+="$PSScriptRoot\LabReadiness.cs"
 $labSources+="$PSScriptRoot\DisplayLab.cs"
 $labSources+="$PSScriptRoot\LivePictureLab.cs"
 $labSources+="$PSScriptRoot\DictationLab.cs"
+$labSources+="$PSScriptRoot\FixtureDesktop.cs"
 $labSources+="$PSScriptRoot\VoiceScrollLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"
 $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[IO.File]::ReadAllText("$PSScriptRoot\CalcFixture.py")
@@ -129,7 +140,7 @@ if (!$edge) {
     if (($SheetCase -and $SheetCase -notcontains 23) -or $panelOnly) { $edge='unused' }
     else { throw 'Microsoft Edge is required.' }
 }
-$languages=if ($Language -eq 'both') { 'zh','en' } else { $Language }
+$languages=if ($Language -eq 'both') { 'zh','en' } else { $Language.ToLowerInvariant() }
 $log=Join-Path $out ('results-'+[guid]::NewGuid().ToString('N')+'.tsv')
 "language`tcase`tstatus`tfirst_review_ms`tresult_ms`tapproved`tcancelled`tevents`tfirst_marker_ms" | Set-Content -LiteralPath $log -Encoding UTF8
 if ($panelOnly) { Write-Output "Panel - $log" }
@@ -149,7 +160,9 @@ try {
     if ($SheetCase) { $env:AIRPILOT_CALC_HOME=Join-Path (& "$base\tools\Prepare-Calc.ps1") 'program' }
     foreach ($lang in $languages) {
         foreach ($id in $ids) {
-            & $exe $edge "$PSScriptRoot\fixtures\lab.html" $lang $id $log $VisionPort $Sense.IsPresent $Bilingual.IsPresent $ManualTakeover.IsPresent $AttendedDrive.IsPresent $LabMonitor
+            $extra=@()
+            if ($PrivateDesktop) { $extra+='--private' }
+            & $exe $edge "$PSScriptRoot\fixtures\lab.html" $lang $id $log $VisionPort $Sense.IsPresent $Bilingual.IsPresent $ManualTakeover.IsPresent $AttendedDrive.IsPresent $LabMonitor @extra
             if ($LASTEXITCODE) { $failed++ }
         }
     }

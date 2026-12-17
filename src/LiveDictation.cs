@@ -16,7 +16,8 @@ namespace AirPilot
             internal readonly DictationText Text=new DictationText();
             internal int Phrase;
             internal string Pending;
-            internal bool Captured,Final,Attempted,Verified;
+            internal volatile bool Captured,Final;
+            internal bool Attempted,Verified;
             internal TextBlock State,Transcript,Progress;
             internal TaskCompletionSource<bool> Signal=new TaskCompletionSource<bool>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
@@ -148,7 +149,7 @@ namespace AirPilot
             } finally { takeover.Disarm();Unmark(); }
         }
 
-        async Task RecordDictation(Target chosen,Shot scene,Node field,Func<string,CancellationToken,Receipt> write,
+        async Task RecordDictation(Target chosen,Shot scene,Node field,Desktop.DictationWriter write,
             CancellationTokenSource source,VoiceRoute route)
         {
             var stop=source.Token;
@@ -168,20 +169,29 @@ namespace AirPilot
             try {
                 source.CancelAfter(35000);
                 StartVoice(true,null,route);
+                // This predicate is also checked by the native worker after
+                // its last UIA call. Only read thread-safe state here.
+                Func<bool> draftCurrent=()=>!d.Captured && !d.Final && !d.Text.Frozen && voice.DictationOpen;
+                Func<bool> authorized=()=>takeover.Owns(source) && !source.IsCancellationRequested;
                 Bottom();
                 var canceled=Task.Delay(Timeout.Infinite,stop);
                 while(true) {
                     await Task.WhenAny(canceled,d.Signal.Task);
                     stop.ThrowIfCancellationRequested();
-                    if(!takeover.Armed || target!=chosen ||
+                    if(!authorized() || target!=chosen ||
                         overlay==null || !overlay.InPlace || input.Text.Length!=0)throw new OperationCanceledException(stop);
                     bool final=d.Final;
                     var text=d.Take();
                     // Once the source closes, skip any queued hypothesis.
                     // Only the full transcript should initiate a new write.
-                    if(d.Captured && !final)continue;
+                    if(!final && !draftCurrent())continue;
+                    bool attempted=d.Attempted;
                     d.Attempted=true;
-                    var receipt=await LiveInputWork(token=>write(text,token),stop);
+                    var receipt=await LiveInputWork(token=>write(text,token,final?null:draftCurrent,authorized),stop);
+                    if(!final && receipt==null) {
+                        d.Attempted=attempted;
+                        continue;
+                    }
                     if(!receipt.Verified)break;
                     OnDictationVerified(final,text);
                     if(final) {

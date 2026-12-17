@@ -18,6 +18,59 @@ namespace AirPilot
     internal sealed partial class Cockpit
     {
         Shot guideFixture;
+        bool hideGuideReceipt;
+        // A missing render receipt can only remove eligibility. This test
+        // never fakes a successful paint or bypasses a native visibility check.
+        partial void SuppressGuidePaint(ref bool suppressed)
+        {
+            if(hideGuideReceipt)suppressed=true;
+        }
+
+        async Task MissingGuidePaint(Shot scene,string reply)
+        {
+            string request=L("高亮标题","Highlight Title");
+            try {
+                hideGuideReceipt=true;
+                await SendLab(request);
+                var first=tracking;
+                Require(first!=null && first.PaintCheck.IsEnabled && overlay==first.Layer &&
+                    CurrentGuide()==null && first.Title.Text==L("正在对齐标注…","Aligning the marker…"),
+                    "An unconfirmed marker advertised a follow-up.");
+                await CheckNoGuideReply(reply);
+                Require(!first.PaintCheck.IsEnabled && !first.Card.IsEnabled,
+                    "The orphan reply left a paint timer or card active.");
+
+                await SendLab(request);
+                var lost=tracking;
+                Require(lost!=null && lost!=first && CurrentGuide()==null,"Missing marker session not exercised.");
+                await GuideWait(()=>tracking==null && overlay==null,"Paint timeout did not retire the guide.",
+                    GuidePaintBudget+2000);
+                Require(!lost.PaintCheck.IsEnabled && !lost.Card.IsEnabled && !feed.Children.Contains(lost.Card) &&
+                    LabNotices().Contains(L("标注未能与窗口对齐","The marker could not align")) &&
+                    job==null && decision==null && approvals==0,"Wrong recovery after a missing render receipt.");
+                await InspectLab("","","");
+
+                await SendLab(request);
+                var stopped=tracking;
+                Require(stopped!=null && stopped.PaintCheck.IsEnabled,"No pending guide to stop.");
+                Stop();
+                Require(tracking==null && overlay==null && !stopped.PaintCheck.IsEnabled,"Stop left a paint timer active.");
+                await SendLab(request);
+                var fresh=tracking;
+                await GuideWait(()=>fresh!=null && overlay!=null && overlay==fresh.Layer &&
+                    overlay.Painted && overlay.FollowingPaintedAt>0,"No real drawing to acknowledge.",GuidePaintBudget);
+                Require(fresh.PaintCheck.IsEnabled && CurrentGuide()==null,"Pending draw was accepted early.");
+                hideGuideReceipt=false;
+                await VerifyGuide(scene,One(scene,"field",L("标题","Title")));
+                await Task.Delay(GuidePaintBudget+200);
+                Require(fresh!=null && CurrentGuide()==fresh && !fresh.PaintCheck.IsEnabled &&
+                    fresh.Title.Text==fresh.Caption && approvals==0 && job==null && decision==null,
+                    "An old alignment callback interfered with the replacement guide.");
+                await InspectLab("","","");
+                elapsed=labTimer.ElapsedMilliseconds;
+            } finally { hideGuideReceipt=false;Stop(); }
+        }
+
         partial void GuideObservation(Shot sample,string reason)
         {
             if(guideFixture==null || sample==null) { Console.WriteLine("Guide retired "+reason);return; }
@@ -182,6 +235,7 @@ namespace AirPilot
             string title=L("标题","Title");
             string reply=L("在这里填入 Orchid","Type Orchid here");
             var n=One(s,"field",title);
+            if(id==515) { await MissingGuidePaint(s,reply);return; }
             if(id==501 || id==509 || id==514)SelectMode("guide");
             if(id==513) {
                 labTimer.Start();
@@ -290,7 +344,10 @@ namespace AirPilot
                 await GuideWait(()=>tracking==null && overlay==null,"Mark crossed tabs.");
                 await CheckNoGuideReply(reply);
                 await SwitchSafetyTab(await SafetyPage(target,OtherLabUrl,""),false,"");
-                await InspectLab("","","");
+                // Edge can still be rebuilding its UIA tree immediately after
+                // switching back. Use the same bounded, read-only page check
+                // for this independent sample. Never repeat the selection.
+                InspectSnapshot(await SafetyPage(target,labUrl,""),"","","");
             } else if(id==503 || id==514) {
                 if(id==514) {
                     await SendLab(reply);
@@ -337,10 +394,12 @@ namespace AirPilot
                         recording=live=true;
                         try {
                             await SteeringOnset(1);
+                            int occlusions=Volatile.Read(ref Desktop.PanelOcclusions);
                             SpeechReady(1,L("改成 Blue","Change to Blue"));
                             await WaitLab(revised);
                             Require(revised.Task.IsCompleted && !revised.Task.Result && job==null && decision==null &&
-                                proposalAnchor==null && LabNotices().Contains(L("标注目标不再匹配","The highlighted target changed")),
+                                proposalAnchor==null && Volatile.Read(ref Desktop.PanelOcclusions)>occlusions &&
+                                LabNotices().Contains(L("无法核实这次修改","Cannot verify this change")),
                                 "Spoken revision lost guard / "+LabNotices());
                         } finally { Stop(); }
                     } else await GuideWait(()=>tracking==null && overlay==null,"Covered control is still marked.");

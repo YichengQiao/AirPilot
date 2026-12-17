@@ -89,7 +89,11 @@ namespace AirPilot
 
         // The caller owns the session deadline and supplies its cancellation
         // token to every call. Initializing this delegate performs no edit.
-        internal static Func<string,CancellationToken,Receipt> Dictation(Shot approved,Node field,CancellationToken stop)
+        // Null is reserved for a draft withdrawn before the provider call.
+        internal delegate Receipt DictationWriter(string text,CancellationToken stop,Func<bool> draftCurrent=null,
+            Func<bool> authorized=null);
+        static partial void OnDictationBoundary(string stage);
+        internal static DictationWriter Dictation(Shot approved,Node field,CancellationToken stop)
         {
             stop.ThrowIfCancellationRequested();
             try {
@@ -109,7 +113,8 @@ namespace AirPilot
         sealed class DictationSession
         {
             readonly Target target;
-            readonly string surface,key,name;
+            readonly string surface,key,name,windowClass;
+            readonly int[] root;
             readonly bool sensitive;
             readonly NativeRect window,box;
             readonly Tuple<int,long> pane;
@@ -127,6 +132,8 @@ namespace AirPilot
                 box=new NativeRect { Left=left,Top=top,Right=checked(left+field.W),Bottom=checked(top+field.H) };
                 Frame frame;
                 if(!Frames.TryGetValue(scene,out frame))throw DictationStopped();
+                root=(int[])frame.Root.Clone();
+                windowClass=frame.Class;
                 pane=frame.Panes.SingleOrDefault();
             }
 
@@ -138,7 +145,8 @@ namespace AirPilot
                     t.Name!=target.Name || t.Title!=target.Title || scene.Surface!=surface ||
                     scene.Sensitive!=sensitive || scene.Left!=window.Left || scene.Top!=window.Top ||
                     scene.Width!=window.Right-window.Left || scene.Height!=window.Bottom-window.Top ||
-                    !Frames.TryGetValue(scene,out frame) || !object.Equals(frame.Panes.SingleOrDefault(),pane))
+                    !Frames.TryGetValue(scene,out frame) || frame.Class!=windowClass || frame.Root==null ||
+                    !frame.Root.SequenceEqual(root) || !object.Equals(frame.Panes.SingleOrDefault(),pane))
                     throw DictationStopped();
                 var n=scene.Nodes.SingleOrDefault(x=>x.RuntimeKey==key);
                 if(!DictationField(scene,n,expected) || n.Name!=name || n.X!=box.Left-window.Left ||
@@ -147,8 +155,8 @@ namespace AirPilot
                 return n;
             }
 
-            // Also called from Execute's final callback, after its own tree
-            // and value checks. Only UIA ValuePattern can carry a transcript.
+            // Also called at the last possible point before Edit dispatches.
+            // Only UIA ValuePattern can carry a transcript.
             void Confirm(Shot scene,Node n,string expected,CancellationToken stop)
             {
                 if(!DriveScope(scene,n.Id) || !GuideVisible(scene,n.Id,stop))throw DictationStopped();
@@ -184,7 +192,9 @@ namespace AirPilot
 
             internal void VerifyEmpty(CancellationToken stop) { Verify("",stop); }
 
-            internal Receipt Replace(string text,CancellationToken stop)
+            sealed class SupersededDraft : Exception {}
+
+            internal Receipt Replace(string text,CancellationToken stop,Func<bool> draftCurrent,Func<bool> authorized)
             {
                 if(Interlocked.CompareExchange(ref state,1,0)!=0) {
                     Interlocked.Exchange(ref state,2);
@@ -196,6 +206,10 @@ namespace AirPilot
                     // The snapshot must retain every UTF-16 unit for the next comparison.
                     if(!DictationLine.VisibleLine(text,512))throw DictationStopped();
                     using(new PhysicalPixels()) {
+                        // Execute takes a second, independent snapshot. A new
+                        // sibling or duplicate can invalidate the first read
+                        // even if the provider still reports the same field.
+                        OnDictationBoundary("checking");
                         var first=ReadTree(target,stop,null,true);
                         var field=Bound(first,previous);
                         if(text==previous) {
@@ -211,11 +225,18 @@ namespace AirPilot
                             },null,delegate {
                                 if(sent || current==null)throw DictationStopped();
                                 Confirm(current,edit,previous,stop);
+                                OnDictationBoundary("ready");
+                                bool withdrawn=draftCurrent!=null && !draftCurrent();
+                                if(authorized!=null && !authorized())throw DictationStopped();
+                                stop.ThrowIfCancellationRequested();
                                 if(Volatile.Read(ref state)!=1)throw DictationStopped();
+                                if(withdrawn)throw new SupersededDraft();
                                 sent=true;
-                            });
+                            },requireValuePattern:true);
                             if(!sent || !receipt.Verified)throw DictationStopped();
+                            OnDictationBoundary("sent");
                             Verify(text,stop);
+                            OnDictationBoundary("verified");
                         }
                     }
                     stop.ThrowIfCancellationRequested();
@@ -223,6 +244,14 @@ namespace AirPilot
                     previous=text;
                     verified=true;
                     return Result(true,"Text verified");
+                }
+                catch(SupersededDraft) {
+                    // No provider call occurred. The final must still match
+                    // the last independently verified value, not this draft.
+                    stop.ThrowIfCancellationRequested();
+                    if(sent || Volatile.Read(ref state)!=1)throw DictationStopped();
+                    verified=true;
+                    return null;
                 }
                 catch(OperationCanceledException) { throw; }
                 catch(Exception) {

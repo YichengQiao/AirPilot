@@ -123,7 +123,8 @@ namespace AirPilot
         }
 
         string previous,published;
-        bool frozen;
+        volatile bool frozen;
+        internal bool Frozen { get { return frozen; } }
 
         // Return the whole stable prefix, never an operation on an old draft.
         // A revision to an already released prefix freezes previews until the

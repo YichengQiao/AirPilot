@@ -736,10 +736,29 @@ internal static class VoiceTests
             for(int i=0;i<10;i++)detector.Add(block);
             Check(snapshots==1 && bytes==0,"Fast local preview should start at 500 ms.");
             for(int i=0;i<3;i++)detector.Add(block);
-            for(int i=0;i<2;i++)detector.Add(new byte[1600]);
+            detector.Add(new byte[1600]);
+            Check(snapshots==2 && bytes==0,"First quiet frame did not trigger a preview.");
+            detector.Add(new byte[1600]);
             Check(snapshots==2 && bytes==0,"Short pause should only preview.");
             for(int i=0;i<11;i++)detector.Add(new byte[1600]);
             Check(snapshots==2 && bytes==26*1600,"Fast preview changed the final segment.");
+        }
+        snapshots=0;
+        using(var detector=new SpeechSegments(true,pcm=>{},pcm=>snapshots++,null,true)) {
+            for(int i=0;i<11;i++)detector.Add(block);
+            detector.Add(new byte[1600]);
+            Check(snapshots==1,"Preview ignored the minimum interval.");
+            detector.Add(new byte[1600]);
+            Check(snapshots==2,"Lost the second quiet frame when the first was too early.");
+        }
+        var early=new List<int>();
+        using(var detector=new SpeechSegments(true,pcm=>bytes=pcm.Length,pcm=>early.Add(pcm.Length),null,
+            true,false,true)) {
+            for(int i=0;i<18;i++)detector.Add(block);
+            Check(early.SequenceEqual(new[]{14*1600,18*1600,24*1600}),
+                "Dedicated dictation previews must be at 400, 600 and 900 ms with 300 ms of padding.");
+            for(int i=0;i<13;i++)detector.Add(new byte[1600]);
+            Check(early.Count==3 && bytes==31*1600,"Preview timing changed the final phrase.");
         }
         foreach (bool fast in new[] { false, true }) {
             int frames = 0, onset = 0, first = 0, length = 0;

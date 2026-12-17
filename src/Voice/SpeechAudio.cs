@@ -160,22 +160,28 @@ namespace AirPilot
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
         bool speaking;
-        readonly int firstPreview, previewInterval;
+        readonly int firstPreview, previewInterval, secondInterval;
         readonly bool fastPreview;
-        int nextPreview;
+        int nextPreview, quietPreview;
 
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
-              bool fastPreview = false, bool scrollControl = false)
+              bool fastPreview = false, bool scrollControl = false, bool independentDictation = false)
         {
             this.live = live;
             this.emit = emit;
             this.preview = preview;
             if(started!=null)Started+=delegate { started(); };
             this.fastPreview = fastPreview;
-            firstPreview = nextPreview = SpeechAudio.BytesPerSecond * (fastPreview ? 5 : 7) / 10;
+            // The separate local hint decoder can overlap the first two
+            // dictation hypotheses with the start of the phrase. Return to
+            // normal cadence afterwards. Shared final decoders keep priority.
+            bool early=fastPreview && independentDictation && !scrollControl;
+            firstPreview = nextPreview = SpeechAudio.BytesPerSecond * (early ? 4 : fastPreview ? 5 : 7) / 10;
             // The scroll controller can ask the separate hint service for
             // faster updates. Keep a shared final/preview decoder at 300 ms.
             previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl ? 2 : 3) : 8) / 10;
+            secondInterval=early?SpeechAudio.BytesPerSecond/5:previewInterval;
+            quietPreview=firstPreview;
         }
         internal void Add(byte[] pcm)
         {
@@ -226,16 +232,20 @@ namespace AirPilot
                 speech.SetLength(0);
                 speaking = false;
                 voiced = silence = 0;
-                nextPreview = firstPreview;
+                nextPreview = quietPreview = firstPreview;
             }
             else if (preview != null && ((loud && speech.Length >= nextPreview) ||
-                (fastPreview && silence == SpeechAudio.BytesPerSecond / 10 &&
-                 speech.Length >= firstPreview && speech.Length >= nextPreview - previewInterval / 2)))
+                // Decode a short word as soon as the first 50 ms of quiet
+                // arrive. Keep the 100 ms opportunity if that was too early.
+                (fastPreview && (silence == SpeechAudio.BytesPerSecond / 20 || silence == SpeechAudio.BytesPerSecond / 10) &&
+                 speech.Length >= quietPreview)))
             {
                 // Bound rolling work to the last six seconds. Add a short silent
                 // tail for the decoder without modifying the final utterance.
                 int length = (int)speech.Length;
-                nextPreview = length + previewInterval;
+                int interval=nextPreview==firstPreview?secondInterval:previewInterval;
+                nextPreview=length+interval;
+                quietPreview=length+interval/2;
                 int count = Math.Min(length, 6 * SpeechAudio.BytesPerSecond);
                 var snapshot = new byte[count + SpeechAudio.BytesPerSecond * 3 / 10];
                 Buffer.BlockCopy(speech.GetBuffer(), length - count, snapshot, 0, count);

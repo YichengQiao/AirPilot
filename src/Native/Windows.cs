@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace AirPilot
 {
@@ -70,6 +72,19 @@ namespace AirPilot
 
         static long Birth(Process p) { return p.StartTime.ToUniversalTime().Ticks; }
 
+        // Query just the selected process. On .NET Framework, asking a new
+        // Process for its name can build a system-wide process snapshot.
+        // Keep one handle only for this check, including the final exit test.
+        [DllImport("kernel32.dll")]
+        static extern SafeProcessHandle OpenProcess(uint access,bool inherit,int pid);
+        [DllImport("kernel32.dll")]
+        static extern bool GetProcessTimes(SafeProcessHandle process,out long created,out long exited,
+            out long kernel,out long user);
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]
+        static extern bool QueryFullProcessImageName(SafeProcessHandle process,uint flags,StringBuilder path,ref int size);
+        [DllImport("kernel32.dll")]
+        static extern uint WaitForSingleObject(SafeProcessHandle process,uint milliseconds);
+
         static bool Owned(IntPtr hwnd, Target target)
         {
             return hwnd != IntPtr.Zero && Owner(hwnd) == target.Pid &&
@@ -108,15 +123,26 @@ namespace AirPilot
 
         public static bool Current(Target target)
         {
-            if (target == null || target.Pid <= 0 || target.Pid == Self || target.Handle == 0) return false;
+            if (target == null || target.Pid <= 0 || target.Pid == Self || target.Handle == 0 ||
+                target.Born<=0 || string.IsNullOrWhiteSpace(target.Name) || Excluded.Contains(target.Name)) return false;
             IntPtr hwnd = new IntPtr(target.Handle);
             if (!Visible(hwnd) || Owner(hwnd) != target.Pid) return false;
             try
             {
-                using (Process process = Process.GetProcessById(target.Pid))
-                    return !process.HasExited && Birth(process) == target.Born &&
-                        string.Equals(process.ProcessName, target.Name, StringComparison.OrdinalIgnoreCase) &&
-                        !Excluded.Contains(process.ProcessName);
+                const uint QueryLimited=0x1000, Synchronize=0x100000, WaitTimeout=258;
+                using (var process=OpenProcess(QueryLimited|Synchronize,false,target.Pid)) {
+                    long created,exited,kernel,user;
+                    if(process.IsInvalid || !GetProcessTimes(process,out created,out exited,out kernel,out user) ||
+                        DateTime.FromFileTimeUtc(created).Ticks!=target.Born)return false;
+                    var path=new StringBuilder(1024);
+                    int length=path.Capacity;
+                    if(!QueryFullProcessImageName(process,0,path,ref length) || length<=0 || length!=path.Length)
+                        return false;
+                    string name=Path.GetFileName(path.ToString());
+                    if(name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))name=name.Substring(0,name.Length-4);
+                    return string.Equals(name,target.Name,StringComparison.OrdinalIgnoreCase) &&
+                        Owner(hwnd)==target.Pid && WaitForSingleObject(process,0)==WaitTimeout;
+                }
             }
             catch (ArgumentException) { return false; }
             catch (InvalidOperationException) { return false; }

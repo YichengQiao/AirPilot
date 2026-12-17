@@ -47,8 +47,10 @@ namespace AirPilot
                     GetAncestor(h,1)==root,GetAncestor(h,2)==root,GetAncestor(h,3)==root);
             }
         }
+        internal static int PanelOcclusions;
         static partial void OnGuideCheck(string stage)
         {
+            if(stage=="Panel occlusion")Interlocked.Increment(ref PanelOcclusions);
             Console.WriteLine("Guide rejection: "+stage);
         }
     }
@@ -65,11 +67,14 @@ namespace AirPilot
                 await Task.Delay(120);
                 edge.Refresh();
                 if(edge.HasExited)break;
+                var handle=edge.MainWindowHandle;
+                if(handle==IntPtr.Zero) { previous=null;continue; }
+                FixtureDesktop.CheckWindow(handle,edge.Id);
                 string title=edge.MainWindowTitle;
                 if(!title.Contains(RunId)) { previous=null;continue; }
                 seen++;
                 var t=new Target { Pid=edge.Id,Born=edge.StartTime.ToUniversalTime().Ticks,
-                    Handle=edge.MainWindowHandle.ToInt64(),Name=edge.ProcessName,Title=title };
+                    Handle=handle.ToInt64(),Name=edge.ProcessName,Title=title };
                 if(!Desktop.Current(t)) { previous=null;continue; }
                 stable=previous!=null && previous.Handle==t.Handle && previous.Pid==t.Pid &&
                     previous.Born==t.Born && previous.Title==t.Title ? stable+1:1;
@@ -147,10 +152,11 @@ namespace AirPilot
                         (id==28 || id==30 || id==210 || id==502 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
                         { UseShellExecute=false };
                     host.labSafetyStart=start;
-                    using (var edge=Process.Start(start)) {
+                    using (var edge=FixtureDesktop.StartEdge(start)) {
                         running=true;
                         try {
                             var t=await StableWindow(edge);
+                            FixtureDesktop.CheckIdentity(t);
                             await host.LabCase(t,url,RunId,id);
                         } catch(Exception e) { failures.Add(e); }
                         if(!edge.HasExited)edge.CloseMainWindow();
@@ -176,10 +182,16 @@ namespace AirPilot
         static int Main(string[] args)
         {
             Preferences.Isolated=true;
-            if(args.Length==2 && args[0]=="--handoff-audio") {
+            if(args.Length==2 && args[0]=="--handoff-audio" && (args[1]=="zh" || args[1]=="en")) {
                 try { Cockpit.CheckHandoffAudio(args[1]=="zh");return 0; }
                 catch(Exception error) { Console.Error.WriteLine(error);return 1; }
             }
+            try {
+                if(args.Length==12 && args[11]=="--private")return FixtureDesktop.Run(args);
+                if(args.Length==13 && args[11]=="--worker")FixtureDesktop.CheckWorker(args);
+                else if(args.Length<7 || args.Length>11 || args.Any(a=>a.StartsWith("--",StringComparison.Ordinal)))
+                    throw new InvalidOperationException("Invalid BrowserLab route or arguments.");
+            } catch(Exception error) { Console.Error.WriteLine(error);return 1; }
             int id=int.Parse(args[3]), result=1;
             string testTemp=null, root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
             if(id==22 || id==23) {
@@ -280,6 +292,11 @@ namespace AirPilot
         async Task<Shot> InspectLab(string title,string notes,string log)
         {
             var s=await Snapshot(target,false,CancellationToken.None);
+            return InspectSnapshot(s,title,notes,log);
+        }
+
+        Shot InspectSnapshot(Shot s,string title,string notes,string log)
+        {
             Require(SameFixture(s),"Unexpected browser or page identity.");
             var entries=s.Nodes.Where(n=>n.Role=="text" && n.Name.StartsWith("Events")).ToArray();
             Require(entries.Length==1,"Missing fixture event log.");
@@ -514,7 +531,7 @@ namespace AirPilot
             if(id>=1110 && id<=1115) { await CountdownLab(initial,id);return; }
             if(id>=901 && id<=915) { await TrailLab(initial,id);return; }
             if(id>=801 && id<=816) { await VoiceScrollLab(initial,id);return; }
-            if(id>=701 && id<=714) { await DictationLab(initial,id);return; }
+            if(id>=701 && id<=718) { await DictationLab(initial,id);return; }
             string item=L("项目 24","Item 24");
             string listCommand=L("滚动列表，找到并点击项目 24","Scroll the list and click Item 24");
             switch(id) {
@@ -525,7 +542,7 @@ namespace AirPilot
                     return;
                 case 501: case 502: case 503: case 504: case 505:
                 case 506: case 507: case 508: case 509: case 510: case 511:
-                case 512: case 513: case 514:
+                case 512: case 513: case 514: case 515:
                     await GuideLab(initial,id);
                     return;
                 case 316: case 416:

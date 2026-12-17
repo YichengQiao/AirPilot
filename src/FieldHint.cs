@@ -69,7 +69,7 @@ namespace AirPilot
             if(input.Text.Length!=0)return null;
             // The dispatcher may have promoted the same outline while the
             // second loud frame was arriving. Use what was drawn at onset.
-            var guide=CurrentGuide();
+            var guide=CurrentGuide(true);
             if(guide!=null && guide.Promoted!=null &&
                 (overlay.FollowingPaintedAt==0 || overlay.FollowingPaintedAt>detected)) {
                 var prior=guide.Promoted;

@@ -32,21 +32,38 @@ namespace AirPilot
             if (stop.WaitHandle.WaitOne(ms)) stop.ThrowIfCancellationRequested();
         }
 
+        // Fetch only the guard properties during each live navigation. Never
+        // reuse a parent across checks or request its name, text or value.
+        static CacheRequest AncestorRequest(bool document)
+        {
+            var request=new CacheRequest { TreeScope=TreeScope.Element,TreeFilter=Automation.RawViewCondition };
+            request.Add(AutomationElement.ProcessIdProperty);
+            request.Add(AutomationElement.IsPasswordProperty);
+            if(document) {
+                request.Add(AutomationElement.IsOffscreenProperty);
+                request.Add(AutomationElement.ControlTypeProperty);
+            } else request.Add(AutomationElement.NativeWindowHandleProperty);
+            return request;
+        }
+
         // Use both the provider's ancestry and the native root. A second window of
         // the same application is not part of the approved target.
         static bool SafeElement(AutomationElement e, Target t)
         {
+            CacheRequest request=null;
             for (int depth = 0; e != null && depth <= 60; depth++)
             {
-                var c = e.Current;
+                var c = depth==0 ? e.Current : e.Cached;
                 if (c.ProcessId != t.Pid || c.IsPassword) return false;
-                if (c.NativeWindowHandle != 0)
+                int handle=c.NativeWindowHandle;
+                if (handle != 0)
                 {
-                    IntPtr hwnd = new IntPtr(c.NativeWindowHandle);
+                    IntPtr hwnd = new IntPtr(handle);
                     if (!Owned(hwnd, t)) return false;
                     if (hwnd.ToInt64() == t.Handle) return true;
                 }
-                e = TreeWalker.RawViewWalker.GetParent(e);
+                if(request==null)request=AncestorRequest(false);
+                e = TreeWalker.RawViewWalker.GetParent(e,request);
             }
             return false;
         }
@@ -65,11 +82,13 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
         }
 
-        static Receipt Edit(Shot shot, Anchor anchor, Step step, CancellationToken stop,Action sending)
+        static Receipt Edit(Shot shot, Anchor anchor, Step step, CancellationToken stop,Action sending,
+            bool requireValuePattern=false)
         {
             var e = anchor.Element;
             var pattern = Pattern<ValuePattern>(e, ValuePattern.Pattern);
-            if ((pattern != null && pattern.Current.IsReadOnly) || anchor.ValueDigest == null)
+            if ((requireValuePattern && pattern==null) || (pattern != null && pattern.Current.IsReadOnly) ||
+                anchor.ValueDigest == null)
                 throw new InvalidOperationException("This control does not support direct editing.");
             GuardElement(shot, e, stop);
             var edit=EditHandle(e,shot.Target);
@@ -220,7 +239,7 @@ namespace AirPilot
         }
 
         internal static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
-            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null)
+            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null,bool requireValuePattern=false)
         {
             using (new PhysicalPixels())
             {
@@ -252,7 +271,7 @@ namespace AirPilot
                     GuardElement(now, anchor.Element, token);
                 }
                 if (step.Op == "scroll") return Wheel(now, step, node, token);
-                if (step.Op == "set" || step.Op == "append") return Edit(now, anchor, step, token,sending);
+                if (step.Op == "set" || step.Op == "append") return Edit(now, anchor, step, token,sending,requireValuePattern);
                 if ((step.Op == "click" || step.Op == "toggle") && node != null)
                 {
                     Receipt result = Press(now, anchor.Element, step, token,sending);

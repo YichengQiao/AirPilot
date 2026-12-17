@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -10,6 +11,16 @@ using System.Windows.Controls;
 
 namespace AirPilot
 {
+    public static partial class Desktop
+    {
+        internal static volatile Action<string> DictationProbe;
+        static partial void OnDictationBoundary(string stage)
+        {
+            var probe=DictationProbe;
+            if(probe!=null)probe(stage);
+        }
+    }
+
     internal sealed partial class Cockpit
     {
         readonly List<string> verifiedDrafts=new List<string>();
@@ -54,11 +65,26 @@ namespace AirPilot
             }
             string transcript=null;
             int starts=0,finals=0,hints=0;
-            long captureEnd=-1,asrEnd=-1;
+            long captureEnd=-1,asrEnd=-1,firstPartial=-1,stable=-1;
+            var stages=new ConcurrentQueue<Tuple<string,long>>();
+            bool detach=id==717 || id==718;
+            string hold=id==715 || detach?"ready":id==716?"sent":null;
+            int resumed=0;
+            var reached=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             voice.DictationCaptured+=()=>{captureEnd=labTimer.ElapsedMilliseconds;Console.WriteLine("Source closed at "+captureEnd+" ms");};
             voice.SpeechStarted+=delegate {starts++;};
-            voice.PhrasePartial+=(number,text)=>{ hints++; Console.WriteLine("Partial "+number+" at "+
-                labTimer.ElapsedMilliseconds+" ms ["+text+"]"); };
+            voice.PhrasePartial+=(number,text)=>{
+                long now=labTimer.ElapsedMilliseconds;
+                // The cockpit subscribed first. Measure its actual offer, not
+                // a second parser or the request preceding dictation in #713.
+                if(audioCase && dictation!=null && number==dictation.Phrase) {
+                    if(firstPartial<0)firstPartial=now;
+                    if(stable<0 && dictation.Pending!=null)stable=now;
+                }
+                hints++;
+                Console.WriteLine("Partial "+number+" at "+now+" ms ["+text+"]");
+            };
             voice.Final+=text=>{transcript=text;finals++;asrEnd=labTimer.ElapsedMilliseconds;Console.WriteLine("Raw transcript "+text);};
             voice.Error+=error=>Console.WriteLine("Voice error "+error);
             try {
@@ -119,6 +145,20 @@ namespace AirPilot
                 Require(recording && live && dictation!=null && takeover.Armed && job!=null && decision==null,
                     "No recording / "+LabNotices());
                 var d=dictation;
+                if(audioCase || hold!=null) {
+                    int ui=Thread.CurrentThread.ManagedThreadId;
+                    Desktop.DictationProbe=stage=>{
+                        if(Thread.CurrentThread.ManagedThreadId==ui)
+                            throw new InvalidOperationException("Native dictation ran on the dispatcher.");
+                        stages.Enqueue(Tuple.Create(stage,labTimer.ElapsedMilliseconds));
+                        // Only the first write can park. A timeout must not
+                        // look like a successful refusal to send.
+                        if(stage==hold && reached.TrySetResult(true)) {
+                            if(!resume.Task.Wait(3500))throw new TimeoutException("Dictation boundary was not released.");
+                            Interlocked.Exchange(ref resumed,1);
+                        }
+                    };
+                }
                 long audio=labTimer.ElapsedMilliseconds;
                 if(audioCase) {
                     labSpeech.Say(data);
@@ -130,6 +170,16 @@ namespace AirPilot
                     Console.WriteLine("Audio start "+audio+" ms, final transcript "+asrEnd+" ms");
                     Console.WriteLine("Speech end "+end+" ms, first verified draft "+(firstDraft-end)+
                         " ms, final result "+(elapsed-end)+" ms relative to end");
+                    var first=stages.Take(4).ToArray();
+                    Require(first.Select(x=>x.Item1).SequenceEqual(new[]{"checking","ready","sent","verified"}) &&
+                        firstPartial>=audio && stable>=firstPartial && first[0].Item2>=stable &&
+                        first[3].Item2<=firstDraft,"Missing first draft timing boundaries.");
+                    Console.WriteLine("First draft cumulative ms from audio: partial={0} stable={1} checking={2} ready={3} sent={4} verified={5} ui={6}",
+                        firstPartial-audio,stable-audio,first[0].Item2-audio,first[1].Item2-audio,
+                        first[2].Item2-audio,first[3].Item2-audio,firstDraft-audio);
+                    Console.WriteLine("First draft stage ms: recognition={0} queue={1} preflight={2} write_echo={3} verification={4} dispatch={5}",
+                        stable-audio,first[0].Item2-stable,first[1].Item2-first[0].Item2,first[2].Item2-first[1].Item2,
+                        first[3].Item2-first[2].Item2,firstDraft-first[3].Item2);
                     Require(starts==1 && finals==1 && hints>=2 && firstDraft>=audio && firstDraft<end &&
                         verifiedDrafts.Count>0 && transcript==verifiedPhrase && d.Verified &&
                         captureEnd>=end && captureEnd<=asrEnd,
@@ -137,6 +187,76 @@ namespace AirPilot
                     int writes=verifiedDrafts.Count+(verifiedDrafts.Last()==transcript?0:1);
                     await DictationFieldLab(transcript,writes);
                     Require(Words(transcript)==Words(expected),"Unexpected recognition / "+transcript);
+                } else if(detach) {
+                    // Simulate the interval between the hook detaching a
+                    // grant and invoking its cancellation callback.
+                    bool finalWrite=id==718;
+                    var owner=job;
+                    var lease=owner.Token;
+                    Action cancel=null;
+                    try {
+                        SpeechBegan(1);
+                        if(finalWrite)SpeechReady(1,L("周五核对计划","Review the plan on Friday"));
+                        else {
+                            DictationPartial(1,"First draft here");
+                            DictationPartial(1,"First draft grows");
+                        }
+                        await GuideWait(()=>reached.Task.IsCompleted || job==null,"Missing ready boundary.",6500);
+                        Require(reached.Task.IsCompleted && job==owner && takeover.Owns(owner) && d.Attempted &&
+                            d.Final==finalWrite && !d.Verified && recording!=finalWrite && verifiedDrafts.Count==0,
+                            "The expected write was not awaiting dispatch.");
+                        if(!finalWrite) {
+                            DictationPartial(1,"First draft grows further");
+                            Require(d.Pending=="First draft grows" && voice.DictationOpen,
+                                "Expected a queued draft behind the blocked write.");
+                        }
+                        CancellationTokenSource detached;
+                        cancel=takeover.Revoke(out detached);
+                        Require(cancel!=null && detached==owner && !takeover.Armed && !lease.IsCancellationRequested,
+                            "The grant was not detached independently of cancellation.");
+                        resume.TrySetResult(true);
+                        await GuideWait(()=>job==null || lease.IsCancellationRequested,
+                            "The writer waited for token cancellation after losing the grant.",7000);
+                        elapsed=labTimer.ElapsedMilliseconds;
+                        Require(job==null && !lease.IsCancellationRequested && Volatile.Read(ref resumed)==1 &&
+                            liveInputFlight==null && dictation==null && !recording && !d.Verified && d.Attempted &&
+                            LabNotices().Contains(L("听写未完成","Dictation incomplete")),
+                            "The worker did not refuse the detached grant / "+LabNotices());
+                        DictationPartial(1,"Late draft");
+                        SpeechReady(1,"Late final");
+                        await DictationFieldLab("",0);
+                        string order=string.Join(" ",stages.Select(x=>x.Item1));
+                        Require(order=="checking ready" && !lease.IsCancellationRequested && approvals==1 &&
+                            verifiedDrafts.Count==0 && verifiedPhrase==null,"Unexpected send or retry / "+order);
+                        Console.WriteLine("Detached "+(finalWrite?"final":"draft")+" refused before cancellation / "+order);
+                    } finally {
+                        resume.TrySetResult(true);
+                        if(cancel!=null)cancel();
+                    }
+                } else if(hold!=null) {
+                    bool sent=id==716;
+                    string final=L("周五一起核对计划","Review the plan on Friday");
+                    try {
+                        SpeechBegan(1);
+                        DictationPartial(1,"First draft here");
+                        DictationPartial(1,"First draft grows");
+                        await GuideWait(()=>reached.Task.IsCompleted || job==null,"Missing "+hold+" boundary.",6500);
+                        Require(reached.Task.IsCompleted && d.Attempted && !d.Final && job!=null &&
+                            verifiedDrafts.Count==0 && takeover.Armed,"Unexpected dictation state at "+hold);
+                        await DictationFieldLab(sent?"First draft":"",sent?1:0);
+                        SpeechReady(1,final);
+                        Require(d.Final && !recording && !d.Verified && verifiedDrafts.Count==0 &&
+                            d.Pending==final && job!=null,"Final did not supersede the pending draft at "+hold);
+                    } finally { resume.TrySetResult(true); }
+                    await GuideWait(()=>job==null,"The final did not settle after "+hold,12000);
+                    elapsed=labTimer.ElapsedMilliseconds;
+                    string order=string.Join(" ",stages.Select(x=>x.Item1));
+                    Console.WriteLine("Final delivered at "+hold+" / "+order);
+                    Require(order==(sent?"checking ready sent verified checking ready sent verified":
+                        "checking ready checking ready sent verified") && d.Verified && verifiedPhrase==final &&
+                        verifiedDrafts.SequenceEqual(sent?new[]{"First draft"}:new string[0]) && approvals==1,
+                        "A draft escaped or its verification was skipped / "+order+" / "+LabNotices());
+                    await DictationFieldLab(final,sent?2:1);
                 } else if(id==714) {
                     await GuideWait(()=>job==null,"Dictation did not expire.",38000);
                     elapsed=labTimer.ElapsedMilliseconds;
@@ -203,7 +323,11 @@ namespace AirPilot
                     dictation==null && heardViews.Count==0 && !recent.Contains(verifiedPhrase) && input.Text=="",
                     "Recording, command or permission survived / "+LabNotices());
                 if(firstDraft>=audio)firstVerifiedMark=firstDraft;
-            } finally {Stop();}
+            } finally {
+                resume.TrySetResult(true);
+                Desktop.DictationProbe=null;
+                Stop();
+            }
         }
     }
 }

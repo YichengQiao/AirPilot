@@ -41,6 +41,10 @@ namespace AirPilot
         internal Func<int,Action> RevokeInput { get; set; }
         int onsetVersion;
         internal int OnsetVersion { get { return Volatile.Read(ref onsetVersion); } }
+        internal bool DictationOpen
+        {
+            get { lock(gate)return active!=null && active.OnePhrase && !active.Finishing && !active.Canceled; }
+        }
 
         readonly object gate = new object();
         // Cancellation retires callbacks immediately, but the device worker
@@ -623,7 +627,7 @@ namespace AirPilot
                 };
                 using (var detector = new SpeechSegments(continuous, closed, preview, null,
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
-                    Freeze!=null && hintEndpoint!=null))
+                    Freeze!=null && hintEndpoint!=null,OnePhrase && hintEndpoint!=null))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     Task input = Produce(detector.Add, segments.End);

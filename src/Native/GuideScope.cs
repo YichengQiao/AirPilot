@@ -117,11 +117,12 @@ namespace AirPilot
             if(selected==null || !selected.Current.IsSelected)return RejectGuide("Tab selection");
             var document=Reference(scene,doc.Id);
             var current=anchor.Element;
+            var request=AncestorRequest(true);
             for(int depth=0;depth<60;depth++) {
                 stop.ThrowIfCancellationRequested();
-                current=TreeWalker.RawViewWalker.GetParent(current);
+                current=TreeWalker.RawViewWalker.GetParent(current,request);
                 if(current==null)return RejectGuide("Missing control ancestor");
-                var c=current.Current;
+                var c=current.Cached;
                 if(c.ProcessId!=scene.Target.Pid || c.IsPassword || c.IsOffscreen)return RejectGuide("Protected or hidden ancestor");
                 if(c.ControlType!=ControlType.Document)continue;
                 if(!current.GetRuntimeId().SequenceEqual(document.RuntimeId) || document.ValueDigest==null ||
