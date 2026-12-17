@@ -1,0 +1,77 @@
+batch	lang	case	status	source	check_count	claims	provider_calls	readbacks	ui_receipts	lost	approvals	stages	events_last_seen	audio_ms	fine_ms	onset_ms	vote1_vs_end_ms	vote2_vs_end_ms	voiced1_ms	voiced2_ms	pair	claim_vs_end_ms	sent_vs_end_ms	readback_vs_end_ms	verified_vs_end_ms	verified_vs_fine_ms	final_vs_end_ms	veto_vs_end_ms	starts	finals	errors	final_control	failure
+one	zh	1401	FAIL	controlled	NA	NA	NA	NA	NA	NA	1	NA	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	unverified
+one	en	1401	FAIL	controlled	NA	NA	NA	NA	NA	NA	1	NA	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	unverified
+split	en	1401	FAIL	controlled	NA	NA	NA	NA	NA	NA	1	NA	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	unverified
+debug	en	1401	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+debug2	en	1401	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+debug2	en	1407	PASS	controlled	0	0	0	0	0	0	1	none	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+debug2	en	1412	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+debug2	en	1413	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+audio	zh	1402	FAIL	synthetic	1	0	0	0	0	0	1	bound	Events	1900	1875	153	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	NA	1	0	0	NA	no_change
+audio	zh	1410	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1400	1400	154	-35	33	1350	1400	True	421	421	554	557	557	742	NA	1	1	0	on	deadline
+audio	zh	1411	PASS	synthetic	0	0	0	0	0	0	1	none	Events	1400	1400	153	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	-496	1	0	0	NA	NA
+audio	en	1402	FAIL	synthetic	1	0	0	0	0	0	1	bound	Events	2400	2400	102	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	NA	1	0	0	NA	no_change
+audio	en	1410	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1100	1125	104	-153	-51	975	1075	True	233	233	327	328	303	1238	NA	1	1	0	on	deadline
+audio	en	1411	PASS	synthetic	0	0	0	0	0	0	1	none	Events	1750	1725	103	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	-1211	1	0	0	NA	NA
+fast	zh	1402	FAIL	synthetic	1	1	1	1	1	0	1	bound bound sent verified	Events pin	1900	1875	153	139	NA	1950	0	False	1173	1173	1315	1316	1341	1041	NA	1	1	0	on	deadline
+fast	zh	1417	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2450	2425	153	-1094	-1029	1350	1400	True	-865	-864	-691	-689	-664	767	NA	1	1	0	on	NA
+fast	zh	1418	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2950	2925	103	-909	-790	2000	2050	True	-640	-639	-506	-505	-480	770	NA	1	1	0	off	NA
+fast	zh	1410	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1400	1400	153	-31	39	1350	1400	True	203	204	347	348	348	741	NA	1	1	0	on	deadline
+fast	zh	1411	PASS	synthetic	0	0	0	0	0	0	1	none	Events	1400	1400	154	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	-493	1	0	0	NA	NA
+fast	en	1402	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2400	2400	103	-1175	-1028	1250	1350	True	-901	-901	-736	-735	-735	1182	NA	1	1	0	on	NA
+fast	en	1417	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2300	2300	102	-1464	-1402	875	900	True	-1229	-1229	-1054	-1053	-1053	1252	NA	1	1	0	on	NA
+fast	en	1418	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2450	2475	102	-1406	-1252	1075	1225	True	-1096	-1096	-943	-942	-967	1214	NA	1	1	0	-	final_mismatch
+fast	en	1410	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1100	1125	102	-145	-58	975	1075	True	94	95	229	230	205	1236	NA	1	1	0	on	deadline
+fast	en	1411	PASS	synthetic	0	0	0	0	0	0	1	none	Events	1750	1725	103	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	-1226	1	0	0	NA	NA
+fused	zh	1402	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1900	1875	154	-740	-676	1150	1200	True	-603	-603	-448	-447	-422	751	NA	1	1	0	on	NA
+fused	zh	1417	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2450	2425	153	-1083	-1006	1350	1400	True	-937	-936	-798	-797	-772	768	NA	1	1	0	on	NA
+fused	zh	1418	PASS	synthetic	1	1	1	1	1	0	1	bound bound sent verified	Events pin	2950	2925	102	-967	-808	2000	2050	True	-668	-667	-520	-519	-494	770	NA	1	1	0	off	NA
+fused	zh	1410	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1400	1400	153	-38	33	1350	1400	True	119	119	286	287	287	735	NA	1	1	0	on	deadline
+fused	zh	1411	PASS	synthetic	0	0	0	0	0	0	1	none	Events	1400	1400	153	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	-494	1	0	0	NA	NA
+fused	en	1402	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2400	2400	103	-1182	-1018	1250	1350	True	-1005	-1004	-843	-840	-840	1252	NA	1	1	0	on	NA
+fused	en	1417	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2300	2300	102	-1465	-1401	875	900	True	-1278	-1278	-1118	-1117	-1117	1208	NA	1	1	0	on	NA
+fused	en	1418	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2450	2475	103	-1411	-1255	1075	1225	True	-1216	-1216	-1019	-1017	-1042	1286	NA	1	1	0	-	final_mismatch
+fused	en	1410	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1100	1125	102	-153	-59	975	1075	True	-17	-16	140	142	117	1620	NA	1	1	0	on	deadline
+fused	en	1411	PASS	synthetic	0	0	0	0	0	0	1	none	Events	1750	1725	103	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	-1233	1	0	0	NA	NA
+control	zh	1401	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1403	PASS	controlled	1	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1404	PASS	controlled	0	0	0	0	0	0	1	none	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1405	PASS	controlled	1	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1406	PASS	controlled	1	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1407	PASS	controlled	0	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1408	PASS	controlled	1	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1409	PASS	controlled	1	1	1	0	0	1	1	bound sent	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1412	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1413	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1414	PASS	controlled	0	0	0	0	0	0	0	none	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1415	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1416	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1419	PASS	controlled	0	0	0	0	0	0	1	bound	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1420	PASS	controlled	0	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	zh	1421	PASS	controlled	2	1	1	1	1	0	1	bound bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1401	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1403	PASS	controlled	1	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1404	PASS	controlled	0	0	0	0	0	0	1	none	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1405	PASS	controlled	1	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1406	PASS	controlled	1	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1407	PASS	controlled	0	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1408	PASS	controlled	1	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1409	PASS	controlled	1	1	1	0	0	1	1	bound sent	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1412	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1413	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1414	PASS	controlled	0	0	0	0	0	0	0	none	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1415	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1416	PASS	controlled	1	1	1	1	1	0	1	bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1419	PASS	controlled	0	0	0	0	0	0	1	bound	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1420	PASS	controlled	0	0	0	0	0	0	1	bound	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	en	1421	PASS	controlled	2	1	1	1	1	0	1	bound bound sent verified	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	zh	1402	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1900	1875	153	-738	-668	1150	1200	True	-577	-577	-401	-399	-374	743	NA	1	1	0	on	NA
+final	zh	1417	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2450	2425	153	-1080	-1015	1350	1400	True	-944	-944	-809	-808	-783	767	NA	1	1	0	on	NA
+final	zh	1418	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2950	2925	103	-962	-816	2000	2050	True	-809	-809	-674	-673	-648	765	NA	1	1	0	off	NA
+final	zh	1410	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1400	1400	153	-31	51	1350	1400	True	131	132	296	297	297	743	NA	1	1	0	on	deadline
+final	zh	1411	PASS	synthetic	0	0	0	0	0	0	1	none	Events	1400	1400	153	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	-491	1	0	0	NA	NA
+final	en	1402	PASS	synthetic	1	1	1	1	1	0	1	bound bound sent verified	Events pin	2400	2400	104	-1181	-1029	1250	1350	True	-871	-871	-716	-715	-715	1203	NA	1	1	0	on	NA
+final	en	1417	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2300	2300	102	-1464	-1407	875	900	True	-1286	-1286	-1097	-1095	-1095	1201	NA	1	1	0	on	NA
+final	en	1418	PASS	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	2450	2475	103	-1410	-1265	1075	1225	True	-1257	-1257	-1118	-1117	-1142	1233	NA	1	1	0	off	NA
+final	en	1410	FAIL	synthetic	1	1	1	1	1	0	1	bound sent verified	Events pin	1100	1125	103	-123	-35	975	1075	True	51	51	204	205	180	1196	NA	1	1	0	on	deadline
+final	en	1411	PASS	synthetic	0	0	0	0	0	0	1	none	Events	1750	1725	103	NA	NA	0	0	False	NA	NA	NA	NA	NA	NA	-1216	1	0	0	NA	NA

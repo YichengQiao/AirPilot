@@ -11,6 +11,7 @@ Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”
 | Voice menu → Dictate into an empty field | Choose a field and approve one phrase in Background. The destination sees drafts before the final transcript. |
 | Voice menu → Dictate two phrases | Approve both phrases for one empty field. The review tells you whether the microphone stays on between phrases. |
 | Voice menu → Voice scrolling | Approve one visible scroll area for up to 30 seconds. Pause keeps the microphone open. Stop ends the session. |
+| Voice menu → Voice toggle | Review one checkbox and one direction. Listen for one phrase for up to 20 seconds. A click may happen before the phrase ends. |
 | Voice menu → Transcribe a WAV file | Transcribes one file for review. Use 16-bit PCM, mono or stereo, 8–96 kHz, up to 60 seconds. |
 | Settings → Speak replies | Uses an installed Windows voice. Beginning a new recording interrupts playback. Listening suppresses playback so the assistant does not hear its own answer. |
 
@@ -27,6 +28,18 @@ Select a window with a short, readable **Code** field. In Background, say or typ
 While the card is open, type “Use Title instead” and press **Enter**, or say it during hands-free listening. The old card closes as soon as speech starts. AirPilot checks both windows again and asks you to approve the new field. Both cards share the original 60-second deadline. If a window or field has changed, the reply is unclear or the deadline has passed, start the copy again. A correction cannot change windows or authorize a write.
 
 This replaces one uniquely named field. Each field must be readable in full and contain at most 512 UTF-16 code units. Protected fields and source text with hidden formatting controls are excluded. The field value stays on this PC and bypasses the clipboard and planner. Speaking again while listening hands-free can interrupt the copy until the write is sent. AirPilot cannot recall a write already sent. Later commands still go to the original window. To change that, say “Switch windows”.
+
+### Voice toggle
+
+1. With the [local speech models](local-speech.md) ready, start [Start-Dictation.cmd](../Start-Dictation.cmd) and choose English. Open the [offline form](../tests/fixtures/lab.html) in Edge and append `?lang=en` to the local file URL. Without the query, the file opens a different exercise.
+2. Select that window in **Background**. Enter “Voice toggle Pin” or choose **Voice toggle** in the voice menu and select **Pin**. In Preview or Guide, select **Review in Background** to continue.
+3. Check the outline, window, recognizer and proposed direction. If Pin is unchecked, choose **Allow voice check**. Wait for **Ready to listen** and say “Check this box for me, please”. For the reverse direction, start again, approve **Allow voice uncheck** and say “Uncheck this box”.
+
+**Use only a checkbox you are comfortable changing immediately.** The app listens for one new phrase for up to 20 seconds. With the bilingual launcher, two matching complete commands on successive hypotheses with new voiced audio can trigger the change. A matching final can also authorize it. Windows speech recognition waits for the final. Short phrases can finish before the page responds. See [measured response times](parity.md#语音开关的点击与核实).
+
+Move the pointer, type or press **Stop** to interrupt. If the check state, page or target no longer matches at the last check, AirPilot stops. A click already sent cannot be recalled. If the final differs or the result is uncertain, check the page yourself. AirPilot will neither undo the click nor try it again.
+
+The checkbox must be fully visible with a unique, readable name and a definite state. Known sensitive labels such as consent or payment are excluded. A label cannot tell AirPilot every effect a page might trigger. This mode cannot choose another control, click Save or send text to a planner.
 
 ### Voice scrolling
 
@@ -179,6 +192,18 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 确认前，在持续聆听中说「改填标题」，也可以键入「改到标题」并按 **Enter**。开口即撤销旧审批。程序重新核对同一对窗口后，会请你单独确认新字段。两次审批共用原来的 60 秒，改口不会延长时限。窗口或内容有变化、识别不清或已超时时，请重新发起复制。本机曾将「改到标题」听成「改造标题」，待确认时会拦截这种说法。[查看逐次记录](copy-revision-runs.tsv)。
 
 每次只能替换一个字段。两端都要有唯一的字段名，原值能完整读取，各自不超过 512 个 UTF-16 代码单元。受保护的字段和带隐藏控制字符的来源正文不可复制。字段值只在本机处理，不走剪贴板或规划模型。持续聆听时，写入发出前检测到新语音会停止复制。已经发给应用的写入无法撤回。下一条指令仍在原窗口执行。需要在新窗口继续时，单独说「切换窗口」。
+
+## 语音开关
+
+1. 备好[本机语音模型](local-speech.md)，双击 [Start-Dictation.cmd](../Start-Dictation.cmd)。用 Edge 打开[离线练习页](../tests/fixtures/lab.html)，在本地文件地址末尾加上 `?lang=zh`，从图形练习切换到表单。
+2. 选中该窗口，切到「后台」。输入「语音开关 置顶」，也可以在语音菜单选「语音开关」，再从列表选「置顶」。在「预览」或「指引」模式下，先点「切换到后台并核对」。
+3. 核对边框、窗口、识别器和勾选方向。如果「置顶」尚未勾选，点「允许语音勾选」，等「可以说话了」再说「勾选这个选项，谢谢」。要反向操作，重新发起并点「允许语音取消勾选」，然后说「取消勾选这个选项」。
+
+**只批准可以立即生效的选项。** 每次只听新的一句，最长 20 秒。双语启动器连续两次听清同一条完整口令，而且第二次有新的有声片段时，可以在说完前点击。整句转写匹配也可以执行。Windows 系统识别器会等到整句转写完成。短口令可能说完才看到变化。[查看实测时机](parity.md#语音开关的点击与核实)。
+
+移动鼠标、按键或点「停止」可以中断。点击前复核发现状态、页面或目标发生变化时会停止。已发出的点击无法撤回。整句与操作不符或结果无法核实时，请自行查看页面，程序不会自动反向操作或重试。
+
+复选框必须完整可见、名称清晰且唯一、状态明确。程序会排除能识别出的条款同意、支付等敏感标签，但无法仅凭名称判断页面会触发的所有后果。语音开关不会改选其他控件、点击保存或把口令交给规划模型。
 
 ## 语音滚动
 
