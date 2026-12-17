@@ -27,6 +27,21 @@ namespace AirPilot
         }
 
         internal string labMonitor;
+        // Hint the start display for a fresh profile. Do not start on the
+        // primary desktop and wait for a covered renderer before moving it.
+        // MoveFixture still checks the actual screen, DPI and physical bounds.
+        internal string FixturePosition()
+        {
+            if(labMonitor=="auto")return "";
+            var screen=LabScreen(labMonitor=="primary");
+            var area=screen.WorkingArea;
+            // Edge scales both the origin and the size from logical units.
+            // Passing physical negative X directly puts the window off-screen.
+            double scale=LabDpi(screen)/96.0;
+            int x=(int)Math.Ceiling(area.Left/scale)+24,y=(int)Math.Ceiling(area.Top/scale)+24;
+            return " --window-position="+x+","+y;
+        }
+
         bool measureDisplay;
         int displayMarks;
         double worstDisplayError;
@@ -115,7 +130,24 @@ namespace AirPilot
             events="Panel only";elapsed=labTimer.ElapsedMilliseconds;
         }
 
-        async Task<Shot> MoveFixture(Shot before,bool primary)
+        // Keep the selected display. Only an untouched synthetic page may
+        // move to a different corner. Never repeat a request after a failure.
+        async Task<Shot> PlaceSpeechFixture(Shot initial,bool primary,int id)
+        {
+            var page=initial;
+            for(int corner=0;corner<4;corner++) {
+                Require(!recording && job==null && !labTimer.IsRunning && SameFixture(page),
+                    "Cannot move an active speech test.");
+                page=await MoveFixture(page,primary,corner);
+                Node field=id>=1201 || id==507 ? One(page,"field",L("备注","Notes")) :
+                    id==415 ? One(page,"field",L("标题","Title")) : One(page,"button",L("保存","Save"));
+                if(await Task.Run(()=>Desktop.GuideVisible(page,field.Id,System.Threading.CancellationToken.None)))
+                    return page;
+            }
+            throw new InvalidOperationException("No visible speech fixture before the first request.");
+        }
+
+        async Task<Shot> MoveFixture(Shot before,bool primary,int corner=0)
         {
             var screen=LabScreen(primary);
             var area=screen.WorkingArea;
@@ -124,7 +156,8 @@ namespace AirPilot
             int width=Math.Min(area.Width-2*margin,(int)(1240*dpi/96));
             int height=Math.Min(area.Height-2*margin,(int)(800*dpi/96));
             Require(width>=900*dpi/96 && height>=680*dpi/96,"Display too small for this fixture.");
-            int left=area.Left+margin,top=area.Top+margin;
+            int left=(corner&1)==0?area.Left+margin:area.Right-margin-width;
+            int top=(corner&2)==0?area.Top+margin:area.Bottom-margin-height;
             var hwnd=new IntPtr(before.Target.Handle);
             // WM_DPICHANGED can apply a recommended size on the first move.
             // Re-check this exact private target before any size correction.

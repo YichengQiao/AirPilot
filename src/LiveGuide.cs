@@ -16,6 +16,7 @@ namespace AirPilot
         sealed class GuideSession
         {
             internal GuideAnchor Anchor;
+            internal FieldHint Promoted;
             internal readonly Stopwatch Age=Stopwatch.StartNew();
             internal readonly CancellationTokenSource Life=new CancellationTokenSource();
             internal readonly DispatcherTimer Expiry=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(GuideDuration) };
@@ -28,6 +29,7 @@ namespace AirPilot
         {
             internal GuideAnchor Anchor;
             internal Step Intent;
+            internal FieldHint Hint;
         }
         GuideSession tracking;
         partial void GuideObservation(Shot sample,string reason);
@@ -84,6 +86,7 @@ namespace AirPilot
                 while(tracking==guide && guide.Remaining>0) {
                     await Task.Delay(290,token);
                     if(quitting || target!=window || tracking!=guide)return;
+                    if(guide.Age.ElapsedMilliseconds>2600)guide.Promoted=null;
                     Shot sample=null;
                     try { sample=await Snapshot(window,false,token); }
                     catch(InvalidOperationException) {
@@ -132,10 +135,14 @@ namespace AirPilot
             }
         }
 
-        GuideSession BeginGuide(Shot scene,Node node,GuideAnchor anchor)
+        GuideSession BeginGuide(Shot scene,Node node,GuideAnchor anchor,FieldHint handoff=null)
         {
-            Unmark();
             var guide=new GuideSession { Anchor=anchor };
+            if(handoff!=null && handoff==fieldHint && ConfirmedLayer(handoff)) {
+                guide.Promoted=handoff;
+                overlay.FollowField(Short(node.Name,60),GuideDuration);
+                fieldHint=null;
+            } else Unmark();
             var stack=new StackPanel();
             var title=guide.Title=Ui.Txt(L("正在跟随 · ","Following · ")+Short(node.Name,30),13,Ui.Mint,true);
             var end=Ui.Btn(L("结束跟随","Stop following"),()=>RetireGuide(guide,false),Ui.Line,Ui.Ink,28,10);

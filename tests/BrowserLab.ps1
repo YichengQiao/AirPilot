@@ -10,6 +10,7 @@ param(
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
+    [ValidateRange(1201,1215)][int[]]$HandoffCase,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
     [switch]$ScrollSafetyOnly,
     [switch]$ChoiceSafetyOnly,
@@ -39,6 +40,12 @@ param(
 )
 $ErrorActionPreference='Stop'
 if ($Sense -and $Bilingual) { throw 'Choose one speech profile.' }
+if ($HandoffCase -and ($ManualTakeover -or $AttendedDrive -or $DriveSignalCase -or $TakeoverCase -or $SheetCase -or $DisplayCase -or $RevisionCase)) {
+    throw 'Spoken handoff checks require their own isolated Edge run.'
+}
+if (!$BuildOnly -and !$Bilingual -and ($HandoffCase -contains 1211)) {
+    throw 'The two-phrase audio check needs -Bilingual and both local recognizers.'
+}
 if ($RevisionCase -and ($ManualTakeover -or $AttendedDrive -or $DriveSignalCase -or $TakeoverCase -or $SheetCase -or $DisplayCase)) {
     throw 'Revision checks require their own isolated Edge run.'
 }
@@ -82,6 +89,8 @@ $labSources+="$PSScriptRoot\SteeringLab.cs"
 $labSources+="$PSScriptRoot\RevisionLab.cs"
 $labSources+="$PSScriptRoot\CountdownLab.cs"
 $labSources+="$PSScriptRoot\SpokenRevisionLab.cs"
+$labSources+="$PSScriptRoot\SpokenHandoffLab.cs"
+$labSources+="$PSScriptRoot\HandoffLab.cs"
 $labSources+="$PSScriptRoot\ChoiceLab.cs"
 $labSources+="$PSScriptRoot\GuideLab.cs"
 $labSources+="$PSScriptRoot\TrailLab.cs"
@@ -120,6 +129,7 @@ $ids=if ($TrailCase) { $TrailCase } elseif ($VoiceScrollCase) { $VoiceScrollCase
     elseif($PictureOnly) { 117 } elseif($PictureSafetyOnly) { 217 } else { $Case }
 if ($DisplayCase) { $ids=$DisplayCase }
 if ($RevisionCase) { $ids=$RevisionCase }
+if ($HandoffCase) { $ids=$HandoffCase }
 $savedHome=$env:AIRPILOT_CALC_HOME
 try {
     if ($SheetCase) { $env:AIRPILOT_CALC_HOME=Join-Path (& "$base\tools\Prepare-Calc.ps1") 'program' }

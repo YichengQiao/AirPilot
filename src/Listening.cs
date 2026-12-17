@@ -131,6 +131,7 @@ namespace AirPilot
             internal Desktop.SpeechView Original;
             internal ControlChoices Choices;
             internal GuideSession Guide;
+            internal FieldHint Early;
             internal TrailSession Trail;
             internal int TrailRevision;
             internal int PictureId;
@@ -158,6 +159,7 @@ namespace AirPilot
         void EndListeningViews()
         {
             ClearRevisions();
+            partialText=null;
             spokenTurn=null;
             StopSampling();
             ClearSpeechHint();
@@ -166,16 +168,21 @@ namespace AirPilot
             }
             heardViews.Clear();
         }
-        void SpeechBegan(int phrase)
+        void SpeechBegan(int phrase,long detected=0)
         {
             if(!recording || !live || quitting)return;
             if(scrolling!=null) { ScrollHearing(phrase);return; }
             if(dictation!=null) { DictationBegan(phrase);return; }
             bool overlap=PendingSpeech;
+            if(detected==0)detected=System.Diagnostics.Stopwatch.GetTimestamp();
+            var early=AdjacentHint(phrase,detected);
             var revision=TakeRevision(phrase);
             var turn=new SpokenTurn { Phrase=phrase,Sequence=++dispatchSequence,Interrupted=job!=null || overlap };
+            turn.Early=early;
             turn.Choices=TakeChoices();
             turn.Guide=overlap?null:CurrentGuide();
+            if(turn.Guide!=null && (overlay.FollowingPaintedAt==0 || overlay.FollowingPaintedAt>detected))
+                turn.Guide=null;
             turn.Trail=overlap?null:CurrentTrail();
             if(turn.Trail!=null)turn.TrailRevision=turn.Trail.Plan.Revision;
             turn.PictureId=overlap || watchingPicture==null?0:watchingPicture.Id;
@@ -195,6 +202,7 @@ namespace AirPilot
             if(job!=null)CancelTask();
             if(turn.Interrupted)previous=null;
             spokenTurn=null;
+            partialText=null;
             hintGeneration++;
             ClearSpeechHint();
             if(target==null || input.Text.Length>0)return;
@@ -202,7 +210,7 @@ namespace AirPilot
             if(listeningViews==null)listeningViews=new CancellationTokenSource();
             spokenTurn=turn;
             while(heardViews.Count>=5)DropSpeechView(heardViews.Keys.Min());
-            heardViews[phrase]=ReadAtOnset(target,listeningViews.Token);
+            heardViews[phrase]=ReadAtOnset(target,listeningViews.Token,early);
             ExpireView(phrase,listeningViews.Token);
             if(sampling==null && (calc==null || !calc.Owns(target))) {
                 sampling=CancellationTokenSource.CreateLinkedTokenSource(listeningViews.Token);
@@ -234,7 +242,20 @@ namespace AirPilot
                 return;
             }
             var turn=spokenTurn;
-            var heard=TakeSpeechView(phrase);
+            // A delayed first final can only attest to the field painted
+            // before the next onset. It can never dispatch its own request.
+            if(PendingSpeech && turn.Early!=null && turn.Early.Phrase==phrase) {
+                var first=TakeSpeechView(phrase);
+                if(first!=null && first.Status==TaskStatus.RanToCompletion && first.Result==turn.Early.First &&
+                    input.Text.Length==0 && turn.Early.Generation==voiceGeneration)
+                    turn.Early.Confirmed=SpokenField.Names(text,turn.Early.NameStamp);
+                return;
+            }
+            var label=fieldHint;
+            bool promote=PendingSpeech && turn.Phrase==phrase && input.Text.Length==0 && job==null &&
+                VisibleHint(label,System.Diagnostics.Stopwatch.GetTimestamp()) && label.Phrase==phrase &&
+                SpokenField.Names(text,label.NameStamp);
+            var heard=TakeSpeechView(phrase,promote);
             // A newer onset, even if it was unclear, or a typed submission
             // supersedes a slow final. Never dispatch it or save it in history.
             if(heard==null || turn==null || turn.Phrase!=phrase || turn.Sequence!=dispatchSequence)return;
@@ -242,7 +263,11 @@ namespace AirPilot
                 status.Text=L("正在键入 · 已忽略语音","Typing · speech ignored");
                 return;
             }
-            Dispatch(text,null,0,heard,turn);
+            if(promote) {
+                label.Confirmed=true;
+                Dispatch(text,null,0,heard,turn,new GuidedRequest { Anchor=label.Anchor,Hint=label,
+                    Intent=new Step { Op="highlight" } });
+            } else Dispatch(text,null,0,heard,turn);
         }
         async void ExpireView(int phrase,CancellationToken stop)
         {
@@ -251,15 +276,15 @@ namespace AirPilot
                 if(!stop.IsCancellationRequested)DropSpeechView(phrase);
             } catch(OperationCanceledException) {}
         }
-        async Task<Desktop.SpeechView> ReadAtOnset(Target window,CancellationToken stop)
+        async Task<Desktop.SpeechView> ReadAtOnset(Target window,CancellationToken stop,FieldHint early)
         {
-            var shot=await ReadSpeechScene(window,stop,true);
+            var shot=await ReadSpeechScene(window,stop,true,early);
             return shot==null?null:new Desktop.SpeechView(shot);
         }
         // All access is on the dispatcher. Only the native read runs off-thread.
         // Hold the flight until the provider actually exits, even if the caller
         // has timed out. A slow provider cannot pile up background UIA walks.
-        async Task<Shot> CaptureSpeech(Target window,CancellationToken stop)
+        async Task<Shot> CaptureSpeech(Target window,CancellationToken stop,FieldHint hint)
         {
             await Task.Yield(); // publish speechRead before even a synchronous failure
             try {
@@ -268,15 +293,22 @@ namespace AirPilot
                 var shot=link!=null && link.Owns(window) ? await link.View(stop) :
                     await Task.Run(()=>Desktop.Capture(window,false,stop),stop);
                 if(stop.IsCancellationRequested || target!=window)return null;
+                // Check the second onset even if its final has already arrived.
+                // Later removal of a covering window cannot revive this hint.
+                if(hint!=null && (!hint.Matches(shot,hint.Anchor.Resolve(shot)) ||
+                    !await Task.Run(()=>Desktop.GuideVisible(shot,hint.Id,stop),stop)))hint.Invalid=true;
+                if(stop.IsCancellationRequested || target!=window)return null;
                 Desktop.SpeechView sample=null;
                 foreach(var task in heardViews.Values) {
                     if(task.Status!=TaskStatus.RanToCompletion || task.Result==null)continue;
                     if(sample==null)sample=new Desktop.SpeechView(shot);
                     task.Result.Observe(sample);
                 }
-                if(overlay!=null && overlay.SpeechHint && !overlay.StillPointsTo(shot))Unmark();
+                if(overlay!=null && overlay.SpeechHint && !(fieldHint==null?overlay.StillPointsTo(shot):
+                    fieldHint.Matches(shot,fieldHint.Anchor.Resolve(shot))))Unmark();
                 return shot;
             } catch(Exception) {
+                if(hint!=null && !stop.IsCancellationRequested)hint.Invalid=true;
                 if(!stop.IsCancellationRequested && target==window)ClearSpeechHint();
                 return null;
             }
@@ -284,7 +316,7 @@ namespace AirPilot
         }
         // A hint may join a sample, but the baseline of a new phrase must
         // come from a read that started no earlier than that phrase.
-        async Task<Shot> ReadSpeechScene(Target window,CancellationToken stop,bool fresh)
+        async Task<Shot> ReadSpeechScene(Target window,CancellationToken stop,bool fresh,FieldHint early=null)
         {
             using(var bounded=CancellationTokenSource.CreateLinkedTokenSource(stop)) {
                 bounded.CancelAfter(2500);
@@ -295,7 +327,8 @@ namespace AirPilot
                     if(bounded.IsCancellationRequested || !recording || !live || target!=window)return null;
                     if(speechRead==null) {
                         readStop=bounded.Token;
-                        speechRead=CaptureSpeech(window,readStop);
+                        var hint=fresh?early:fieldHint??(PendingSpeech?spokenTurn.Early:null);
+                        speechRead=CaptureSpeech(window,readStop,hint);
                     }
                     var work=speechRead;
                     if(await Task.WhenAny(work,timeout)==timeout || bounded.IsCancellationRequested)return null;
@@ -354,27 +387,28 @@ namespace AirPilot
             sampling=null;
             if(cycle!=null)cycle.Cancel();
         }
-        bool DropSpeechView(int phrase,bool delivered=false)
+        bool DropSpeechView(int phrase,bool delivered=false,bool keepHint=false)
         {
             if(!heardViews.Remove(phrase))return false;
             if(spokenTurn!=null && spokenTurn.Phrase==phrase) {
                 if(!delivered && PendingSpeech)previous=null;
+                partialText=null;
                 spokenTurn=null;
             }
             if(heardViews.Count==0) {
                 StopSampling();
-                ClearSpeechHint();
+                if(!keepHint)ClearSpeechHint();
                 // An accepted final still needs its pending onset. A missed
                 // or expired phrase must not start a queued read when idle.
                 if(!delivered && listeningViews!=null)listeningViews.Cancel();
             }
             return true;
         }
-        Task<Desktop.SpeechView> TakeSpeechView(int phrase)
+        Task<Desktop.SpeechView> TakeSpeechView(int phrase,bool keepHint=false)
         {
             Task<Desktop.SpeechView> result;
             if(!heardViews.TryGetValue(phrase,out result))return null;
-            DropSpeechView(phrase,true);
+            DropSpeechView(phrase,true,keepHint);
             return result;
         }
     }

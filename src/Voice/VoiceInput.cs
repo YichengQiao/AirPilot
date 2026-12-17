@@ -28,6 +28,9 @@ namespace AirPilot
         // An HTTP result may arrive after the next onset. Keep both ends of
         // each phrase paired without exposing audio to the window observer.
         internal event Action<int> PhraseStarted;
+        // Set just before the corresponding dispatcher callback. A delayed
+        // UI callback cannot make a later drawing precede an earlier onset.
+        internal long DetectedAt { get; private set; }
         internal event Action<int> PhraseMissed;
         internal event Action<int,string> PhrasePartial;
         internal event Action<int,string> PhraseReady;
@@ -140,7 +143,7 @@ namespace AirPilot
             Publish(at, () => { if(!source.Canceled)handler(value); });
         }
 
-        void Onset(Session source,int phrase)
+        void Onset(Session source,int phrase,long detected)
         {
             var began=PhraseStarted;
             var started=SpeechStarted;
@@ -165,6 +168,7 @@ namespace AirPilot
             if(began==null && started==null)return;
             Publish(at,delegate {
                 if(source.Canceled)return;
+                DetectedAt=detected;
                 if(began!=null)began(phrase);
                 if(started!=null)started();
             });
@@ -417,7 +421,8 @@ namespace AirPilot
                             if(continuous)engine.SpeechDetected += delegate {
                                 int id=++sequence;
                                 Volatile.Write(ref speaking,id);
-                                host.Onset(this,id);
+                                // SAPI reports a detection, not a timestamped PCM frame.
+                                host.Onset(this,id,System.Diagnostics.Stopwatch.GetTimestamp());
                             };
                             engine.SpeechHypothesized += (sender, e) =>
                             {
@@ -616,10 +621,11 @@ namespace AirPilot
                     if(OnePhrase)Finishing=true;
                     segments.Final(data);
                 };
-                using (var detector = new SpeechSegments(continuous, closed, preview, () => host.Onset(this,++started),
+                using (var detector = new SpeechSegments(continuous, closed, preview, null,
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
                     Freeze!=null && hintEndpoint!=null))
                 {
+                    detector.Started+=at=>host.Onset(this,++started,at);
                     Task input = Produce(detector.Add, segments.End);
                     Task hints = hintEndpoint==null ? null : Task.Run(()=>PreviewLoop(segments));
                     try

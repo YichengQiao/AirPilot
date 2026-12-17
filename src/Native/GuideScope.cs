@@ -94,10 +94,11 @@ namespace AirPilot
             if(!edge && !string.Equals(scene.Target.Name,"chrome",StringComparison.OrdinalIgnoreCase))
                 return !scene.Sensitive && frame.Panes.Count==0;
             var docs=scene.Nodes.Where(n=>n.Role=="document").ToArray();
-            if(frame.SelectedBrowserTab<=0 || docs.Length!=1)return false;
+            if(frame.SelectedBrowserTab<=0 || docs.Length!=1)return RejectGuide("Tab or document count");
             var doc=docs[0];
             if(doc.Editable || doc.ValueClipped || doc.ValueHash==null || DriveOrigin(doc.Value)==null ||
-                node.X<doc.X || node.Y<doc.Y || node.X+node.W>doc.X+doc.W || node.Y+node.H>doc.Y+doc.H)return false;
+                node.X<doc.X || node.Y<doc.Y || node.X+node.W>doc.X+doc.W || node.Y+node.H>doc.Y+doc.H)
+                return RejectGuide("Document address or bounds");
             if(scene.Sensitive) {
                 if(!edge || scene.Jpeg!=null || !GuideCompositor(scene.Target,frame,box,out pane))
                     return RejectGuide("Drawing surface or browser popup");
@@ -111,23 +112,23 @@ namespace AirPilot
         {
             stop.ThrowIfCancellationRequested();
             var tab=Reference(scene,frame.SelectedBrowserTab).Element;
-            if(!SafeElement(tab,scene.Target))return false;
+            if(!SafeElement(tab,scene.Target))return RejectGuide("Tab ownership");
             var selected=Pattern<SelectionItemPattern>(tab,SelectionItemPattern.Pattern);
-            if(selected==null || !selected.Current.IsSelected)return false;
+            if(selected==null || !selected.Current.IsSelected)return RejectGuide("Tab selection");
             var document=Reference(scene,doc.Id);
             var current=anchor.Element;
             for(int depth=0;depth<60;depth++) {
                 stop.ThrowIfCancellationRequested();
                 current=TreeWalker.RawViewWalker.GetParent(current);
-                if(current==null)return false;
+                if(current==null)return RejectGuide("Missing control ancestor");
                 var c=current.Current;
-                if(c.ProcessId!=scene.Target.Pid || c.IsPassword || c.IsOffscreen)return false;
+                if(c.ProcessId!=scene.Target.Pid || c.IsPassword || c.IsOffscreen)return RejectGuide("Protected or hidden ancestor");
                 if(c.ControlType!=ControlType.Document)continue;
                 if(!current.GetRuntimeId().SequenceEqual(document.RuntimeId) || document.ValueDigest==null ||
-                    !SafeElement(current,scene.Target))return false;
+                    !SafeElement(current,scene.Target))return RejectGuide("Document identity");
                 var address=Pattern<ValuePattern>(current,ValuePattern.Pattern);
-                return address!=null && address.Current.IsReadOnly && !current.Current.IsPassword &&
-                    Digest(address.Current.Value).SequenceEqual(document.ValueDigest);
+                return (address!=null && address.Current.IsReadOnly && !current.Current.IsPassword &&
+                    Digest(address.Current.Value).SequenceEqual(document.ValueDigest)) || RejectGuide("Document URL");
             }
             return false;
         }

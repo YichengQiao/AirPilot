@@ -57,6 +57,55 @@ namespace AirPilot
     {
         static readonly string RunId=Guid.NewGuid().ToString("N");
 
+        static async Task<Target> StableWindow(Process edge)
+        {
+            Target previous=null;
+            int stable=0,seen=0;
+            for(int i=0;i<100;i++) {
+                await Task.Delay(120);
+                edge.Refresh();
+                if(edge.HasExited)break;
+                string title=edge.MainWindowTitle;
+                if(!title.Contains(RunId)) { previous=null;continue; }
+                seen++;
+                var t=new Target { Pid=edge.Id,Born=edge.StartTime.ToUniversalTime().Ticks,
+                    Handle=edge.MainWindowHandle.ToInt64(),Name=edge.ProcessName,Title=title };
+                if(!Desktop.Current(t)) { previous=null;continue; }
+                stable=previous!=null && previous.Handle==t.Handle && previous.Pid==t.Pid &&
+                    previous.Born==t.Born && previous.Title==t.Title ? stable+1:1;
+                if(stable==3)return t;
+                previous=t;
+            }
+            throw new InvalidOperationException("Dedicated Edge window unavailable. Marked samples="+seen+
+                ", stable samples="+(previous==null?0:stable)+", exited="+edge.HasExited);
+        }
+
+        // Edge helpers may still be releasing profile files after the main
+        // process exits. Retry only deletion of this run's private directory.
+        static async Task DeleteProfile(DirectoryInfo root,DirectoryInfo dir)
+        {
+            if(dir.Name!=RunId || dir.Parent.FullName!=root.FullName.TrimEnd(Path.DirectorySeparatorChar))
+                throw new InvalidOperationException("Unexpected Edge profile path.");
+            for(int i=0;i<16;i++) {
+                await Task.Delay(Math.Min(1000,100<<Math.Min(i,4))).ConfigureAwait(false);
+                try {
+                    FileAttributes attributes;
+                    try { attributes=File.GetAttributes(dir.FullName); }
+                    catch(FileNotFoundException) { return; }
+                    catch(DirectoryNotFoundException) { return; }
+                    if((attributes&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=FileAttributes.Directory)
+                        throw new InvalidOperationException("Unexpected Edge profile directory.");
+                    Directory.Delete(dir.FullName,true);
+                    return;
+                } catch(Exception e) {
+                    if(!(e is IOException || e is UnauthorizedAccessException))throw;
+                    if(i==0 || i==15)Console.Error.WriteLine("Edge cleanup attempt {0}: {1} HRESULT=0x{2:X8}",
+                        i+1,e.GetType().Name,e.HResult);
+                    if(i==15)throw new IOException("The dedicated Edge profile could not be removed.");
+                }
+            }
+        }
+
         static async Task Run(Cockpit host,string exe,string page,string language,int id)
         {
             var root=new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
@@ -76,6 +125,8 @@ namespace AirPilot
             if(id>=801 && id<=816)url+="&scrollVoice="+id;
             if(id==914)url+="&trailFocus=1";
             if(id>=118 && id<=120) url+="&mutation="+new[]{"rename","duplicate","truncate"}[id-118];
+            var failures=new List<Exception>();
+            bool running=false;
             dir.Create();
             try {
                 // Keep a loopback port reserved but not listening, so attempts to
@@ -86,42 +137,39 @@ namespace AirPilot
                     var start=new ProcessStartInfo(exe,"--user-data-dir=\""+dir.FullName+"\" "+
                         "--no-first-run --no-default-browser-check --disable-sync --disable-background-mode "+
                         "--disable-background-networking --disable-component-update --disable-extensions "+
-                        "--disable-default-apps --disable-search-engine-choice-screen --force-renderer-accessibility "+
+                        "--disable-default-apps --disable-search-engine-choice-screen --force-renderer-accessibility=complete "+
+                        // Keep the private renderer responsive while a second
+                        // display is in use. The application still checks real
+                        // occlusion and the actual UIA tree on every request.
+                        "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding "+
                         ((id>=601 || id==502 || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 || (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
-                        "--proxy-server=http://"+proxy.LocalEndPoint+" --window-size=1240,800 --new-window \""+url+"\""+
+                        "--proxy-server=http://"+proxy.LocalEndPoint+host.FixturePosition()+" --window-size=1240,800 --new-window \""+url+"\""+
                         (id==28 || id==30 || id==210 || id==502 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
                         { UseShellExecute=false };
                     host.labSafetyStart=start;
                     using (var edge=Process.Start(start)) {
+                        running=true;
                         try {
-                            for(int i=0;i<100;i++) {
-                                await Task.Delay(120);
-                                edge.Refresh();
-                                if(edge.HasExited) break;
-                                if(!edge.MainWindowTitle.Contains(RunId)) continue;
-                                var t=new Target { Pid=edge.Id, Born=edge.StartTime.ToUniversalTime().Ticks,
-                                    Handle=edge.MainWindowHandle.ToInt64(), Name=edge.ProcessName, Title=edge.MainWindowTitle };
-                                if (!Desktop.Current(t)) continue;
-                                await host.LabCase(t,url,RunId,id);
-                                return;
-                            }
-                            throw new Exception("Dedicated Edge window unavailable.");
-                        } finally {
-                            if(!edge.HasExited) edge.CloseMainWindow();
-                            if(!edge.WaitForExit(5000)) {
-                                edge.Kill();
-                                if (!edge.WaitForExit(3000)) throw new Exception("Test profile is still in use.");
-                            }
+                            var t=await StableWindow(edge);
+                            await host.LabCase(t,url,RunId,id);
+                        } catch(Exception e) { failures.Add(e); }
+                        if(!edge.HasExited)edge.CloseMainWindow();
+                        if(!await Task.Run(()=>edge.WaitForExit(5000))) {
+                            edge.Kill();
+                            if(!await Task.Run(()=>edge.WaitForExit(3000)))throw new Exception("Test profile is still in use.");
                         }
+                        running=false;
                     }
                 }
-            } finally {
-                for(int i=0;i<25 && Directory.Exists(dir.FullName);i++) {
-                    try { Directory.Delete(dir.FullName,true); }
-                    catch(IOException) { if(i==24)throw; Thread.Sleep(200); }
-                    catch(UnauthorizedAccessException) { if(i==24)throw; Thread.Sleep(200); }
-                }
+            } catch(Exception e) { failures.Add(e); }
+            // Keep the original case failure even if closing or cleanup also fails.
+            if(running)Console.Error.WriteLine("Edge profile retained because process exit was not confirmed.");
+            else {
+                try { await DeleteProfile(root,dir); }
+                catch(Exception e) { failures.Add(e); }
             }
+            if(failures.Count==1)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failures[0]).Throw();
+            if(failures.Count>1)throw new AggregateException(failures);
         }
 
         [STAThread]
@@ -282,7 +330,7 @@ namespace AirPilot
                 Require(name==text && !reviewing.Nodes.Any(n=>n.Name==name),"Expected an off-screen target.");
             } else {
                 var node=Rules.Bound(reviewing,proposal);
-                Require(node!=null && node.Name==name && node.Role==(op=="set"?"field":op=="toggle"?"checkbox":"button"),
+                Require(node!=null && node.Name==name && node.Role==(op=="set" || op=="append"?"field":op=="toggle"?"checkbox":"button"),
                     "Unexpected control in review.");
             }
             var old=decision;
@@ -451,7 +499,11 @@ namespace AirPilot
                 finally { ReportDisplayLayer(); }
                 return;
             }
-            if(labMonitor!="auto")initial=await MoveFixture(initial,labMonitor=="primary");
+            if(labMonitor!="auto")initial=id>=1101 || id==415 || id==507 ?
+                await PlaceSpeechFixture(initial,labMonitor=="primary",id) :
+                await MoveFixture(initial,labMonitor=="primary");
+            if(id==1211) { await SpokenHandoffLab(initial);return; }
+            if(id>=1201 && id<=1215) { await HandoffLab(initial,id);return; }
             if(id>=1101 && id<=1108) { await RevisionLab(initial,id);return; }
             if(id==1109) { await SpokenRevisionLab(initial);return; }
             if(id==1113 || id==1114) { await RevisionBoundaryLab(initial,id);return; }

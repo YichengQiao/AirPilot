@@ -16,20 +16,25 @@ namespace AirPilot
         readonly Shot shot;
         readonly Step step;
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
-        readonly string label;
-        readonly DateTime end;
+        string label;
+        DateTime end;
         internal bool SpeechHint { get; set; }
+        internal int HintSerial { get; private set; }
+        internal long HintPaintedAt { get; private set; }
+        internal long FollowingPaintedAt { get; private set; }
         internal bool Numbered { get; private set; }
         internal bool Following { get; private set; }
         internal bool Picture { get; private set; }
         internal bool Painted { get; private set; }
         int clickSeconds;
+        string clickCue;
         internal int PaintedSeconds { get; private set; }
         internal bool CountingDown { get { return clickSeconds>0; } }
-        internal void CountBeforeClick(int seconds)
+        internal void CountBeforeClick(int seconds,string cue=null)
         {
             if(step.Op!="click" || seconds<0 || seconds>3)throw new InvalidOperationException();
             clickSeconds=seconds;
+            clickCue=cue;
             PaintedSeconds=0;
             InvalidateVisual();
         }
@@ -47,6 +52,27 @@ namespace AirPilot
             var box=Outline(scene);
             box.Nodes.Add(new Node { Id=1,X=n.X,Y=n.Y,W=n.W,H=n.H });
             return new Overlay(box,new Step { Op="highlight",Id=1 },caption,duration) { Following=true };
+        }
+        internal static Overlay FieldHint(Shot scene,Node n,string caption,int serial)
+        {
+            // Keep only the outline when a provisional label can become the
+            // final one. The dispatcher separately owns the identity digests.
+            var layer=Follow(scene,n,caption,2600);
+            layer.Following=false;
+            layer.SpeechHint=true;
+            layer.HintSerial=serial;
+            return layer;
+        }
+        internal void FollowField(string caption,int duration)
+        {
+            if(!SpeechHint || HintSerial==0 || !Painted || !InPlace)
+                throw new InvalidOperationException("The field marker is no longer visible.");
+            SpeechHint=false;
+            Following=true;
+            HintSerial=0;
+            label=caption;
+            end=DateTime.UtcNow.AddMilliseconds(duration);
+            InvalidateVisual();
         }
         internal static Overlay TrackPicture(Shot scene,int x,int y,System.Drawing.Rectangle region,string label,int duration)
         {
@@ -186,8 +212,7 @@ namespace AirPilot
                 dc.DrawRoundedRectangle(null,new Pen(Brushes.White,5),r,9,9);
                 dc.DrawRoundedRectangle(Ui.B("#206754FF"),pen,r,9,9);
             }
-            string caption=CountingDown ? (Ui.Chinese ? clickSeconds+" 秒 · 开口可停   " :
-                clickSeconds+"s · Speak to stop   ")+label : label;
+            string caption=CountingDown ? clickCue+"   "+label : label;
             var text = new FormattedText(caption,System.Globalization.CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,new Typeface(Ui.Font,FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),
                 13,Brushes.White,dpi.PixelsPerDip);
@@ -202,6 +227,11 @@ namespace AirPilot
                 dc.DrawRoundedRectangle(Ui.B("#55FFFFFF"),null,new Rect(box.Left+12,box.Bottom-5,width,2),1,1);
                 dc.DrawRoundedRectangle(Brushes.White,null,new Rect(box.Left+12,box.Bottom-5,width*clickSeconds/3,2),1,1);
                 PaintedSeconds=clickSeconds;
+            }
+            if(HintSerial!=0 || Following) {
+                long now=System.Diagnostics.Stopwatch.GetTimestamp();
+                if(HintPaintedAt==0)HintPaintedAt=now;
+                if(Following && FollowingPaintedAt==0)FollowingPaintedAt=now;
             }
             Painted=true;
         }

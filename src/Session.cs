@@ -51,10 +51,14 @@ namespace AirPilot
             voice.RevokeInput=RevokeForSpeech;
             // Command speech interrupts an approved sequence. A separate,
             // explicitly authorized dictation consumes exactly one onset.
-            voice.PhraseStarted += SpeechBegan;
+            voice.PhraseStarted += id=>SpeechBegan(id,voice.DetectedAt);
             voice.PhraseMissed += SpeechMissed;
             voice.PhrasePartial += DictationPartial;
             voice.PhrasePartial += (id,text)=>ScrollWords(id,text,false);
+            voice.PhrasePartial += (id,text)=>{
+                if(recording && live && scrolling==null && dictation==null && PendingSpeech &&
+                    spokenTurn.Phrase==id && !Local.StopWord(text))HearPartial(text);
+            };
             voice.DictationCaptured+=delegate {
                 if(dictation==null || dictation.Final)return;
                 dictation.State.Text=L("已收音，正在转写","Transcribing the phrase");
@@ -64,7 +68,7 @@ namespace AirPilot
             voice.Partial += text => {
                 if(!recording || dictation!=null || scrolling!=null)return;
                 if(live) {
-                    if(PendingSpeech || Local.StopWord(text))HearPartial(text);
+                    if(Local.StopWord(text))HearPartial(text);
                     return;
                 }
                 input.Text=text; input.CaretIndex=text.Length;
@@ -93,19 +97,39 @@ namespace AirPilot
             if (Local.StopWord(text)) { Stop(); return; }
             takeover.Interrupt();
             status.Text=L("聆听中 · ","Hearing · ")+Short(text,32);
+            if (job!=null || tracking!=null || trail!=null || watchingPicture!=null || target==null || (calc!=null && calc.Owns(target))) return;
             partialText=text;
-            if (readingHint || job!=null || tracking!=null || trail!=null || watchingPicture!=null || target==null || (calc!=null && calc.Owns(target))) return;
+            if(readingHint)return;
             int generation=hintGeneration;
             readingHint=true;
             try {
-                await Task.Delay(100);
+                // Loopback previews already arrive in spaced audio batches.
+                // Debounce the faster Windows recognizer updates only.
+                if(string.IsNullOrEmpty(voice.Endpoint) || !voice.WhisperPartials)await Task.Delay(100);
                 if (generation!=hintGeneration || !live || job!=null) return;
                 var shot=await ReadSpeechHint(target);
-                if (shot==null || generation!=hintGeneration || !live || job!=null || input.Text.Length!=0) return;
+                if (shot==null || generation!=hintGeneration || !live || job!=null || input.Text.Length!=0 ||
+                    string.IsNullOrWhiteSpace(partialText)) return;
                 var step=Local.Parse(shot,Local.Commands(partialText)[0],previous);
                 var n=step==null?null:Rules.Bound(shot,step);
-                if(CanHint(shot,n) && !Rules.Restricted(step,n))
-                    Mark(shot,new Step { Op="point", Id=n.Id },L("聆听中 · ","Hearing · ")+n.Name,2600,true);
+                if(CanHint(shot,n) && !Rules.Restricted(step,n)) {
+                    var item=PrepareFieldHint(shot,n,step,partialText);
+                    if(item==null)
+                        Mark(shot,new Step { Op="point", Id=n.Id },L("聆听中 · ","Hearing · ")+n.Name,2600,true);
+                    else if(item!=fieldHint) {
+                        // A topmost outline can paint over a different application.
+                        // Verify the underlying control before making it referable.
+                        ClearSpeechHint();
+                        var token=listeningViews.Token;
+                        bool visible=await Task.Run(()=>Desktop.GuideVisible(shot,n.Id,token),token);
+                        if(!visible || token.IsCancellationRequested || generation!=hintGeneration ||
+                            !PendingSpeech || spokenTurn.Phrase!=item.Phrase || item.Sequence!=dispatchSequence ||
+                            job!=null || input.Text.Length!=0 || !live || !item.Matches(shot,n) ||
+                            !SpokenField.Names(partialText,item.NameStamp))return;
+                        ShowLayer(Overlay.FieldHint(shot,n,L("聆听中 · ","Hearing · ")+Short(n.Name,60),item.Serial));
+                        fieldHint=item;
+                    }
+                }
                 else ClearSpeechHint();
             } catch (Exception) { /* Final commands always take a fresh snapshot. */ }
             finally { readingHint=false; }
@@ -253,6 +277,7 @@ namespace AirPilot
         }
         void CloseLayer()
         {
+            fieldHint=null;
             if (overlay!=null) { var old=overlay; overlay=null; old.Close(); }
         }
         void Mark(Shot shot,Step step,string text,int ms,bool speechHint=false)
@@ -268,6 +293,7 @@ namespace AirPilot
             overlay=layer;
             layer.Closed+=delegate { if(overlay==layer) {
                 overlay=null;
+                fieldHint=null;
                 // The layer can notice a move and close between two UIA
                 // samples, even if the window returns to the exact same place.
                 // Explicit replacement clears overlay before closing the old one.
@@ -475,11 +501,17 @@ namespace AirPilot
                 var mark=CurrentGuide();
                 if(spoken!=null && spoken.Guide!=mark)mark=null;
                 guided=new GuidedRequest { Intent=intent, Anchor=activeTrail!=null?activeTrail.Plan.Current:mark==null?null:mark.Anchor };
+                if(guided.Anchor==null && CanContinueField(spoken,intent)) {
+                    guided.Anchor=spoken.Early.Anchor;
+                    guided.Hint=spoken.Early;
+                }
             }
             if(guided!=null || picture || liveRequest)previous=null;
             bool superseding=spoken==null && PendingSpeech;
             if(superseding)previous=null;
             int sequence=++dispatchSequence, generation=voiceGeneration;
+            var promoting=guided!=null && guided.Hint!=null && guided.Hint==fieldHint?fieldHint:null;
+            if(promoting!=null)promoting.Sequence=sequence;
             var chosen=target;
             bool steering=!liveRequest && !picture && guided==null && (spoken!=null ? spoken.Interrupted : job!=null || superseding) && Local.IsFollowUp(request);
             var correction=!steering ? null : spoken!=null ? spoken.Draft :
@@ -537,7 +569,9 @@ namespace AirPilot
                 return;
             }
             if(target==null){ Choose(); return; }
-            selectionGeneration++; HidePicker(); Compact(false); Unmark(); voice.Silence();
+            selectionGeneration++; HidePicker(); Compact(false);
+            if(promoting==null)Unmark();
+            voice.Silence();
             // A reply belongs only to this question. Preserve the original
             // request (including preview-only suffixes) for history and pins.
             // A late final can arrive after an interrupted run has retired.
@@ -594,6 +628,7 @@ namespace AirPilot
             finally {
                 takeover.Disarm();
                 EndRevisionOffer(source);
+                if(promoting!=null && fieldHint==promoting)ClearSpeechHint();
                 if(sequenceProgress!=null) {
                     if(sequenceProgress.Verified!=sequenceLength) {
                         previous=null;
@@ -687,6 +722,12 @@ namespace AirPilot
                 Desktop.ListItem listItem=null;
                 if(guided!=null) {
                     var match=guided.Anchor.Resolve(scene);
+                    if(guided.Hint!=null && (!guided.Hint.Confirmed || guided.Hint.Generation!=voiceGeneration ||
+                        !guided.Hint.Matches(scene,match) || onset==null ||
+                        !onset.Unchanged(scene,new Step { Op="set",Id=guided.Hint.Id }))) {
+                        Notice(L("两句话之间字段已变化，请重新高亮。","The field changed between phrases. Highlight it again."),true);
+                        return;
+                    }
                     if(correction!=null && match!=null && match.Id==correction.Id && commands.Length==1 &&
                         (pending!=null?pending.Unchanged(scene,correction):original!=null && Rules.StillBound(original,scene,correction))) {
                         var draft=new Step { Op="set",Id=match.Id,Text=match.Value,Why=match.Name,
@@ -880,7 +921,7 @@ namespace AirPilot
                     if(step.Why.Length>0) Notice(step.Why);
                     if(anchor!=null) {
                         previous=null;
-                        var tracked=BeginGuide(scene,node,anchor);
+                        var tracked=BeginGuide(scene,node,anchor,guided==null?null:guided.Hint);
                         if(guided!=null && Rules.Writes(step))OfferGuidedReview(tracked,guided,request);
                     } else if (preview && !restricted && Rules.Writes(step) && !live)
                     {
@@ -978,7 +1019,7 @@ namespace AirPilot
                             // A fresh onset may still be queued on the UI thread.
                             // Check again immediately before sending a revised edit.
                             Action signal=null;
-                            if(guided!=null && correction!=null && onset!=null)
+                            if(guided!=null && (onset!=null || live))
                                 signal=()=>{ if(voice.OnsetVersion!=reviewSound)throw new OperationCanceledException(stop); };
                             receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving && guided==null,stop,guard,listItem,signal),stop);
                         }

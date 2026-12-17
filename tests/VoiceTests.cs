@@ -305,6 +305,35 @@ internal static class VoiceTests
         } finally { server.Stop(); }
     }
 
+    // Deterministic PCM arrival times, with no hardware, timers or recognizer.
+    static void OnsetTimestampCheck()
+    {
+        var sound = Enumerable.Repeat((byte)60, 1600).ToArray();
+        var quiet = new byte[sound.Length];
+        var starts = new List<long>();
+        using (var detector = new SpeechSegments(true, pcm => {}))
+        {
+            detector.Started += starts.Add;
+            long at = Stopwatch.GetTimestamp(), frame = Stopwatch.Frequency / 20;
+            detector.AddAt(sound, at + frame);
+            detector.AddAt(quiet, at + 2 * frame);
+            detector.AddAt(sound, at + 5 * frame);
+            Check(starts.Count == 0, "A noise spike or unconfirmed frame announced speech");
+            // A marker painted inside the first voiced frame is too late,
+            // even if the confirming frame arrives much later.
+            long painted = at + 4 * frame + frame / 2;
+            detector.AddAt(sound, at + 9 * frame);
+            Check(starts.Count == 1 && starts[0] == at + 4 * frame && starts[0] < painted,
+                "Speech was timestamped at confirmation or at an old noise spike");
+            long boundary = at + 9 * frame;
+            for (int i = 0; i < 13; i++) detector.AddAt(quiet, ++boundary);
+            detector.AddAt(sound, boundary + 1);
+            detector.AddAt(sound, boundary + 2);
+            Check(starts.Count == 2 && starts[1] == boundary && starts[1] >= starts[0],
+                "Fast synthetic frames backdated speech into the preceding phrase");
+        }
+    }
+
     // Delay the first HTTP response until both phrases have been recorded.
     // A blank result still consumes an onset. A trailing phrase has no silence
     // delimiter and is transcribed only when the synthetic capture ends.
@@ -330,21 +359,25 @@ internal static class VoiceTests
             }) { Language = "zh-CN", Endpoint = "http://" + listener.LocalEndpoint, Post = queue.Add })
             {
                 var events = new List<string>();
+                var detected = new List<long>();
                 int revoked = 0;
                 input.RevokeInput = id => () => Check(Interlocked.Increment(ref revoked)==id,
                     "Input revocation did not identify the matching onset");
-                input.PhraseStarted += id => events.Add("start " + id);
+                input.PhraseStarted += id => { detected.Add(input.DetectedAt); events.Add("start " + id); };
                 input.PhraseMissed += id => events.Add("missed " + id);
                 input.PhraseReady += (id, text) => events.Add("ready " + id + " " + text);
                 input.Error += text => events.Add("error " + text);
                 input.Stopped += () => events.Add("stopped");
                 input.Start(true);
                 Check(captured.WaitOne(5000), "Capture blocked on an earlier transcription");
+                long beforeDelivery = Stopwatch.GetTimestamp();
                 Check(input.OnsetVersion == 2 && revoked == 2 && events.Count == 0,
                     "Both onsets must revoke input before the UI or recognizer responds");
                 Next(queue)();
                 Next(queue)();
                 Check(events.SequenceEqual(new[] { "start 1", "start 2" }), "Missing or reordered phrase onsets");
+                Check(detected[0] > 0 && detected[0] <= detected[1] && detected[1] <= beforeDelivery,
+                    "The dispatcher changed the capture timestamps");
                 Reply(listener, false, "zh-CN", emptyFirst ? "" : "点击保存");
                 Reply(listener, false, "zh-CN", "高亮标题");
                 var expected = new List<string> { "start 1", "start 2" };
@@ -1071,6 +1104,7 @@ internal static class VoiceTests
             SpokenCorrections();
             OnePhraseCheck();
             Console.WriteLine("PASS one-phrase capture, ignored tail buffers and independent microphone cancellation");
+            OnsetTimestampCheck();
             PhraseOrderCheck(false, false);
             PhraseOrderCheck(true, false);
             PhraseOrderCheck(true, true);

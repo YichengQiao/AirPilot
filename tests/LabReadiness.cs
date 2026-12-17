@@ -5,6 +5,20 @@ using System.Threading.Tasks;
 
 namespace AirPilot
 {
+    public static partial class Desktop
+    {
+        // Inspect only the cached shape of this sample. Never log UIA names,
+        // window captions, page addresses or provider identities.
+        internal static string FixtureTree(Shot shot)
+        {
+            Frame frame;
+            if(!Frames.TryGetValue(shot,out frame))return "frame=false";
+            return string.Format("nodes={0} visited={1} edgeClass={2} selectedTab={3} panes={4} sensitive={5}",
+                shot.Nodes.Count,frame.Visited,frame.Class=="Chrome_WidgetWin_1",frame.SelectedBrowserTab>0,
+                frame.Panes.Count,shot.Sensitive);
+        }
+    }
+
     internal sealed partial class Cockpit
     {
         // UIA ordinals can change when Edge finishes drawing its toolbar.
@@ -51,7 +65,8 @@ namespace AirPilot
             Shot previous=null;
             Node oldDocument=null,oldEvents=null;
             bool selected=false,visible=false,captured=false,expired=false,providerError=false;
-            string last="sample=false";
+            string last="sample=false",error="none";
+            int samples=0,empty=0,multiple=0;
             using(var budget=new CancellationTokenSource(12000)) {
                 for(int attempt=0;attempt<48;attempt++) {
                     try {
@@ -68,6 +83,9 @@ namespace AirPilot
                         if(!selected)break;
                         captured=true;
                         var docs=now.Nodes.Where(n=>n.Role=="document").ToArray();
+                        samples++;
+                        if(docs.Length==0)empty++;
+                        if(docs.Length>1)multiple++;
                         var logs=now.Nodes.Where(n=>n.Role=="text" && n.Name.StartsWith("Events",StringComparison.Ordinal)).ToArray();
                         var doc=docs.Length==1?docs[0]:null;
                         var marker=logs.Length==1?logs[0]:null;
@@ -84,15 +102,15 @@ namespace AirPilot
                             now.Left==left && now.Top==top && now.Width==width && now.Height==height;
                         bool ready=complete && same && bounds && doc!=null && !doc.ValueClipped &&
                             doc.ValueHash!=null && eventsReady && form && !string.IsNullOrEmpty(now.Surface);
-                        if(same && doc!=null && !ready && (attempt==0 || attempt%10==9)) {
-                            // Only geometry for this exact, synthetic page.
-                            // In particular, a clipped UIA document can still
-                            // have the right URL and report a complete tree.
+                        if(!ready && (samples==1 || samples%10==0)) {
                             var area=new System.Drawing.Rectangle(now.Left,now.Top,now.Width,now.Height);
                             var screen=System.Windows.Forms.Screen.FromHandle(new IntPtr(fixture.Handle));
-                            Console.WriteLine("Fixture geometry dpi={0} window={1},{2},{3},{4} document={5},{6},{7},{8} contained={9}",
-                                LabWindowDpi(new IntPtr(fixture.Handle)),now.Left,now.Top,now.Width,now.Height,
-                                doc.X,doc.Y,doc.W,doc.H,screen.Bounds.Contains(area));
+                            Console.WriteLine("Fixture dpi={0} contained={1} intersectsWorkArea={2} documents={3} {4}",
+                                LabWindowDpi(new IntPtr(fixture.Handle)),screen.Bounds.Contains(area),
+                                screen.WorkingArea.IntersectsWith(area),docs.Length,Desktop.FixtureTree(now));
+                            // Detailed geometry is only for the exact synthetic document.
+                            if(same && doc!=null)Console.WriteLine("Fixture window={0},{1},{2},{3} document={4},{5},{6},{7}",
+                                now.Left,now.Top,now.Width,now.Height,doc.X,doc.Y,doc.W,doc.H);
                         }
                         bool stable=previous!=null && !object.ReferenceEquals(previous,now) &&
                             previous.Surface==now.Surface && previous.Sensitive==now.Sensitive &&
@@ -102,9 +120,9 @@ namespace AirPilot
                         if(ready && stable) { budget.Token.ThrowIfCancellationRequested();return; }
                         last=string.Format("sample=true complete={0} runTitle={1} oneDocument={2} documentName={3} "+
                             "expectedUrl={4} alternateUrl={5} sameFixture={6} hasEventsText={7} uniqueEvents={8} "+
-                            "emptyEvents={9} form={10} bounds={11} ready={12} stable={13} hasEventsName={14}",
+                            "emptyEvents={9} form={10} bounds={11} ready={12} stable={13} hasEventsName={14} documents={15}",
                             complete,runTitle,doc!=null,name,address,alternate,same,logs.Length>0,marker!=null,
-                            eventsReady,form,bounds,ready,stable,now.Nodes.Any(n=>n.Name=="Events"));
+                            eventsReady,form,bounds,ready,stable,now.Nodes.Any(n=>n.Name=="Events"),docs.Length);
                         previous=ready?now:null;
                         oldDocument=doc;oldEvents=marker;
                     }
@@ -112,13 +130,15 @@ namespace AirPilot
                     catch(TimeoutException) { budget.Cancel();expired=true;break; } // never overlap a slow UIA call
                     catch(Exception e) {
                         providerError=true;previous=null;
+                        error=e.GetType().Name+"/0x"+e.HResult.ToString("X8");
                         if(!(e is InvalidOperationException || e is System.Windows.Automation.ElementNotAvailableException ||
                             e is System.Runtime.InteropServices.COMException))break;
                     }
                 }
             }
-            Console.WriteLine("Fixture readiness selected={0} visible={1} captured={2} timeout={3} providerError={4} {5}",
-                selected,visible,captured,expired,providerError,last);
+            Console.WriteLine("Fixture readiness selected={0} visible={1} captured={2} timeout={3} providerError={4} "+
+                "lastError={5} samples={6} noDocument={7} multipleDocuments={8} {9}",
+                selected,visible,captured,expired,providerError,error,samples,empty,multiple,last);
             throw new InvalidOperationException("Dedicated fixture did not reach two stable observations.");
         }
     }

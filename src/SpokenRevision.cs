@@ -92,7 +92,7 @@ namespace AirPilot
                 stop.ThrowIfCancellationRequested();
                 if(!takeover.Armed)throw new OperationCanceledException(stop);
                 if(layer==null || layer!=overlay || !layer.InPlace)throw CountdownLost();
-                layer.CountBeforeClick(seconds);
+                layer.CountBeforeClick(seconds,seconds+L(" 秒 · 开口可停","s · Speak to stop"));
                 status.Text=prefix+seconds+L(" 秒后点击 · 开口可停","s to click · Speak to stop");
                 // WPF can still be arranging the layer on another display.
                 // Count a full second starting with the actual rendered label.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -153,7 +154,8 @@ namespace AirPilot
     {
         readonly bool live;
         readonly Action<byte[]> emit, preview;
-        readonly Action started;
+        internal event Action<long> Started;
+        long firstLoudAt, lastFrameAt=Stopwatch.GetTimestamp();
         readonly MemoryStream speech = new MemoryStream();
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
@@ -168,7 +170,7 @@ namespace AirPilot
             this.live = live;
             this.emit = emit;
             this.preview = preview;
-            this.started = started;
+            if(started!=null)Started+=delegate { started(); };
             this.fastPreview = fastPreview;
             firstPreview = nextPreview = SpeechAudio.BytesPerSecond * (fastPreview ? 5 : 7) / 10;
             // The scroll controller can ask the separate hint service for
@@ -176,6 +178,10 @@ namespace AirPilot
             previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl ? 2 : 3) : 8) / 10;
         }
         internal void Add(byte[] pcm)
+        {
+            AddAt(pcm,Stopwatch.GetTimestamp());
+        }
+        internal void AddAt(byte[] pcm,long receivedAt)
         {
             long energy = 0;
             for (int i = 0; i < pcm.Length - 1; i += 2)
@@ -190,14 +196,22 @@ namespace AirPilot
                 speaking |= loud;
                 return;
             }
+            long prior=lastFrameAt;
+            lastFrameAt=Math.Max(prior,receivedAt);
             if (!speaking)
             {
                 lead.Enqueue(pcm);
                 if (lead.Count > 6) lead.Dequeue();
                 voiced = loud ? voiced + 1 : 0;
+                // Confirm speech on the second loud frame, but date it from
+                // the first. A burst of buffered PCM must not backdate a
+                // frame past the preceding delivery or the capture session.
+                if(voiced==1)firstLoudAt=Math.Max(prior,
+                    receivedAt-(long)pcm.Length*Stopwatch.Frequency/SpeechAudio.BytesPerSecond);
                 if (voiced < 2) return;
                 speaking = true;
-                if(started!=null)started();
+                var started=Started;
+                if(started!=null)started(firstLoudAt);
                 while (lead.Count > 0)
                 {
                     byte[] chunk = lead.Dequeue();

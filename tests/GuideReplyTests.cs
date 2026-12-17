@@ -172,6 +172,25 @@ static class GuideReplyTests
             GuideReply.Bind(new Step { Op = "set", Text = "x\0y" }, Field()) == null, "Invalid input accepted");
     }
 
+    static void NamedSpeech()
+    {
+        string notes=SpokenField.Stamp("Notes"),zh=SpokenField.Stamp("备注");
+        foreach(string request in new[]{"Highlight Notes","Please highlight NOTES.","Point at Notes",
+            "Show me Notes!","Where is the Notes field?","Where can I find the Notes text box?"})
+            Check(SpokenField.Names(request,notes),"Lost a complete spoken label: "+request);
+        foreach(string request in new[]{"高亮备注。","请帮我标出备注","请问备注输入框在哪里？","备注在哪儿"})
+            Check(SpokenField.Names(request,zh),"Lost a complete Chinese label: "+request);
+        foreach(string request in new[]{"",null,"Highlight Note","Highlight Title","Highlight #1",
+            "Click Notes","Highlight Notes then click Save","Highlight Notes\n","Highlight it","Type Notes here",
+            "Highlight No tes","马上高亮备注","高亮备","高亮备注然后点击保存","高亮标题","点击备注","高亮这里"})
+            Check(!SpokenField.Names(request,notes) && !SpokenField.Names(request,zh),
+                "A loose or unsafe transcript confirmed a marker: "+request);
+        Check(!SpokenField.Names("Highlight it",SpokenField.Stamp("it")) &&
+            !SpokenField.Names("Highlight #1",SpokenField.Stamp("#1")) &&
+            !SpokenField.Names("Where is the Notes button?",notes) &&
+            !SpokenField.Names("高亮备注",null),"An unbound label was accepted");
+    }
+
     static int Main()
     {
         try {
@@ -179,6 +198,7 @@ static class GuideReplyTests
             Location(false);
             Location(true);
             Binding();
+            NamedSpeech();
             Console.WriteLine("PASS bilingual guide replies, help questions, role disambiguation and safe binding");
             return 0;
         } catch (Exception error) { Console.Error.WriteLine(error); return 1; }
