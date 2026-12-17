@@ -187,9 +187,16 @@ namespace AirPilot
                 catch(Exception error) { Console.Error.WriteLine(error);return 1; }
             }
             try {
+                if(args.Length==3 && args[0]=="--practice-worker" && (args[2]=="zh" || args[2]=="en")) {
+                    FixtureDesktop.CheckDesktop(args[1]);
+                    var practiceApp=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
+                    Ui.Chinese=args[2]=="zh";
+                    return practiceApp.Run(new Practice { ShowActivated=false });
+                }
                 if(args.Length==12 && args[11]=="--private")return FixtureDesktop.Run(args);
                 if(args.Length==13 && args[11]=="--worker")FixtureDesktop.CheckWorker(args);
-                else if(args.Length<7 || args.Length>11 || args.Any(a=>a.StartsWith("--",StringComparison.Ordinal)))
+                else if(args.Length<7 || args.Length>11 || args.Any(a=>a.StartsWith("--",StringComparison.Ordinal)) ||
+                    FixtureDesktop.IsSwitchCase(int.Parse(args[3])))
                     throw new InvalidOperationException("Invalid BrowserLab route or arguments.");
             } catch(Exception error) { Console.Error.WriteLine(error);return 1; }
             int id=int.Parse(args[3]), result=1;
@@ -523,6 +530,7 @@ namespace AirPilot
             if(labMonitor!="auto")initial=id>=1101 || id==415 || id==507 ?
                 await PlaceSpeechFixture(initial,labMonitor=="primary",id) :
                 await MoveFixture(initial,labMonitor=="primary");
+            if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
             if(id==1211) { await SpokenHandoffLab(initial);return; }
             if(id>=1201 && id<=1215) { await HandoffLab(initial,id);return; }
             if(id>=1101 && id<=1108) { await RevisionLab(initial,id);return; }

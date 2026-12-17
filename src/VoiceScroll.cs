@@ -124,7 +124,7 @@ namespace AirPilot
                 }
                 var origin=area.Scene.Nodes.Where(n=>n.Role=="document").Select(n=>Desktop.DriveOrigin(n.Value))
                     .FirstOrDefault(v=>v!=null);
-                string location=chosen.Name+" · "+chosen.Pid+(origin==null?"":" · "+origin);
+                string location=WindowId(chosen,origin);
                 if(!await Ask(L("允许用麦克风滚动「"+area.Name+"」？","Allow voice scrolling in "+area.Name+"?"),
                     location+"\n"+recognizer+"\n"+L("限时 30 秒。方向明确时可在说完前滚动半屏，整句确认后持续滚动。移动鼠标或按键结束。",
                         "For 30 seconds. A clear direction can move half a view before you finish speaking. The full phrase can start continuous scrolling. Move or type to end."),

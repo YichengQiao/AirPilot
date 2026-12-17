@@ -131,7 +131,10 @@ namespace AirPilot
             input.PreviewKeyDown += (s,e) => {
                 if(e.Key==Key.Enter && Keyboard.Modifiers!=ModifierKeys.Shift) { e.Handled=true; Submit(true); }
             };
-            input.TextChanged += delegate { if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed; };
+            input.TextChanged += delegate {
+                if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+                if(windowSwitch!=null && input.Text.Length!=0)HidePicker();
+            };
             placeholder=Ui.Txt(L("想让我做什么？","What would you like to do?"),14,Ui.Muted).Margin(2,0,0,0);
             placeholder.IsHitTestVisible=false;
             var edit=new Grid(); edit.Children.Add(input); edit.Children.Add(placeholder);
@@ -223,8 +226,13 @@ namespace AirPilot
             placeholder.Text=dictation!=null ? L("按停止结束听写，保留已写内容","Stop dictation to keep the current text") :
                 busy ? L("输入新指令，按 Enter 改口","Type a correction and press Enter") :
                 live ? L("正在聆听，也可以打字","Listening · you can also type") : L("想让我做什么？","What would you like to do?");
-            targetName.Text=target==null ? L("选择要协助的窗口","Choose a window") : target.Title;
-            targetButton.IsHitTestVisible=!busy && !recording; modes.Root.IsHitTestVisible=!busy;
+            ShowTargetName(target);
+            bool canSwitch=recording && live && scrolling==null && dictation==null && !heldMic;
+            targetButton.IsHitTestVisible=(!busy && !recording) || canSwitch;
+            string choose=canSwitch?L("暂停聆听并切换窗口","Pause listening and switch windows"):L("选择窗口","Choose window");
+            targetButton.ToolTip=choose;
+            AutomationProperties.SetName(targetButton,choose);
+            modes.Root.IsHitTestVisible=!busy;
             modelName.Text=prefs.Provider=="local"?L("本地指令","Local commands"):prefs.Profile().Model;
             bool listening=recording && (dictation==null || !dictation.Captured);
             status.Text=scrolling!=null?L("语音滚动 · 移动鼠标或按键结束","Voice scrolling · Move or type to end"):
@@ -252,9 +260,11 @@ namespace AirPilot
             b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             pop.Children.Add(b.Margin(0,0,0,5));
         }
-        void Popup(string title)
+        void Popup(string title,WindowSwitch keep=null)
         {
             if(job!=null || recording) return;
+            if(keep==null)EndWindowSwitch();
+            else if(!CurrentSwitch(keep))return;
             if(watchingPicture!=null)Unmark();
             selectionGeneration++;
             StopInspect();
@@ -262,9 +272,10 @@ namespace AirPilot
             pop.Children.Add(Ui.LineUp(null,Ui.Tool("\uE711",L("返回","Back"),HidePicker),Ui.Txt(title,15,Ui.Ink,true)).Margin(2,0,0,7));
             ((ScrollViewer)page.Children[1]).ScrollToTop();
         }
-        void HidePicker() { StopInspect();picker=false; page.Children[1].Visibility=Visibility.Collapsed;pop.Children.Clear(); }
+        void HidePicker() { EndWindowSwitch();StopInspect();picker=false; page.Children[1].Visibility=Visibility.Collapsed;pop.Children.Clear(); }
         async void Choose()
         {
+            if(recording && live) { ChooseListeningWindow();return; }
             if(job!=null || recording) return;
             if(picker){HidePicker();return;}
             Popup(L("选择一个可见窗口","Choose one visible window"));
@@ -284,7 +295,7 @@ namespace AirPilot
                 foreach(var item in list) {
                     if(calc!=null && calc.Owns(item))continue;
                     var choice=item;
-                    ExampleMenu("\uE737",choice.Title,()=>Select(choice),Short(choice.Name,14));
+                    ExampleMenu("\uE737",WindowTitle(choice),()=>Select(choice),Short(choice.Name,14));
                 }
             } catch(Exception e){HidePicker();Notice(e.Message,true);}
         }

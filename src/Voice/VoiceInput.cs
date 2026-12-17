@@ -41,6 +41,15 @@ namespace AirPilot
         internal Func<int,Action> RevokeInput { get; set; }
         int onsetVersion;
         internal int OnsetVersion { get { return Volatile.Read(ref onsetVersion); } }
+        // The dispatcher may be delivering the preceding phrase after the
+        // audio thread has already observed the user's next interruption.
+        internal bool CommandSession(int phrase=0)
+        {
+            lock(gate)return active!=null && active.Continuous && !active.OnePhrase &&
+                active.Freeze==null && !active.Canceled && !active.Finishing &&
+                (phrase==0 || active.LatestPhrase==phrase);
+        }
+        internal bool CaptureReleased { get { return captureSlot.CurrentCount==1; } }
         internal bool DictationOpen
         {
             get { lock(gate)return active!=null && active.OnePhrase && !active.Finishing && !active.Canceled; }
@@ -159,6 +168,7 @@ namespace AirPilot
                 if(disposed || active!=source || source.Canceled)return;
                 at=generation;
                 if(source.Continuous) {
+                    source.LatestPhrase=phrase;
                     Interlocked.Increment(ref onsetVersion);
                     // Only the first onset of this exact, separately approved
                     // recording can consume its field lease.
@@ -297,6 +307,7 @@ namespace AirPilot
             readonly VoiceInput host;
             readonly bool continuous, whisperPartials;
             internal bool Continuous { get { return continuous; } }
+            internal int LatestPhrase;
             internal readonly bool OnePhrase;
             internal readonly Action<int> Freeze;
             readonly string file, language, endpoint, key, model, hintEndpoint;
@@ -499,12 +510,12 @@ namespace AirPilot
                 string[] phrases = chinese ? new[] {
                     "高亮标题","点击保存","高亮备注","高亮保存","聚焦标题","聚焦备注",
                     "停止","取消","停下","暂停","停止操作","别动","向下滚动","向上滚动","再来一次",
-                    "撤销","重做","放大","缩小","刷新",
+                    "撤销","重做","放大","缩小","刷新","切换窗口","切换应用",
                     "上一个标签页","下一个标签页","全选","上一页","下一页","上页","下页","回到顶部","到底部"
                 } : new[] {
                     "Highlight Title","Click Save","Highlight Notes","Highlight Save","Focus Title","Focus Notes",
                     "Stop","Cancel","Scroll down","Scroll up","Again","Undo","Redo","Zoom in","Zoom out",
-                    "Refresh","Previous tab","Next tab","Select all","Page up","Page down"
+                    "Refresh","Previous tab","Next tab","Select all","Page up","Page down","Switch windows","Switch apps"
                 };
                 if (chinese || engine.RecognizerInfo.Culture.TwoLetterISOLanguageName == "en")
                 {

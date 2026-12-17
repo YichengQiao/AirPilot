@@ -125,7 +125,7 @@ namespace AirPilot
             }
             string origin=scene.Nodes.Where(n=>n.Role=="document").Select(n=>Desktop.DriveOrigin(n.Value))
                 .FirstOrDefault(s=>s!=null);
-            string location=scene.Target.Name+" · "+scene.Target.Pid+(origin==null?"":" · "+origin);
+            string location=WindowId(scene.Target,origin);
             try {
                 if(!await Ask(L("允许用麦克风实时写入「"+field.Name+"」一句？",
                     "Allow one spoken phrase directly into "+field.Name+"?"),

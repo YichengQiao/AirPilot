@@ -230,7 +230,7 @@ namespace AirPilot
                     var scene=await Snapshot(observed,true,stop);
                     stop.ThrowIfCancellationRequested();
                     var origin=scene.Target;
-                    targetName.Text=origin.Title;
+                    ShowTargetName(origin);
                     if (!SamePreview(last,scene)) {
                         LiveUpdates++; delay=240;
                         last=scene;

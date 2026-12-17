@@ -256,7 +256,7 @@ namespace AirPilot
                 try {
                     dest=await TransferChoice(L("没听清复制方向。请选择要替换的字段，或取消。",
                         "The copy direction was unclear. Choose a field to replace or cancel.")+help+
-                        "\n"+Short(scene.Target.Title,75)+" · "+scene.Target.Pid,choices,
+                        "\n"+Short(WindowTitle(scene.Target),75)+" · "+scene.Target.Pid,choices,
                         n=>L("替换","Replace")+"  #"+n.Id+"  "+n.Name,n=>"Copy destination "+n.Id,stop);
                 } finally { if(choicesPending==prompt)TakeChoices(); }
                 if(dest==null)return true;
@@ -271,7 +271,7 @@ namespace AirPilot
             if(windows.Count==0) { Notice(L("未找到其他可见窗口。","No other visible window found."),true);return true; }
             status.Text=L("等待选择来源窗口","Choose the source window");
             var source=await TransferChoice(L("选择来源窗口后才会在本机读取字段","Select a source window to read its fields locally")+
-                (guided?"":" · "+transfer.Source),windows,t=>t.Name+" · "+t.Pid+"  "+t.Title,t=>"Source window "+t.Handle,stop);
+                (guided?"":" · "+transfer.Source),windows,t=>WindowScope(t),t=>"Source window "+t.Handle,stop);
             if(source==null) return true;
             if(dest!=null && !await ConfirmCopyTarget(scene,dest,onset,stop))return true;
             var from=await Snapshot(source,false,stop,true);

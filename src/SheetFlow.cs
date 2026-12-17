@@ -111,7 +111,7 @@ namespace AirPilot
                 to=await Snapshot(chosen,false,stop);
                 if (onset!=null && !onset.SameWindow(to)) { SheetChanged(); return true; }
                 chosen.Title=to.Target.Title;
-                targetName.Text=chosen.Title;
+                ShowTargetName(chosen);
                 var windows=await Task.Run(availableWindows,stop);
                 stop.ThrowIfCancellationRequested();
                 var sources=windows.Where(w=>w.Handle!=chosen.Handle && link.Owns(w)).ToList();
@@ -126,7 +126,7 @@ namespace AirPilot
                 if (view.Target.Title!=sourceTitle) { SheetChanged(); return true; }
                 var selected=await TransferChoice(L("选择来源后才在本机读取这些单元格","Select a source to read these cells locally")+
                     "  ·  "+string.Join(", ",sum.Cells)+"\n"+L("工作表","Sheet")+"  "+view.SheetName,
-                    sources,w=>w.Title+"  ·  "+w.Pid,w=>"Sheet source "+w.Handle,stop);
+                    sources,w=>WindowScope(w),w=>"Sheet source "+w.Handle,stop);
                 if (selected==null) return true;
                 if (!link.Owns(selected) || !SheetTarget(chosen,link)) { SheetChanged(); return true; }
                 // The source title can change while the chooser is open. Verify
@@ -148,9 +148,9 @@ namespace AirPilot
                 !sum.TryTotal(approved.Values,out total) || total!=approved.Total) {
                 SheetChanged(); return true;
             }
-            if (sum.IsFormula) { chosen.Title=approved.Title; targetName.Text=approved.Title; }
+            if (sum.IsFormula) { chosen.Title=approved.Title; ShowTargetName(chosen); }
             var cells=sum.Cells;
-            string details=L("来源窗口","Source window")+"  "+approved.Title+"  ·  "+link.Window.Pid+
+            string details=L("来源窗口","Source window")+"  "+WindowId(link.Window)+"\n"+SafeTitle(approved.Title)+
                 "\n"+L("工作表","Sheet")+"  "+approved.Sheet+
                 "\n"+L("合计","Total")+"  "+total;
             Step step=null;
@@ -164,7 +164,7 @@ namespace AirPilot
                     (onset!=null && !onset.Unchanged(to,step))) { SheetChanged(); return true; }
                 Rules.Validate(to,step);
                 if (!await SheetFieldUnchanged(to,step,stop)) { SheetChanged(); return true; }
-                details+="\n"+L("目标窗口","Destination window")+"  "+to.Target.Title+"  ·  "+to.Target.Pid+
+                details+="\n"+L("目标窗口","Destination window")+"  "+WindowScope(to.Target)+
                     "\n"+L("替换字段","Replace field")+"  #"+dest.Id+"  "+dest.Name+"  ←  "+total;
             }
             details+="\n"+string.Join("  ·  ",cells.Select((cell,i)=>cell+" = "+approved.Values[i]));

@@ -79,7 +79,7 @@ namespace AirPilot
                 if (!picker || generation!=selectionGeneration || job!=null || recording) return;
                 foreach(var item in windows.Where(w=>w.Handle!=target.Handle)) {
                     var source=item;
-                    ExampleMenu("\uE737",source.Title,()=>ChooseField(source),Short(source.Name,14)+" · "+source.Pid);
+                    ExampleMenu("\uE737",WindowTitle(source),()=>ChooseField(source),Short(source.Name,14)+" · "+source.Pid);
                 }
             } catch(Exception e) { if(generation==selectionGeneration) { HidePicker(); Notice(e.Message,true); } }
         }
@@ -112,7 +112,7 @@ namespace AirPilot
             try {
                 var to=await Snapshot(target,false,CancellationToken.None);
                 if (!picker || generation!=selectionGeneration) return;
-                pop.Children.Add(Ui.Wrap(to.Target.Title,13,Ui.Violet).Margin(0,0,0,8));
+                pop.Children.Add(Ui.Wrap(WindowTitle(to.Target),13,Ui.Violet).Margin(0,0,0,8));
                 var fields=to.Nodes.Where(n=>Desktop.TransferField(to,n,false)).ToList();
                 if(fields.Count==0) pop.Children.Add(Ui.Wrap(L("没有可填写的字段。","No writable fields.")));
                 foreach(var item in fields) {
@@ -162,13 +162,13 @@ namespace AirPilot
                 Rules.Validate(to,step);
                 if(changedField) {
                     var app=Ui.Txt(Short(to.Target.Name,18)+" · "+to.Target.Pid,11,Ui.Muted);
-                    app.ToolTip=to.Target.Title;
+                    app.ToolTip=WindowScope(to.Target);
                     var route=Ui.Wrap(field.Name+L(" 已更新"," changed")+"   →   "+dest.Name,13,Ui.Soft);
                     feed.Children.Add(Ui.LineUp(Ui.Icon("\uE9D9",14,Ui.Mint).Margin(0,0,8,0),app,
                         route.Margin(0,0,8,0)).Margin(4,6,4,6));
                     Bottom();
-                } else Notice(Short(from.Target.Title,60)+" · "+from.Target.Pid+"  #"+field.Id+"  "+field.Name+"  →  "+
-                    Short(to.Target.Title,60)+" · "+to.Target.Pid+"  #"+dest.Id+"  "+dest.Name);
+                } else Notice(Short(WindowTitle(from.Target),60)+" · "+from.Target.Pid+"  #"+field.Id+"  "+field.Name+"  →  "+
+                    Short(WindowTitle(to.Target),60)+" · "+to.Target.Pid+"  #"+dest.Id+"  "+dest.Name);
                 string action=kind==TransferKind.NewLine?L("另起一行追加","Append on a new line"):
                     kind==TransferKind.Append?L("直接追加","Append without a line break"):L("替换","Replace");
                 string result=(step.Op=="append"?dest.Value:"")+step.Text;
@@ -186,7 +186,7 @@ namespace AirPilot
                 string question=changedField?L("用新值替换「"+dest.Name+"」？","Replace "+dest.Name+" with the new value?"):
                     kind==TransferKind.Replace ? L("替换目标字段？","Replace the destination field?") :
                     action+L("到目标字段？","?");
-                if(!await Ask(question,details,
+                if(!await Ask(question+"\n"+WindowId(to.Target),details,
                     L("确认执行","Run once"),stop)) { Notice(L("已取消。","Canceled."));return; }
                 Unmark();
                 var fresh=await Snapshot(from.Target,false,stop,true);

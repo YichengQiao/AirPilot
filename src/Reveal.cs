@@ -36,7 +36,7 @@ namespace AirPilot
                 reviewing=item.Scene; proposal=new Step{Op="reveal",Text=name};
                 status.Text=L("1 / 2   只滚动列表","1 / 2   Scroll only");
                 accept=await Ask(L("滚动列表 · ","Scroll list · ")+item.ParentName,
-                    item.Scene.Target.Title+"\n"+detail,L("确认执行","Run once"),stop);
+                    WindowScope(item.Scene.Target)+"\n"+detail,L("确认执行","Run once"),stop);
             } finally { reviewing=null; proposal=null; }
             if(!accept) { Notice(L("已取消滚动。","Scroll canceled."));return null; }
             status.Text=L("正在重新定位…","Locating the item…");

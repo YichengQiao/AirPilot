@@ -373,6 +373,8 @@ internal static class VoiceTests
                 long beforeDelivery = Stopwatch.GetTimestamp();
                 Check(input.OnsetVersion == 2 && revoked == 2 && events.Count == 0,
                     "Both onsets must revoke input before the UI or recognizer responds");
+                Check(!input.CommandSession(1) && input.CommandSession(2),
+                    "A delayed switch request could overtake a newer onset");
                 Next(queue)();
                 Next(queue)();
                 Check(events.SequenceEqual(new[] { "start 1", "start 2" }), "Missing or reordered phrase onsets");
@@ -413,7 +415,9 @@ internal static class VoiceTests
             try {
                 input.Start(true);
                 Check(first.WaitOne(5000),"Missing original microphone source");
+                Check(input.CommandSession() && !input.CaptureReleased,"Missing live command capture");
                 Check(Task.Run(()=>input.StartDictation(expiry.Token)).Wait(1500),"Restart blocked the caller");
+                Check(!input.CommandSession() && !input.CaptureReleased,"Pending dictation allowed a window switch");
                 Check(!next.WaitOne(150),"Two captures overlapped during handoff");
                 expiry.Cancel();
                 Next(events)();
@@ -468,6 +472,7 @@ internal static class VoiceTests
             Check(ready.WaitOne(5000) && !wrongThread && frozen.SequenceEqual(new[]{1,2}) &&
                 input.OnsetVersion==2 && delivered.Count==0 && detached==0 && revoked==0,
                 "Scrolling did not freeze on each audio onset before UI delivery");
+            Check(!input.CommandSession(),"A scrolling grant could switch windows");
             Reply(listener,false,"zh-CN","向下滚动");
             var old=new[]{Next(queue),Next(queue),Next(queue)};
             input.Cancel();
@@ -598,7 +603,9 @@ internal static class VoiceTests
                 Reply(listener, false);
                 var cancelledOnset = Next(queue);
                 var cancelledFinal = Next(queue);
+                Check(input.CommandSession(1), "Missing queued command");
                 input.Cancel();
+                Check(!input.CommandSession(), "Cancelled command could switch windows");
                 cancelledOnset();
                 cancelledFinal();
                 Next(queue)();
@@ -1160,7 +1167,7 @@ internal static class VoiceTests
                 gate.Add(pcm); gate.Add(pcm);
                 Check(gate.Remaining().Length > 0, "Lost final segment");
             }
-            SpeechCheck(path, "zh-CN", new[] { "高亮标题", "点击保存", "高亮备注", "在标题填入周五例会", "向下滚动" }, true);
+            SpeechCheck(path, "zh-CN", new[] { "高亮标题", "点击保存", "高亮备注", "在标题填入周五例会", "向下滚动", "切换窗口" }, true);
             SpeechCheck(path, "zh-CN", new[] {
                 "把纯文本文档的正文填入浏览器的备注",
                 "把浏览器中的代号追加到纯文本文档另起一行",
@@ -1171,7 +1178,7 @@ internal static class VoiceTests
                 "把浏览器的代号追加到文本文档",
                 "把Edge的名称复制到标题"
             });
-            SpeechCheck(path, "en-US", new[] { "Highlight Title", "Click Save", "Highlight Notes", "Scroll down" });
+            SpeechCheck(path, "en-US", new[] { "Highlight Title", "Click Save", "Highlight Notes", "Scroll down", "Switch windows" });
             Console.WriteLine("PASS VoiceTests");
             return 0;
         }

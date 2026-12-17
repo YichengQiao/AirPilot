@@ -31,7 +31,7 @@ namespace AirPilot
             try {
                 bridge = new Bridge(delegate(string proposal) {
                     return Dispatcher.Invoke(new Func<bool>(() => {
-                        if (quitting || !prefs.AllowBridge || job!=null || recording || decision!=null ||
+                        if (quitting || !prefs.AllowBridge || job!=null || recording || decision!=null || windowSwitch!=null ||
                             OwnedWindows.Count>0 || !string.IsNullOrWhiteSpace(input.Text) ||
                             string.IsNullOrWhiteSpace(proposal) || proposal.Length>4000) return false;
                         Reveal(); Compact(false); SelectMode("preview"); Use(proposal);
@@ -79,6 +79,7 @@ namespace AirPilot
             };
             voice.PhraseReady += SpeechReady;
             voice.Stopped += delegate {
+                commandRoute=null;
                 if(recording && live && takeover.Armed)takeover.Interrupt();
                 EndListeningViews();
                 hintGeneration++;
@@ -154,6 +155,8 @@ namespace AirPilot
                     "For hands-free English, local SenseVoice previews the target and Whisper transcribes the full phrase. Hold to speak uses Whisper alone."),12,Ui.Soft).Margin(3,4,3,6));
             }
             ExampleMenu("\uE720",L("持续聆听","Hands-free listening"),()=>StartVoice(true,null),L("直到停止","Until stopped"));
+            pop.Children.Add(Ui.Wrap(L("聆听时说「切换窗口」或点顶部窗口名。选择新窗口后会重新聆听。",
+                "Say “Switch windows” or select the window name above. Choosing a window resumes listening."),12,Ui.Soft).Margin(3,3,3,6));
             ExampleMenu("\uE8CB",L("语音滚动","Voice scrolling"),delegate {
                 if(job!=null || recording)return;
                 HidePicker();
@@ -225,13 +228,18 @@ namespace AirPilot
         void StartVoice(bool continuous,string path,VoiceRoute approved=null)
         {
             if((dictation!=null || scrolling!=null)!=(approved!=null)) { Stop();return; }
+            BeginVoice(continuous,path,approved??new VoiceRoute(prefs,continuous));
+        }
+        void BeginVoice(bool continuous,string path,VoiceRoute route)
+        {
             selectionGeneration++;
             hintGeneration++;
             HidePicker();
             if(continuous && target==null){ Notice(L("请先选择一个窗口。","Choose a window first."),true);return; }
             EndListeningViews();
             voiceGeneration++; voice.Cancel(); voice.Silence();
-            (approved??new VoiceRoute(prefs,continuous)).Apply(voice);
+            route.Apply(voice);
+            commandRoute=continuous && dictation==null && scrolling==null?route:null;
             recording=true; live=continuous; input.Clear(); Refresh();
             if(scrolling!=null)voice.StartScrolling(job.Token,scrolling.Motion.Freeze);
             else if(dictation!=null)voice.StartDictation(job.Token);
@@ -256,6 +264,8 @@ namespace AirPilot
         }
         void Stop()
         {
+            if(windowSwitch!=null)HidePicker();
+            commandRoute=null;
             selectionGeneration++; hintGeneration++; dispatchSequence++;
             previous=null;
             TakeChoices();
@@ -455,6 +465,10 @@ namespace AirPilot
         {
             if((job!=null||recording) && (!typed || (recording&&!live) || string.IsNullOrWhiteSpace(input.Text))) {Stop();return;}
             if(string.IsNullOrWhiteSpace(input.Text)) { input.Focus();return; }
+            if(typed && recording && live && scrolling==null && dictation==null && SwitchRequest(input.Text)) {
+                ChooseListeningWindow(true);
+                return;
+            }
             Dispatch(input.Text.Trim());
         }
         async void Dispatch(string request, Shot previewed=null, int selectedId=0, Task<Desktop.SpeechView> heard=null,
@@ -698,7 +712,7 @@ namespace AirPilot
                 }
                 if(previous!=null && previous.Surface!=scene.Surface) previous=null;
                 chosen.Title=scene.Target.Title;
-                targetName.Text=scene.Target.Title;
+                ShowTargetName(chosen);
                 if(visual!=null) {
                     if(!PictureMode(scene,config,visual.Grounding,actionMode)) {
                         Notice(L("请在预览或指引中选择 Edge 网页图片，并启用本机视觉模型和图片权限。",
@@ -865,7 +879,7 @@ namespace AirPilot
                         string destination=Planner.Destination(config).GetLeftPart(UriPartial.Authority);
                         status.Text=L("等待模型访问授权","Waiting for model permission");
                         bool share=await Ask(L("允许本次任务访问模型？","Allow this model for this task?"),
-                            destination+"  ·  "+config.Model+"\n"+scene.Target.Title+"\n"+
+                            destination+"  ·  "+config.Model+"\n"+WindowScope(scene.Target)+"\n"+
                             L("发送指令、当前任务步骤、标题和控件内容。","Shares the task, steps, window title and control content.")+
                             (config.SendImage?L("包含可用的窗口截图。"," Includes available window images."):""),
                             L("允许本次","Allow once"),stop);
@@ -946,16 +960,12 @@ namespace AirPilot
                         model ? L("第 "+(turn+1)+" 步   ","Step "+(turn+1)+"   ") : "";
                     status.Text=progress+(live?L("等待确认 · 可说话或键入改口","Review · speak or type to revise"):
                         L("等待确认 · 输入新指令可改口","Review · type to steer"));
-                    string scope=Short(scene.Target.Title,70);
-                    if(group!=null && group.Foreground) {
-                        var t=scene.Target;
-                        scope=t.Name+" · PID "+t.Pid;
-                        if(t.Name=="msedge" || t.Name=="chrome") {
-                            string origin=Desktop.DriveOrigin(scene.Nodes.Single(n=>n.Role=="document").Value);
-                            scope+=" · "+(origin=="file://"?L("本地文件","Local file"):origin);
-                        }
-                        scope+="\n"+Short(t.Title,70);
+                    string site=null;
+                    if(group!=null && group.Foreground && (scene.Target.Name=="msedge" || scene.Target.Name=="chrome")) {
+                        site=Desktop.DriveOrigin(scene.Nodes.Single(n=>n.Role=="document").Value);
+                        if(site=="file://")site=L("本地文件","Local file");
                     }
+                    string scope=WindowScope(scene.Target,site);
                     bool accept;
                     try {
                         reviewing=scene; proposal=step; proposalAnchor=guided==null?null:guided.Anchor;

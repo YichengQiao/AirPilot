@@ -11,6 +11,7 @@ param(
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
+    [ValidateRange(1301,1311)][int[]]$SwitchCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
@@ -41,13 +42,19 @@ param(
     [switch]$BuildOnly
 )
 $ErrorActionPreference='Stop'
+if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$SwitchCase)) {
+    throw 'Window switch cases require -PrivateDesktop and one or more case numbers.'
+}
+if (($SwitchCase -contains 1301) -and !$Bilingual) {
+    throw 'Spoken window switching requires -Bilingual with both local recognizers running.'
+}
 if ($PrivateDesktop) {
     # Resolve conflicting selectors before any optional fixture preparation.
     $selectors=@($PSBoundParameters.Keys | Where-Object { $_ -ne 'BuildOnly' -and $_ -match '(Case|Only)$' })
     if ($ManualTakeover -or $AttendedDrive -or $selectors.Count -ne 1 -or
-        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase' -or
-        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase)) {
-        throw 'Choose exactly one isolated guide, dictation, handoff or revision case group for the separate desktop.'
+        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase' -or
+        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase)) {
+        throw 'Choose exactly one guide, dictation, handoff, revision or window switch group for the separate desktop.'
     }
 }
 if ($Sense -and $Bilingual) { throw 'Choose one speech profile.' }
@@ -102,6 +109,8 @@ $labSources+="$PSScriptRoot\CountdownLab.cs"
 $labSources+="$PSScriptRoot\SpokenRevisionLab.cs"
 $labSources+="$PSScriptRoot\SpokenHandoffLab.cs"
 $labSources+="$PSScriptRoot\HandoffLab.cs"
+$labSources+="$PSScriptRoot\WindowSwitchLab.cs"
+$labSources+="$PSScriptRoot\SpokenWindowSwitchLab.cs"
 $labSources+="$PSScriptRoot\ChoiceLab.cs"
 $labSources+="$PSScriptRoot\GuideLab.cs"
 $labSources+="$PSScriptRoot\TrailLab.cs"
@@ -155,6 +164,7 @@ $ids=if ($TrailCase) { $TrailCase } elseif ($VoiceScrollCase) { $VoiceScrollCase
 if ($DisplayCase) { $ids=$DisplayCase }
 if ($RevisionCase) { $ids=$RevisionCase }
 if ($HandoffCase) { $ids=$HandoffCase }
+if ($SwitchCase) { $ids=$SwitchCase }
 $savedHome=$env:AIRPILOT_CALC_HOME
 try {
     if ($SheetCase) { $env:AIRPILOT_CALC_HOME=Join-Path (& "$base\tools\Prepare-Calc.ps1") 'program' }

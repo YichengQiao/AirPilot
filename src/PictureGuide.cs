@@ -107,7 +107,7 @@ namespace AirPilot
                     "AirPilot will capture this window repeatedly in memory and crop the outlined picture. Tracking runs locally for 30 seconds after locating the object. You can stop at any time."):
                     L("本次标注会在内存中多次截取所选窗口以核对变化。只保留框内图片，发送前请再次确认。",
                     "This task will capture the selected window in memory to check for changes. Only the crop is kept. Review before sharing."))+
-                    "\n"+frame.Target.Title+"\n"+label,
+                    "\n"+WindowScope(frame.Target)+"\n"+label,
                     L("预览图片","Preview picture"),stop)) {
                     Notice(L("未读取图片。","No picture read."));return;
                 }

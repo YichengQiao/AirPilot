@@ -1,6 +1,5 @@
-// Only BrowserLab and its Edge fixture are launched on this noninteractive desktop.
-// The isolated WPF host and its private Edge process see one another's windows
-// without changing the operator's foreground window or display settings.
+// BrowserLab, its Edge fixture and optional Practice child share a noninteractive
+// desktop without changing the operator's foreground window or display settings.
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -43,7 +42,9 @@ namespace AirPilot
         [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process,uint code);
 
         const uint WaitTimeout=258;
-        static string workerDesktop,workerEdge;
+        static string workerDesktop,workerEdge,switchId;
+
+        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1311; }
 
         static bool Named(IntPtr handle,string expected)
         {
@@ -65,11 +66,11 @@ namespace AirPilot
             if(!int.TryParse(args[3],out test) || !int.TryParse(args[5],out port) || port<1024 || port>65535 ||
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
-                ((test==1109 || test==1211) && !bilingual) || args[8]!="False" || args[9]!="False" ||
+                ((test==1109 || test==1211 || test==1301) && !bilingual) || args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test>=501 && test<=515 || test>=701 && test<=718 ||
-                  test>=1101 && test<=1115 || test>=1201 && test<=1215))
-                throw new InvalidOperationException("Expected an isolated guidance or speech case.");
+                  test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test)))
+                throw new InvalidOperationException("Expected an isolated guidance, speech or window switch case.");
             var edge=new[]{Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.ProgramFiles}
                 .Select(f=>Path.Combine(Environment.GetFolderPath(f),@"Microsoft\Edge\Application\msedge.exe"));
             var root=AppDomain.CurrentDomain.BaseDirectory;
@@ -86,16 +87,23 @@ namespace AirPilot
                 throw new InvalidOperationException("Invalid private browser arguments.");
         }
 
+        internal static void CheckDesktop(string id)
+        {
+            Guid marker;
+            if(!Guid.TryParseExact(id,"N",out marker) || id!=marker.ToString("N") ||
+                !Named(GetProcessWindowStation(),"WinSta0") ||
+                !Named(GetThreadDesktop(GetCurrentThreadId()),"AirPilotLab-"+id))
+                throw new InvalidOperationException("Missing private test desktop.");
+        }
+
         internal static void CheckWorker(string[] args)
         {
             Validate(args);
             string id=args[12];
-            Guid marker;
-            if(!Guid.TryParseExact(id,"N",out marker) ||
-                !Named(GetThreadDesktop(GetCurrentThreadId()),"AirPilotLab-"+id))
-                throw new InvalidOperationException("Missing private test desktop.");
+            CheckDesktop(id);
             workerDesktop="AirPilotLab-"+id;
             workerEdge=args[0];
+            if(IsSwitchCase(int.Parse(args[3])))switchId=id;
             var log=new StreamWriter(new FileStream(Log(id),FileMode.CreateNew,FileAccess.Write,FileShare.Read),
                 new UTF8Encoding(false)) { AutoFlush=true };
             Console.SetOut(log);
@@ -109,7 +117,7 @@ namespace AirPilot
             int owner;
             uint thread=GetWindowThreadProcessId(window,out owner);
             if(thread==0 || owner!=pid || !Named(GetThreadDesktop(thread),workerDesktop))
-                throw new InvalidOperationException("Edge window is not on the verified test desktop.");
+                throw new InvalidOperationException("Fixture window is not on the verified test desktop.");
         }
 
         internal static void CheckIdentity(Target target)
@@ -127,25 +135,45 @@ namespace AirPilot
         internal static Process StartEdge(ProcessStartInfo start)
         {
             if(workerDesktop==null)return Process.Start(start);
-            if(start.UseShellExecute || start.FileName!=workerEdge || !Named(GetThreadDesktop(GetCurrentThreadId()),workerDesktop))
+            if(start.UseShellExecute || start.FileName!=workerEdge)
                 throw new InvalidOperationException("Unverified private Edge launch.");
+            return StartChild(workerEdge,start.Arguments,0);
+        }
+
+        internal static void CheckSwitchDesktop()
+        {
+            if(switchId==null)throw new InvalidOperationException("Practice requires a private window switch case.");
+            CheckDesktop(switchId);
+        }
+
+        internal static Process StartPractice(bool chinese)
+        {
+            CheckSwitchDesktop();
+            return StartChild(typeof(BrowserLab).Assembly.Location,
+                "--practice-worker "+switchId+(chinese?" zh":" en"),0x08000000);
+        }
+
+        static Process StartChild(string exe,string arguments,int flags)
+        {
+            if(workerDesktop==null || !Named(GetThreadDesktop(GetCurrentThreadId()),workerDesktop))
+                throw new InvalidOperationException("Unverified private child launch.");
             var info=new Startup { Size=Marshal.SizeOf(typeof(Startup)),Desktop=@"WinSta0\"+workerDesktop };
-            var command=new StringBuilder("\""+workerEdge+"\" "+start.Arguments);
+            var command=new StringBuilder("\""+exe+"\" "+arguments);
             Child child;
-            if(!CreateProcess(workerEdge,command,IntPtr.Zero,IntPtr.Zero,false,0,IntPtr.Zero,null,ref info,out child))
+            if(!CreateProcess(exe,command,IntPtr.Zero,IntPtr.Zero,false,flags,IntPtr.Zero,null,ref info,out child))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
-            Process browser=null;
+            Process process=null;
             try {
                 if(WaitForSingleObject(child.Process,0)!=WaitTimeout)
-                    throw new InvalidOperationException("Private Edge exited during startup.");
-                browser=Process.GetProcessById(child.Pid);
+                    throw new InvalidOperationException("Private child exited during startup.");
+                process=Process.GetProcessById(child.Pid);
                 // Pin a managed handle while the exact process returned by
                 // CreateProcess is still alive. Never attach to a reused PID.
-                if(browser.Handle==IntPtr.Zero || WaitForSingleObject(child.Process,0)!=WaitTimeout)
-                    throw new InvalidOperationException("Private Edge exited before attachment.");
-                return browser;
+                if(process.Handle==IntPtr.Zero || WaitForSingleObject(child.Process,0)!=WaitTimeout)
+                    throw new InvalidOperationException("Private child exited before attachment.");
+                return process;
             } catch {
-                if(browser!=null)browser.Dispose();
+                if(process!=null)process.Dispose();
                 if(WaitForSingleObject(child.Process,0)==WaitTimeout && TerminateProcess(child.Process,1))
                     WaitForSingleObject(child.Process,3000);
                 throw;
