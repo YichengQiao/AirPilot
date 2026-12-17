@@ -155,6 +155,9 @@ namespace AirPilot
         readonly bool live;
         readonly Action<byte[]> emit, preview;
         internal event Action<long> Started;
+        // A checkbox command must retain its beginning, including a possible
+        // negation. Stop offering hypotheses once they would omit that prefix.
+        internal event Action PrefixLimitReached;
         // Byte offset within this phrase, before any decoder padding. A
         // quiet-tail preview carries the same offset as its last loud frame.
         internal int LastVoiced { get; private set; }
@@ -271,6 +274,10 @@ namespace AirPilot
                 openingScroll=false;
                 voiced = silence = 0;
                 nextPreview = quietPreview = firstPreview;
+            }
+            else if(speech.Length>RollingBytes && PrefixLimitReached!=null)
+            {
+                if(speech.Length-pcm.Length<=RollingBytes)PrefixLimitReached();
             }
             else if (preview != null && ((loud && speech.Length >= nextPreview) ||
                 // Decode a short word as soon as the first 50 ms of quiet

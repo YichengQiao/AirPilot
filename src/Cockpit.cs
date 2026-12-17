@@ -227,15 +227,18 @@ namespace AirPilot
                 busy ? L("输入新指令，按 Enter 改口","Type a correction and press Enter") :
                 live ? L("正在聆听，也可以打字","Listening · you can also type") : L("想让我做什么？","What would you like to do?");
             ShowTargetName(target);
-            bool canSwitch=recording && live && scrolling==null && dictation==null && !heldMic;
+            bool canSwitch=recording && live && !LiveInputActive && !heldMic;
             targetButton.IsHitTestVisible=(!busy && !recording) || canSwitch;
             string choose=canSwitch?L("暂停聆听并切换窗口","Pause listening and switch windows"):L("选择窗口","Choose window");
             targetButton.ToolTip=choose;
             AutomationProperties.SetName(targetButton,choose);
             modes.Root.IsHitTestVisible=!busy;
             modelName.Text=prefs.Provider=="local"?L("本地指令","Local commands"):prefs.Profile().Model;
-            bool listening=recording && (dictation==null || !(dictation.Next??dictation).Released);
-            status.Text=scrolling!=null?L("语音滚动 · 移动鼠标或按键结束","Voice scrolling · Move or type to end"):
+            bool listening=recording && (dictation==null || !(dictation.Next??dictation).Released) &&
+                (toggling==null || !toggling.Released);
+            status.Text=toggling!=null?(listening?L("语音开关 · 仅一句","Voice toggle · One phrase"):
+                L("正在核对复选框","Checking checkbox")):
+                scrolling!=null?L("语音滚动 · 移动鼠标或按键结束","Voice scrolling · Move or type to end"):
                 dictation!=null?(listening?(dictation.Continuous?L("两句听写 · 正在收音","Two phrases · Listening"):
                 dictation.Total==2?(dictation.Number==1?L("正在收音 · 第 1 句","Listening · Phrase 1"):L("正在收音 · 第 2 句","Listening · Phrase 2")):
                 L("实时听写 · 仅一句","Live dictation · One phrase")):

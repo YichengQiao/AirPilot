@@ -76,6 +76,13 @@ namespace AirPilot
                 int IsReadOnly();
             }
 
+            [ComImport,Guid("56d00bd0-c4f4-433c-a836-1a52a57e0892"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+            interface CheckBox
+            {
+                void Toggle();
+                ToggleState State();
+            }
+
             static InvalidOperationException Changed()
             {
                 return new InvalidOperationException("Edge accessibility provider changed.");
@@ -250,6 +257,42 @@ namespace AirPilot
                     !object.Equals(source.GetPropertyValue(AutomationElement.IsPasswordProperty.Id),false) ||
                     pattern.Value()!=expected)throw Changed();
                 return pattern.SetValue;
+            }
+
+            // Only LiveToggle may use this route. Keep the final state read
+            // separate so no blocking COM call comes between claim and Toggle.
+            internal static Action BindToggle(Shot scene,AutomationElement element,ToggleState expected,
+                CancellationToken stop,out Func<bool> ready)
+            {
+                stop.ThrowIfCancellationRequested();
+                if(scene.Target.Name!="msedge" || element.Current.ControlType!=ControlType.CheckBox ||
+                    element.Current.IsPassword || !element.Current.IsEnabled || element.Current.IsOffscreen ||
+                    (expected!=ToggleState.On && expected!=ToggleState.Off))throw Changed();
+                var item=Resolve(scene,element,stop);
+                if(item==null)throw Changed();
+                var source=(Provider)item;
+                var pattern=source.GetPatternProvider(TogglePattern.Pattern.Id) as CheckBox;
+                if(pattern==null || !object.ReferenceEquals(item,pattern) || pattern.State()!=expected)throw Changed();
+                var id=element.GetRuntimeId();
+                if(id==null || id.Length!=6 || element.Current.IsPassword)throw Changed();
+                var name=element.Current.Name;
+                var rect=element.Current.BoundingRectangle;
+                // This provider can outlive a speech hypothesis. Match it
+                // back to the original renderer and fragment after the fresh
+                // UIA tree has independently confirmed the whole page.
+                ready=delegate {
+                    IntPtr owner;
+                    if(WindowFromAccessibleObject((Accessible)item,out owner)!=0 || owner!=new IntPtr(id[1]) ||
+                        !Owned(owner,scene.Target) || !Matches(id[1],id,id,item.GetRuntimeId()) ||
+                        !object.Equals(source.GetPropertyValue(AutomationElement.IsPasswordProperty.Id),false) ||
+                        !object.Equals(source.GetPropertyValue(AutomationElement.IsEnabledProperty.Id),true) ||
+                        !object.Equals(source.GetPropertyValue(AutomationElement.IsOffscreenProperty.Id),false) ||
+                        !object.Equals(source.GetPropertyValue(AutomationElement.NameProperty.Id),name))return false;
+                    var box=item.Rectangle();
+                    return box.Left==rect.Left && box.Top==rect.Top && box.Width==rect.Width && box.Height==rect.Height &&
+                        pattern.State()==expected;
+                };
+                return pattern.Toggle;
             }
 
             internal static Action<double> BindScroll(Shot scene,AutomationElement element,double position,

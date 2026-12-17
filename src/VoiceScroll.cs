@@ -173,21 +173,15 @@ namespace AirPilot
                     L("允许语音滚动","Allow voice scrolling"),stop,liveInput:true)) {
                     Notice(L("已取消，未滚动。","Canceled without scrolling."));return;
                 }
-                CheckScroll(chosen,stop);
+                CheckLiveTarget(chosen,stop);
                 CloseLiveAudio();
                 area=await LiveInputWork(token=>Desktop.ScrollStep(area,0,token,checkProvider:true),stop);
-                CheckScroll(chosen,stop);
+                CheckLiveTarget(chosen,stop);
                 await RunScroll(chosen,area,route,source);
             } finally {
                 takeover.Disarm();
                 if(!holdPreview) { Unmark();restore(); }
             }
-        }
-        void CheckScroll(Target chosen,CancellationToken stop)
-        {
-            stop.ThrowIfCancellationRequested();
-            if(target!=chosen || !takeover.Armed || overlay==null || !overlay.InPlace || !overlay.Painted ||
-                input.Text.Length!=0 || quitting)throw new OperationCanceledException(stop);
         }
         async Task RunScroll(Target chosen,Desktop.ScrollRegion area,VoiceRoute route,CancellationTokenSource source)
         {
@@ -217,7 +211,7 @@ namespace AirPilot
                 timer.Start();Bottom();
                 long next=0,check=2200;
                 while(true) {
-                    CheckScroll(chosen,token);
+                    CheckLiveTarget(chosen,token);
                     int direction;
                     int version=s.Motion.Plan(out direction);
                     long time=s.Clock.ElapsedMilliseconds;
@@ -264,7 +258,7 @@ namespace AirPilot
                         OnScrollSent(direction);
                         return true;
                     },beforeBind:align,inspectedPair:pair),token);
-                    CheckScroll(chosen,token);
+                    CheckLiveTarget(chosen,token);
                     s.Region=updated;
                     check=s.Clock.ElapsedMilliseconds+2200;
                     // A normal preparation may still have only one vote. A

@@ -45,6 +45,9 @@ jobs:
           .\tests\ScrollSpeechTests.ps1
           .\tests\ScrollMotionTests.ps1
           .\tests\ScrollPreviewTests.ps1
+          .\tests\ToggleSpeechTests.ps1
+          .\tests\ToggleGuardTests.ps1
+          .\tests\ToggleInputTests.ps1
           .\tests\VisualTrackerTests.ps1
           .\tests\VoiceTests.ps1
           .\tests\MicTrial.ps1 -SelfTest

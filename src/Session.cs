@@ -56,12 +56,18 @@ namespace AirPilot
             voice.PhraseMissed += SpeechMissed;
             voice.PhrasePartial += DictationPartial;
             voice.PhrasePartial += (id,text)=>ScrollWords(id,text,false);
+            voice.PhrasePartial += (id,text)=>ShowToggleWords(id,text,false);
             voice.PhrasePartial += (id,text)=>{
-                if(recording && live && scrolling==null && dictation==null && PendingSpeech &&
+                if(recording && live && !LiveInputActive && PendingSpeech &&
                     spokenTurn.Phrase==id && !Local.StopWord(text))HearPartial(text);
             };
             voice.DictationSegmentClosed+=DictationClosed;
             voice.DictationCaptured+=delegate {
+                if(toggling!=null) {
+                    toggling.Released=true;
+                    if(!toggling.Verified)toggling.State.Text=L("正在核对整句","Checking the full phrase");
+                    Refresh();return;
+                }
                 if(dictation==null)return;
                 var last=dictation.Next??dictation;
                 last.Released=true;
@@ -70,7 +76,7 @@ namespace AirPilot
                 Refresh();
             };
             voice.Partial += text => {
-                if(!recording || dictation!=null || scrolling!=null)return;
+                if(!recording || LiveInputActive)return;
                 if(live) {
                     if(Local.StopWord(text))HearPartial(text);
                     return;
@@ -78,7 +84,7 @@ namespace AirPilot
                 input.Text=text; input.CaretIndex=text.Length;
             };
             voice.Error += text => {
-                if(dictation!=null || scrolling!=null)CancelTask();
+                if(LiveInputActive)CancelTask();
                 Compact(false); HidePicker(); Notice(text,true);
             };
             voice.PhraseReady += SpeechReady;
@@ -168,6 +174,13 @@ namespace AirPilot
                 if(input.Text.Length!=0) { Notice(L("请先处理输入框里的指令。","Finish the current draft first."),true);return; }
                 Dispatch(L("开始语音滚动","Start voice scrolling"));
             },L("限时 30 秒","30 seconds"));
+            ExampleMenu("\uE73A",L("语音开关","Voice toggle"),delegate {
+                if(job!=null || recording)return;
+                HidePicker();
+                if(target==null){ Choose();return; }
+                if(input.Text.Length!=0) { Notice(L("请先处理输入框里的指令。","Finish the current draft first."),true);return; }
+                Dispatch(L("语音开关","Voice toggle"));
+            },L("一个复选框 · 一次","One checkbox · Once"));
             Action<int> chooseDictation=count=>{
                 if(job!=null || recording)return;
                 HidePicker();
@@ -217,6 +230,13 @@ namespace AirPilot
 
             internal bool CanPair { get { return localDictation; } }
 
+            internal string CheckboxPrompt(bool check)
+            {
+                if(language.StartsWith("zh",StringComparison.OrdinalIgnoreCase))
+                    return check?"勾选这个选项":"取消勾选这个选项";
+                return check?"Check this box":"Uncheck this box";
+            }
+
             internal string ReviewedRecognizer()
             {
                 if(windows)return "Windows · "+language;
@@ -242,7 +262,7 @@ namespace AirPilot
 
         void StartVoice(bool continuous,string path,VoiceRoute approved=null)
         {
-            if((dictation!=null || scrolling!=null)!=(approved!=null)) { Stop();return; }
+            if(LiveInputActive!=(approved!=null)) { Stop();return; }
             BeginVoice(continuous,path,approved??new VoiceRoute(prefs,continuous));
         }
         void BeginVoice(bool continuous,string path,VoiceRoute route)
@@ -254,9 +274,14 @@ namespace AirPilot
             EndListeningViews();
             voiceGeneration++; voice.Cancel(); voice.Silence();
             route.Apply(voice);
-            commandRoute=continuous && dictation==null && scrolling==null?route:null;
+            commandRoute=continuous && !LiveInputActive?route:null;
             recording=true; live=continuous; input.Clear(); Refresh();
-            if(scrolling!=null)voice.StartScrolling(job.Token,scrolling.Motion.Freeze);
+            if(toggling!=null) {
+                var session=toggling;
+                voice.StartToggle(job.Token,session.Intent.Freeze,
+                    (id,text,final,voiced)=>ObserveToggle(session,id,text,final,voiced),
+                    ()=>session.Intent.Listen(1,null,false,0));
+            } else if(scrolling!=null)voice.StartScrolling(job.Token,scrolling.Motion.Freeze);
             else if(dictation!=null && dictation.Continuous)voice.StartPairedDictation(job.Token);
             else if(dictation!=null)voice.StartDictation(job.Token);
             else if(path==null) voice.Start(continuous); else voice.LoadWave(path);
@@ -264,7 +289,7 @@ namespace AirPilot
         void HoldBegin()
         {
             if (OwnedWindows.Count>0) return;
-            if(dictation!=null || scrolling!=null) {Stop();return;}
+            if(LiveInputActive) {Stop();return;}
             if(job!=null) CancelTask();
             Reveal();
             if(recording) {Stop();return;}
@@ -327,7 +352,7 @@ namespace AirPilot
                 // samples, even if the window returns to the exact same place.
                 // Explicit replacement clears overlay before closing the old one.
                 if(layer.IsTrail && trail!=null)SuspendTrail(trail);
-                if(dictation!=null || scrolling!=null || layer.CountingDown)takeover.Interrupt();
+                if(LiveInputActive || layer.CountingDown)takeover.Interrupt();
                 if(layer.Picture)EndPicture();
                 Refresh();
             } };
@@ -483,7 +508,7 @@ namespace AirPilot
         {
             if((job!=null||recording) && (!typed || (recording&&!live) || string.IsNullOrWhiteSpace(input.Text))) {Stop();return;}
             if(string.IsNullOrWhiteSpace(input.Text)) { input.Focus();return; }
-            if(typed && recording && live && scrolling==null && dictation==null && SwitchRequest(input.Text)) {
+            if(typed && recording && live && !LiveInputActive && SwitchRequest(input.Text)) {
                 ChooseListeningWindow(true);
                 return;
             }
@@ -491,7 +516,7 @@ namespace AirPilot
         }
         async void Dispatch(string request, Shot previewed=null, int selectedId=0, Task<Desktop.SpeechView> heard=null,
             SpokenTurn spoken=null,GuidedRequest guided=null,int dictationId=0,Desktop.ScrollRegion scrollTarget=null,
-            int dictationCount=1)
+            int dictationCount=1,int toggleId=0)
         {
             hintGeneration++;
             if(Local.StopWord(request)){Stop();return;}
@@ -535,7 +560,10 @@ namespace AirPilot
             string areaName=scrollTarget==null?null:scrollTarget.Name;
             bool scroll=scrollTarget!=null || (!redirect && !tour && !dictate && guided==null && !answer && !pair && selectedId==0 &&
                 ScrollSpeech.Parse(request,out areaName));
-            bool liveRequest=dictate || scroll || tour || redirect;
+            string toggleName=null;
+            bool toggle=toggleId!=0 || (!redirect && !tour && !dictate && !scroll && guided==null && !answer &&
+                !pair && selectedId==0 && ToggleSpeech.Parse(request,out toggleName));
+            bool liveRequest=dictate || scroll || toggle || tour || redirect;
             bool picture=!liveRequest && guided==null && !answer && !pair && selectedId==0 && VisualRequest.Parse(request,out visual);
             Step intent;
             if(!liveRequest && !picture && guided==null && !answer && !pair && selectedId==0 && GuideReply.TryParse(request,out intent)) {
@@ -656,6 +684,10 @@ namespace AirPilot
                 }
                 if(tour) {
                     await StartTrail(chosen,walkthrough,onset,source.Token);
+                    return;
+                }
+                if(toggle) {
+                    await VoiceToggle(chosen,toggleName,toggleId,actual,previewed,onset,source);
                     return;
                 }
                 if(scroll) {

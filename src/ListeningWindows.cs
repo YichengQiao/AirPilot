@@ -48,7 +48,7 @@ namespace AirPilot
 
         async void ChooseListeningWindow(bool typed=false,int phrase=0)
         {
-            if(!live || !recording || heldMic || dictation!=null || scrolling!=null || quitting ||
+            if(!live || !recording || heldMic || LiveInputActive || quitting ||
                 commandRoute==null || !voice.CommandSession(phrase))return;
             if(!typed && input.Text.Length!=0) {
                 status.Text=L("请先处理输入框里的指令。","Finish your draft before switching.");return;

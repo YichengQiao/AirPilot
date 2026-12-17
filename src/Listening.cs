@@ -172,6 +172,7 @@ namespace AirPilot
         void SpeechBegan(int phrase,long detected=0)
         {
             if(!recording || !live || quitting)return;
+            if(toggling!=null) { ToggleHearing(phrase);return; }
             if(scrolling!=null) { ScrollHearing(phrase);return; }
             if(dictation!=null) { DictationBegan(phrase);return; }
             bool overlap=PendingSpeech;
@@ -222,6 +223,7 @@ namespace AirPilot
         void SpeechMissed(int phrase)
         {
             if(!live || !recording || quitting)return;
+            if(toggling!=null) { ShowToggleWords(phrase,"",true);return; }
             if(scrolling!=null) { ScrollWords(phrase,"",true);return; }
             if(dictation!=null) { CancelTask();return; }
             var turn=spokenTurn;
@@ -234,6 +236,7 @@ namespace AirPilot
         void SpeechReady(int phrase,string text)
         {
             if(!recording || quitting || string.IsNullOrWhiteSpace(text))return;
+            if(toggling!=null) { ShowToggleWords(phrase,text,true);return; }
             if(scrolling!=null) { ScrollWords(phrase,text,true);return; }
             if(dictation!=null) { DictationFinal(phrase,text);return; }
             if(Local.StopWord(text)) { Stop();return; }

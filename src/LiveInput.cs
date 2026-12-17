@@ -7,6 +7,13 @@ namespace AirPilot
     internal sealed partial class Cockpit
     {
         Task liveInputFlight;
+        bool LiveInputActive { get { return scrolling!=null || dictation!=null || toggling!=null; } }
+        void CheckLiveTarget(Target chosen,CancellationToken stop)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(target!=chosen || !takeover.Armed || overlay==null || !overlay.InPlace || !overlay.Painted ||
+                input.Text.Length!=0 || quitting)throw new OperationCanceledException(stop);
+        }
         void CloseLiveAudio()
         {
             recording=heldMic=live=false;

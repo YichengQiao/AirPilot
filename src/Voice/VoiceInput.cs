@@ -113,6 +113,15 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
             Begin(true,null,0,stop,freeze);
         }
+        // One approved change. Stop capture at the first acoustic boundary.
+        // The worker can revoke an unclaimed action even if the UI is busy.
+        internal void StartToggle(CancellationToken stop,Action<int> freeze,Action<int,string,bool,int> evidence,
+            Action closed=null)
+        {
+            if(freeze==null || evidence==null)throw new ArgumentNullException();
+            stop.ThrowIfCancellationRequested();
+            Begin(true,null,1,stop,freeze,evidence,closed);
+        }
         public void LoadWave(string path)
         {
             if (String.IsNullOrWhiteSpace(path)) throw new ArgumentException("Select a WAV file.");
@@ -120,15 +129,16 @@ namespace AirPilot
         }
 
         void Begin(bool continuous,string file,int dictationLimit=0,CancellationToken lifetime=default(CancellationToken),
-            Action<int> freeze=null)
+            Action<int> freeze=null,Action<int,string,bool,int> evidence=null,Action closed=null)
         {
             Silence();
             Session previous, next;
             lock (gate)
             {
                 if (disposed) throw new ObjectDisposedException("VoiceInput");
-                next = new Session(this,continuous,file,dictationLimit,lifetime,freeze);
+                next = new Session(this,continuous,file,dictationLimit,lifetime,freeze,evidence,closed);
                 previous = active;
+                if(previous!=null && previous.ToggleEvidence!=null)previous.SealCapture();
                 ++generation;
                 active = next;
             }
@@ -138,7 +148,7 @@ namespace AirPilot
 
         public void Finish()
         {
-            lock (gate) if (active != null) active.Finishing = true;
+            lock (gate) if (active != null) active.SealCapture();
         }
 
         public void Cancel()
@@ -146,7 +156,10 @@ namespace AirPilot
             Session session;
             int at;
             // Even a naturally finished session may have a queued transcript.
-            lock (gate) { at = ++generation; session = active; active = null; }
+            lock (gate) {
+                at = ++generation; session = active; active = null;
+                if(session!=null && session.ToggleEvidence!=null)session.SealCapture();
+            }
             if (session == null) return;
             session.Abort();
             Publish(at, Stopped);
@@ -214,7 +227,7 @@ namespace AirPilot
         // still revoke this lease, but cannot contradict a completed final.
         void CheckDictationHalt(Session source,int phrase,string text,bool final)
         {
-            if(phrase<=0 || phrase>source.DictationLimit || text.Length==0)return;
+            if(source.ToggleEvidence!=null || phrase<=0 || phrase>source.DictationLimit || text.Length==0)return;
             // Finals are serialized. Retire in-flight hints before matching
             // the final itself, even if the dispatcher is still blocked.
             if(final)source.FinalPhrase=phrase;
@@ -231,20 +244,34 @@ namespace AirPilot
             if(cancel!=null)cancel();
         }
 
+        // The callback only updates this recording's thread-safe intent.
+        // It must never dispatch UI work, perform input or call this host.
+        void ToggleResult(Session source,int phrase,string text,bool final,int voiced)
+        {
+            if(source.ToggleEvidence==null)return;
+            lock(gate) {
+                if(disposed || active!=source || source.Canceled || source.FinalPhrase!=0 ||
+                    (!final && (source.Finishing || source.HintsClosed)))return;
+                if(final)source.FinalPhrase=phrase;
+                source.ToggleEvidence(phrase,text,final,voiced);
+            }
+        }
+
         // A hypothesis belongs to an open phrase, not just a recording. The
         // provider may have closed that phrase while the dispatcher was busy.
         void Preview(Session source,int phrase,string text,Func<bool> current,int voiced=0)
         {
+            if(source.ToggleEvidence!=null && current())ToggleResult(source,phrase,text,false,voiced);
             // An empty recognition breaks a pair of direction votes and
             // revokes a tentative scroll. It is never a draft or command.
             var partial=text.Length==0?null:Partial;
             var tagged=text.Length==0 && source.Freeze==null?null:PhrasePartial;
             if(phrase<=0 || (partial==null && tagged==null))return;
             Notify(source,value=>{
-                if(source.Finishing || !current() || (source.Paired && !DictationAccepting(phrase)))return;
+                if(source.Finishing || source.HintsClosed || !current() || (source.Paired && !DictationAccepting(phrase)))return;
                 if(partial!=null)partial(value);
                 // An existing Partial handler can stop or replace the session.
-                if(tagged==null || source.Finishing || !current() || (source.Paired && !DictationAccepting(phrase)))return;
+                if(tagged==null || source.Finishing || source.HintsClosed || !current() || (source.Paired && !DictationAccepting(phrase)))return;
                 lock(gate)if(disposed || active!=source)return;
                 int previous=ScrollVoiced;
                 ScrollVoiced=voiced;
@@ -255,6 +282,7 @@ namespace AirPilot
 
         void Transcript(Session source,int phrase,string text)
         {
+            ToggleResult(source,phrase,text,true,0);
             CheckDictationHalt(source,phrase,text,true);
             var ready=PhraseReady;
             var final=Final;
@@ -267,6 +295,7 @@ namespace AirPilot
 
         void Unclear(Session source,int phrase)
         {
+            ToggleResult(source,phrase,"",true,0);
             var missed=PhraseMissed;
             if(missed!=null && phrase>0)Notify(source,_=>missed(phrase),"");
         }
@@ -364,6 +393,9 @@ namespace AirPilot
             internal bool Paired { get { return DictationLimit==2; } }
             bool OnePhrase { get { return DictationLimit==1; } }
             internal readonly Action<int> Freeze;
+            internal readonly Action<int,string,bool,int> ToggleEvidence;
+            readonly Action toggleClosed;
+            internal volatile bool HintsClosed;
             readonly string file, language, endpoint, key, model, hintEndpoint;
             readonly CancellationTokenSource cancel;
             readonly CancellationToken lifetime;
@@ -379,12 +411,15 @@ namespace AirPilot
                     uri.Host=="127.0.0.1" && uri.UserInfo.Length==0 && uri.Query.Length==0 && uri.Fragment.Length==0;
             }
 
-            public Session(VoiceInput host,bool continuous,string file,int dictationLimit,CancellationToken lifetime,Action<int> freeze)
+            public Session(VoiceInput host,bool continuous,string file,int dictationLimit,CancellationToken lifetime,
+                Action<int> freeze,Action<int,string,bool,int> evidence,Action closed)
             {
                 this.host = host;
                 this.continuous = continuous;
                 DictationLimit=dictationLimit;
                 Freeze=freeze;
+                ToggleEvidence=evidence;
+                toggleClosed=closed;
                 whisperPartials = continuous && host.WhisperPartials && (host.Partial != null || host.PhrasePartial != null) &&
                     String.IsNullOrEmpty(host.Key);
                 localDictationPreviews = dictationLimit>0 && whisperPartials && host.LocalDictationPreviews;
@@ -405,6 +440,23 @@ namespace AirPilot
                     new CancellationTokenSource();
             }
 
+            // End eligibility of queued partials before the decoder can see
+            // a clipped suffix. The full audio can still supply a final.
+            void CloseHints()
+            {
+                lock(host.gate) {
+                    if(HintsClosed)return;
+                    HintsClosed=true;
+                    if(toggleClosed!=null)toggleClosed();
+                }
+            }
+
+            internal void SealCapture()
+            {
+                if(ToggleEvidence!=null)CloseHints();
+                Finishing=true;
+            }
+
             public void Abort()
             {
                 try { cancel.Cancel(); }
@@ -423,6 +475,7 @@ namespace AirPilot
                 {
                     if (!cancel.IsCancellationRequested)
                     {
+                        if(ToggleEvidence!=null)host.ToggleResult(this,1,"",true,0);
                         // Keep endpoint credentials and local paths out of error surfaces.
                         string reason = ex is VoiceProblem ? ex.Message :
                             (chinese ? "语音不可用，请检查所选语言、音频设备和文件格式"
@@ -475,7 +528,10 @@ namespace AirPilot
                                 host.Notify(this,_=>captured(),"");
                         }
                     }
-                    finally { end(); }
+                    finally {
+                        if(ToggleEvidence!=null)SealCapture();
+                        end();
+                    }
                 }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             }
 
@@ -523,14 +579,14 @@ namespace AirPilot
                             };
                             engine.SpeechRecognitionRejected += (sender, e) =>
                             {
-                                if(OnePhrase)Finishing=true;
+                                if(OnePhrase)SealCapture();
                                 Volatile.Write(ref speaking,0);
                                 if (!continuous) uncertain = true;
                                 else host.Unclear(this,sequence);
                             };
                             engine.SpeechRecognized += (sender, e) =>
                             {
-                                if(OnePhrase)Finishing=true;
+                                if(OnePhrase)SealCapture();
                                 Volatile.Write(ref speaking,0);
                                 string phrase = Normalize(e.Result.Text);
                                 if (phrase.Length == 0 || e.Result.Confidence < 0.4f)
@@ -564,7 +620,7 @@ namespace AirPilot
                     }
                     finally
                     {
-                        Finishing = true;
+                        SealCapture();
                         input.GetAwaiter().GetResult();
                     }
                 }
@@ -697,7 +753,7 @@ namespace AirPilot
             int failedHintSegment = -1;
             bool Hint(WhisperQueue segments, LoopbackWhisper recognizer, byte[] chunk, int id,int voiced)
             {
-                if (Finishing || id==failedHintSegment || !segments.Current(id)) return true;
+                if (Finishing || HintsClosed || id==failedHintSegment || !segments.Current(id)) return true;
                 string hint;
                 try { hint = Normalize(recognizer.Transcribe(chunk, cancel.Token, true)); }
                 catch (VoiceProblem) {
@@ -738,7 +794,7 @@ namespace AirPilot
                 // Retire drafts on the capture thread. Post the acoustic
                 // boundary before the corresponding final can leave the queue.
                 Action<byte[]> closed=data=>{
-                    if(DictationLimit>0 && started>=DictationLimit)Finishing=true;
+                    if(DictationLimit>0 && started>=DictationLimit)SealCapture();
                     if(Paired) {
                         int number=ClosedSegments=started;
                         var ended=host.DictationSegmentClosed;
@@ -752,6 +808,7 @@ namespace AirPilot
                     shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews,shortFrames:QuickScroll))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
+                    if(ToggleEvidence!=null)detector.PrefixLimitReached+=CloseHints;
                     Task input = Produce(detector.Add, segments.End);
                     Task hints = hintEndpoint==null ? null : Task.Run(()=>PreviewLoop(segments));
                     try
@@ -778,7 +835,7 @@ namespace AirPilot
                         input.GetAwaiter().GetResult();
                         // A source failure or manual finish is not a second
                         // acoustic boundary. Never promote a partial tail.
-                        if(Paired)return;
+                        if(Paired || ToggleEvidence!=null)return;
                         byte[] tail = detector.Remaining();
                         if (tail != null)
                         {
@@ -790,7 +847,7 @@ namespace AirPilot
                         else if (!continuous) throw new VoiceProblem(NoSpeech);
                     }
                     finally {
-                        Finishing = true;
+                        SealCapture();
                         try { input.GetAwaiter().GetResult(); }
                         finally { if(hints!=null)hints.GetAwaiter().GetResult(); }
                     }
