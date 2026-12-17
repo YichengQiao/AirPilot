@@ -50,7 +50,7 @@ namespace AirPilot
             voice.Post = UI;
             voice.RevokeInput=RevokeForSpeech;
             // Command speech interrupts an approved sequence. A separate,
-            // explicitly authorized dictation consumes exactly one onset.
+            // approved dictation consumes exactly one onset per capture.
             voice.PhraseStarted += id=>SpeechBegan(id,voice.DetectedAt);
             voice.PhraseMissed += SpeechMissed;
             voice.PhrasePartial += DictationPartial;
@@ -164,13 +164,18 @@ namespace AirPilot
                 if(input.Text.Length!=0) { Notice(L("请先处理输入框里的指令。","Finish the current draft first."),true);return; }
                 Dispatch(L("开始语音滚动","Start voice scrolling"));
             },L("限时 30 秒","30 seconds"));
-            ExampleMenu("\uE70F",L("实时听写到空白字段","Dictate into an empty field"),delegate {
+            Action<int> chooseDictation=count=>{
                 if(job!=null || recording)return;
                 HidePicker();
                 if(target==null){ Choose();return; }
                 if(input.Text.Length!=0) { Notice(L("请先处理输入框里的指令。","Finish the current draft first."),true);return; }
-                Dispatch(L("实时听写","Live dictation"),dictationId:-1);
-            },L("仅一句","One phrase"));
+                Dispatch(count==1?L("实时听写","Live dictation"):L("听写两句","Dictate two phrases"),
+                    dictationId:-1,dictationCount:count);
+            };
+            ExampleMenu("\uE70F",L("实时听写到空白字段","Dictate into an empty field"),()=>chooseDictation(1),
+                L("仅一句","One phrase"));
+            ExampleMenu("\uE8C4",L("分两句听写到空白字段","Dictate two phrases"),()=>chooseDictation(2),
+                L("共 35 秒","35 s total"));
             ExampleMenu("\uE8E5",L("从 WAV 文件转写","Transcribe a WAV file"),()=>{
                 var dialog=new OpenFileDialog {Filter="PCM audio (*.wav)|*.wav"};
                 if(dialog.ShowDialog(this)==true) StartVoice(false,dialog.FileName);
@@ -478,7 +483,8 @@ namespace AirPilot
             Dispatch(input.Text.Trim());
         }
         async void Dispatch(string request, Shot previewed=null, int selectedId=0, Task<Desktop.SpeechView> heard=null,
-            SpokenTurn spoken=null,GuidedRequest guided=null,int dictationId=0,Desktop.ScrollRegion scrollTarget=null)
+            SpokenTurn spoken=null,GuidedRequest guided=null,int dictationId=0,Desktop.ScrollRegion scrollTarget=null,
+            int dictationCount=1)
         {
             hintGeneration++;
             if(Local.StopWord(request)){Stop();return;}
@@ -518,7 +524,7 @@ namespace AirPilot
             VisualRequest visual=null;
             string dictateName=null;
             bool dictate=dictationId!=0 || (!redirect && !tour && guided==null && !answer && !pair && selectedId==0 &&
-                DictationText.Parse(request,out dictateName));
+                DictationText.Parse(request,out dictateName,out dictationCount));
             string areaName=scrollTarget==null?null:scrollTarget.Name;
             bool scroll=scrollTarget!=null || (!redirect && !tour && !dictate && guided==null && !answer && !pair && selectedId==0 &&
                 ScrollSpeech.Parse(request,out areaName));
@@ -650,7 +656,7 @@ namespace AirPilot
                     return;
                 }
                 if(dictate) {
-                    await Dictate(chosen,dictateName,dictationId,actual,previewed,onset,source);
+                    await Dictate(chosen,dictateName,dictationId,actual,previewed,onset,source,dictationCount);
                     return;
                 }
                 await ProcessTask(target,request,actual,source.Token,previewed,original,correction,selectedId,onset,

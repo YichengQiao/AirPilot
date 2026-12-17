@@ -14,10 +14,14 @@ namespace AirPilot
         const string Quoted=@"(?:""[^""]*""|“[^“”]*”|‘[^‘’]*’|「[^「」]*」|『[^『』]*』|(?<!\w)'[^']*')";
         const string Label=@"(?<field>[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,63}?)";
         const string ChineseField=Label+@" *(?:(?:的)?(?:输入框|文本框|字段))? *(?:里面|里|中|内)?";
+        // A count belongs to the verb. Never infer a longer recording from
+        // words in the field name or from a trailing, misplaced quantity.
+        const string ChineseCount=@"(?: *(?:[一1](?: *句话?)?|(?<two>[两二2] *句话?)))?";
+        const string EnglishCount=@"(?: +(?:(?:one|1) +(?:sentence|phrase)|(?<two>(?:two|2) +(?:sentences|phrases))))?";
         const string Command=@"\A(?:"+
-            @"(?:开始 *)?(?:在|往|向) *"+ChineseField+@" *(?:开始 *)?(?:语音|实时)?听写"+
-            @"|(?:开始 *)?(?:语音|实时)?听写 *(?:到|至|在|进) *"+ChineseField+
-            @"|(?:dictate|(?:start|begin) +(?:dictating|dictation)) +(?:into|in|to) +(?:the +)?"+
+            @"(?:开始 *)?(?:在|往|向) *"+ChineseField+@" *(?:开始 *)?(?:语音|实时)?听写"+ChineseCount+
+            @"|(?:开始 *)?(?:语音|实时)?听写"+ChineseCount+@" *(?:到|至|在|进) *"+ChineseField+
+            @"|(?:dictate|(?:start|begin) +(?:dictating|dictation))"+EnglishCount+@" +(?:into|in|to) +(?:the +)?"+
                 Label+@"(?: +(?:field|box|text +box|input +field))?"+
             @") *[.!。！]?\z";
         const string Compound=@"(?:然后|接着|并且?|再|同时|之后|以后|[，,；;。]) *(?:请|帮我|不要|别)? *"+
@@ -30,6 +34,13 @@ namespace AirPilot
             @"|(?:type|write|put|fill|append|set|change) +"+
             @"|(?:在|向|往|将|把)?[^，,。；;]{0,60}?(?<write>填写|填入|输入(?!框)|写入|追加|改为|改成|设为|替换为)"+
             @"|[^，,。；;]{1,60}?(?:按钮|文本框|输入框|字段|开关) *(?:在哪(?:里|儿)?|在什么位置))";
+        const string NumberWord=@"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"+
+            @"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|"+
+            @"seventy|eighty|ninety|hundred|thousand|million|billion|\d+)";
+        const string Quantity=@"(?:[零〇一二两三四五六七八九十百千万几多半\d] *(?:个 *)?(?:句|条|段|行|次|遍|词|字|分钟|秒|元|块|美元)|"+
+            @"\b(?:sentences?|phrases?|paragraphs?|lines|twice|times|once|dollars?|euros?|pounds?|yuan)\b|"+
+            @"\A(?:人民币|美元|欧元)? *[零〇一二两三四五六七八九十百千万亿点\d ]+(?:个|元|块|美元|欧元)?\z|"+
+            @"(?:\A(?:USD *|CNY *|RMB *|EUR *)?|\bfor +)"+NumberWord+@"(?:[ -]+"+NumberWord+@")*(?: *(?:USD|CNY|RMB|EUR))?\z)";
         const string Ambiguous=@"(?:听写|不要|别|不|勿|没|停止|暂停|取消|结束|撤销|算了|这里|那里|这个|那个|当前|"+
             @"以及|或者|还是|然后|接着|同时|之后|并|再|和|或|点击|打开|输入|填写|填入|发送|提交|保存|删除|"+
             @"\b(?:dictat(?:e|ing|ion)|not|no|never|don|stop|cancel|pause|undo|this|that|here|there|it|current|"+
@@ -52,7 +63,17 @@ namespace AirPilot
         // A literal inside a named edit still belongs to the ordinary edit parser.
         internal static bool Parse(string request,out string name)
         {
+            int sentences;
+            bool local=Parse(request,out name,out sentences);
+            // A one-utterance caller cannot approve a two-utterance session.
+            if(sentences!=1)name=null;
+            return local;
+        }
+
+        internal static bool Parse(string request,out string name,out int sentences)
+        {
             name=null;
+            sentences=0;
             if(string.IsNullOrWhiteSpace(request))return false;
             try {
                 string s=Regex.Replace(request.Trim(),@"\A(?:请帮我|请|帮我|麻烦你|please +) *","",Options,Limit);
@@ -71,7 +92,10 @@ namespace AirPilot
                 var match=Regex.Match(s,Command,Options,Limit);
                 if(!match.Success)return true;
                 string label=match.Groups["field"].Value.Trim();
-                if(label.Length>0 && !Is(label,Ambiguous))name=label;
+                if(label.Length>0 && !Is(label,Ambiguous) && !Is(label,Quantity)) {
+                    name=label;
+                    sentences=match.Groups["two"].Success?2:1;
+                }
                 return true;
             } catch(RegexMatchTimeoutException) { return true; }
         }
@@ -88,6 +112,19 @@ namespace AirPilot
             string line=transcript.Substring(start,end-start);
             try { return DictationLine.VisibleLine(line,512) && !Is(line,Halt)?line:null; }
             catch(RegexMatchTimeoutException) { return null; }
+        }
+
+        internal static string Join(string first,string second)
+        {
+            second=Final(second);
+            if(first==null || second==null)return second;
+            first=Final(first);
+            if(first==null)return null;
+            int last=first.Length-1;
+            if(char.IsLowSurrogate(first[last]))last--;
+            bool adjacent=(Han(char.ConvertToUtf32(first,last)) || char.IsPunctuation(first,last)) &&
+                Han(char.ConvertToUtf32(second,0));
+            return Final(first+(adjacent?"":" ")+second);
         }
 
         // Framework StringInfo groups surrogate pairs and combining marks but

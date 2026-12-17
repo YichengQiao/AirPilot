@@ -15,6 +15,16 @@ namespace AirPilot
             string name;
             bool parsed=DictationText.Parse(s,out name);
             Check(parsed==owned && expected==name,"route "+s+" -> "+parsed+" / "+(name??"-"));
+            Count(s,expected,expected==null?0:1,owned);
+        }
+        static void Count(string s,string expected,int count,bool owned=true)
+        {
+            string name;
+            int sentences;
+            bool parsed=DictationText.Parse(s,out name,out sentences);
+            Check(parsed==owned && expected==name && sentences==count,
+                "counted route "+s+" -> "+parsed+" / "+(name??"-")+" / "+sentences);
+            if(count==2)Check(DictationText.Parse(s,out name) && name==null,"legacy route granted two phrases "+s);
         }
         static void Routing()
         {
@@ -59,6 +69,61 @@ namespace AirPilot
                 "Fill Notes with \"Click Save then dictate into Title\"","Fill Dictation with X","Click Dictionary",
                 "Office dictates the policy","Dictator","What is the weather?","Fill Notes with today's meeting"
             })Route(s,null,false);
+        }
+
+        static void CountedRouting()
+        {
+            foreach(string s in new[]{"听写一句到备注","在备注里听写一句话","在备注听写一","听写1到备注","请在备注听写 1 句。",
+                "请帮我开始听写1句话到备注输入框里"})Route(s,"备注");
+            foreach(string s in new[]{"Dictate one sentence into Notes","Dictate 1 phrase to Notes.",
+                "Begin dictating one phrase in the Notes field","Please dictate 1 sentence into Notes!"})Route(s,"Notes");
+            foreach(string s in new[]{"听写两句到备注","在备注听写两句","请帮我在备注输入框里开始听写两句话。",
+                "请听写 2 句到备注","在备注里语音听写二句","听写2句话至备注","开始实时听写两句在备注里！"})
+                Count(s,"备注",2);
+            foreach(string s in new[]{"Dictate two sentences into Notes","Dictate 2 phrases to Notes.",
+                "Please start dictating two phrases into the Notes text box!","BEGIN DICTATION 2 SENTENCES IN Notes"})
+                Count(s,"Notes",2);
+            Count("听写两句到项目2","项目2",2);
+            Count("Dictate two sentences into Delivery Address 2","Delivery Address 2",2);
+            foreach(string s in new[]{"听写两句","在备注听写三句","听写十句到备注","听写两段到备注","听写两句半到备注",
+                "听写零句到备注","听写一两句到备注","在备注里听写两句或三句","听写到备注两句话","听写到备注3句",
+                "听写两句到三句","听写两句到两百元","听写两句到2","听写两句到这里","听写两句到标题和备注",
+                "听写到人民币一百","听写到两百个","在备注三条听写","听写到三十","听写到备注五分钟",
+                "在备注听写两句然后发送","请不要在备注听写两句","听写两句到备注再听写一句到标题","听写两\u200b句到备注",
+                "Dictate two sentences","Dictate three sentences into Notes","Dictate two paragraphs to Notes",
+                "Dictate into Notes for two sentences","Dictate into Notes twice","Dictate two sentences into two",
+                "Dictate two sentences into 20 dollars","Dictate two sentences into Notes or Title",
+                "Dictate to thirty-five","Dictate to 20 USD","Dictate to EUR50","Dictate into Notes for 3",
+                "Don't dictate two sentences into Notes","Dictate 2 sentences into Notes then click Save",
+                "Dictate two phrases to Notes and dictate one phrase into Title","Dictate two sentences into this field",
+                "Dictate two sentences into Notes\n","Dictate two phrases into Notes?"})Route(s,null);
+            foreach(string s in new[]{"在标题填入听写两句到备注","在标题输入“听写两句到备注”",
+                "Put 'Dictate two sentences into Notes' in Title","Type Dictate two phrases into Notes"})Route(s,null,false);
+        }
+
+        static void Joining()
+        {
+            Check(DictationText.Join(null,"  Meet  Friday.  ")=="Meet  Friday.","first phrase trim");
+            Check(DictationText.Join("  Meet  Friday.  ","  Bring  notes!  ")=="Meet  Friday. Bring  notes!","English spacing");
+            Check(DictationText.Join("下周开会","请带好资料")=="下周开会请带好资料","Han spacing");
+            Check(DictationText.Join("下周开会。","  请带好资料。")=="下周开会。请带好资料。","Chinese punctuation");
+            Check(DictationText.Join("会议结束！","Click Save.")=="会议结束！ Click Save.","literal command");
+            Check(DictationText.Join("A2","明天见")=="A2 明天见","mixed scripts");
+            Check(DictationText.Join("见\U00020000","\U00020001好")=="见\U00020000\U00020001好","supplementary Han");
+            Check(DictationText.Join("👩‍💻","☀️")=="👩‍💻 ☀️","emoji boundaries");
+            foreach(string invalid in new[]{""," ","\n","A\tB","X\u200bY","\ud800","\udc00","\u0301","停止听写。",
+                "Please stop dictating!","Never mind.",new string('x',513)}) {
+                Check(DictationText.Join(null,invalid)==null,"invalid initial phrase "+invalid);
+                Check(DictationText.Join(invalid,"Next")==null,"invalid first phrase "+invalid);
+                Check(DictationText.Join("First",invalid)==null,"invalid second phrase "+invalid);
+            }
+            Check(DictationText.Join("First",null)==null,"missing second phrase");
+            Check(DictationText.Join("Never","mind.")==null,"split cancellation");
+            string han=new string('字',256),en=new string('x',256);
+            Check(DictationText.Join(han,han)==han+han,"512 contiguous units");
+            Check(DictationText.Join(han,han+"字")==null,"contiguous overflow");
+            Check(DictationText.Join(en,en.Substring(1))==en+" "+en.Substring(1),"512 units including space");
+            Check(DictationText.Join(en,en)==null,"space would overflow");
         }
 
         static void Fidelity()
@@ -175,7 +240,7 @@ namespace AirPilot
         }
         static int Main()
         {
-            Routing(); Fidelity(); Stability();
+            Routing(); CountedRouting(); Joining(); Fidelity(); Stability();
             Console.WriteLine("{0} dictation routing, transcript and stable prefix checks, {1} failures",checks,failures);
             return failures==0?0:1;
         }
