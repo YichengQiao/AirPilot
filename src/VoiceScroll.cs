@@ -219,6 +219,19 @@ namespace AirPilot
                         continue;
                     }
                     var region=s.Region;
+                    // A fast tree read can finish before the next 100 ms
+                    // preview. Give it at most half an audio frame to arrive
+                    // before binding. Never wait with a verified provider,
+                    // or treat a wake-up or timeout as a second direction.
+                    Action<CancellationToken> align=null;
+                    if(preparing) {
+                        var signal=s.Wake.Task;
+                        align=stop=>{
+                            long remaining=90-(s.Clock.ElapsedMilliseconds-time);
+                            if(remaining>0 && !signal.IsCompleted)signal.Wait((int)Math.Min(25,remaining),stop);
+                            stop.ThrowIfCancellationRequested();
+                        };
+                    }
                     var updated=await LiveInputWork(stop=>Desktop.ScrollStep(region,direction,stop,()=>{
                         BeforeScrollClaim(direction);
                         if(!takeover.Owns(source) || stop.IsCancellationRequested)return false;
@@ -226,7 +239,7 @@ namespace AirPilot
                         if(!allowed)return false;
                         OnScrollSent(direction);
                         return true;
-                    }),token);
+                    },beforeBind:align),token);
                     CheckScroll(chosen,token);
                     s.Region=updated;
                     check=s.Clock.ElapsedMilliseconds+2200;

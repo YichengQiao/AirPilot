@@ -29,11 +29,11 @@ namespace AirPilot
         }
 
         internal static ScrollRegion ScrollStep(ScrollRegion expected,int direction,CancellationToken stop,
-            Func<bool> canSend=null,bool checkProvider=false)
+            Func<bool> canSend=null,bool checkProvider=false,Action<CancellationToken> beforeBind=null)
         {
             try {
                 if(expected==null || (checkProvider && direction!=0))throw ScrollChanged();
-                using(new PhysicalPixels())return expected.Next(direction,stop,canSend,checkProvider);
+                using(new PhysicalPixels())return expected.Next(direction,stop,canSend,checkProvider,beforeBind);
             } catch(OperationCanceledException) { throw; }
             catch(Exception e) { OnGuideCheck(e.GetType().Name);stop.ThrowIfCancellationRequested();throw ScrollChanged(); }
         }
@@ -294,7 +294,8 @@ namespace AirPilot
                 return pattern;
             }
 
-            internal ScrollRegion Next(int direction,CancellationToken stop,Func<bool> canSend,bool checkProvider)
+            internal ScrollRegion Next(int direction,CancellationToken stop,Func<bool> canSend,bool checkProvider,
+                Action<CancellationToken> beforeBind)
             {
                 if(Interlocked.Exchange(ref consumed,1)!=0 || direction< -1 || direction>1)throw ScrollChanged();
                 OnScrollStage(direction==0?"idle":"begin");
@@ -316,6 +317,7 @@ namespace AirPilot
                 if(direction<0 && goal<=edge)goal=0;
                 if(direction>0 && 100-goal<=edge)goal=100;
                 bool moving=direction!=0 && goal!=Position;
+                if(moving && beforeBind!=null)beforeBind(stop);
                 // Resolve the provider once before opening audio. Never carry
                 // that binding into a subsequent step, even on the same page.
                 var direct=moving || checkProvider?
