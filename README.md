@@ -6,7 +6,7 @@
   <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.1.0/AirPilot-0.1.0-win-x64.zip"><strong>Download for Windows x64</strong></a>
   &nbsp; · &nbsp; <a href="README.zh-CN.md">简体中文</a>
   &nbsp; · &nbsp; <a href="#build-from-source">Build</a>
-  &nbsp; · &nbsp; <a href="PLAN.md">Roadmap</a>
+  &nbsp; · &nbsp; <a href="docs/compatibility.md">Compatibility</a>
 </p>
 
 <p align="center">
@@ -97,6 +97,6 @@ With local vision enabled, open the [offline form](tests/fixtures/lab.html) in E
 | [Speech](docs/voice.md) | 27 of 30 synthesized clips matched. Human voices and room noise still need testing. |
 | [Model planning](docs/models.md) | Protocol fixtures and a local CPU model writing to two practice windows. Live cloud accounts remain unverified. |
 
-To contribute, start with the [handoff and test plan](PLAN.md). Reports with a Windows build, app version, display scale, a harmless command and the observed result are especially useful. Leave out private screenshots, keys and personal data.
+When reporting a compatibility issue, include the Windows build, app version, display scale, a harmless command and the observed result. Leave out private screenshots, keys and personal data.
 
 [MIT](LICENSE) · Independent Windows implementation inspired by [Freefall](https://github.com/walidboulanouar/freefall) and [OpenAI Skydive](https://openai.com/index/meet-skydive/). AirPilot is unaffiliated with either project.
