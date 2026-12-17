@@ -75,25 +75,30 @@ namespace AirPilot
                 provided==paragraphs || provided==paragraphs+"\r" ? native : null;
         }
 
-        static void SetClassicValue(AutomationElement e, Shot shot, string before, Step step, CancellationToken stop)
+        static void SetClassicValue(AutomationElement e, Shot shot, string before, Step step, CancellationToken stop,
+            Action sending,Func<bool> editAllowed)
         {
             Target target = shot.Target;
             IntPtr hwnd = EditHandle(e, target);
             IntPtr start = step.Op == "append" ? new IntPtr(before.Length) : IntPtr.Zero;
-            IntPtr ignored;
             if (hwnd == IntPtr.Zero || e.Current.IsPassword || ProtectedEdit(hwnd) ||
                 (GetWindowLong(hwnd, -16) & 0x800) != 0 || !Owned(hwnd, target))
                 throw new InvalidOperationException("Cannot select this text.");
             Guard(shot,stop);
-            if (QueryEdit(hwnd, 0x00B1, start, new IntPtr(-1), 3, 400, out ignored) == IntPtr.Zero)
-                throw new InvalidOperationException("Cannot select this text.");
-            // EM_REPLACESEL keeps the native undo stack and raises EN_CHANGE on
-            // multiline edits. WM_SETTEXT silently misses that notification.
-            if (ClassicValue(e, target) != before || EditHandle(e, target) != hwnd)
-                throw new InvalidOperationException("Field changed before editing.");
-            Guard(shot, stop);
-            if (WriteEdit(hwnd, 0x00C2, new IntPtr(1), step.Text, 3, 1000, out ignored) == IntPtr.Zero)
-                throw new InvalidOperationException("Could not confirm the edit. Check the field before retrying.");
+            ApplyEdit(stop,sending,editAllowed,delegate {
+                IntPtr ignored;
+                if (QueryEdit(hwnd, 0x00B1, start, new IntPtr(-1), 3, 400, out ignored) == IntPtr.Zero)
+                    throw new InvalidOperationException("Cannot select this text.");
+                if (ClassicValue(e, target) != before || EditHandle(e, target) != hwnd)
+                    throw new InvalidOperationException("Field changed before editing.");
+                Guard(shot,stop);
+            },delegate {
+                // Recheck authorization after the blocking selection and read.
+                // EM_REPLACESEL retains undo and raises EN_CHANGE on multiline edits.
+                IntPtr ignored;
+                if (WriteEdit(hwnd, 0x00C2, new IntPtr(1), step.Text, 3, 1000, out ignored) == IntPtr.Zero)
+                    throw new InvalidOperationException("Could not confirm the edit. Check the field before retrying.");
+            });
         }
     }
 }

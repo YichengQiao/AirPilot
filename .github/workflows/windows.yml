@@ -29,6 +29,7 @@ jobs:
         run: |
           .\tests\GeometryTests.ps1
           .\tests\DriveGuardTests.ps1
+          .\tests\EditGuardTests.ps1
           .\tests\SequenceTests.ps1
           .\tests\RunProgressTests.ps1
           .\tests\GuideAnchorTests.ps1

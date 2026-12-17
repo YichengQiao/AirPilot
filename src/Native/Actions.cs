@@ -82,10 +82,35 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
         }
 
+        static void CheckEditAllowed(CancellationToken stop,Func<bool> editAllowed)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(editAllowed==null)return;
+            if(!editAllowed())throw new OperationCanceledException(stop);
+            stop.ThrowIfCancellationRequested();
+        }
+
+        // The send notification can consume a one-shot approval. Only the
+        // read-only predicate may run again after a blocking provider call.
+        static void ApplyEdit(CancellationToken stop,Action sending,Func<bool> editAllowed,
+            Action selectAndVerify,Action write)
+        {
+            CheckEditAllowed(stop,editAllowed);
+            if(sending!=null) {
+                sending();
+                CheckEditAllowed(stop,editAllowed);
+            }
+            if(selectAndVerify!=null) {
+                selectAndVerify();
+                CheckEditAllowed(stop,editAllowed);
+            }
+            write();
+        }
+
         static partial void OnDictationProvider(bool direct);
 
         static Receipt Edit(Shot shot, Anchor anchor, Step step, CancellationToken stop,Action sending,
-            bool requireValuePattern=false)
+            bool requireValuePattern,Func<bool> editAllowed)
         {
             var e = anchor.Element;
             var pattern = Pattern<ValuePattern>(e, ValuePattern.Pattern);
@@ -98,15 +123,19 @@ namespace AirPilot
             if (before == null || !Digest(before).SequenceEqual(anchor.ValueDigest))
                 throw new InvalidOperationException("Field changed. Preview again.");
             string value = (step.Op == "append" ? before : "") + step.Text;
-            if (value == before) return Result(true, "Already matches");
+            if (value == before) {
+                CheckEditAllowed(stop,editAllowed);
+                return Result(true, "Already matches");
+            }
             GuardElement(shot, e, stop);
             if (value.IndexOf('\0') >= 0) throw new InvalidOperationException("Invalid text.");
             var direct=requireValuePattern?EdgeProvider.BindDictation(shot,step.Id,e,before,stop):null;
             if (direct!=null) OnDictationBoundary("bound");
-            BeforeMutation(sending,stop);
-            if (direct != null) direct(value);
-            else if (pattern == null) SetClassicValue(e, shot, before, step, stop);
-            else pattern.SetValue(value);
+            if (pattern == null) SetClassicValue(e,shot,before,step,stop,sending,editAllowed);
+            else ApplyEdit(stop,sending,editAllowed,null,delegate {
+                if(direct!=null)direct(value);
+                else pattern.SetValue(value);
+            });
             if (requireValuePattern) OnDictationProvider(direct!=null);
             // Single write, bounded read-back. A stale or delayed echo is never
             // an excuse to replay a mutating operation.
@@ -245,16 +274,18 @@ namespace AirPilot
         }
 
         internal static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
-            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null)
+            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null,Func<bool> editAllowed=null)
         {
-            return Execute(shot,step,drive,token,stillApproved,listItem,sending,false);
+            return Execute(shot,step,drive,token,stillApproved,listItem,sending,false,editAllowed);
         }
 
         static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
-            Func<Shot,bool> stillApproved,ListItem listItem,Action sending,bool requireValuePattern)
+            Func<Shot,bool> stillApproved,ListItem listItem,Action sending,bool requireValuePattern,Func<bool> editAllowed=null)
         {
             if(requireValuePattern && (drive || step.Op!="set" || stillApproved==null || listItem!=null || sending==null))
                 throw DictationStopped();
+            if(editAllowed!=null && step.Op!="set" && step.Op!="append")
+                throw new InvalidOperationException("An edit guard requires a text operation.");
             using (new PhysicalPixels())
             {
                 Guard(shot, token);
@@ -285,7 +316,7 @@ namespace AirPilot
                     GuardElement(now, anchor.Element, token);
                 }
                 if (step.Op == "scroll") return Wheel(now, step, node, token);
-                if (step.Op == "set" || step.Op == "append") return Edit(now, anchor, step, token,sending,requireValuePattern);
+                if (step.Op == "set" || step.Op == "append") return Edit(now,anchor,step,token,sending,requireValuePattern,editAllowed);
                 if ((step.Op == "click" || step.Op == "toggle") && node != null)
                 {
                     Receipt result = Press(now, anchor.Element, step, token,sending);
