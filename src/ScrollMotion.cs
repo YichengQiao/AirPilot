@@ -13,7 +13,7 @@ namespace AirPilot
         // but neither settles what the user said. Never retain transcripts.
         readonly HashSet<int> pending=new HashSet<int>();
         int phrase,revision,running,last,interrupted,candidate,provisional,trialVersion=-1,rate=1;
-        bool open,issued,frozen,once,ended;
+        bool open,issued,frozen,once,ended,preparing;
 
         // Called directly from the audio worker, ahead of any posted callbacks.
         internal void Freeze(int id)
@@ -26,7 +26,7 @@ namespace AirPilot
                 running=candidate=provisional=0;
                 trialVersion=-1;
                 open=true;
-                issued=frozen=once=false;
+                issued=frozen=once=preparing=false;
                 revision++;
             }
         }
@@ -72,6 +72,11 @@ namespace AirPilot
                     // Do not bank even one tentative vote across a pending
                     // predecessor. Two fresh matches are needed after it settles.
                     if(pending.Count>1)return true;
+                    if(dir!=candidate && provisional==0) {
+                        // Invalidate any read started for the previous hint,
+                        // even if the same direction is heard again later.
+                        preparing=false;revision++;
+                    }
                     if(provisional!=0 && dir!=provisional) {
                         frozen=true;running=0;revision++;
                     }
@@ -111,6 +116,28 @@ namespace AirPilot
         internal int Plan(out int direction)
         {
             lock(gate) { direction=running;return revision; }
+        }
+        // A first vote may overlap one read-only inspection with recognition.
+        // Nothing waits for speech with a verified handle in hand. If the
+        // second vote is too late, the next iteration checks from scratch.
+        internal bool Prepare(int version,ref int direction)
+        {
+            lock(gate) {
+                if(ended || !open || revision!=version || pending.Count!=1 || frozen ||
+                    candidate==0 || provisional!=0 || preparing)return false;
+                preparing=true;direction=candidate;
+                return true;
+            }
+        }
+        internal bool ClaimPrepared(ref int version,int direction)
+        {
+            lock(gate) {
+                if(ended || !open || frozen || !preparing || revision!=version+1 ||
+                   trialVersion!=revision || direction==0 || provisional!=direction ||
+                   running!=direction || !once || pending.Count!=1)return false;
+                version=revision;
+                return Claim(version);
+            }
         }
         // Called once, immediately before the targeted UIA scroll. A new
         // onset or revised transcript invalidates a queued native operation.

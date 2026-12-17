@@ -9,6 +9,8 @@ namespace AirPilot
 {
     public static partial class Desktop
     {
+        static partial void OnScrollProvider(bool direct);
+
         static InvalidOperationException ScrollChanged([System.Runtime.CompilerServices.CallerLineNumber] int line=0)
         {
             OnGuideCheck("Scroll check "+line);
@@ -296,7 +298,6 @@ namespace AirPilot
                     now.Position!=Position || now.view!=view || now.horizontal!=horizontal ||
                     now.rect.Left!=rect.Left || now.rect.Top!=rect.Top || now.rect.Right!=rect.Right ||
                     now.rect.Bottom!=rect.Bottom)throw ScrollChanged();
-                var pattern=now.Verify(stop);
                 // UIA reports a position over the *scrollable* distance,
                 // whereas VerticalViewSize is a fraction of the full extent.
                 double span=100.0*view/(100.0-view);
@@ -308,10 +309,15 @@ namespace AirPilot
                 double edge=Math.Min(tolerance,span/40);
                 if(direction<0 && goal<=edge)goal=0;
                 if(direction>0 && 100-goal<=edge)goal=100;
-                if(direction==0 || goal==Position)return now;
+                bool moving=direction!=0 && goal!=Position;
+                var direct=moving?EdgeScrollProvider.Bind(now.Scene,now.element,Position,horizontal,view,stop):null;
+                var pattern=now.Verify(stop);
+                if(!moving)return now;
                 if(canSend!=null && !canSend()) { stop.ThrowIfCancellationRequested();return now; }
                 stop.ThrowIfCancellationRequested();
-                pattern.SetScrollPercent(ScrollPattern.NoScroll,goal);
+                if(direct!=null)direct(goal);
+                else pattern.SetScrollPercent(Scene.Target.Name=="msedge"?horizontal:ScrollPattern.NoScroll,goal);
+                OnScrollProvider(direct!=null);
                 // Read only. Never replay an uncertain or delayed dispatch.
                 for(int i=0;i<7;i++) {
                     if(i!=0)Pause(25,stop);

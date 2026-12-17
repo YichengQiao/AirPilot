@@ -14,6 +14,29 @@ namespace AirPilot
 {
     public static partial class Desktop
     {
+        internal static bool FragmentRegression()
+        {
+            int[] host={42,92,4,0,0,765}, expected={42,92,4,5,1,18}, relative={3,5,1,18};
+            if(!EdgeScrollProvider.Matches(92,host,expected,relative) ||
+                EdgeScrollProvider.Matches(93,host,expected,relative) ||
+                EdgeScrollProvider.Matches(92,null,expected,relative) ||
+                EdgeScrollProvider.Matches(92,host,null,relative) ||
+                EdgeScrollProvider.Matches(92,host,expected,null))return false;
+            for(int i=0;i<expected.Length;i++) {
+                var other=(int[])expected.Clone();
+                other[i]++;
+                if(EdgeScrollProvider.Matches(92,host,other,relative) ||
+                    EdgeScrollProvider.Matches(92,host,expected.Take(i).ToArray(),relative))return false;
+            }
+            for(int i=0;i<relative.Length;i++) {
+                var other=(int[])relative.Clone();
+                other[i]++;
+                if(EdgeScrollProvider.Matches(92,host,expected,other) ||
+                    EdgeScrollProvider.Matches(92,host,expected,relative.Take(i).ToArray()))return false;
+            }
+            return true;
+        }
+
         internal static bool GuideBoundsRegression()
         {
             var window=new NativeRect { Left=-1900,Top=-25,Right=500,Bottom=1500 };
@@ -50,6 +73,7 @@ namespace AirPilot
 
         static void Offline()
         {
+            Check(Desktop.FragmentRegression(),"Renderer, document or node mismatch accepted");
             Check(Desktop.GuideBoundsRegression(),"Guide clipping widened a whole-window approval");
             Check(Desktop.DriveOrigin("https://example.test:8443/private?query=x#target")=="https://example.test:8443","Origin");
             Check(Desktop.DriveOrigin("https://example.test:443/path")=="https://example.test","Default port");
@@ -73,7 +97,7 @@ namespace AirPilot
             Check(Desktop.EdgeOwnedPopup(root, popup, independent, root), "Missed a nested owner");
             Check(!Desktop.EdgeOwnedPopup(root, root, IntPtr.Zero, root), "Root treated as its own popup");
             Check(!Desktop.EdgeOwnedPopup(root, independent, IntPtr.Zero, independent), "Independent window treated as a popup");
-            Console.WriteLine("PASS {0} compositor and popup checks", passed);
+            Console.WriteLine("PASS {0} renderer, compositor and popup checks", passed);
         }
 
         static void Read(AutomationElement element, int browser, List<Tuple<int,long>> panes, ref int visited)

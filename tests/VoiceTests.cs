@@ -687,6 +687,34 @@ internal static class VoiceTests
         }
     }
 
+    static void ScrollCadenceCheck()
+    {
+        const int frame=1600, padding=6*frame;
+        var sound=Enumerable.Repeat((byte)60,frame).ToArray();
+        foreach(bool shared in new[]{false,true}) {
+            var snapshots=new List<int>();
+            byte[] final=null;
+            using(var detector=new SpeechSegments(true,a=>final=a,a=>{
+                int count=(a.Length-padding)/frame;
+                if(count<=52) {
+                    Check(a[(count-1)*frame]==count && a.Skip(count*frame).All(b=>b==0),
+                        "A preview reused old audio or changed its quiet tail");
+                    snapshots.Add(count);
+                }
+            },null,true,true,shareDecoder:shared)) {
+                for(int i=1;i<=52;i++) { sound[0]=(byte)i; detector.Add(sound); }
+                Check(snapshots.SequenceEqual(shared?new[]{10,13,16,19,22,28,34,40,46,52}:
+                    new[]{10,13,16,19,22,25,28,31,34,37,40,44,48,52}),"Scroll preview timing changed");
+                for(int i=0;i<13;i++)detector.Add(new byte[frame]);
+                Check(final!=null && final.Length==65*frame && final[51*frame]==52 &&
+                    final.Skip(52*frame).All(b=>b==0),"Scroll previews changed the final PCM");
+                snapshots.Clear();
+                for(int i=1;i<=13;i++) { sound[0]=(byte)i; detector.Add(sound); }
+                Check(snapshots.SequenceEqual(new[]{10,13}),"New phrase inherited the previous cadence");
+            }
+        }
+    }
+
     static void WhisperQueueCheck()
     {
         var queue = new WhisperQueue();
@@ -724,19 +752,6 @@ internal static class VoiceTests
             Check(starts==1,"Duplicate onset during a phrase");
             detector.Add(block);detector.Add(block);
             Check(starts==2,"No onset for the next phrase");
-        }
-        foreach(bool independent in new[]{true,false}) {
-            snapshots=bytes=0;
-            using(var detector=new SpeechSegments(true,pcm=>bytes=pcm.Length,pcm=>snapshots++,null,true,independent)) {
-                for(int i=0;i<10;i++)detector.Add(block);
-                Check(snapshots==1,"First scroll hint should use 500 ms of audio");
-                for(int i=0;i<4;i++)detector.Add(block);
-                Check(snapshots==(independent?2:1),"Independent scrolling hints did not use 200 ms intervals");
-                for(int i=0;i<2;i++)detector.Add(block);
-                Check(snapshots==2 && bytes==0,"Shared service did not retain 300 ms intervals");
-                for(int i=0;i<13;i++)detector.Add(new byte[1600]);
-                Check(bytes==29*1600,"Scroll hints changed final audio");
-            }
         }
         snapshots=bytes=0;
         using(var detector=new SpeechSegments(true,pcm=>bytes=pcm.Length,pcm=>snapshots++,null,true)) {
@@ -1116,6 +1131,12 @@ internal static class VoiceTests
         string path = Path.Combine(Path.GetTempPath(), "airpilot-" + Guid.NewGuid().ToString("N") + ".wav");
         try
         {
+            if(args.Length==1 && args[0]=="--segments-only") {
+                WhisperQueueCheck();
+                ScrollCadenceCheck();
+                Console.WriteLine("PASS in-memory speech segmentation, preview queue and scroll cadence");
+                return 0;
+            }
             if (args.Length == 1)
             {
                 StreamSpeech(args[0], "zh-CN", "在标题填入周五例会，改成周一早会");
@@ -1137,6 +1158,7 @@ internal static class VoiceTests
             Console.WriteLine("PASS phrase IDs across delayed responses, empty transcripts and trailing speech");
             RestartCheck();
             WhisperQueueCheck();
+            ScrollCadenceCheck();
             TaggedPreviewCheck();
             TaggedRestartCheck();
             WhisperPreviewCheck(false, false);

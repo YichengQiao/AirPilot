@@ -209,7 +209,9 @@ namespace AirPilot
                     int direction;
                     int version=s.Motion.Plan(out direction);
                     long time=s.Clock.ElapsedMilliseconds;
-                    long due=direction==0?check:Math.Max(next,s.ContinueAfter);
+                    long moveAfter=Math.Max(next,s.ContinueAfter);
+                    bool preparing=direction==0 && time>=moveAfter && s.Motion.Prepare(version,ref direction);
+                    long due=direction==0?check:moveAfter;
                     if(time<due) {
                         await Task.WhenAny(s.Wake.Task,Task.Delay((int)(due-time),token));
                         continue;
@@ -217,14 +219,16 @@ namespace AirPilot
                     var region=s.Region;
                     var updated=await LiveInputWork(stop=>Desktop.ScrollStep(region,direction,stop,()=>{
                         BeforeScrollClaim(direction);
-                        if(!takeover.Owns(source) || stop.IsCancellationRequested || !s.Motion.Claim(version))return false;
+                        if(!takeover.Owns(source) || stop.IsCancellationRequested)return false;
+                        bool allowed=preparing?s.Motion.ClaimPrepared(ref version,direction):s.Motion.Claim(version);
+                        if(!allowed)return false;
                         OnScrollSent(direction);
                         return true;
                     }),token);
                     CheckScroll(chosen,token);
                     s.Region=updated;
                     check=s.Clock.ElapsedMilliseconds+2200;
-                    if(direction==0)continue;
+                    if(direction==0 || (preparing && updated.Position==region.Position))continue;
                     if(updated.Position!=region.Position) {
                         s.Count++;
                         // Do not issue catch-up movements when the provider

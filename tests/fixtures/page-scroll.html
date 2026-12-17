@@ -84,6 +84,9 @@
   .note strong { display: block; font: bold 21px/1.5 var(--serif); margin-bottom: 3px }
   .note strong::before { content: attr(data-index); margin-right: 13px; color: var(--rust); font: italic 19px Georgia,serif }
   .list-only,.list-only body { height: 100%; overflow: clip }
+  /* Equal gutters on the document keep its midpoint independent of viewport
+     size. The reading column retains its normal width and has no scroll box. */
+  .axis-probe body { width: calc(100% + 768px); padding-inline: 384px }
   #change {
     position: fixed; right: var(--edge); top: clamp(9px,2vh,22px);
     background: #173b40; color: white; border: 0; border-radius: 5px;
@@ -358,6 +361,23 @@
   if (lab) {
     log.value = 'Events';
     document.body.append(log);
+    if (scenario==='827') {
+      document.documentElement.classList.add('axis-probe');
+      const page = document.scrollingElement;
+      const range = page.scrollWidth - page.clientWidth;
+      page.scrollTo({left:range/2,top:0,behavior:'instant'});
+      const start = page.scrollLeft;
+      if (start>0 && start<range && Math.abs(start-range/2)<=1 && page.scrollTop===0)
+        id('brand').textContent = 'Horizontal ready';
+      // Check every observed position, even on a horizontal-only event.
+      // Returning to the original column must not erase a previous failure.
+      function checkColumn() {
+        if (page.scrollLeft===start) return;
+        document.removeEventListener('scroll',checkColumn);
+        log.value+=' horizontal';
+      }
+      document.addEventListener('scroll',checkColumn,{passive:true});
+    }
     function observe(source,area,prefix) {
       let previous = area.scrollTop;
       source.addEventListener('scroll',()=>{

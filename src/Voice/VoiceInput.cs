@@ -638,7 +638,8 @@ namespace AirPilot
                 };
                 using (var detector = new SpeechSegments(continuous, closed, preview, null,
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
-                    Freeze!=null && hintEndpoint!=null,OnePhrase && hintEndpoint!=null))
+                    scrollControl:Freeze!=null,independentDictation:OnePhrase && hintEndpoint!=null,
+                    shareDecoder:hintEndpoint==null))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     Task input = Produce(detector.Add, segments.End);

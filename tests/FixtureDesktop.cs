@@ -45,9 +45,16 @@ namespace AirPilot
         static string workerDesktop,workerEdge,switchId;
 
         internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1311; }
-        internal static bool IsScrollCase(int test) { return test>=801 && test<=826; }
+        internal static bool IsScrollCase(int test) { return test>=801 && test<=832; }
+        internal static bool IsSpokenScroll(int test)
+        {
+            return test==802 || test==817 || test==820 || test==831 || test==832;
+        }
         internal static bool IsReadingPage(int test) { return test==815 || test==817; }
-        internal static bool IsDocumentCase(int test) { return test>=818 && test<=824; }
+        internal static bool IsDocumentCase(int test)
+        {
+            return (test>=818 && test<=824) || test==827 || test==831 || test==832;
+        }
         internal static bool RequiresPrivateDesktop(int test) { return IsSwitchCase(test) || (IsScrollCase(test) && test>=817); }
 
         internal static string ScrollPage(string page,int test)
@@ -77,7 +84,7 @@ namespace AirPilot
             if(!int.TryParse(args[3],out test) || !int.TryParse(args[5],out port) || port<1024 || port>65535 ||
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
-                ((test==802 || test==817 || test==820 || test==1109 || test==1211 || test==1301) && !bilingual) ||
+                ((IsSpokenScroll(test) || test==1109 || test==1211 || test==1301) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test>=501 && test<=515 || test>=701 && test<=718 || IsScrollCase(test) ||

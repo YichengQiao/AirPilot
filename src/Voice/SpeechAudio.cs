@@ -160,12 +160,13 @@ namespace AirPilot
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
         bool speaking;
-        readonly int firstPreview, previewInterval, secondInterval;
+        readonly int firstPreview, previewInterval, secondInterval, scrollBurst;
         readonly bool fastPreview;
         int nextPreview, quietPreview;
 
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
-              bool fastPreview = false, bool scrollControl = false, bool independentDictation = false)
+              bool fastPreview = false, bool scrollControl = false, bool independentDictation = false,
+              bool shareDecoder = false)
         {
             this.live = live;
             this.emit = emit;
@@ -177,9 +178,10 @@ namespace AirPilot
             // normal cadence afterwards. Shared final decoders keep priority.
             bool early=fastPreview && independentDictation && !scrollControl;
             firstPreview = nextPreview = SpeechAudio.BytesPerSecond * (early ? 4 : fastPreview ? 5 : 7) / 10;
-            // The scroll controller can ask the separate hint service for
-            // faster updates. Keep a shared final/preview decoder at 300 ms.
-            previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl ? 2 : 3) : 8) / 10;
+            // Look for two matching directions early. Back off sooner when
+            // the same local decoder also has to handle the final audio.
+            scrollBurst = fastPreview && scrollControl ? SpeechAudio.BytesPerSecond * (shareDecoder ? 1 : 2) : 0;
+            previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl && !shareDecoder ? 2 : 3) : 8) / 10;
             secondInterval=early?SpeechAudio.BytesPerSecond/5:previewInterval;
             quietPreview=firstPreview;
         }
@@ -243,7 +245,8 @@ namespace AirPilot
                 // Bound rolling work to the last six seconds. Add a short silent
                 // tail for the decoder without modifying the final utterance.
                 int length = (int)speech.Length;
-                int interval=nextPreview==firstPreview?secondInterval:previewInterval;
+                int interval=length<scrollBurst?SpeechAudio.BytesPerSecond*3/20:
+                    nextPreview==firstPreview?secondInterval:previewInterval;
                 nextPreview=length+interval;
                 quietPreview=length+interval/2;
                 int count = Math.Min(length, 6 * SpeechAudio.BytesPerSecond);

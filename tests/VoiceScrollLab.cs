@@ -9,6 +9,19 @@ using System.Windows.Controls;
 
 namespace AirPilot
 {
+    public static partial class Desktop
+    {
+        internal static volatile bool LoseScrollReply;
+        internal static int ScrollProviderCalls;
+        static partial void OnScrollProvider(bool direct)
+        {
+            Interlocked.Increment(ref ScrollProviderCalls);
+            Console.WriteLine("Scroll provider "+(direct?"Edge":"UIA client"));
+            if(LoseScrollReply && direct)
+                throw new InvalidOperationException("Simulated failure after the provider accepted a scroll.");
+        }
+    }
+
     internal sealed partial class Cockpit
     {
         readonly List<int> scrollMoves=new List<int>();
@@ -49,10 +62,12 @@ namespace AirPilot
         {
             return string.Concat(scrollMoves.Select(i=>i>0?" down":" up"));
         }
-        async Task ScrollAudio(ScrollSession session)
+        async Task ScrollAudio(ScrollSession session,int scenario)
         {
             string[] phrases={L(session.Region.WholePage?"向下滚动页面，一直往下滚动":"向下滚动列表，一直往下滚动","Scroll down the page a little more"),
                 L("暂停","Pause"),L("继续","Resume"),L("向上滚动","Scroll up"),L("停止","Stop")};
+            if(scenario==831)phrases[0]=L("向下滚动","Scroll down");
+            if(scenario==832)phrases[0]=L("请向下滚动一点","Please scroll down a little");
             int n=0,starts=0,atStop=-1;
             long onset=-1,firstEnd=-1;
             string error=null;
@@ -87,6 +102,8 @@ namespace AirPilot
                     Console.WriteLine("First dispatch relative to audio end {0} ms",Interlocked.Read(ref firstScrollSent)-end);
                     Console.WriteLine("First verified movement relative to audio end {0} ms",firstVerifiedMark.Value-end);
                     Require(scrollMoves[0]==1 && firstScrollSent>=start,"Missing downward movement.");
+                    if(scenario==832)Require(scrollMoves.Count==1 && session.Motion.Direction==0,
+                        "A spoken single step became continuous.");
                     string image=session.Region.WholePage?"page-scroll-":ReadingFixture?"reading-scroll-":"voice-scroll-";
                     Ui.ToPng(frame,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,image+L("zh","en")+".png"),1.5);
                 }
@@ -120,7 +137,7 @@ namespace AirPilot
         }
         async Task ScrollExercise(Shot initial,int id,string name)
         {
-            bool synthesized=id==802 || id==817 || id==820;
+            bool synthesized=FixtureDesktop.IsSpokenScroll(id);
             bool page=FixtureDesktop.IsDocumentCase(id) && id!=821;
             if(page)name=L("整页","Whole page");
             if(synthesized)Require(prefs.Bilingual,"Use the two local speech services.");
@@ -131,7 +148,9 @@ namespace AirPilot
                 var list=await Task.Run(()=>Desktop.ScrollRegions(initial,CancellationToken.None));
                 Console.WriteLine("Page areas: "+string.Join(" / ",list.Select(r=>ScrollLabel(r)+" "+r.Box.W+"x"+r.Box.H)));
                 Require(list.Count(r=>r.WholePage)==(id==822?0:1),"Unexpected document count.");
-                if(id!=818 && id!=820)Require(list.Any(r=>!r.WholePage &&
+                if(id==827)Require(initial.Nodes.Any(n=>n.Role=="text" && n.Name=="Horizontal ready"),
+                    "The document did not start at the middle column.");
+                if(id==819 || (id>=821 && id<=824))Require(list.Any(r=>!r.WholePage &&
                     r.Name==(id==821?name:L("页面","Page"))),"Missing nested list.");
             }
             Func<string,Button> button=label=>Elements(feed).OfType<Button>().Single(b=>label.Equals(b.Content));
@@ -183,7 +202,7 @@ namespace AirPilot
             Require(session!=null && session.Region.WholePage==page && ScrollLabel(session.Region)==name &&
                 session.Region.Position==0 && takeover.Armed &&
                 recording && live && !heardViews.Any(),"Unexpected scroll source / "+LabNotices());
-            if(synthesized){await ScrollAudio(session);return;}
+            if(synthesized){await ScrollAudio(session,id);return;}
             if(id==814) {
                 long armed=labTimer.ElapsedMilliseconds;
                 await GuideWait(()=>job==null,"No expiry.",33000);
@@ -194,6 +213,45 @@ namespace AirPilot
             }
             Action<int> onset=p=>{session.Motion.Freeze(p);SpeechBegan(p);};
             string down=L("向下滚动","Scroll down");
+            if(id==830) {
+                Desktop.LoseScrollReply=true;
+                try {
+                    onset(1);SpeechReady(1,L("向下滚动一点","Scroll down a little"));
+                    await ScrollStopped(" down");
+                    Require(Desktop.ScrollProviderCalls==1 && scrollSends==1 && scrollMoves.Count==0,
+                        "A lost reply was retried or reported as verified.");
+                } finally { Desktop.LoseScrollReply=false; }
+                return;
+            }
+            if(id==828 || id==829) {
+                var inspected=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                try {
+                    beforeScrollClaim=()=>{
+                        inspected.TrySetResult(true);
+                        if(!release.Task.Wait(5000))throw new TimeoutException();
+                    };
+                    onset(1);ScrollWords(1,down,false);
+                    await GuideWait(()=>inspected.Task.IsCompleted,"First hint did not start a read.");
+                    Require(scrollSends==0 && session.Motion.Direction==0,"One hint sent a movement.");
+                    ScrollWords(1,down,false);
+                    Require(session.Motion.Direction==1,"Matching second hint was not heard.");
+                    if(id==829)ScrollWords(1,L("向上滚动","Scroll up"),false);
+                    release.TrySetResult(true);
+                    if(id==828) {
+                        await GuideWait(()=>scrollMoves.Count==1,"No step from the confirmed direction.");
+                        SpeechReady(1,L("向下滚动一点","Scroll down a little"));
+                    } else {
+                        await Task.Delay(500);
+                        SpeechMissed(1);
+                    }
+                    Require(job!=null && session.Motion.Direction==0 && scrollClaims==1 &&
+                        scrollSends==(id==828?1:0),"The early check was reused after a correction or a final.");
+                    onset(2);SpeechReady(2,L("停止","Stop"));
+                    await ScrollStopped(id==828?" down":"");
+                } finally { release.TrySetResult(true);beforeScrollClaim=null; }
+                return;
+            }
             if(id==825) {
                 var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

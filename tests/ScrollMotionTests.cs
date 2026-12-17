@@ -324,6 +324,48 @@ namespace AirPilot
             Final(m,5,"resume");
             Check(m.Direction==-1,"resume used the provisional direction instead of the confirmed one");
         }
+        static void EarlyChecks()
+        {
+            foreach(int sign in new[]{-1,1}) {
+                string word=sign<0?"up":"down";
+                foreach(string change in new[]{"match","other","unknown","pause","stop","onset","final","ended","early"}) {
+                    var m=new ScrollMotion();
+                    m.Freeze(1);
+                    m.Listen(1,word,false);
+                    int dir,version=m.Plan(out dir);
+                    Check(dir==0 && m.Prepare(version,ref dir) && dir==sign,"first direction not prepared");
+                    int other=0;
+                    Check(!m.Prepare(version,ref other) && other==0,"repeated inspection of one hypothesis");
+                    Idle(m,"one vote allowed a normal step");
+                    if(change=="early") {
+                        Check(!m.ClaimPrepared(ref version,dir),"one hint authorized a prepared step");
+                        m.Listen(1,word,false);
+                        Check(m.Claim(Plan(m,sign)),"an early inspection consumed the later confirmed step");
+                        continue;
+                    }
+                    if(change=="other" || change=="unknown") {
+                        m.Listen(1,change=="unknown"?null:sign>0?"up":"down",false);
+                        m.Listen(1,word,false);m.Listen(1,word,false);
+                    } else if(change=="onset") {
+                        m.Freeze(2);m.Listen(1,null,true);
+                        m.Listen(2,word,false);m.Listen(2,word,false);
+                    } else if(change=="final")m.Listen(1,word,true);
+                    else {
+                        m.Listen(1,word,false);
+                        if(change=="ended")m.End();
+                        else if(change!="match")m.Listen(1,change,false);
+                    }
+                    if(change=="match") {
+                        Check(m.ClaimPrepared(ref version,dir),"matching prefix and confirmation failed");
+                        Check(!m.Claim(version) && !m.ClaimPrepared(ref version,dir),"duplicate inspection claim");
+                        m.Listen(1,word,true);
+                        Check(m.Boundary(version),"lost actual move version after confirmation");
+                    } else {
+                        Check(!m.ClaimPrepared(ref version,dir),"stale prepared step after "+change);
+                    }
+                }
+            }
+        }
         static void SingleSteps()
         {
             foreach(string dir in new[]{"down","up"})foreach(bool issued in new[]{false,true}) {
@@ -445,7 +487,7 @@ namespace AirPilot
         }
         static int Main()
         {
-            Epochs();Partials();PendingFinals();Revisions();DelayedBoundary();PauseAndSpeed();SingleSteps();Termination();Concurrency();
+            Epochs();Partials();PendingFinals();Revisions();DelayedBoundary();PauseAndSpeed();EarlyChecks();SingleSteps();Termination();Concurrency();
             var motion=new ScrollMotion();
             motion.Freeze(1);
             Check(motion.Listen(1,"up",true,false,-1) && motion.Speed==0 && motion.Direction==-1,
