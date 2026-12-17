@@ -12,6 +12,9 @@ namespace AirPilot
 
     public sealed class Node
     {
+        internal string RuntimeKey { get; set; }
+        internal string ValueHash { get; set; }
+        internal bool ValueClipped { get; set; }
         public int Id, X, Y, W, H;
         public string Role = "", Name = "", Value = "";
         public bool Editable, Enabled;
@@ -20,6 +23,9 @@ namespace AirPilot
     // Node and pointer coordinates are physical pixels relative to the window.
     public sealed class Shot
     {
+        internal string SheetName { get; set; }
+        // Local UI Automation identities are never included in planner requests.
+        internal string Surface { get; set; }
         public Target Target;
         public int Left, Top, Width, Height;
         public List<Node> Nodes = new List<Node>();
@@ -29,6 +35,8 @@ namespace AirPilot
 
     public sealed class Step
     {
+        internal string Surface { get; set; }
+        internal string RuntimeKey { get; set; }
         public string Op = "", Text = "", Why = "";
         public int Id, X = -1, Y = -1, X2 = -1, Y2 = -1, Amount;
     }

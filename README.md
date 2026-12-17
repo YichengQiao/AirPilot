@@ -37,7 +37,7 @@ Hold **Ctrl + Alt + V** to speak, release to check the transcript, then press **
 | Preview | Inspect one proposed action before anything changes. This is the default. |
 | Guide | Get an explanation or an on-screen marker and operate the app yourself. |
 | Background | Fill a named field, toggle a checkbox, invoke a button or scroll without moving your pointer. Support depends on the app's controls. |
-| Drive | Approve one foreground action, including supported keyboard and pointer operations. Move the mouse or press a key to interrupt. |
+| Drive | Approve keyboard and pointer actions individually or review a complete local form plan. Move the mouse or press a key to interrupt. |
 
 AirPilot binds a task to one window, checks the target again after approval and stops when it cannot verify a model-driven action. **Check the destination app after a click.** A button accepting a click does not prove that a document was saved. Some custom-drawn, elevated and GPU-rendered windows provide limited controls or blank images.
 
@@ -59,6 +59,34 @@ cd AirPilot
 .\build.ps1
 .\out\AirPilot.exe --en --demo
 ```
+
+## Local development profile
+
+**Walk through a form.** Build this branch, select the practice note and enter “Show me Title, Notes and Save in order”. Say or type “Next step”, “Go back” or “End guide”. In Guide, try “Fill Title with Plan, then fill Notes with Friday, then click Save”. Type the two values yourself. The highlight advances as each value matches and leaves Save for you to click. [Test results and known issues](docs/parity.md#分步指引与屏幕箭头).
+
+![The walkthrough moves from Title to Notes and then to Save in the practice note](docs/media/walkthrough-en.gif)
+
+**Scroll as you speak.** With the [local speech models](docs/local-speech.md) ready, start [Start-Dictation.cmd](Start-Dictation.cmd) and switch to English. Open the [offline practice page](tests/fixtures/voice-scroll.html) in Edge and append `?lang=en` to its local URL. Select that window in Background and type “Voice scroll Item list”. Check the outline, choose **Allow voice scrolling**, then try “Scroll down”, “Slow down”, “Pause”, “Resume” and “Stop”. Say “Scroll down a little” for one step. Moving the pointer or typing ends the session. See [voice scrolling](docs/voice.md#voice-scrolling).
+
+**Write as you speak.** With the [local speech models](docs/local-speech.md) prepared, double-click [Start-Dictation.cmd](Start-Dictation.cmd) for CPU speech and local commands. Select the practice note in Background. With an empty Notes field, type “Dictate into Notes” or choose **Dictate into an empty field** in the voice menu. Check the field, select **Dictate one phrase** and wait for **Speak now**. Stable drafts appear while you speak. The full transcript corrects the draft. Mouse movement or typing stops dictation and leaves existing edits in place. The destination can see the drafts. See [dictation and privacy](docs/voice.md#dictate-one-phrase).
+
+**Follow an object in a picture.** Start the GPU profile below. Open the [offline exercise](tests/fixtures/lab.html) in Edge and choose **English**. Select that window in Guide and ask “Track the green triangle”. Review the temporary window capture, then the crop and the local model address. After the outline appears, click **Cycle shapes** on the page and ask “Did it move?” AirPilot compares subsequent crops on device for up to 30 seconds. **Stop tracking** ends the session. See [capture limits](docs/models.md#following-an-object-in-edge).
+
+Select the practice note and ask “Where is the Title field?” When **Following** appears, say or type “What is in it?” or “Type Friday here”. The outline follows that control for up to 20 seconds. In Preview or Guide, choose **Review in Background** and check the proposal before approving the edit. **Stop following** clears the outline. See [follow-up examples and limits](docs/voice.md#follow-a-highlight).
+
+After preparing the [model files](docs/models.md) and [Whisper cache](docs/local-speech.md), run `.\tools\Start-Local.ps1 -Vision -Language en -Demo` for local GPU inference. Omit `-Vision` for the CPU smoke-test model. The launcher uses temporary settings and closes its loopback services when you exit AirPilot. Keep its terminal open until then.
+
+With [SenseVoice](docs/local-speech.md#sensevoicesmall) and Whisper Base.en cached, add `-Bilingual` to switch between Chinese and English in the microphone menu. Check the transcript before approving edits. To enable linked spreadsheets, run `.\tools\Prepare-Calc.ps1 -Download` once and launch through `Start-Local.ps1`. Choose **New linked sheet**, enter 7 and 5 in B1 and B2, and try “In B3, use a formula to add B1 and B2”. Preview shows the proposed sum. Background requires a separate approval. Only the new Calc workbook is linked. Save it in Calc.
+
+In Drive, try “Fill Title with East, then fill Notes with West” on a form with two uniquely named empty fields. Check the application, page and all proposed values before choosing **Drive all 2 steps**. AirPilot brings the selected window forward and verifies the text as it types. Interrupted edits stay in the form. Check any step marked unverified before trying again. See the [test procedure and limits](docs/native-tests.md#foreground-form-plans).
+
+In Background, try “Fill Title with Friday, then fill Notes with 10am”. Review each step individually or choose **Run all 2**. Moving the mouse or pressing a key interrupts the sequence. At the first review, type “Change to Monday” and press Enter to replace the pending task.
+
+“Watch Title to change” reports the next update. Try “When Title changes, put the new value in Notes” and edit Title in the practice note. Background asks before replacing Notes. In hands-free mode, [speak to revise a pending edit](docs/voice.md#revise-an-unapproved-edit). If two buttons have the same name, look for the numbered outlines. Say “Choose the second one” or type “Choose the right one”. If the copy direction is unclear, try “From Body to Notes”. [Choosing a target](docs/voice.md#answer-a-question) still requires a separate review before a click or edit. The window menu can replace a field or append a new line from another window you choose. See [field results and limitations](docs/compatibility.md) and the [bilingual Edge tests](docs/parity.md).
+
+Select the destination window and say “Copy Title from another window to Notes”. Pick the source, check both fields and approve the result. Hands-free mode samples local controls while each phrase is being recognized. It briefly keeps fingerprints to detect changes. In bilingual mode, local SenseVoice handles spoken English previews and Whisper Base.en transcribes complete English phrases.
+
+With local vision enabled, open the [offline form](tests/fixtures/lab.html) in Edge and ask “Circle the green triangle” in Guide. On eligible pages, the first approval permits temporary in-memory capture of the selected window for cropping. Review the crop before allowing the local model to receive it and the instruction. Dismiss any translation popup yourself before retrying. Avoid private pages.
 
 ## What has been tested
 

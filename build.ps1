@@ -19,10 +19,11 @@ try {
     if ($LASTEXITCODE) {throw 'Icon render failed'}
     $sources = @(Get-ChildItem -LiteralPath 'src' -Recurse -File -Filter '*.cs' | Sort-Object FullName | ForEach-Object FullName)
     $common += '/win32manifest:src\App.manifest','/win32icon:.build\AirPilot.ico'
+    $worker = '/resource:src\CalcWorker.py,AirPilot.CalcWorker'
     if ($TestHost) {
-        & $csc @common /target:exe /main:AirPilot.TestHost /out:.build\InteractiveTests.exe @sources tests\InteractiveTests.cs
+        & $csc @common $worker /target:exe /main:AirPilot.TestHost /out:.build\InteractiveTests.exe @sources tests\InteractiveTests.cs tests\SpokenDesktop.cs
     } else {
-        & $csc @common /target:winexe /out:out\AirPilot.exe @sources
+        & $csc @common $worker /target:winexe /out:out\AirPilot.exe @sources
         if ($LASTEXITCODE) {throw 'Desktop build failed'}
         & $csc @common /target:exe /out:out\AirPilot.Mcp.exe src\Bridge\Bridge.cs tools\Mcp.cs
     }

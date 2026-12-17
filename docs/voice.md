@@ -8,8 +8,62 @@ Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”
 | --- | --- |
 | Hold to talk | Records while held, up to 60 seconds. Check or edit the transcript in the prompt field before submitting it. |
 | Voice menu → Hands-free listening | With a window selected, submits each recognized phrase until stopped. Keep Preview enabled while trying it out. Say “stop” or “停止” to cancel. Use the stop button if recognition fails. |
+| Voice menu → Dictate into an empty field | Choose a field and approve one phrase in Background. The destination sees drafts before the final transcript. |
+| Voice menu → Voice scrolling | Approve one visible scroll area for up to 30 seconds. Pause keeps the microphone open. Stop ends the session. |
 | Voice menu → Transcribe a WAV file | Transcribes one file for review. Use 16-bit PCM, mono or stereo, 8–96 kHz, up to 60 seconds. |
 | Settings → Speak replies | Uses an installed Windows voice. Beginning a new recording interrupts playback. Listening suppresses playback so the assistant does not hear its own answer. |
+
+### Voice scrolling
+
+Open [From snow to sea](../tests/fixtures/voice-scroll.html) in Edge and add `?lang=en` to the file URL. Select that window. In Background, choose **Voice scrolling** or enter “Voice scroll Item list”. “Start voice scrolling” also works in hands-free mode. When several areas qualify, choose one. In Preview or Guide, select **Review in Background**. Check the outline, app and recognizer. **Allow voice scrolling** starts a separate microphone session. Wait for **Ready to listen**.
+
+Say “Scroll down” or “Scroll up” to keep moving. “Scroll down a little” moves once. Try “Speed up”, “Slow down”, “Pause” and “Resume”. Detection of a new phrase suspends pending movement while AirPilot listens. An unclear phrase leaves it paused. Say “Stop”, use **End scrolling**, move the mouse, press a key or press Esc twice to end the session. The 30-second limit includes pauses.
+
+Two matching interim directions can move the area by half a view before you finish. A later correction cannot undo that movement. A short command may take effect only after the full transcript. Scrolling can load more content. Keep the area visible and leave room beside it for the panel. A change in page, area or scroll position can end the session. AirPilot uses the app’s accessibility controls. It does not click, type, capture images, send these words to the planner or save them in command history. A system call already sent can still finish.
+
+### Dictate one phrase
+
+Try an empty **Notes** field in the practice note. In Background, type “Dictate into Notes” or use the voice menu and choose **Dictate into an empty field**. In Preview or Guide, use **Review in Background** first. Check the outlined field, application and recognizer. Select **Dictate one phrase** and wait for **Speak now**. Try “Tomorrow morning we will review the new project plan and prepare the meeting notes.” You can also request dictation from hands-free mode. Approval ends that command session and starts a separate recording for the text. The microphone closes after one phrase. Start hands-free listening again for more spoken commands.
+
+The recognizer can show tentative words in the panel before anything is written. Two consecutive hypotheses must agree on a prefix before AirPilot offers that draft to the field. The final transcript can revise the entire draft. A short phrase or a recognizer without partial results can produce only the final edit. Dictated content is treated literally. A phrase like “Click Save” becomes text. Stop and cancel commands are reserved. A later “Change to Monday” requires a new approval.
+
+Only use ordinary fields where temporary text is acceptable. A website or app can react to each draft or save it. The microphone and editing permission expire after 35 seconds. With the local services, roughly 650 ms of silence or 25 seconds of speech closes the phrase. A long pause can therefore finish a sentence early. Keep the window and field visible. Moving the pointer, typing or pressing **Stop dictation** cancels subsequent work. AirPilot does not undo text already sent. Review any partial or unverified result before continuing.
+
+The default bilingual launcher uses SenseVoice previews and Whisper Base.en for the final English transcript. Chinese uses SenseVoice. Supported installed Windows recognizers can also work. This feature requires a unique, named, empty text field with a verifiable accessibility provider. It accepts one visible line of up to 512 UTF-16 units. It does not open the planner, capture a window image or add the transcript to command history. The last verified phrase remains in session for a possible correction. A later separately approved model request can include the current field value.
+
+### Follow a highlight
+
+Ask “Where is the Title field?” or say “Highlight Notes”. Wait until the outline and **Following** appear. In hands-free mode, pause between the two phrases. You can also type either one. Try “What is in it?”, “Type Friday here” or “Highlight it again”. For a visible button, try “Highlight Save”, then “Click it”. For a checkbox, try “Toggle it”.
+
+Following checks the selected window's accessible controls locally for up to 20 seconds per mark. Keep the control visible. Choosing **Stop following** clears the mark. The pointer can follow a layout change. A pending approval stays tied to its original position. A detected value change invalidates the reply even if the old value comes back. Ask again by name if the mark disappears or the value needs checking.
+
+Replies referring to the mark use local rules. They do not go to the planner or command history. Reading a supported short field shows the value in the panel. Playback is suppressed while listening. Edits, button presses and toggles each require approval. In Guide and Preview, **Review in Background** opens a new review. It does not approve the action.
+
+### Ask about movement
+
+Select an Edge window with a visible, named picture in Preview or Guide. With the [local vision model](models.md#following-an-object-in-edge) enabled, ask “Track the green triangle”. Review both permissions and wait for the countdown. Ask “Did it move?” or “Where is it now?” The panel reports the current position and the direction from the start. In hands-free mode it waits for the final transcript and then a fresh picture sample. “Stop tracking” ends the picture session. Use the main Stop control to end listening too.
+
+### Correct a field while speaking
+
+In the practice note, say **“Fill Title with Friday meeting, change to Monday morning meeting.”** If the recognizer returns both parts in one final transcript with a comma or period between them, AirPilot can offer a single command to fill Title with **Monday morning meeting**. Check the proposed field and text before approving.
+
+This shortcut handles one explicit correction to a short, unquoted value in a named field such as Title or Notes. Quoted text, negations, possible stop instructions, extra commands and standalone “Change to…” requests retain the original transcript. Speech recognition may omit punctuation or split a pause into two separate requests. To dictate literal instructions, hold to talk and edit the transcript before sending.
+
+### Revise an unapproved edit
+
+Turn on hands-free listening in Background. Type “Fill Title with Old, then click Save” and press Enter. While the first review is open, say “Change to Gold”. Speech onset cancels the old review immediately. If the field still matches the original proposal, only the revised title is offered for approval. Save is dropped. A missed or overlapping phrase can require you to name the field again.
+
+Typing a new request and pressing Enter takes priority over a pending transcript. When two phrases overlap, the newer onset supersedes an earlier unfinished request. Stop commands still cancel. Noise may interrupt a review, so use hold to talk in a noisy room. An action that has already reached the application cannot be undone by speaking.
+
+During a [foreground form plan](native-tests.md#foreground-form-plans), a new speech onset in hands-free mode cancels the current approval before the transcript arrives. The audio worker can request cancellation even while the panel is busy. Stop with the mouse or keyboard if speech detection misses you. Check any partial field value before issuing another instruction.
+
+### Answer a question
+
+When several controls match, AirPilot labels up to 12 of them in the window and lists them in the same order in the panel. Say “Choose the second one” or type “Option 2”. For a pair in one row you can also say “Choose the right one”. The small numbers are positions in this list. The # numbers are control IDs.
+
+The outlines stay for up to 8.5 seconds. While they are visible, AirPilot rechecks controls in the selected window locally. The list expires after a minute. A new utterance retires the old buttons. After a selection, AirPilot checks the window, page and choices again. A selection never approves the action.
+
+If hands-free listening asks which way to copy, say or type “From Body to Notes”. Name both fields. Pick the source window yourself, then review the two fields and the complete proposed text. If the fields are unclear, cancel and give a new request.
 
 ### Windows speech
 
@@ -21,9 +75,19 @@ AirPilot uses Windows speech recognition locally. It displays partial results an
 
 Run a trusted local transcription service separately. Enter its full transcription URL, for example `http://127.0.0.1:8080/v1/audio/transcriptions`, the model identifier and, if needed, the service token. The host must be `127.0.0.1`, `localhost` or `[::1]`. Redirects and proxies are disabled. Use a service that accepts a multipart POST with `file`, `model`, `language` and `response_format=json` and returns a JSON string field called `text`. The default model name is `whisper-1`. This setting does not download or start a model.
 
-Audio is converted in memory to mono 16 kHz PCM. Whisper receives the utterance on release. Hands-free mode sends speech segments after a pause or after 25 seconds of continuous speech. The local service controls its own data handling. No partial words are available in this mode.
+Audio is converted in memory to mono 16 kHz PCM. Whisper receives the utterance on release. Hands-free mode sends speech segments after a pause or after 25 seconds of continuous speech. The local service controls its own data handling.
+
+The [local launcher](local-speech.md) can send short rolling audio previews during hands-free listening. In bilingual mode, local SenseVoice handles Chinese and English previews. Local Whisper Base.en handles complete English phrases, held English recordings and English WAV files. Custom services receive complete segments by default. A provisional result can highlight a field or stop a task. Only a final transcript can propose an edit.
+
+While a phrase is pending, AirPilot samples controls in the selected window locally without taking screenshots. A detected edit clears a stale pointer and invalidates the proposed write even if the field later returns to its original value. Short changes between samples can be missed. Linked spreadsheets are excluded from periodic sampling.
 
 AirPilot does not save microphone recordings. A submitted **text transcript** may be shared with a configured planner and saved in local history if you enable it. Review settings before using private information.
+
+## Supervised microphone trial
+
+With the [bilingual caches](local-speech.md) installed, close the local launcher and run `.\tests\MicTrial.ps1 -Manual -Language both -Mode Both` from the source folder. The script starts its own verified loopback services. Press and hold the recording button for a held phrase. In continuous mode, click once and speak one phrase. Recording ends at the first speech boundary or after 12 seconds. Esc, loss of focus or closing the window cancels the attempt. Each prompt needs a fresh start.
+
+The trial reports exact transcripts and proposed action matches as separate counts. It scores local commands against simulated fields. No desktop action is sent. Console output contains prompt IDs, outcomes and timings, without audio or recognized text. The in-memory check and synthetic replay are separate from human results.
 
 ## Test the pipeline without a microphone
 
@@ -32,7 +96,7 @@ AirPilot does not save microphone recordings. A submitted **text transcript** ma
 .\tests\VoiceBenchmark.ps1
 ```
 
-The first script checks synthesis to memory, WAV import, synthetic block streaming, hold and continuous behavior, cancellation, silence segmentation, local HTTP multipart transfer, redirect refusal and remote address rejection. Missing language engines are reported as skipped.
+The first script checks synthesis to memory, WAV import, synthetic block streaming, hold and continuous behavior, 20 stop/restart cycles, rolling preview cancellation, spoken corrections, silence segmentation, local HTTP multipart transfer, redirect refusal and remote address rejection. Missing language engines are reported as skipped.
 
 The second script creates 30 named samples and a per-clip report in `.build\voice\benchmark`. On the development PC, **27 of 30** synthetic clips matched the expected text ignoring case, including **23 of 25** Mandarin and **4 of 5** English samples. Microsoft Huihui Desktop and Microsoft Zira Desktop generated the audio. Some examples overlap the app's command grammars. These are development checks, and their scores cannot predict accuracy with human voices or room noise.
 
@@ -43,3 +107,65 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 在设置里选择中文识别，确认本机识别器中有 `zh-CN`。选中练习窗口后，按住 **Ctrl + Alt + V** 说「高亮标题」或「在备注填入明天上午十点」。松开后核对文字，按 **Enter** 提交。语音菜单也能导入 WAV。
 
 「持续聆听」会自动提交每句转写，建议先使用预览模式。说「停止」、点击停止按钮或连按两次 **Esc** 即可中止。没有系统识别包时可指定本机 Whisper 服务。转写在本机完成，提交的文字是否发送给外部模型取决于所选规划服务。
+
+持续聆听从开口到识别结束，间隔抽查所选窗口的控件。双语配置下，英文临时音频片段交给本机 SenseVoice，整句交给本机 Whisper Base.en。听不清时会提示重说或键入，识别过程中改动的目标字段不会自动覆盖。简单英文显示值的格式建议会显示在审批前，键入和引号内的原文不做这种转换。中文识别器对混合英文和字母编号的表现较弱，建议用键入接续。了解[本机识别与合成语音测试](local-speech.md)。
+
+在练习便笺里试说「在标题填入周五例会，改成周一早会」。同一条最终转写中有明确的分隔符和一次改口时，AirPilot 会保留原字段，只提议填入「周一早会」。引号内的原文、否定、疑似停止词和多条命令不会触发这项改写。停顿过长可能被听成两条独立指令，请先核对预览。
+
+## 语音滚动
+
+用 Edge 打开[从雪线到海](../tests/fixtures/voice-scroll.html)。选中该窗口，在「后台」打开语音菜单选「语音滚动」，也可以输入「语音滚动项目列表」，或在持续聆听中说「开始语音滚动」。有多个区域时先选一个。在「预览」或「指引」中，先点「切换到后台并核对」。确认边框、应用和识别器，点「允许语音滚动」，等「可以说话了」。这会单独开启一段收音。
+
+说「向下滚动」或「向上滚动」可连续翻阅。「向下滚动一点」只移动一次。可说「快一点」「慢一点」「暂停」「继续」。检测到新一句的声音时，程序先暂停后续移动。没听清会保持暂停。暂停期间麦克风仍开着，计入 30 秒上限。说「停止」「别动」、点「结束滚动」、移动鼠标、按键或连按两次 Esc 均可退出。
+
+连续两次识别到一致方向时，程序可在说完前先移动半屏。短句可能要等到整句识别后才动。临时转写可能听错，已发给系统的移动无法撤回，网页也可能因滚动加载新内容。请让目标完整可见，旁边留出面板空间。换页、区域改变或外部滚动都可能结束本次授权。此模式只通过应用提供的无障碍接口滚动，不点击、不输入、不截图，也不会将滚动口令交给规划模型或写入指令历史。
+
+## 实时听写一句
+
+1. 双击 [Start-Dictation.cmd](../Start-Dictation.cmd) 使用 CPU 双语模式，或用 [Start-AirPilot.cmd](../Start-AirPilot.cmd) 同时开启本机视觉模型。选择练习便笺，保持「备注」为空。把模式切到「后台」。可以在语音菜单中选「实时听写到空白字段」，也可以输入或在持续聆听时说「听写到备注」。预览或指引中先选「切换到后台并核对」。
+2. 核对字段标注、应用和识别器，点「允许听写一句」。看到「可以说话了」再说「明天上午我们一起讨论新的项目计划和下周的工作安排」。如果从持续聆听发起，授权后会结束原来的指令会话，用独立录音接收一句正文。听写结束后麦克风关闭。
+3. 面板显示临时转写。相邻两次识别的一致部分可先写入，整句转写能修正草稿。短句或不支持片段转写的引擎可能只写一次。「点击保存」会作为正文写入，不会触发按钮。停止、取消等口令保留。完成后输入「改成周一例会」会重新请求批准。
+
+目标应用可读取每一版草稿，也可能自动保存或触发响应。请仅在能接受临时内容的普通空白字段使用。移动鼠标、按键或点「停止听写」会停止后续写入，已写文字保留。已发出的系统调用可能在停止后才完成。遇到未核实结果，请检查字段。不要在付款、密码或其他私密页面使用。
+
+只支持可见且有唯一名称的空白字段，正文限一行、最多 512 个 UTF-16 单元。授权最长 35 秒。本机模型通常在约 650 毫秒静音或连续说话达 25 秒时结束一句。停顿较长会提前结束。中文使用 SenseVoice，英文由 SenseVoice 提供片段，Whisper Base.en 核对整句。可用的系统识别器也可选择。听写不调用规划模型，不截屏，不把正文加入指令历史。会话内保留上次核实的正文供改口，后续另行批准的模型请求仍可能包含目标字段当前值。[测试记录与计时](parity.md#实时听写与中途接管)。
+
+## 跟着标注继续说
+
+先说「高亮备注」或「标题输入框在哪里」。等标注和「正在跟随」出现，再说「这里的内容是什么」「在这里填入周五」或「再标一下」。按钮可以说「点击它」，复选框可以说「切换它」。两句之间留出停顿，也可以随时改用键盘。持续聆听期间不会朗读结果。
+
+每次标注最多跟随 20 秒。点「结束跟随」可提前撤下。标注会跟随同一控件移动，确认卡仍只对核对时的位置有效。切换页面或遮住目标可能结束跟随。检测到字段改值后，即使恢复原值，也要重新标注。抽查间隔内发生并恢复的变化可能漏检。
+
+指代标注的操作只在本机解析，不交给规划模型，也不存入命令历史。指引和预览只给出建议。点「切换到后台并核对」后，还需单独确认才能写入、点击或切换。
+
+## 追问图中目标的位置
+
+以本机视觉配置启动，选择 Edge 窗口，切到预览或指引。在[练习页](../tests/fixtures/lab.html)说「跟随绿色三角形」。分别核准临时截取与本机模型访问，等倒计时出现后点「连续交换」。问「它移动了吗？」或「它现在在哪里？」。持续聆听时，面板会等整句转写完成，再取一帧核实。说「停止跟踪」可结束图片采样。要同时结束聆听，使用主面板的停止按钮。
+
+## 在确认前改口
+
+切到「后台」并开启持续聆听。键入「在标题填入 Old，然后点击保存」，按 Enter。确认卡出现时直接说「改成 Gold」。检测到开口时，旧按钮会立即失效。若窗口与字段仍匹配，只会重新请求批准修改标题，后续保存会取消。
+
+两句的识别过程重叠时，以后开口的那句为准。漏听、字段身份不明确、上一步可能已经执行时，请再次说出字段名。输入新命令并按 Enter 可使先前未返回的转写失效。停止词仍会生效。环境噪声也可能中断等待确认的操作，嘈杂环境可使用按住说话。已经发给目标应用的操作无法通过改口撤回。
+
+在[前台连续执行](parity.md#前台连续执行)期间，持续聆听检测到新语音就会请求中断，无需等待整句识别或面板刷新。如果没有检测到开口，请移动鼠标或按键停止。再次发送指令前，先核对字段中已输入的内容。
+
+## 回答澄清问题
+
+出现同名控件时，按画面上的编号说「选第二个」或「第 2 项」。两个控件左右并排时还可以说「选右侧那个」。面板左侧的数字代表本次候选顺序，`#` 后面是控件编号。画面标注最长显示 8.5 秒，期间会在本机复查所选窗口的控件。候选列表最多保留一分钟。新开口会撤销旧按钮，选定后还要核对操作。
+
+如果持续聆听时提示复制方向不明，可以说「从正文到备注」，英文用 “From Body to Notes”。两端字段必须重新说清。选择来源窗口后再核对完整结果。也可以依次手选目的字段、来源窗口和来源字段。详见[实测记录](parity.md#编号选择和复制方向)。
+
+## 真人逐句验收
+
+先退出正在运行的 AirPilot 和本机语音服务。在已准备[双语模型](local-speech.md#双语快捷切换)的源码目录运行以下命令。脚本只启动本轮需要的本地识别服务，核对缓存及监听进程，关窗后汇总成绩并退出服务。
+
+```powershell
+.\tests\MicTrial.ps1 -Manual -Language both -Mode Both
+```
+
+中文、英文各 20 句，每种模式单独统计。可用 `-Language zh` 或 `-Language en` 单测一种语言，用 `-Mode Hold` 或 `-Mode Continuous` 单测一种模式。按住按钮说话，松开结束。持续模式需逐句点击开始，第一个分段结束后关闭麦克风。每次最多采音 12 秒，等待终稿最多 20 秒。按 Esc、失焦或关窗会取消本次尝试。
+
+- 逐字匹配比较识别器规范化后的完整文本，保留大小写与标点差异。候选动作匹配核对操作、目标、滚动量和写入值，只在模拟字段中解析。原音与识别文本不写入报告，不操作其他应用。
+- 延迟从松开按钮或检测到分段结束起算，到收到终稿为止。跳过、取消、未测单列，不计入已测分母。识别拒绝、错误和超时计入已测。持续模式的单句得分无法证明长时间连续对话稳定。
+- 不加参数只显示说明。`.\tests\MicTrial.ps1 -SelfTest` 在内存中检查评分和超时边界。`.\tests\MicTrial.ps1 -Synthetic` 用合成的「点击保存」和 “Click Save” 各自跑两种模式。两项检查都不开麦、不播放声音。本机合成回放 4/4，真人结果待测。

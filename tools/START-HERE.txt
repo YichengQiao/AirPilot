@@ -8,8 +8,48 @@ Framework 4.8. No administrator access or API key is needed for practice.
 3. Try Background in the practice window and approve the proposed change.
 4. Hold Ctrl + Alt + V, speak, then review the transcript. Press Enter to run.
    Ctrl + Alt + Space shows AirPilot. Press Esc twice to stop.
+5. Try “Fill Title with Friday, then fill Notes with 10am”. Review each step
+   or approve this specific plan with Run all 2. Move the mouse or type to
+   interrupt. Completed changes stay in the target window.
+6. Choose the destination and say “Copy Title from another window to Notes”.
+   Pick a source window and review the two fields before confirming.
+7. Try “When Title changes, put the new value in Notes”. Edit Title in the
+   practice note. Check the new value before approving in Background.
 
-Speech requires a matching Windows recognizer or a local Whisper service.
+8. For matching controls, use the numbers drawn on screen. Say “Choose the
+   second one”. If asked which way to copy, try “From Body to Notes”.
+   Select the source window and check the result before writing.
+9. In Drive, a plan for named empty fields may offer Drive all 2 steps.
+   Check the app and both steps first. It will bring the window forward
+   and type. Move the mouse or press a key to stop. Check partial edits
+   before retrying. A final button may have already been invoked.
+10. Ask “Where is the Title field?” When Following appears, try “Type
+    Friday here”. In Preview or Guide, choose Review in Background, then
+    check and approve the edit. Stop following clears the outline. It also
+    expires after 20 seconds. Keep the selected field visible.
+11. With the source launcher's local vision profile, select an Edge picture
+    in Guide. Try “Track the green triangle”. Check the capture permission
+    and the crop before sharing it once. Then ask “Did it move?” Tracking
+    compares later samples locally for up to 30 seconds. Stop tracking
+    ends sampling. Use Stop to end listening too.
+12. In Background, try “Dictate into Notes” on an empty practice field.
+    Confirm the field and recognizer, then wait for Speak now. The app
+    sees drafts as you speak, followed by the full phrase. Move the mouse
+    or type to stop and keep existing edits. Check the result before use.
+13. Select a window with a visible, named scrolling area. In Background,
+    enter “Start voice scrolling”. Check the outline and microphone, then
+    approve up to 30 seconds. Say “Scroll down”, “Pause”, “Resume” or
+    “Stop”. The first half view can move while you speak. Mouse movement
+    or typing ends the session. The practice page is in the source checkout.
+
+Speech requires a matching Windows recognizer or a local transcription service.
+The source checkout also offers Start-Dictation.cmd for CPU-only bilingual
+speech and local commands. The launcher and model caches are separate from
+this portable package.
+Hands-free mode samples selected window controls during speech recognition.
+Review suggested spelling and punctuation. Type any corrections before running.
+The portable ZIP does not include speech or vision models or LibreOffice.
+For bilingual speech and linked Calc workbooks, use the source launcher.
 Review the destination before enabling a remote model. Submitted content
 and, when enabled, window images can be sent to the configured service.
 
@@ -27,9 +67,36 @@ Framework 4.8。练习模式无需管理员权限或 API 密钥。
 3. 在练习窗口尝试后台模式，核对内容再确认执行。
 4. 按住 Ctrl + Alt + V 说话，松开后核对文字，按 Enter 提交。
    Ctrl + Alt + Space 唤起窗口，连按两次 Esc 停止。
+5. 试试「在标题填入周五，然后在备注填入十点」。可逐步确认，也可核对计划后
+   选择「执行全部 2 步」。移动鼠标或按键会中断后续操作，已完成的修改会保留。
+6. 选定目标窗口后说「把另一个窗口的标题复制到备注」。选择来源窗口，
+   核对两端字段和写入结果后再确认。
+7. 试试「等标题变化后，把新值填入备注」。在练习便笺修改标题，
+   在「后台」核对新值后再确认。
 
-语音识别需要相应的 Windows 语音包或本机 Whisper 服务。启用远程模型前请核对
-服务地址。提交的内容和经你允许的窗口图像可能会发送到该服务。
+8. 遇到重名控件，按屏幕编号说「选第二个」。复制方向不清时可以说
+   「从正文到备注」。选择来源窗口，再核对完整结果并确认。
+9. 「接管」支持在具名空白字段连续填写。请核对应用和完整计划后再批准。
+   窗口会切到前台并逐字键入。移动鼠标或按键可中断。已输入的文字会保留，
+   末步按钮也可能已经触发。重试前先核对结果。
+10. 问「标题输入框在哪里？」。出现「正在跟随」后说「在这里填入周五」。
+    预览和指引中，先选「切换到后台并核对」，再确认写入。标注最多跟随 20 秒。
+11. 用源码启动器的本机视觉配置，在「指引」中选择 Edge 窗口，试试「跟随绿色
+    三角形」。先核对临时截取权限，再核对裁剪图和本机模型地址。可追问「它移动
+    了吗？」。后续画面只在本机比较，最长 30 秒。「停止跟踪」结束采样，主面板
+    的停止按钮还会结束聆听。
+12. 在「后台」试试「听写到备注」。请选空白字段，核对识别器，点「允许听写一句」。
+    等「可以说话了」再说正文。目标应用能看到草稿和修正后的整句。移动鼠标或按键
+    可停止，已写的文字会保留。请检查结果。
+13. 选择有可见滚动列表的窗口，在「后台」输入「开始语音滚动」。核对边框和
+    识别器，授权后试说「向下滚动」「暂停」「继续」「停止」。说完前可能先移动
+    半屏。移动鼠标或按键即可结束，最长 30 秒。离线练习页在源码目录中。
+
+便携包不含语音、视觉模型或 LibreOffice。双语切换和关联表格需使用源码启动器。
+语音识别需要相应的 Windows 语音包或本机语音服务。持续聆听会在语音识别期间抽查
+所选窗口的控件。新开口会撤销待确认操作。请核对大小写和标点，
+需要时可键入修订。启用远程模型前请核对服务地址。提交的内容和经你允许的
+窗口图像可能会发送到该服务。
 
 便携模式无需执行安装脚本。此版本未签名，请保留 Windows 安全防护。
 AirPilot.Mcp.exe 用于接收可选的本机 MCP 提案。

@@ -1,0 +1,219 @@
+// Synthetic speech scenarios from docs/parity.md. BrowserLab owns the temporary
+// Edge profile and injects SpokenDesktop.Capture. These tests never use a mic.
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace AirPilot
+{
+    internal sealed partial class Cockpit
+    {
+        // Use a single clock across utterances and restarts. SpokenDesktop's
+        // playback clock resets on each Say, so it cannot time a whole case.
+        sealed class SpokenRun
+        {
+            internal int Starts,Finals;
+            internal long Zero=-1,Onset=-1,Final=-1,FirstMark=-1;
+            internal string Error;
+        }
+
+        internal void CheckLocalVoices(bool chinese)
+        {
+            prefs.Bilingual=true;
+            prefs.SelectLocalVoice(!chinese);
+            VoiceOptions();
+            string label=chinese?L("切换到中文语音","Switch to Chinese speech"):L("切换到英文语音","Switch to English speech");
+            var toggle=pop.Children.OfType<Button>().Single(b=>b.ToolTip as string==label);
+            toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require(prefs.Locale==(chinese?"zh-CN":"en-US") && !prefs.PreferWindowsSpeech &&
+                prefs.SpeechKey=="" && prefs.SpeechEndpoint==(chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
+                prefs.SpeechModel==(chinese?"sensevoice":"whisper-1") && !picker,"Speech shortcut failed.");
+        }
+
+        async Task OpenLabSpeech()
+        {
+            Require(!live && !recording && decision==null && job==null,"Listening session already active.");
+            if(!prefs.Bilingual)prefs.PreferWindowsSpeech=Ui.Chinese && prefs.SpeechModel!="sensevoice";
+            StartVoice(true,null);
+            await Task.Delay(400);
+            Require(live && recording && voice.Endpoint==(prefs.PreferWindowsSpeech?"":prefs.SpeechEndpoint),
+                "Unexpected local speech profile.");
+            Console.WriteLine("Listening with {0}, generation {1}",prefs.PreferWindowsSpeech?"SAPI":voice.Model,voiceGeneration);
+        }
+
+        // An overlay that exists but has not been drawn is not a visible hint.
+        bool NotesDrawn(Shot first)
+        {
+            if(overlay==null || !overlay.IsVisible)return false;
+            var drawing=VisualTreeHelper.GetDrawing(overlay);
+            if(drawing==null)return false;
+            var notes=One(first,"field",L("备注","Notes"));
+            foreach(var shape in Shapes(drawing).Where(d=>d.Pen!=null && d.Geometry is RectangleGeometry)) {
+                var r=shape.Geometry.Bounds;
+                var p=overlay.PointToScreen(new Point(r.Left+r.Width/2,r.Top+r.Height/2));
+                if(Math.Abs(p.X-(first.Left+notes.X+notes.W/2.0))<=2 &&
+                    Math.Abs(p.Y-(first.Top+notes.Y+notes.H/2.0))<=2)return true;
+            }
+            return false;
+        }
+
+        async Task SayLab(SpokenRun run,string prompt,byte[] pcm,Shot guide=null)
+        {
+            Require(live && recording && job==null && decision==null && input.Text.Length==0,
+                "Not ready for the next spoken request.");
+            int count=run.Finals+1;
+            Require(run.Starts==run.Finals,"Extra speech onset.");
+            Console.WriteLine("Expected speech [{0}]",prompt);
+            if(!labTimer.IsRunning)labTimer.Start();
+            labSpeech.Say(pcm);
+            long end=labTimer.ElapsedMilliseconds+labSpeech.SpeechEnd;
+            if(run.Zero<0)run.Zero=end;
+            for(int i=0;i<1250 && run.Finals<count && run.Error==null;i++) {
+                if(guide!=null && run.FirstMark<0 && NotesDrawn(guide))run.FirstMark=labTimer.ElapsedMilliseconds;
+                await Task.Delay(20);
+            }
+            Require(run.Error==null,"Speech recognition error: "+run.Error);
+            Require(run.Starts==count && run.Finals==count && run.Onset>=0 && run.Final>=run.Onset,
+                "Missing, split or repeated utterance "+count+".");
+            await WaitLab();
+            feed.UpdateLayout();
+            Console.WriteLine("Onset {0} ms, speech end {1} ms, final {2} ms, end to panel {3} ms",
+                run.Onset,end,run.Final,labTimer.ElapsedMilliseconds-end);
+            Require(run.Finals==count && run.Starts==count && live && recording && heardViews.Count==0,
+                "Repeated dispatch, lost continuous session or unconsumed speech snapshot.");
+        }
+
+        async Task CheckLabReview(string name,string value,string title,string notes,string log)
+        {
+            if(firstReview<0 && decision!=null)firstReview=labTimer.ElapsedMilliseconds;
+            if(job==null || decision==null || proposal==null || !SameFixture(reviewing)) {
+                var last=Elements(feed).OfType<TextBlock>().LastOrDefault();
+                throw new Exception("No approval for "+name+" = ["+value+"]. Last notice: "+(last==null?"none":last.Text));
+            }
+            var node=Rules.Bound(reviewing,proposal);
+            Require(node!=null && node.Name==name && node.Role=="field" && node.Editable &&
+                proposal.Op=="set" && proposal.Text==value,
+                "Expected "+name+" = ["+value+"], got "+proposal.Op+" "+(node==null?"?":node.Name)+" = ["+proposal.Text+"].");
+            var original=decision;
+            var current=await InspectLab(title,notes,log);
+            Require(decision==original && !original.Task.IsCompleted &&
+                One(current,"field",name).RuntimeKey==node.RuntimeKey,"Approval or field changed before confirmation.");
+        }
+
+        async Task ApproveLabText(string name,string value,string title,string notes,string log)
+        {
+            await CheckLabReview(name,value,title,notes,log);
+            var key=Rules.Bound(reviewing,proposal).RuntimeKey;
+            await Review("set",name,value);
+            Require(job==null && decision==null && previous!=null && previous.RuntimeKey==key &&
+                previous.Text==value,"Missing verified edit or unexpected follow-up action.");
+            bool isTitle=name==L("标题","Title");
+            await InspectLab(isTitle?value:title,isTitle?notes:value,log+(isTitle?" subject":" notes"));
+        }
+
+        internal async Task SpokenLab(int id,Shot first,int restarts=1)
+        {
+            Require((id>=11 && id<=14) || id==26,"Unsupported spoken case.");
+            Require(Preferences.Isolated && labSpeech!=null && SameFixture(first) && prefs.Provider=="local" &&
+                mode==(id==11?"guide":"background") && !labTimer.IsRunning,"Unexpected spoken lab environment.");
+            string title=L("标题","Title"),notes=L("备注","Notes");
+            string prompt=id==11?L("高亮备注","Highlight Notes"):
+                id==12?L("在标题填入 Blue","Fill Title with Blue"):
+                id==13?L("在标题填入 Red","Fill Title with Red"):
+                id==14?L("改成 A2","Change to A2"):L("在标题填入 Old","Fill Title with Old");
+            string next=id==12?L("改成 Gold","Change to Gold"):id==26?L("在备注填入 New","Fill Notes with New"):null;
+            var pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,prompt));
+            var second=next==null?null:await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,next));
+            var run=new SpokenRun();
+            Action onset=delegate { run.Starts++; run.Onset=labTimer.ElapsedMilliseconds; };
+            Action<string> final=text=>{
+                run.Finals++; run.Final=labTimer.ElapsedMilliseconds;
+                Console.WriteLine("Raw transcript {0} [{1}]",run.Finals,text);
+            };
+            Action<string> error=text=>{ run.Error=text; Console.WriteLine("Recognizer error {0}",text); };
+            Action<int> missed=phrase=>{run.Error="Recognizer rejected phrase "+phrase+" / "+status.Text;};
+            voice.PhraseMissed+=missed;
+            voice.SpeechStarted+=onset;
+            voice.Final+=final;
+            voice.Error+=error;
+            try {
+                if(id==14) {
+                    run.Zero=0;
+                    await SendLab(L("在备注填入 A1","Fill Notes with A1"));
+                    await ApproveLabText(notes,"A1","","","");
+                }
+                await OpenLabSpeech();
+                int generation=voiceGeneration;
+                await SayLab(run,prompt,pcm,id==11?first:null);
+                string expectedTitle="",expectedNotes="",log="";
+                if(id==11) {
+                    Require(job==null && decision==null && Elements(feed).OfType<TextBlock>().Any(t=>
+                        t.Text==L("指引模式 · 不会操作","Guide only · no input")),"Missing final guide response.");
+                    await CheckHighlight(first,One(first,"field",notes));
+                    if(run.FirstMark<0)run.FirstMark=labTimer.ElapsedMilliseconds;
+                    firstVerifiedMark=run.FirstMark-run.Zero;
+                    Console.WriteLine("First verified Notes marker relative to speech end {0} ms, early={1}",
+                        run.FirstMark-run.Zero,run.FirstMark<run.Zero);
+                } else if(id==12 || id==13) {
+                    string before=id==12?"Blue":"Red";
+                    await ApproveLabText(title,before,"","","");
+                    if(id==12) await SayLab(run,next,second);
+                    else {
+                        Require(live && recording && voiceGeneration==generation,"Listening stopped before typed correction.");
+                        input.Text=L("改成 Green","Change to Green");
+                        Submit(true); // Same route as Enter while the send button means Stop.
+                        await WaitLab();
+                    }
+                    expectedTitle=id==12?"Gold":"Green";
+                    await ApproveLabText(title,expectedTitle,before,""," subject");
+                    log=" subject subject";
+                } else if(id==14) {
+                    expectedNotes="A2"; log=" notes notes";
+                    await ApproveLabText(notes,expectedNotes,"","A1"," notes");
+                } else {
+                    for(int i=0;i<restarts;i++) {
+                        if(i!=0)await SayLab(run,prompt,pcm);
+                        await CheckLabReview(title,"Old","","","");
+                        var old=decision;
+                        send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        await WaitLab(old);
+                        Require(!live && !recording && job==null && decision==null && old.Task.IsCompleted &&
+                            !await old.Task && heardViews.Count==0,"Stop failed to discard the original approval.");
+                        cancellations++;
+                        await InspectLab("","","");
+                        await OpenLabSpeech();
+                        Require(voiceGeneration!=generation,"Listening session was not restarted.");
+                        generation=voiceGeneration;
+                    }
+                    await SayLab(run,next,second);
+                    expectedNotes="New"; log=" notes";
+                    await ApproveLabText(notes,expectedNotes,"","","");
+                }
+                await InspectLab(expectedTitle,expectedNotes,log);
+                elapsed=labTimer.ElapsedMilliseconds-run.Zero;
+                if(id==26) {
+                    await Task.Delay(5000);
+                    await InspectLab("","New"," notes");
+                }
+                Require(live && recording && voiceGeneration==generation && run.Error==null &&
+                    run.Starts==run.Finals && run.Finals==(id==26?restarts+1:next==null?1:2) && heardViews.Count==0 &&
+                    job==null && decision==null && approvals==(id==11?0:id==26?1:2) && cancellations==(id==26?restarts:0),
+                    "Unexpected speech, approval, session change or late action.");
+                Console.WriteLine("Verified result {0} ms from first speech end or typed submission",elapsed);
+            } catch(Exception ex) {
+                Console.WriteLine("FAIL spoken #{0} at {1} ms, {2} finals, {3}",id,labTimer.ElapsedMilliseconds,run.Finals,ex.Message);
+                throw;
+            } finally {
+                if(firstReview>=0 && run.Zero>0)firstReview-=run.Zero;
+                voice.SpeechStarted-=onset;
+                voice.Final-=final;
+                voice.Error-=error;
+                voice.PhraseMissed-=missed;
+                Stop();
+            }
+        }
+    }
+}

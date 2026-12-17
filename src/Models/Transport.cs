@@ -81,7 +81,7 @@ namespace AirPilot
                         throw new Failure("Model timed out after 90 seconds.");
                     if (ex is Failure) throw;
                     // Never propagate endpoint response bodies, URLs or network exceptions.
-                    throw new Failure("Could not read a model response. Check your service, URL and connection.");
+                    throw new Failure("模型服务无响应。请启动服务，核对地址和端口后重试。 No model response. Start the server and check its URL and port.");
                 }
             }
         }

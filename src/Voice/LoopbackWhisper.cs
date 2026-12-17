@@ -12,6 +12,7 @@ namespace AirPilot
     {
         readonly Uri endpoint;
         readonly string token, model, language;
+        readonly bool simplified;
         const int MaxResponse = 64 * 1024;
 
         internal LoopbackWhisper(string url, string key, string modelName, string locale)
@@ -30,9 +31,10 @@ namespace AirPilot
             token = (key ?? "").Trim();
             model = String.IsNullOrWhiteSpace(modelName) ? "whisper-1" : modelName.Trim();
             language = (locale ?? "").Split('-')[0].ToLowerInvariant();
+            simplified = String.Equals(locale, "zh-CN", StringComparison.OrdinalIgnoreCase);
         }
 
-        internal string Transcribe(byte[] pcm, CancellationToken stop)
+        internal string Transcribe(byte[] pcm, CancellationToken stop, bool preview = false)
         {
             stop.ThrowIfCancellationRequested();
             try
@@ -43,7 +45,7 @@ namespace AirPilot
                 }))
                 using (var data = new MultipartFormDataContent())
                 {
-                    http.Timeout = TimeSpan.FromSeconds(45);
+                    http.Timeout = TimeSpan.FromMilliseconds(preview ? 1500 : 45000);
                     http.MaxResponseContentBufferSize = MaxResponse;
                     if (token.Length > 0)
                         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -53,6 +55,9 @@ namespace AirPilot
                     data.Add(new StringContent(model), "model");
                     data.Add(new StringContent("json"), "response_format");
                     if (language.Length == 2) data.Add(new StringContent(language), "language");
+                    // "zh" alone may produce traditional characters that do not match
+                    // the simplified command vocabulary. Avoid rewriting dictated text.
+                    if (simplified) data.Add(new StringContent("以下是简体中文的语音转写。"), "prompt");
                     using (var response = http.PostAsync(endpoint, data, stop).GetAwaiter().GetResult())
                     {
                         stop.ThrowIfCancellationRequested();

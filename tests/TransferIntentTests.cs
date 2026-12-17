@@ -1,0 +1,136 @@
+using System;
+using System.Globalization;
+using System.Threading;
+
+namespace AirPilot
+{
+    internal static class TransferIntentTests
+    {
+        static int parsed, refused, guided, unrelated;
+
+        static void Direction(string text,string source,string destination,TransferKind kind=TransferKind.Replace)
+        {
+            TransferRequest request;
+            if(!TransferRequest.Recognize(text,out request) || request==null || request.Source!=source ||
+                request.Destination!=destination || request.Kind!=kind || TransferRequest.CanClarifyCopy(text))
+                throw new Exception("Wrong transfer direction: "+text);
+            parsed++;
+        }
+
+        static void NoDirection(string text,bool local,bool picker)
+        {
+            TransferRequest request;
+            if(TransferRequest.Recognize(text,out request)!=local || request!=null ||
+                TransferRequest.CanClarifyCopy(text)!=picker)throw new Exception("Unexpected routing: "+text);
+            if(picker)guided++;else if(local)refused++;else unrelated++;
+        }
+
+        static int Main()
+        {
+            try { Verify();return 0; }
+            catch(Exception error) { Console.Error.WriteLine(error.Message);return 1; }
+        }
+
+        static void Verify()
+        {
+            Thread.CurrentThread.CurrentCulture=new CultureInfo("tr-TR");
+            Direction("把纯文本文档的正文填入浏览器的备注","正文","备注");
+            Direction("Put the plain text document's contents in Notes in the browser","contents","Notes");
+            Direction("把文本文档的正文复制到浏览器的备注","正文","备注");
+            Direction("Copy Body from the text document to Notes in the browser","Body","Notes");
+            Direction("把浏览器中的代号追加到纯文本文档另起一行","代号","纯文本文档",TransferKind.NewLine);
+            Direction("Append the code from the browser on a new line in the text document","code","text document",TransferKind.NewLine);
+            Direction("请把另一个窗口的标题换行追加到备注。","标题","备注",TransferKind.NewLine);
+            Direction("将另一个窗口的标题追加到备注，另起一行","标题","备注",TransferKind.NewLine);
+            Direction("把另一个窗口的标题追加到备注","标题","备注",TransferKind.Append);
+            Direction("把别的窗口的状态填入说明","状态","说明");
+            Direction("Please fill Notes with Title from another window.","Title","Notes");
+            Direction("Append Title from another window to Notes","Title","Notes",TransferKind.Append);
+            Direction("Copy Ticket ID from another window to Case Notes","Ticket ID","Case Notes");
+            Direction("Put the browser’s Code in Title","Code","Title");
+
+            foreach(var text in new[] {
+                "Put the plain text documents contents and notes in the browser.",
+                "Put the plaintext documents contents and notes in the browser.",
+                "Please copy the source window field to my form.", "把另一个窗口的正文复制过来。",
+                "Put the text documents Body and Description in the browser"
+            })NoDirection(text,true,true);
+
+            foreach(var text in new[] {
+                "Put the plain text documents, contents, and notes in the browser.",
+                "Put the plain text document's contents and notes in the browser.",
+                "Fill Notes with the plain text documents contents", "Fill Notes with the text document's contents",
+                "Fill Notes with the text document’s contents", "Fill Notes with body from the text documents",
+                "Fill Notes with the text documents' contents", "Fill Notes with Body from the plain  text  document",
+                "Fill Notes with Body from the text document with \"OK\"",
+                "在备注填入另一个窗口 的 正文", "在备注填入另一个窗口的正文填入“示例”",
+                "Put the plane text documents contents and notes in the browser.",
+                "Append Code from the browsers on a new line in Notes", "Append the text documents title to Notes",
+                "在备注填入另一个窗口的正文", "往备注填入纯文本文档的正文", "在备注写入浏览器中的代号",
+                "Do not put the plain text document's contents in Notes in the browser",
+                "Never put the plain text documents contents and notes in the browser",
+                "Please don't copy Body from the text document to Notes",
+                "不要把纯文本文档的正文填入浏览器的备注", "请勿把纯文本文档的正文填入浏览器的备注",
+                "把纯文本文档的正文别填入浏览器的备注", "把纯文本文档的正文填入浏览器的备注别覆盖",
+                "把另一个窗口的标题填入备注或标题", "把另一个窗口的标题填入备注和标题",
+                "把另一个窗口的内容填入备注并发送", "把另一个窗口的内容填入备注后撤销",
+                "把纯文本文档的正文填入浏览器的备注并提交", "把纯文本文档的正文填入浏览器的备注然后点击保存",
+                "在标题填入蓝色然后在备注填入另一个窗口的正文",
+                "Fill Title with Blue then fill Notes with the plain text documents contents",
+                "Fill Title with \"Hello\" then Copy Title from another window to Notes",
+                "Copy Title from another window to Notes then click Save", "Copy Code from another window to Notes or Title",
+                "Copy Body from the text document to Notes never", "Copy Body from the text document to Notes no",
+                "Copy Body from the text document to Notes except Title", "Copy Body from the text document to Notes without replacing",
+                "Copy Body from the text document to Notes preview only", "把另一窗口的正文填入备注只预览",
+                "Copy Body from the text document to Notes and overwrite Title", "Copy Body from the text document to Notes plus Title",
+                "Put the plain text documents contents and notes in the browser without replacing",
+                "Put the plain text documents contents and notes in the browser and replace Title",
+                "Put the plain text documents contents and notes in the browser and type hello",
+                "Put the plain text documents contents and delete Notes in the browser",
+                "Put the plain text documents contents and Notes and Title in the browser",
+                "Copy Title from another window to "+new string('x',250)
+            })NoDirection(text,true,false);
+
+            foreach(var text in new[] {
+                null, "", "Fill Title with Friday", "在标题填入周五例会", "浏览器中的标题是什么？",
+                "Put the sum of spreadsheet cells B1 and B2 into Title in the browser",
+                "Fill Notes with ‘Copy title from another window’", "Fill Notes with \"Body from the text document\"",
+                "Fill Notes with \"Put the plain text document's contents in Notes in the browser\"",
+                "在备注填入「把另一个窗口的标题填入备注」", "在备注填入“另一个窗口的正文”",
+                "Fill Title with Blue then fill Notes with \"Body from the text document\"",
+                "Click Change code in 4s", "Watch Title to change", "Next tab"
+            })NoDirection(text,false,false);
+
+            var body=new Node{Name="Body"};
+            if(TransferRequest.Unique(new[]{body},"正文")!=body ||
+               TransferRequest.Unique(new[]{new Node{Name=""}},null)!=null ||
+               TransferRequest.Unique(new[]{body,new Node{Name="Contents"}},"Body")!=null ||
+               TransferRequest.Unique(new[]{body,new Node{Name="正文"}},"Contents")!=null ||
+               TransferRequest.Unique(new[]{body,new Node{Name="Body:"}},"Body")!=null ||
+               TransferRequest.Unique(new[]{body,new Node{Name="Body 2"}},"Body")!=body)
+                throw new Exception("Ambiguous or incorrect field resolution.");
+            Console.WriteLine("Transfer intent OK. Parsed {0}, refused {1}, manual {2}, unrelated {3}, field checks 6.",
+                parsed,refused,guided,unrelated);
+            TransferRequest pair;
+            foreach(var s in new[]{"From Body to Notes","from the Body to the Notes.", "从正文到备注。","从 正文 到 备注"}) {
+                if(!TransferRequest.DirectionReply(s,out pair) || pair==null || pair.Kind!=TransferKind.Replace ||
+                    pair.Source!=(s.StartsWith("从")?"正文":"Body") || pair.Destination!=(s.StartsWith("从")?"备注":"Notes"))
+                    throw new Exception("Wrong direction reply: "+s);
+            }
+            foreach(var s in new[]{"From title to Notes and save", "From Body to Notes to Title","From Body to Notes, then click Save",
+                "From Body to Notes instead", "From Body to Notes or Title","From Body to Notes without replacing", "从正文到备注并提交",
+                "从正文到备注然后点击保存","从标题到备注到正文","从正文到备注别覆盖","从正文到备注或标题"}) {
+                if(!TransferRequest.DirectionReply(s,out pair) || pair!=null)throw new Exception("Unsafe direction reply: "+s);
+            }
+            Console.WriteLine("OK 15 direction replies with unsafe and multi-action controls.");
+            if(!TransferRequest.DirectionReply("From Body",out pair,true) || pair!=null ||
+                !TransferRequest.DirectionReply("从正文",out pair,true) || pair!=null ||
+                TransferRequest.DirectionReply("从浏览器的代号复制到备注",out pair,true))
+                throw new Exception("Incomplete pair or complete standalone request misrouted.");
+            Console.WriteLine("OK incomplete answers and a new standalone command.");
+            foreach(var text in new[]{"From Password to Notes","From Body to Password","从密码到备注","从正文到地址栏"})
+                if(!TransferRequest.DirectionReply(text,out pair) || pair!=null)throw new Exception("Protected direction: "+text);
+            Console.WriteLine("OK four protected field direction checks.");
+        }
+    }
+}

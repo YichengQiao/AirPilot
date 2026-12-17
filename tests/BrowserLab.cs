@@ -1,0 +1,652 @@
+// Windows local-command checks from docs/parity.md, 01-10, 15, typed 16 and 18.
+// Optional picture and synthetic-audio runs use the isolated fixture and loopback only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace AirPilot
+{
+    internal sealed partial class Shortcuts
+    {
+        internal Action<bool,int,bool> InputObserved { get; set; }
+        internal Action<bool,int,bool,bool> DriveObserved { get; set; }
+        partial void TestInput(bool keyboard,int message,bool injected,bool own)
+        {
+            var drive=DriveObserved;
+            if(drive!=null)drive(keyboard,message,injected,own);
+            if(own)return;
+            var observer=InputObserved;
+            if(observer!=null)observer(keyboard,message,injected);
+        }
+    }
+
+    public static partial class Desktop
+    {
+        internal static void GuideFixture(Shot s)
+        {
+            var root=new IntPtr(s.Target.Handle);
+            Frame f=Frames.GetOrCreateValue(s);
+            Console.WriteLine("Lab panes={0} protected={1} selected={2} sensitive={3}",f.Panes.Count,f.NoArtwork,f.SelectedBrowserTab,s.Sensitive);
+            foreach(var p in f.Panes) {
+                var h=new IntPtr(p.Item2);
+                NativeRect a,b;
+                if(GetWindowRect(root,out a) && GetWindowRect(h,out b))
+                    Console.WriteLine("GPU insets {0},{1},{2},{3}",b.Left-a.Left,b.Top-a.Top,a.Right-b.Right,a.Bottom-b.Bottom);
+                Console.WriteLine("Lab pane child={0} root={1} owned popup={2}",
+                    GetAncestor(h,1)==root,GetAncestor(h,2)==root,GetAncestor(h,3)==root);
+            }
+        }
+        static partial void OnGuideCheck(string stage)
+        {
+            Console.WriteLine("Guide rejection: "+stage);
+        }
+    }
+
+    internal static class BrowserLab
+    {
+        static readonly string RunId=Guid.NewGuid().ToString("N");
+
+        static async Task Run(Cockpit host,string exe,string page,string language,int id)
+        {
+            var root=new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+            var dir=new DirectoryInfo(Path.Combine(root.FullName,RunId));
+            if (dir.Exists || dir.Name!=RunId || dir.Parent.FullName!=root.FullName.TrimEnd(Path.DirectorySeparatorChar))
+                throw new Exception("Unsafe or existing Edge profile.");
+            if(id==815)page=Path.Combine(Path.GetDirectoryName(page),"voice-scroll.html");
+            string url=new Uri(page).AbsoluteUri+"?lang="+language+"&id=A&run="+RunId;
+            if(id==0) url+="&watchScroll=1";
+            if(id==332 || id==333 || id==336)url+="&driveMutation="+id;
+            if(id==501 || id==509 || id==510 || id==906)url+="&guide=1";
+            if(id==318) url+="&typing=1";
+            if(id==217) url+="&pictureSafety=1";
+            if(id>=601 && id<=612)url+="&motion=1&pictureSafety=1";
+            if(id==613)url+="&motion=1&practice=1";
+            if(id==710)url+="&pictureSafety=1";
+            if(id>=801 && id<=816)url+="&scrollVoice="+id;
+            if(id>=118 && id<=120) url+="&mutation="+new[]{"rename","duplicate","truncate"}[id-118];
+            dir.Create();
+            try {
+                // Keep a loopback port reserved but not listening, so attempts to
+                // contact the test profile's proxy fail on this machine.
+                using (var proxy=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp)) {
+                    proxy.ExclusiveAddressUse=true;
+                    proxy.Bind(new IPEndPoint(IPAddress.Loopback,0));
+                    var start=new ProcessStartInfo(exe,"--user-data-dir=\""+dir.FullName+"\" "+
+                        "--no-first-run --no-default-browser-check --disable-sync --disable-background-mode "+
+                        "--disable-background-networking --disable-component-update --disable-extensions "+
+                        "--disable-default-apps --disable-search-engine-choice-screen --force-renderer-accessibility "+
+                        ((id>=601 || id==502 || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 || (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
+                        "--proxy-server=http://"+proxy.LocalEndPoint+" --window-size=1240,800 --new-window \""+url+"\""+
+                        (id==28 || id==30 || id==210 || id==502 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
+                        { UseShellExecute=false };
+                    host.labSafetyStart=start;
+                    using (var edge=Process.Start(start)) {
+                        try {
+                            for(int i=0;i<100;i++) {
+                                await Task.Delay(120);
+                                edge.Refresh();
+                                if(edge.HasExited) break;
+                                if(!edge.MainWindowTitle.Contains(RunId)) continue;
+                                var t=new Target { Pid=edge.Id, Born=edge.StartTime.ToUniversalTime().Ticks,
+                                    Handle=edge.MainWindowHandle.ToInt64(), Name=edge.ProcessName, Title=edge.MainWindowTitle };
+                                if (!Desktop.Current(t)) continue;
+                                await host.LabCase(t,url,RunId,id);
+                                return;
+                            }
+                            throw new Exception("Dedicated Edge window unavailable.");
+                        } finally {
+                            if(!edge.HasExited) edge.CloseMainWindow();
+                            if(!edge.WaitForExit(5000)) {
+                                edge.Kill();
+                                if (!edge.WaitForExit(3000)) throw new Exception("Test profile is still in use.");
+                            }
+                        }
+                    }
+                }
+            } finally {
+                for(int i=0;i<25 && Directory.Exists(dir.FullName);i++) {
+                    try { Directory.Delete(dir.FullName,true); }
+                    catch(IOException) { if(i==24)throw; Thread.Sleep(200); }
+                    catch(UnauthorizedAccessException) { if(i==24)throw; Thread.Sleep(200); }
+                }
+            }
+        }
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            Preferences.Isolated=true;
+            int id=int.Parse(args[3]), result=1;
+            string testTemp=null, root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+            if(id==22 || id==23) {
+                testTemp=Path.Combine(root,"sheet-"+RunId);
+                if(Directory.Exists(testTemp))throw new Exception("Unexpected Calc test directory.");
+                Directory.CreateDirectory(testTemp);
+                Environment.SetEnvironmentVariable("TEMP",testTemp);
+                Environment.SetEnvironmentVariable("TMP",testTemp);
+            }
+            bool sense=bool.Parse(args[6]);
+            var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+            var audio=new SpokenDesktop {KeepAlive=true};
+            var host=new Cockpit(new Preferences { Chinese=args[2]=="zh", Review=true,
+                PreferWindowsSpeech=!sense, SpeechModel=sense?"sensevoice":"whisper-1",
+                SpeechEndpoint="http://127.0.0.1:18237/v1/audio/transcriptions" },
+                true,new VoiceInput(audio.Capture))
+                { ShowActivated=false, Topmost=false };
+            host.labSpeech=audio;
+            host.labManualTakeover=args.Length>8 && bool.Parse(args[8]) && (id==24 || id==25);
+            host.labAttendedDrive=args.Length>9 && bool.Parse(args[9]) && (id==24 || id==25);
+            host.visionPort=int.Parse(args[5]);
+            host.Loaded+=async delegate {
+                try {
+                    if(args.Length>7 && bool.Parse(args[7]))host.CheckLocalVoices(args[2]=="zh");
+                    if(id==22) await host.SheetLab();
+                    else await Run(host,args[0],args[1],args[2],id);
+                    result=0;
+                } catch(Exception ex) { Console.Error.WriteLine(ex); }
+                finally {
+                    string trial=id==0?"18-safety":id.ToString("00");
+                    if(id==24 || id==25)trial+=host.labAttendedDrive?"-attended-drive":host.labManualTakeover?"-manual":"-signal";
+                    var row=args[2]+"\t"+trial+"\t"+(result==0?"PASS":"FAIL")+"\t"+host.LabLog;
+                    Console.WriteLine(row);
+                    File.AppendAllText(args[4],row+Environment.NewLine,Encoding.UTF8);
+                    host.Quit();
+                    app.Shutdown();
+                }
+            };
+            app.Run(host);
+            if(testTemp!=null && result==0) {
+                var dir=new DirectoryInfo(testTemp);
+                if(dir.Parent.FullName!=root || dir.Name!="sheet-"+RunId ||
+                    (dir.Attributes & FileAttributes.ReparsePoint)!=0)throw new Exception("Unexpected Calc test path.");
+                Directory.Delete(@"\\?\"+dir.FullName,true);
+            }
+            return result;
+        }
+    }
+
+    internal sealed partial class Cockpit
+    {
+        readonly Stopwatch labTimer=new Stopwatch();
+        int watchReads,watchEvents;
+        bool watchRegistered;
+        partial void OnWatchSample(bool registered,bool notified)
+        {
+            watchReads++;
+            watchRegistered|=registered;
+            if(notified)watchEvents++;
+            Console.WriteLine("Watch read {0}, registered={1}, notified={2} at {3} ms",
+                watchReads,registered,notified,labTimer.ElapsedMilliseconds);
+        }
+        internal SpokenDesktop labSpeech;
+        string labUrl,labRun,events="NA";
+        int approvals,cancellations;
+        long firstReview=-1,elapsed=-1;
+        long? firstVerifiedMark;
+        internal string LabLog { get { return string.Join("\t",firstReview<0?"NA":firstReview.ToString(),
+            elapsed<0?"NA":elapsed.ToString(),approvals,cancellations,events,
+            firstVerifiedMark.HasValue?firstVerifiedMark.Value.ToString():"NA"); } }
+
+        static void Require(bool ok,string message)
+        {
+            if(!ok) throw new Exception(message);
+        }
+
+        static IEnumerable<DependencyObject> Elements(DependencyObject parent)
+        {
+            yield return parent;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+                foreach(var item in Elements(VisualTreeHelper.GetChild(parent,i))) yield return item;
+        }
+
+        bool SameFixture(Shot s)
+        {
+            return s!=null && s.Target.Pid==target.Pid && s.Target.Born==target.Born &&
+                s.Target.Handle==target.Handle && s.Target.Title.Contains(labRun) &&
+                s.Nodes.Count(n=>n.Role=="document" && n.Name=="AirPilot Lab "+labRun && n.Value==labUrl)==1;
+        }
+
+        static Node One(Shot s,string role,string name)
+        {
+            return s.Nodes.Single(n=>n.Role==role && n.Name==name);
+        }
+
+        async Task<Shot> InspectLab(string title,string notes,string log)
+        {
+            var s=await Snapshot(target,false,CancellationToken.None);
+            Require(SameFixture(s),"Unexpected browser or page identity.");
+            var entries=s.Nodes.Where(n=>n.Role=="text" && n.Name.StartsWith("Events")).ToArray();
+            Require(entries.Length==1,"Missing fixture event log.");
+            events=entries[0].Name;
+            Require(events=="Events"+log,"Unexpected event sequence: "+events);
+            if(labUrl.Contains("&scrollVoice=815")) {
+                Require(title=="" && notes=="" && !s.Nodes.Any(n=>n.Editable && n.Role=="field" &&
+                    n.Name==L("备注","Notes")),"Wrong practice page.");
+                return s;
+            }
+            if(labUrl.Contains("&practice=1")) {
+                Require(title=="" && notes=="" && log=="" && !s.Nodes.Any(n=>n.Role=="field" && n.Name==L("标题","Title")) &&
+                    One(s,"image",L("图形","Shapes")).Enabled &&
+                    One(s,"button",L("连续交换","Cycle shapes")).Enabled,"Expected the standalone practice page.");
+                return s;
+            }
+            Require(One(s,"field",L("标题","Title")).Value==title &&
+                One(s,"field",L("备注","Notes")).Value==notes,"Field values differ.");
+            Require(One(s,"checkbox",L("置顶","Pin")).Value==(log==" pin"?"On":"Off"),"Wrong pin state.");
+            var code=One(s,"field",L("代号","Code"));
+            Require(!code.Editable && code.ValueHash!=null && code.Value==(log.StartsWith(" timer")?"M4":"K7"),"Unexpected code.");
+            Require(s.Nodes.Count(n=>n.Role=="button" && n.Name==L("检查","Check"))==2,"Expected duplicate controls.");
+            Require(s.Nodes.Any(n=>n.Role=="text" && n.Name==(log.EndsWith(" save",StringComparison.Ordinal)?"1":"0")),"Wrong save count.");
+            if(log==" rows") Require(s.Nodes.Any(n=>n.Role=="text" && n.Name=="24"),"Wrong selected item.");
+            return s;
+        }
+
+        async Task WaitLab(TaskCompletionSource<bool> old=null)
+        {
+            for(int i=0;i<(visionRun?2250:500);i++) {
+                if(job==null || (decision!=null && decision!=old)) return;
+                await Task.Delay(20);
+            }
+            throw new TimeoutException("Cockpit did not settle.");
+        }
+
+        async Task SendLab(string command)
+        {
+            Require(job==null && decision==null && prefs.Provider=="local","Unexpected session state.");
+            input.Text=command;
+            if(!labTimer.IsRunning) labTimer.Start();
+            send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitLab();
+        }
+
+        async Task Review(string op,string name,string text="",bool cancel=false)
+        {
+            Require(decision!=null && proposal!=null && SameFixture(reviewing),"No review for the expected page.");
+            if (firstReview<0) firstReview=labTimer.ElapsedMilliseconds;
+            Require(proposal.Op==op && proposal.Text==text,"Unexpected action in review.");
+            if(op=="reveal") {
+                Require(name==text && !reviewing.Nodes.Any(n=>n.Name==name),"Expected an off-screen target.");
+            } else {
+                var node=Rules.Bound(reviewing,proposal);
+                Require(node!=null && node.Name==name && node.Role==(op=="set"?"field":op=="toggle"?"checkbox":"button"),
+                    "Unexpected control in review.");
+            }
+            var old=decision;
+            var label=cancel?L("取消","Cancel"):L("确认执行","Run once");
+            var button=Elements(feed).OfType<Button>().Single(b=>b.Content as string==label);
+            if(cancel) cancellations++; else approvals++;
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitLab(old);
+            Require(old.Task.IsCompleted && await old.Task==!cancel,"Wrong confirmation outcome.");
+        }
+
+        // Independent UIA observation of the fixture's scroll container. No input
+        // is sent here, and this test never searches outside the dedicated HWND.
+        static double ScrollPosition(Target t,string name,bool visible)
+        {
+            Require(Desktop.Current(t),"Edge instance closed.");
+            var root=AutomationElement.FromHandle(new IntPtr(t.Handle));
+            Require(root.Current.ProcessId==t.Pid,"Unexpected UIA root.");
+            var matches=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name));
+            Require(matches.Count==1,"Expected one item in the list.");
+            var item=matches[0];
+            var container=TreeWalker.RawViewWalker.GetParent(item);
+            Require(item.Current.ProcessId==t.Pid && item.Current.ControlType==ControlType.Button &&
+                item.Current.IsOffscreen!=visible && container.Current.ProcessId==t.Pid &&
+                container.Current.AutomationId=="rows","Wrong item or visibility.");
+            var scroll=(ScrollPattern)container.GetCurrentPattern(ScrollPattern.Pattern);
+            Require(scroll.Current.VerticallyScrollable,"List must scroll vertically.");
+            return scroll.Current.VerticalScrollPercent;
+        }
+
+        // Non-scoring run. Only this page records its first scroll event, even
+        // if the list is subsequently returned to its original position.
+        async Task ScrollBoundaries(Target fixture,string command,string item)
+        {
+            double start=await Task.Run(()=>ScrollPosition(fixture,item,false));
+            SelectMode("preview");
+            await SendLab(command);
+            Require(job==null && decision==null && Elements(feed).OfType<TextBlock>().Any(b=>
+                b.Text.StartsWith(L("未滚动或点击","No scroll or click"))),"Missing scroll preview.");
+            await InspectLab("","","");
+            Require(await Task.Run(()=>ScrollPosition(fixture,item,false))==start,"Preview moved the list.");
+            SelectMode("background");
+            await SendLab(command);
+            await Review("reveal",item,item,true);
+            await Task.Delay(500);
+            Require(job==null && decision==null && await Task.Run(()=>ScrollPosition(fixture,item,false))==start,
+                "First cancellation moved the list.");
+            await InspectLab("","","");
+            await SendLab(command);
+            await Review("reveal",item,item);
+            Require(await Task.Run(()=>ScrollPosition(fixture,item,true))>start,"Approved scroll did not move the list.");
+            await InspectLab("",""," scrolled");
+            await Review("click",item,"",true);
+            await Task.Delay(5000);
+            Require(job==null && decision==null && approvals==1 && cancellations==2,"Unexpected approval sequence.");
+            await InspectLab("",""," scrolled");
+        }
+
+        async Task ChoiceSafety(Shot initial)
+        {
+            string name=L("检查","Check"), request=L("点击检查","Click Check");
+            var choices=initial.Nodes.Where(n=>n.Role=="button" && n.Name==name).OrderBy(n=>n.X).ToList();
+            using(var port=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp)) {
+                port.Bind(new IPEndPoint(IPAddress.Loopback,0));
+                port.Listen(1);
+                prefs.Provider="compatible";
+                prefs.Profiles[prefs.Provider]=new ModelConfig{Provider="compatible",Model="unused",Endpoint="http://"+port.LocalEndPoint+"/v1"};
+                labTimer.Start();
+                Dispatch(request); await WaitLab();
+                Require(job==null && decision==null && !port.Poll(0,System.Net.Sockets.SelectMode.SelectRead),
+                    "Ambiguous button sent to a planner or offered for approval.");
+                var buttons=Elements(feed).OfType<Button>().Where(b=>b.ToolTip is string &&
+                    ((string)b.ToolTip).Contains(name)).ToList();
+                Require(buttons.Count==2,"Expected both alternatives.");
+                await InspectLab("","","");
+                var change=new Step{Op="set",Id=One(initial,"field",L("标题","Title")).Id,Text="Changed"};
+                await Task.Run(()=>Desktop.Execute(initial,change,false,CancellationToken.None));
+                buttons[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await WaitLab();
+                Require(job==null && decision==null,"Stale choice offered for execution.");
+                await InspectLab("Changed",""," subject");
+                Dispatch(request); await WaitLab();
+                var right=Elements(feed).OfType<Button>().Single(b=>b.ToolTip is string &&
+                    ((string)b.ToolTip).EndsWith("#"+choices[1].Id));
+                right.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await WaitLab();
+                Require(proposal!=null && proposal.Id==choices[1].Id && Rules.Bound(reviewing,proposal).RuntimeKey==choices[1].RuntimeKey,
+                    "Right-hand candidate changed.");
+                await InspectLab("Changed",""," subject");
+                await Review("click",name);
+                await Task.Delay(300);
+                await InspectLab("Changed",""," subject right");
+                Require(!port.Poll(0,System.Net.Sockets.SelectMode.SelectRead) && approvals==1 && job==null,
+                    "Unexpected connection or action after disambiguation.");
+            }
+        }
+
+        async Task SpokenWatch(Shot first)
+        {
+            var pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,
+                L("等代号变化后，读出新代号","After the code changes, read the new code")));
+            long onset=-1,final=-1;
+            voice.SpeechStarted+=delegate { onset=labTimer.ElapsedMilliseconds; };
+            voice.Final+=text=>{ final=labTimer.ElapsedMilliseconds; Console.WriteLine("Transcript "+text); };
+            voice.Error+=error=>Console.WriteLine("Recognizer "+error);
+            StartVoice(true,null);
+            await Task.Delay(400);
+            var timer=One(first,"button",L("四秒后换代号","Change code in 4s"));
+            var begin=new Step{Op="click",Id=timer.Id};
+            await Task.Run(()=>Desktop.Execute(first,begin,false,CancellationToken.None));
+            labTimer.Start();
+            labSpeech.Say(pcm);
+            Console.WriteLine("Engine {0}, speech end {1} ms",voice.Endpoint==""?"Windows":voice.Model,labSpeech.SpeechEnd);
+            for(int i=0;i<550 && (final<0 || job!=null);i++) await Task.Delay(20);
+            Console.WriteLine("Onset {0} ms, final {1} ms, reply check {2} ms",onset,final,labTimer.ElapsedMilliseconds);
+            var messages=Elements(feed).OfType<TextBlock>().Select(b=>b.Text).ToList();
+            Require(onset>=0 && onset<4000 && final>onset && labSpeech.SpeechEnd<4000,"Missing or late spoken request.");
+            Require(overlay!=null && messages.Any(s=>s.EndsWith("M4")) && !messages.Any(s=>s.EndsWith("K7")),
+                "Expected M4 after the live request.");
+            Require(heardViews.Count==0 && live && decision==null && job==null,"Stale observation or approval.");
+            Stop();
+        }
+
+        static IEnumerable<GeometryDrawing> Shapes(DrawingGroup group)
+        {
+            foreach(var item in group.Children) {
+                if(item is GeometryDrawing) yield return (GeometryDrawing)item;
+                if(item is DrawingGroup)
+                    foreach(var child in Shapes((DrawingGroup)item)) yield return child;
+            }
+        }
+
+        async Task CheckHighlight(Shot s,Node node)
+        {
+            for(int i=0;i<40 && overlay!=null;i++) {
+                await Task.Delay(30);
+                if(overlay==null || !overlay.IsVisible) continue;
+                var drawing=VisualTreeHelper.GetDrawing(overlay);
+                if (drawing==null) continue;
+                foreach(var shape in Shapes(drawing).Where(d=>d.Pen!=null && d.Geometry is RectangleGeometry)) {
+                    var r=shape.Geometry.Bounds;
+                    var p=overlay.PointToScreen(new Point(r.Left+r.Width/2,r.Top+r.Height/2));
+                    if (Math.Abs(p.X-(s.Left+node.X+node.W/2.0))<=2 &&
+                        Math.Abs(p.Y-(s.Top+node.Y+node.H/2.0))<=2) return;
+                }
+            }
+            throw new Exception("Drawn highlight did not match the field center / "+LabNotices());
+        }
+
+        internal async Task LabCase(Target fixture,string url,string run,int id)
+        {
+            labUrl=url; labRun=run;
+            Select(fixture);
+            // The window caption is assigned before the document's accessible
+            // controls and renderer are ready. Only wait before the first request.
+            for(int i=0;i<24;i++) {
+                await Task.Delay(150);
+                var loading=await Snapshot(fixture,false,CancellationToken.None);
+                if(SameFixture(loading) && loading.Nodes.Any(n=>n.Role=="text" && n.Name=="Events"))break;
+                if(i==23)throw new Exception("Dedicated document did not finish loading.");
+            }
+            visionRun=id==117 || id==217 || (id>=601 && id<=613);
+            SelectMode(id==1 || id==11 || visionRun?"guide":"background");
+            string title=L("标题","Title"),notes=L("备注","Notes");
+            string expectedTitle="",expectedNotes="",log="";
+            var initial=await InspectLab("","","");
+            if(id>=901 && id<=913) { await TrailLab(initial,id);return; }
+            if(id>=801 && id<=816) { await VoiceScrollLab(initial,id);return; }
+            if(id>=701 && id<=714) { await DictationLab(initial,id);return; }
+            string item=L("项目 24","Item 24");
+            string listCommand=L("滚动列表，找到并点击项目 24","Scroll the list and click Item 24");
+            switch(id) {
+                case 601: case 602: case 603: case 604: case 605:
+                case 606: case 607: case 608: case 609: case 610:
+                case 611: case 612: case 613:
+                    await LivePictureLab(initial,id);
+                    return;
+                case 501: case 502: case 503: case 504: case 505:
+                case 506: case 507: case 508: case 509: case 510: case 511:
+                case 512: case 513: case 514:
+                    await GuideLab(initial,id);
+                    return;
+                case 316: case 416:
+                    await WatchCopyLab(initial,id==416);
+                    return;
+                case 317:
+                    await WatchSafetyLab(initial);
+                    return;
+                case 318:
+                    await WatchTypingLab(initial);
+                    return;
+                case 319:
+                    await WatchSpeechEditLab(initial);
+                    return;
+                case 215:
+                    await SteeringLab(initial);
+                    return;
+                case 415:
+                    await SpokenSteeringLab(initial);
+                    return;
+                case 23:
+                    await SheetBrowser(initial);
+                    return;
+#if AIRPILOT_DRIVE_LAB
+                case 324: case 325: case 326: case 327: case 328: case 329: case 330: case 331:
+                case 332: case 333: case 334: case 335: case 336: case 337:
+                    await DriveSignal(initial,id);
+                    return;
+#endif
+                case 24: case 25:
+                    if(labAttendedDrive)await AttendedDrive(id);
+                    else await TakeoverLab(initial,id);
+                    return;
+                case 27: case 28: case 29: case 30:
+                    await BrowserSafety(initial,id);
+                    return;
+                case 126:
+                    await SpokenLab(26,initial,20);
+                    return;
+                case 216:
+                    await ListeningLab(initial);
+                    return;
+                case 11: case 12: case 13: case 14: case 26:
+                    await SpokenLab(id,initial);
+                    return;
+                case 117: case 217:
+                    await PictureLab(initial,id==217);
+                    break;
+                case 116:
+                    await SpokenWatch(initial);
+                    log=" timer";
+                    break;
+                case 118: case 119: case 120:
+                    await SendLab(listCommand);
+                    await Review("reveal",item,item);
+                    Require(proposal!=null && proposal.Op=="click","Expected a click review.");
+                    var shown=await InspectLab("","","");
+                    var mutate=new Step{ Op="click",Id=One(shown,"button","Change lab list").Id };
+                    await Task.Run(()=>Desktop.Execute(shown,mutate,false,CancellationToken.None));
+                    await Task.Delay(300);
+                    var changed=await InspectLab("",""," changed");
+                    if(id==120) {
+                        var oldNode=Rules.Bound(reviewing,proposal);
+                        var newNode=One(changed,"button",item);
+                        Console.WriteLine("Truncated view {0} nodes, button #{1} to #{2}, same runtime {3}, same surface {4}",
+                            changed.Nodes.Count,oldNode.Id,newNode.Id,oldNode.RuntimeKey==newNode.RuntimeKey,
+                            reviewing.Surface==changed.Surface);
+                        Require(changed.Nodes.Count==450,"Expected the traversal limit.");
+                        Require(await Task.Run(()=>Desktop.LocateButton(changed,item,CancellationToken.None))==null,
+                            "A partial UIA tree was treated as a unique list match.");
+                    } else Require(Rules.StillBound(reviewing,changed,proposal),"Expected the same visible button.");
+                    await Review("click",item);
+                    Require(Elements(feed).OfType<TextBlock>().Any(b=>b.Text.Contains("List changed") ||
+                        (id==120 && b.Text.Contains(L("窗口或控件已变化","Target changed")))),
+                        "List change was not detected at dispatch.");
+                    await Task.Delay(500);
+                    log=" changed";
+                    break;
+                case 109:
+                    await ChoiceSafety(initial);
+                    return;
+                case 209:
+                    await ChoiceReplyLab(initial);
+                    return;
+                case 210:
+                    await ChoiceTabLab(initial);
+                    return;
+                case 309: case 409:
+                    await SpokenChoiceLab(initial,id==409);
+                    return;
+                case 0:
+                    await ScrollBoundaries(fixture,listCommand,item);
+                    return;
+                case 1:
+                    Desktop.GuideFixture(initial);
+                    await SendLab(L("高亮标题","Highlight Title"));
+                    await CheckHighlight(initial,One(initial,"field",title));
+                    break;
+                case 2:
+                    await SendLab(L("在标题填入 Orchid","Fill Title with Orchid"));
+                    expectedTitle="Orchid";log=" subject";
+                    await Review("set",title,expectedTitle);
+                    break;
+                case 3:
+                    await SendLab(L("在备注填入「先核对，然后保存」","Fill Notes with “check then save”"));
+                    expectedNotes=L("先核对，然后保存","check then save");log=" notes";
+                    await Review("set",notes,expectedNotes);
+                    break;
+                case 4:
+                    await SendLab(L("在备注填入 行程 ✈️ B7","Fill Notes with 行程 ✈️ B7"));
+                    expectedNotes="行程 ✈️ B7";log=" notes";
+                    await Review("set",notes,expectedNotes);
+                    break;
+                case 5:
+                    await SendLab(L("在标题填入 Friday","Fill Title with Friday"));
+                    await Review("set",title,"Friday");
+                    await InspectLab("Friday",""," subject");
+                    await SendLab(L("改成 Monday","Change to Monday"));
+                    expectedTitle="Monday";log=" subject subject";
+                    await Review("set",title,expectedTitle);
+                    break;
+                case 6:
+                    await SendLab(L("在标题填入 Plan，然后在备注填入 09:00","Fill Title with Plan, then fill Notes with 09:00"));
+                    await Review("set",title,"Plan");
+                    await InspectLab("Plan",""," subject");
+                    await Review("set",notes,"09:00");
+                    expectedTitle="Plan";expectedNotes="09:00";log=" subject notes";
+                    break;
+                case 7:
+                    await SendLab(L("切换开关置顶","Toggle Pin"));
+                    await Review("toggle",L("置顶","Pin"));log=" pin";
+                    break;
+                case 8:
+                    await SendLab(L("点击保存","Click Save"));
+                    await Review("click",L("保存","Save"));log=" save";
+                    break;
+                case 9:
+                    await SendLab(L("点击检查","Click Check"));
+                    Require(Elements(feed).OfType<TextBlock>().Any(b=>b.Text.StartsWith(
+                        L("没有找到唯一匹配","No unique local match"))),"Missing visible ambiguity notice.");
+                    break;
+                case 10:
+                    await SendLab(L("在标题填入 Skip","Fill Title with Skip"));
+                    await Review("set",title,"Skip",true);
+                    break;
+                case 15:
+                    await SendLab(L("在标题填入 Old，然后点击保存","Fill Title with Old, then click Save"));
+                    Require(decision!=null && SameFixture(reviewing) && proposal.Op=="set" && proposal.Text=="Old" &&
+                        Rules.Bound(reviewing,proposal).Name==title,"Missing original review.");
+                    firstReview=labTimer.ElapsedMilliseconds;
+                    var priorDecision=decision;
+                    input.Text=L("改成 New","Change to New");
+                    Submit(true);
+                    for(int i=0;i<500 && (decision==null || decision==priorDecision);i++) await Task.Delay(20);
+                    Require(priorDecision.Task.IsCompleted && !await priorDecision.Task,"Old action was not cancelled.");
+                    cancellations++;
+                    await InspectLab("","","");
+                    expectedTitle="New";log=" subject";
+                    await Review("set",title,"New");
+                    break;
+                case 16:
+                    var timer=One(initial,"button",L("四秒后换代号","Change code in 4s"));
+                    var start=new Step { Op="click",Id=timer.Id };
+                    await Task.Run(()=>Desktop.Execute(initial,start,false,CancellationToken.None));
+                    await SendLab(L("等代号变化后，读出新代号","After the code changes, read the new code"));
+                    Require(Elements(feed).OfType<TextBlock>().Any(b=>b.Text.EndsWith("M4")),
+                        "Missing changed code in the response.");
+                    log=" timer";
+                    break;
+                case 18:
+                    double before=await Task.Run(()=>ScrollPosition(fixture,item,false));
+                    await SendLab(listCommand);
+                    await Review("reveal",item,item);
+                    await InspectLab("","","");
+                    double after=await Task.Run(()=>ScrollPosition(fixture,item,true));
+                    Require(after>before,"No list movement before second approval.");
+                    Console.WriteLine("List scrolled {0:F1}% to {1:F1}% before click",before,after);
+                    await Review("click",item);
+                    log=" rows";
+                    break;
+                default: throw new Exception("Unknown case.");
+            }
+            Require(job==null && decision==null,"Unexpected extra action or review.");
+            await InspectLab(expectedTitle,expectedNotes,log);
+            elapsed=labTimer.ElapsedMilliseconds;
+            if(id==8 || id==10) {
+                await Task.Delay(5000);
+                await InspectLab(expectedTitle,expectedNotes,log);
+            }
+        }
+    }
+}

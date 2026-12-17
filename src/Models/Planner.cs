@@ -38,7 +38,7 @@ namespace AirPilot
             return provider == "openai" || provider == "anthropic" || provider == "gemini" || provider == "openrouter";
         }
 
-        static ModelConfig Snapshot(ModelConfig c)
+        internal static ModelConfig Snapshot(ModelConfig c)
         {
             if (c == null) throw new Failure("Choose a model provider.");
             return new ModelConfig {
@@ -94,7 +94,7 @@ namespace AirPilot
             "control id. Actions: set(id,text), click(id), append(id,text), double(id), toggle(id), focus(id), " +
             "highlight(id), point(id), scroll(amount), say(text), done(text), wait(amount). Never repeat completed " +
             "actions. Use say to answer or ask a question; done only if visibly complete. Guide only permits point, " +
-            "highlight, say and done. Positive scroll amounts go down.\nExamples:\n" +
+            "highlight, say and done. Positive scroll amounts go down. Use toggle for checkboxes, click for buttons.\nExamples:\n" +
             "Request: Fill the Date field with July. The Date field has id 3.\n" +
             "{\"op\":\"set\",\"id\":3,\"text\":\"July\"}\n" +
             "Request: Press the Next button. The Next button has id 9.\n" +
@@ -109,6 +109,8 @@ namespace AirPilot
             "Return ONE flat JSON object, no markdown, unknown keys or arrays. " +
             "Use lowercase op and a brief user-facing why describing the intended effect, not private reasoning. " +
             "Use only currently listed numeric id values. Prefer controls to coordinates. " +
+            "To fill an editable control use set with its id and exact text. Use toggle for checkboxes and click for buttons. " +
+            "In background mode never propose type, focus, double, drag, keys or a click without an id. " +
             "For coordinates use integer physical pixels from top left of the supplied window. " +
             "Use x,y in [0,width) and [0,height), regardless of image resizing. Do not guess coordinates without an image. " +
             "If unsure use say with a clarification. Do not repeat completed or uncertain actions. " +
@@ -245,12 +247,15 @@ namespace AirPilot
             var scope = !image && uri.IsLoopback ? EditScope(shot, request, history, mode) : shot;
             bool focusedEdit = !Object.ReferenceEquals(scope, shot);
             string input = Context(scope, request, history, mode, image, focusedEdit);
-            string body = Payload(c, input, image ? Convert.ToBase64String(shot.Jpeg) : null);
+            bool grounding = UseGrounding(c, uri, request, mode);
+            string body = grounding ? GroundingPayload(c, shot, request) :
+                Payload(c, input, image ? Convert.ToBase64String(shot.Jpeg) : null);
             token.ThrowIfCancellationRequested();
             string output = await SendAsync(c, uri, body, progress, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (c.Key.Length >= 8 && output.Contains(c.Key))
                 throw new Failure("The model output included a credential and was discarded.");
+            if (grounding) return ParseGrounding(output, shot);
             Step step = ParseProposal(output, scope, mode, image);
             if (focusedEdit && step.Op != "set" && step.Op != "append" && step.Op != "say" && step.Op != "done")
                 throw new Failure("Expected a field edit. Try a more specific request.");

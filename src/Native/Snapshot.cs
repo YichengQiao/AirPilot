@@ -30,20 +30,43 @@ namespace AirPilot
         sealed class Frame
         {
             public Dictionary<int, Anchor> Anchors = new Dictionary<int, Anchor>();
+            public int FocusedId;
+            public bool AmbiguousFocus;
             public int Visited;
             public string Caption, Class;
             public int[] Root;
+            public readonly List<string> Pages = new List<string>();
+            public string FindButton;
+            public int SelectedBrowserTab;
+            public bool Incomplete;
+            public bool ArtworkOnly;
+            public bool NoArtwork;
+            public readonly List<Tuple<int,long>> Panes=new List<Tuple<int,long>>();
+            public bool? VerifiedCompositor;
+            public readonly HashSet<int> DocumentControls=new HashSet<int>();
+            public readonly HashSet<int> DocumentImages=new HashSet<int>();
+            public readonly List<AutomationElement> Matches = new List<AutomationElement>();
+            public ScrollIndex Scroll;
         }
         static readonly ConditionalWeakTable<Shot, Frame> Frames = new ConditionalWeakTable<Shot, Frame>();
         static readonly Regex SecretLabel = new Regex(
             @"(密码|验证码|密钥|口令|安全码|助记词|(?:^|\b)(?:password|passcode|passphrase|secret|recovery phrase|security code|one[ -]?time code|api[ _-]?key|(?:access|auth|refresh) token|cvv|otp)\b)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
+        // Edge adds transient status text to the selected tab while loading.
+        // Only use the independently verified document title as its prefix.
+        // The tab runtime identity, window caption and URL remain mandatory.
+        static string StableTabName(string name,string title)
+        {
+            if(!string.IsNullOrEmpty(title) && name.Length>title.Length && name.StartsWith(title,StringComparison.Ordinal) &&
+                !char.IsLetterOrDigit(name[title.Length]))return title;
+            return name;
+        }
         static bool SameSurface(Shot before, Shot after)
         {
             Frame a, b;
             return Frames.TryGetValue(before, out a) && Frames.TryGetValue(after, out b) &&
-                a.Caption == b.Caption && a.Class == b.Class && a.Root != null &&
+                before.Surface == after.Surface && a.Caption == b.Caption && a.Class == b.Class && a.Root != null &&
                 b.Root != null && a.Root.SequenceEqual(b.Root);
         }
 
@@ -90,11 +113,13 @@ namespace AirPilot
             return node.W > 0 && node.H > 0;
         }
 
-        static void Walk(AutomationElement e, Shot shot, Frame frame, int depth, CancellationToken token)
+        static void Walk(AutomationElement e, Shot shot, Frame frame, int depth, CancellationToken token,
+            bool inDocument=false)
         {
             token.ThrowIfCancellationRequested();
             if (++frame.Visited > 3500 || depth > 60)
             {
+                frame.Incomplete=true;
                 shot.Sensitive = true;
                 return;
             }
@@ -104,65 +129,136 @@ namespace AirPilot
                 // Never read the name, value, or descendants of a protected field.
                 // An embedded foreign process must not be included in an image.
                 shot.Sensitive = true;
+                if(c.IsPassword || c.ControlType!=ControlType.Pane || c.NativeWindowHandle==0)
+                    frame.NoArtwork=true;
+                else frame.Panes.Add(Tuple.Create(c.ProcessId,(long)c.NativeWindowHandle));
                 return;
             }
             string role = Role(c.ControlType);
+            // Groups and panes can own a ScrollPattern even when they have no
+            // model-facing node. Keep their providers local to this request.
+            if(frame.Scroll!=null)frame.Scroll.Visit(e,depth,inDocument || c.ControlType==ControlType.Document,role);
+            // An explicit list search may inspect button names beyond the
+            // viewport. Never include hidden items in a Shot or model payload.
+            if(frame.FindButton!=null && c.ControlType==ControlType.Button && !e.Current.IsPassword &&
+                string.Equals((e.Current.Name??"").Trim(),frame.FindButton,StringComparison.OrdinalIgnoreCase))
+                frame.Matches.Add(e);
+            // Two tabs can have the same title, field names, values and geometry.
+            // Include the selected tab even when it has scrolled out of the tab strip.
+            bool selectedTab=c.ControlType == ControlType.TabItem &&
+                object.Equals(e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty, true), true);
+            if (selectedTab)
+                frame.Pages.Add("tab:" + string.Join(",", e.GetRuntimeId()));
+            if (c.ControlType == ControlType.Document && !c.IsOffscreen)
+            {
+                frame.Pages.Add("doc:" + string.Join(",", e.GetRuntimeId()));
+                inDocument=true;
+            }
             Node node = new Node { Role = role, Enabled = c.IsEnabled };
-            if (depth != 0 && role != "" && !c.IsOffscreen && Place(node, c.BoundingRectangle, shot))
+            bool visible=depth!=0 && role!="" && !c.IsOffscreen && Place(node,c.BoundingRectangle,shot);
+            if(visible && frame.Scroll!=null) {
+                // A scroll token needs the active page and protected-branch
+                // checks, not toolbar captions or a copy of every child row.
+                if(++frame.Scroll.Visible>450) { frame.Incomplete=shot.Sensitive=true;return; }
+                if(!selectedTab && role!="document" && role!="field" && role!="combobox") {
+                    if(e.Current.IsPassword) { frame.NoArtwork=shot.Sensitive=true;return; }
+                    if(inDocument && SecretLabel.IsMatch((e.Current.Name??"").Trim()))frame.NoArtwork=true;
+                    visible=false;
+                }
+            }
+            if (visible)
             {
                 // A truncated table cannot vouch for the privacy of the entire
                 // image. Suppress it before skipping any field-level checks.
                 if (shot.Nodes.Count >= 450)
                 {
+                    frame.Incomplete=true;
                     shot.Sensitive = true;
                     return;
                 }
                 var a = new Anchor { Element = e, RuntimeId = e.GetRuntimeId() };
+                node.RuntimeKey = string.Join(",", a.RuntimeId);
                 // Do not cache ValueProperty or NameProperty on an entire subtree.
                 // Query each name only after checking IsPassword on all ancestors.
                 if (e.Current.IsPassword)
                 {
+                    frame.NoArtwork=true;
                     shot.Sensitive = true;
                     return;
                 }
                 node.Name = Clip((e.Current.Name ?? "").Trim(), 180);
+                if(inDocument && SecretLabel.IsMatch(node.Name))frame.NoArtwork=true;
                 if (role == "field" || role == "combobox" || role == "document")
                 {
                     IntPtr edit = EditHandle(e, shot.Target);
                     if (SecretLabel.IsMatch(node.Name) || (edit != IntPtr.Zero && ProtectedEdit(edit)))
                     {
+                        frame.NoArtwork=true;
                         shot.Sensitive = true;
                         return;
                     }
-                    ValuePattern p = Pattern<ValuePattern>(e, ValuePattern.Pattern);
+                    // During image tracking only the document address is
+                    // needed. Still visit every branch, check password status,
+                    // protected names and edit styles, and keep all geometry.
+                    bool readValue=!frame.ArtworkOnly || (role=="document" &&
+                        (frame.Scroll==null || shot.Target.Name=="msedge"));
+                    ValuePattern p = readValue?Pattern<ValuePattern>(e, ValuePattern.Pattern):null;
                     if (p != null && !e.Current.IsPassword)
                     {
-                        string value = p.Current.Value ?? "";
-                        node.Editable = !p.Current.IsReadOnly;
-                        node.Value = Clip(value, 512);
-                        a.ValueDigest = Digest(value);
+                        bool writable=!p.Current.IsReadOnly;
+                        if(frame.Scroll!=null && writable) { frame.NoArtwork=shot.Sensitive=true;return; }
+                        string value=writable?EditableValue(e,shot.Target,p,edit):p.Current.Value ?? "";
+                        if(value!=null) {
+                            node.Editable=writable;
+                            node.ValueClipped=value.Length>512;
+                            node.Value=Clip(value,512);
+                            a.ValueDigest=Digest(value);
+                        }
                     }
-                    else if (p == null && edit != IntPtr.Zero)
+                    else if (readValue && p == null && edit != IntPtr.Zero)
                     {
                         string value = ClassicValue(e, shot.Target);
                         if (value != null)
                         {
                             node.Editable = true;
+                            node.ValueClipped = value.Length > 512;
                             node.Value = Clip(value, 512);
                             a.ValueDigest = Digest(value);
                         }
                     }
                 }
-                if (role == "checkbox")
+                if (role == "checkbox" && !frame.ArtworkOnly)
                 {
                     TogglePattern p = Pattern<TogglePattern>(e, TogglePattern.Pattern);
                     if (p != null) node.Value = p.Current.ToggleState.ToString();
                 }
                 if (node.Name.Length != 0 || (role != "text" && role != "image" && role != "custom"))
                 {
+                    if (a.ValueDigest != null) node.ValueHash=Convert.ToBase64String(a.ValueDigest);
+                    // Single-page navigation can reuse both the document and
+                    // control runtime IDs. Bind approvals to the address too.
+                    if(role=="document" && !node.Editable && node.ValueHash!=null &&
+                        (shot.Target.Name=="msedge" || shot.Target.Name=="chrome"))
+                        frame.Pages.Add("address:"+node.ValueHash);
                     node.Id = shot.Nodes.Count + 1;
+                    if(selectedTab && !inDocument && (shot.Target.Name=="msedge" || shot.Target.Name=="chrome"))
+                        frame.SelectedBrowserTab=node.Id;
                     shot.Nodes.Add(node);
                     frame.Anchors.Add(node.Id, a);
+                    if(inDocument && (role=="field" || role=="button") &&
+                        c.BoundingRectangle.Left>=shot.Left && c.BoundingRectangle.Top>=shot.Top &&
+                        c.BoundingRectangle.Right<=shot.Left+shot.Width && c.BoundingRectangle.Bottom<=shot.Top+shot.Height)
+                        frame.DocumentControls.Add(node.Id);
+                    // Only controls admitted by this walk can bind raw input.
+                    // Focus stays local to this frame.
+                    if(c.HasKeyboardFocus) {
+                        if(frame.FocusedId!=0)frame.AmbiguousFocus=true;
+                        frame.FocusedId=node.Id;
+                    }
+                    if(inDocument && role=="image" && !frame.NoArtwork &&
+                        c.BoundingRectangle.Left>=shot.Left && c.BoundingRectangle.Top>=shot.Top &&
+                        c.BoundingRectangle.Right<=shot.Left+shot.Width && c.BoundingRectangle.Bottom<=shot.Top+shot.Height)
+                        frame.DocumentImages.Add(node.Id);
                 }
             }
             var children = e.CachedChildren;
@@ -170,17 +266,34 @@ namespace AirPilot
             foreach (AutomationElement child in children)
             {
                 if (frame.Visited > 3500) break;
-                try { Walk(child, shot, frame, depth + 1, token); }
-                catch (ElementNotAvailableException) { shot.Sensitive = true; }
-                catch (COMException) { shot.Sensitive = true; }
-                catch (InvalidOperationException) { shot.Sensitive = true; }
+                try { Walk(child, shot, frame, depth + 1, token,inDocument); }
+                catch (ElementNotAvailableException) { frame.Incomplete=true; shot.Sensitive = true; }
+                catch (COMException) { frame.Incomplete=true; shot.Sensitive = true; }
+                catch (InvalidOperationException) { frame.Incomplete=true; shot.Sensitive = true; }
             }
         }
 
-        static Shot ReadTree(Target target, CancellationToken token)
+        // Window enumeration authorizes a specific source caption. Do this
+        // check before UIA can materialize the source's fields, and again
+        // after a potentially slow provider returns.
+        internal static void CheckCopySource(Target target)
+        {
+            var title=new StringBuilder(512);
+            if(Current(target)) {
+                int length=GetWindowText(new IntPtr(target.Handle),title,title.Capacity);
+                if(length>0 && length<title.Capacity-1 && title.ToString()==target.Title)return;
+            }
+            throw new InvalidOperationException("来源窗口已变化，请重新选择。 Source window changed. Select it again.");
+        }
+
+        // Compiled away unless a test host measures access to the UIA subtree.
+        static partial void OnTreeRead(Target target);
+        static Shot ReadTree(Target target, CancellationToken token, string findButton=null,bool copySource=false,
+            bool artworkOnly=false,bool scrollRegions=false)
         {
             token.ThrowIfCancellationRequested();
             if (target == null) throw new InvalidOperationException("Select an application first.");
+            if(copySource)CheckCopySource(target);
             var shot = new Shot { Target = new Target {
                 Handle = target.Handle, Born = target.Born, Pid = target.Pid,
                 Title = target.Title, Name = target.Name } };
@@ -190,24 +303,60 @@ namespace AirPilot
             Guard(shot, token);
             var request = new CacheRequest { TreeScope = TreeScope.Subtree, TreeFilter = Automation.ControlViewCondition };
             request.Add(AutomationElement.ProcessIdProperty);
+            request.Add(AutomationElement.NativeWindowHandleProperty);
             request.Add(AutomationElement.IsPasswordProperty);
             request.Add(AutomationElement.IsEnabledProperty);
+            request.Add(AutomationElement.HasKeyboardFocusProperty);
             request.Add(AutomationElement.IsOffscreenProperty);
             request.Add(AutomationElement.ControlTypeProperty);
             request.Add(AutomationElement.BoundingRectangleProperty);
+            request.Add(SelectionItemPattern.IsSelectedProperty);
+            if(scrollRegions)request.Add(AutomationElement.IsScrollPatternAvailableProperty);
             IntPtr hwnd = new IntPtr(target.Handle);
             AutomationElement root = AutomationElement.FromHandle(hwnd);
             if (root == null || root.Current.ProcessId != target.Pid)
                 throw new InvalidOperationException("Cannot identify the application window.");
             Frame frame = Frames.GetOrCreateValue(shot);
+            if(scrollRegions)frame.Scroll=new ScrollIndex();
+            frame.ArtworkOnly=artworkOnly;
+            frame.FindButton=findButton;
             frame.Root = root.GetRuntimeId();
             frame.Class = WindowClass(hwnd);
             var caption = new StringBuilder(512);
             GetWindowText(hwnd, caption, caption.Capacity);
+            if(copySource && caption.ToString()!=target.Title)
+                throw new InvalidOperationException("来源窗口已变化，请重新选择。 Source window changed. Select it again.");
             shot.Target.Title = frame.Caption = caption.ToString();
-            Walk(root.GetUpdatedCache(request), shot, frame, 0, token);
+            AutomationElement cached;
+            OnTreeRead(target);
+            try { cached=root.GetUpdatedCache(request); }
+            catch (IndexOutOfRangeException ex)
+            {
+                // Edge can replace the document while UIA is decoding the tree.
+                throw new InvalidOperationException("窗口正在更新，请重新预览。 Window is changing. Preview again.",ex);
+            }
+            Walk(cached, shot, frame, 0, token);
+            shot.Surface = string.Join("|", target.Pid, target.Born, target.Handle, frame.Class,
+                string.Join(",", frame.Root), string.Join("/", frame.Pages), frame.Caption);
             Guard(shot, token);
+            if(copySource)CheckCopySource(target);
             return shot;
+        }
+
+        internal static Shot CaptureCopySource(Target target,CancellationToken token)
+        {
+            using(new PhysicalPixels())return ReadTree(target,token,null,true);
+        }
+
+        // Keep only the identity and verified edit, never the image or the UIA tree.
+        public static Step FollowUp(Shot shot, Step step, Receipt receipt)
+        {
+            if (!receipt.Verified || shot.Surface == null) return null;
+            if (step.Op == "scroll") return new Step { Op="scroll", Amount=step.Amount, Surface=shot.Surface };
+            var field = Rules.Bound(shot, step);
+            if (step.Op != "set" || field == null || string.IsNullOrEmpty(field.RuntimeKey)) return null;
+            return new Step { Op="set", Id=field.Id, Why=field.Name, Text=step.Text,
+                Surface=shot.Surface, RuntimeKey=field.RuntimeKey };
         }
 
         static byte[] ImageOf(Shot shot, CancellationToken token)
@@ -271,6 +420,33 @@ namespace AirPilot
                 before.RuntimeId.SequenceEqual(after.RuntimeId) &&
                 (before.ValueDigest == null ? after.ValueDigest == null :
                     after.ValueDigest != null && before.ValueDigest.SequenceEqual(after.ValueDigest));
+        }
+
+        // Model responses can arrive after the user has switched pages or the
+        // picture has changed. Compare only the area to be marked, so a clock
+        // or caret elsewhere does not invalidate a visual answer.
+        internal static bool SameMark(Shot first,Shot next,Step step)
+        {
+            if(step.Id>0)return Rules.StillBound(first,next,step);
+            if(first.Sensitive || next.Sensitive || first.Jpeg==null || next.Jpeg==null ||
+                string.IsNullOrEmpty(first.Surface) || first.Surface!=next.Surface ||
+                first.Left!=next.Left || first.Top!=next.Top || first.Width!=next.Width ||
+                first.Height!=next.Height || step.X<0 || step.Y<0)return false;
+            try {
+                using(var a=new MemoryStream(first.Jpeg))
+                using(var b=new MemoryStream(next.Jpeg))
+                using(var before=new Bitmap(a))
+                using(var after=new Bitmap(b)) {
+                    if(before.Width!=first.Width || before.Height!=first.Height || before.Size!=after.Size)return false;
+                    CheckPatch(before,after,step.X,step.Y);
+                    if(step.X2>=0 && step.Y2>=0) {
+                        CheckPatch(before,after,step.X2,step.Y2);
+                        for(int y=1;y<=3;y++)for(int x=1;x<=3;x++)
+                            CheckPatch(before,after,step.X+(step.X2-step.X)*x/4,step.Y+(step.Y2-step.Y)*y/4);
+                    }
+                }
+                return true;
+            } catch(InvalidOperationException) { return false; }
         }
 
         // Direct coordinates have no UIA identity. Check the approved pixels

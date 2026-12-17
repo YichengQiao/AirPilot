@@ -17,6 +17,12 @@ namespace AirPilot
     {
         Bridge bridge;
         int dispatchSequence;
+        Shot reviewing;
+        Step proposal;
+        GuideAnchor proposalAnchor;
+        RunProgress sequenceProgress;
+        int sequenceLength;
+        int hintGeneration;
         void ConfigureBridge()
         {
             if (demo) return;
@@ -41,38 +47,100 @@ namespace AirPilot
         }
         void BindVoice()
         {
+            voice.Post = UI;
+            voice.RevokeInput=takeover.Revoke;
+            // Command speech interrupts an approved sequence. A separate,
+            // explicitly authorized dictation consumes exactly one onset.
+            voice.PhraseStarted += SpeechBegan;
+            voice.PhraseMissed += SpeechMissed;
+            voice.PhrasePartial += DictationPartial;
+            voice.PhrasePartial += (id,text)=>ScrollWords(id,text,false);
+            voice.DictationCaptured+=delegate {
+                if(dictation==null || dictation.Final)return;
+                dictation.State.Text=L("已收音，正在转写","Transcribing the phrase");
+                dictation.Captured=true;
+                Refresh();
+            };
             voice.Partial += text => {
-                int at=voiceGeneration;
-                UI(()=> { if(recording && voiceGeneration==at) { input.Text=text; input.CaretIndex=text.Length; } });
+                if(!recording || dictation!=null || scrolling!=null)return;
+                if(live) {
+                    if(PendingSpeech || Local.StopWord(text))HearPartial(text);
+                    return;
+                }
+                input.Text=text; input.CaretIndex=text.Length;
             };
             voice.Error += text => {
-                int at=voiceGeneration;
-                UI(()=> { if(voiceGeneration==at){Compact(false);HidePicker(); Notice(text,true);} });
+                if(dictation!=null || scrolling!=null)CancelTask();
+                Compact(false); HidePicker(); Notice(text,true);
             };
-            voice.Final += text => {
-                int at=voiceGeneration;
-                UI(()=> {
-                    if(voiceGeneration!=at || quitting || string.IsNullOrWhiteSpace(text))return;
-                    if(Local.StopWord(text)) { Stop();return; }
-                    if (job!=null) CancelTask();
-                    input.Text=text;
-                    if (live) Dispatch(text);
-                    else { status.Text=L("核对转写后按 Enter","Review transcript · Enter to run"); input.Focus(); }
-                });
-            };
+            voice.PhraseReady += SpeechReady;
             voice.Stopped += delegate {
-                int at=voiceGeneration;
-                UI(()=> { if (at==voiceGeneration) {
-                    recording=heldMic=live=false; Refresh();
-                    if(input.Text.Length>0) status.Text=L("核对转写后按 Enter","Review transcript · Enter to run");
-                } });
+                if(recording && live && takeover.Armed)takeover.Interrupt();
+                EndListeningViews();
+                hintGeneration++;
+                recording=heldMic=live=false; Refresh();
+                if(input.Text.Length>0) status.Text=L("核对转写后按 Enter","Review transcript · Enter to run");
             };
+        }
+
+        // Hypotheses can change. Only paint a local hint, never authorize a
+        // model request or an input event from an unfinished utterance.
+        bool readingHint;
+        string partialText;
+        async void HearPartial(string text)
+        {
+            if (input.Text.Length!=0 || !live || string.IsNullOrWhiteSpace(text)) return;
+            if (Local.StopWord(text)) { Stop(); return; }
+            takeover.Interrupt();
+            status.Text=L("聆听中 · ","Hearing · ")+Short(text,32);
+            partialText=text;
+            if (readingHint || job!=null || tracking!=null || trail!=null || watchingPicture!=null || target==null || (calc!=null && calc.Owns(target))) return;
+            int generation=hintGeneration;
+            readingHint=true;
+            try {
+                await Task.Delay(100);
+                if (generation!=hintGeneration || !live || job!=null) return;
+                var shot=await ReadSpeechHint(target);
+                if (shot==null || generation!=hintGeneration || !live || job!=null || input.Text.Length!=0) return;
+                var step=Local.Parse(shot,Local.Commands(partialText)[0],previous);
+                var n=step==null?null:Rules.Bound(shot,step);
+                if(CanHint(shot,n) && !Rules.Restricted(step,n))
+                    Mark(shot,new Step { Op="point", Id=n.Id },L("聆听中 · ","Hearing · ")+n.Name,2600,true);
+                else ClearSpeechHint();
+            } catch (Exception) { /* Final commands always take a fresh snapshot. */ }
+            finally { readingHint=false; }
         }
         void VoiceOptions()
         {
             if(recording || job!=null) { Stop();return; }
             Popup(L("语音输入","Speak a command"));
+            if(prefs.Bilingual) {
+                bool useChinese=prefs.Locale!="zh-CN";
+                ExampleMenu("\uE8C1",useChinese?L("切换到中文语音","Switch to Chinese speech"):
+                    L("切换到英文语音","Switch to English speech"),delegate {
+                        if(recording || job!=null)return;
+                        prefs.SelectLocalVoice(useChinese);
+                        HidePicker();
+                        status.Text=useChinese?"中文 · SenseVoice":"English · Whisper Base.en";
+                    },useChinese?"SenseVoice":"Whisper Base.en");
+                if(useChinese)pop.Children.Add(Ui.Wrap(L("英文持续聆听在本机用 SenseVoice 提示位置，Whisper 核对整句。按住说话只使用 Whisper。",
+                    "For hands-free English, local SenseVoice previews the target and Whisper transcribes the full phrase. Hold to speak uses Whisper alone."),12,Ui.Soft).Margin(3,4,3,6));
+            }
             ExampleMenu("\uE720",L("持续聆听","Hands-free listening"),()=>StartVoice(true,null),L("直到停止","Until stopped"));
+            ExampleMenu("\uE8CB",L("语音滚动","Voice scrolling"),delegate {
+                if(job!=null || recording)return;
+                HidePicker();
+                if(target==null){ Choose();return; }
+                if(input.Text.Length!=0) { Notice(L("请先处理输入框里的指令。","Finish the current draft first."),true);return; }
+                Dispatch(L("开始语音滚动","Start voice scrolling"));
+            },L("限时 30 秒","30 seconds"));
+            ExampleMenu("\uE70F",L("实时听写到空白字段","Dictate into an empty field"),delegate {
+                if(job!=null || recording)return;
+                HidePicker();
+                if(target==null){ Choose();return; }
+                if(input.Text.Length!=0) { Notice(L("请先处理输入框里的指令。","Finish the current draft first."),true);return; }
+                Dispatch(L("实时听写","Live dictation"),dictationId:-1);
+            },L("仅一句","One phrase"));
             ExampleMenu("\uE8E5",L("从 WAV 文件转写","Transcribe a WAV file"),()=>{
                 var dialog=new OpenFileDialog {Filter="PCM audio (*.wav)|*.wav"};
                 if(dialog.ShowDialog(this)==true) StartVoice(false,dialog.FileName);
@@ -80,21 +148,72 @@ namespace AirPilot
             ExampleMenu("\uE713",L("识别器和朗读设置","Speech settings"),Configure);
             pop.Children.Add(Ui.Wrap(L("按住麦克风或 Ctrl + Alt + V 说话，松开后核对文字。持续聆听会自动提交每句话。说“停止”或连按两次 Esc 结束。",
                 "Hold the mic or Ctrl + Alt + V, then review the transcript. Hands-free mode submits each phrase until you say “stop” or press Esc twice."),13,Ui.Soft).Margin(3,7,3,0));
+            pop.Children.Add(Ui.Wrap(L("从开口到收到转写，持续聆听会在本机抽查所选窗口的控件，只短时保留指纹。",
+                "From speech onset until transcription, hands-free mode samples controls in the selected window and briefly keeps local fingerprints."),12,Ui.Soft).Margin(3,5,3,0));
         }
-        void StartVoice(bool continuous,string path)
+        // Resolve the recognizer once. A reviewed Windows session must fail
+        // closed if its language pack disappears, never switch to an HTTP URL.
+        sealed class VoiceRoute
         {
+            readonly string language,endpoint,model,key,hint;
+            readonly bool partials,windows;
+
+            internal VoiceRoute(Preferences settings,bool continuous)
+            {
+                language=string.IsNullOrEmpty(settings.Locale)?(Ui.Chinese?"zh-CN":"en-US"):settings.Locale;
+                windows=(settings.PreferWindowsSpeech || string.IsNullOrWhiteSpace(settings.SpeechEndpoint)) &&
+                    VoiceInput.Languages().Contains(language,StringComparer.OrdinalIgnoreCase);
+                endpoint=windows?"":settings.SpeechEndpoint;
+                key=windows?"":settings.SpeechKey;
+                model=settings.SpeechModel;
+                partials=Preferences.Isolated && (endpoint==Preferences.LocalVoiceUrl ||
+                    (settings.Bilingual && endpoint==Preferences.MixedVoiceUrl));
+                if(continuous && partials && settings.Bilingual && language=="en-US" &&
+                    model=="whisper-1" && endpoint==Preferences.LocalVoiceUrl && string.IsNullOrEmpty(key))
+                    hint=Preferences.MixedVoiceUrl;
+            }
+
+            internal string ReviewedRecognizer()
+            {
+                if(windows)return "Windows · "+language;
+                if(!string.IsNullOrEmpty(key))return null;
+                if(endpoint==Preferences.LocalVoiceUrl && model=="whisper-1")
+                    return (hint!=null?"SenseVoice + Whisper":"Whisper")+" · "+language;
+                if((endpoint==Preferences.LocalVoiceUrl || endpoint==Preferences.MixedVoiceUrl) &&
+                    model=="sensevoice")return "SenseVoice · "+language;
+                return null;
+            }
+
+            internal void Apply(VoiceInput input)
+            {
+                input.Language=language;
+                input.Endpoint=endpoint;
+                input.Key=key;
+                input.Model=model;
+                input.WhisperPartials=partials;
+                input.HintEndpoint=hint;
+            }
+        }
+
+        void StartVoice(bool continuous,string path,VoiceRoute approved=null)
+        {
+            if((dictation!=null || scrolling!=null)!=(approved!=null)) { Stop();return; }
             selectionGeneration++;
+            hintGeneration++;
             HidePicker();
             if(continuous && target==null){ Notice(L("请先选择一个窗口。","Choose a window first."),true);return; }
-            voiceGeneration++; voice.Cancel(); voiceGeneration++; voice.Silence();
-            voice.Language=string.IsNullOrEmpty(prefs.Locale)?(Ui.Chinese?"zh-CN":"en-US"):prefs.Locale;
-            voice.Endpoint=prefs.SpeechEndpoint; voice.Model=prefs.SpeechModel; voice.Key=prefs.SpeechKey;
+            EndListeningViews();
+            voiceGeneration++; voice.Cancel(); voice.Silence();
+            (approved??new VoiceRoute(prefs,continuous)).Apply(voice);
             recording=true; live=continuous; input.Clear(); Refresh();
-            if(path==null) voice.Start(continuous); else voice.LoadWave(path);
+            if(scrolling!=null)voice.StartScrolling(job.Token,scrolling.Motion.Freeze);
+            else if(dictation!=null)voice.StartDictation(job.Token);
+            else if(path==null) voice.Start(continuous); else voice.LoadWave(path);
         }
         void HoldBegin()
         {
             if (OwnedWindows.Count>0) return;
+            if(dictation!=null || scrolling!=null) {Stop();return;}
             if(job!=null) CancelTask();
             Reveal();
             if(recording) {Stop();return;}
@@ -104,31 +223,56 @@ namespace AirPilot
         void CancelTask()
         {
             var c=job;
-            if(c!=null) c.Cancel();
             if(decision!=null) decision.TrySetResult(false);
+            if(c!=null) c.Cancel();
             Unmark();
         }
         void Stop()
         {
-            selectionGeneration++;
+            selectionGeneration++; hintGeneration++; dispatchSequence++;
+            previous=null;
+            TakeChoices();
             if(inspection!=null) HidePicker();
             bool hadWork=recording||job!=null;
             voiceGeneration++; recording=heldMic=live=false;
-            voice.Cancel(); voice.Silence(); CancelTask();
+            CancelTask();
+            EndListeningViews();
+            voice.Cancel(); voice.Silence();
             if (hadWork) status.Text=L("正在停止…","Stopping…");
             Refresh();
         }
         void Unmark()
         {
+            bool wasWatching=watchingPicture!=null;
+            bool wasGuiding=trail!=null;
+            EndTrail();
+            EndPicture();
+            EndGuide();
+            CloseLayer();
+            if((wasWatching || wasGuiding) && !quitting)Refresh();
+        }
+        void CloseLayer()
+        {
             if (overlay!=null) { var old=overlay; overlay=null; old.Close(); }
         }
-        void Mark(Shot shot,Step step,string text,int ms)
+        void Mark(Shot shot,Step step,string text,int ms,bool speechHint=false)
         {
-            Unmark();
-            overlay=new Overlay(shot,step,Short(text,65),ms);
-            var layer=overlay;
-            layer.Closed+=delegate { if(overlay==layer) {overlay=null;Refresh();} };
-            overlay.Show(); Refresh();
+            ShowLayer(new Overlay(shot,step,Short(text,65),ms) { SpeechHint=speechHint });
+        }
+        void ShowLayer(Overlay layer)
+        {
+            if(!layer.IsTrail)EndTrail();
+            if(!layer.Picture)EndPicture();
+            if(!layer.Following)EndGuide();
+            CloseLayer();
+            overlay=layer;
+            layer.Closed+=delegate { if(overlay==layer) {
+                overlay=null;
+                if(dictation!=null || scrolling!=null)takeover.Interrupt();
+                if(layer.Picture)EndPicture();
+                Refresh();
+            } };
+            layer.Show(); Refresh();
         }
         void Bottom()
         {
@@ -180,19 +324,84 @@ namespace AirPilot
                 default:return step.Text ?? "";
             }
         }
-        async Task<bool> Ask(string title,string details,string yes,CancellationToken token)
+        bool CanMonitorInput()
+        {
+#if AIRPILOT_DRIVE_LAB
+            if(demo && Preferences.Isolated && Desktop.LabDriveReady(target))return true;
+#endif
+            return shortcuts!=null && shortcuts.Watch(true);
+        }
+        async Task<bool> Ask(string title,string details,string yes,CancellationToken token,LocalSequence group=null,
+            byte[] previewImage=null,bool drive=false,bool liveInput=false)
         {
             token.ThrowIfCancellationRequested();
+            // Review requires physical input. Keep the previous Drive lease
+            // through re-planning, then release it before showing the buttons.
+            takeover.Disarm();
+            int sound=voice.OnsetVersion;
             var result=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             decision=result;
             var row=new StackPanel();
-            row.Children.Add(Ui.Txt(title,13,Ui.Violet,true));
+            row.Children.Add(Ui.Wrap(title,13,Ui.Violet));
             var info = new ScrollViewer { MaxHeight=100, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                 Content=Ui.Wrap(details,13,Ui.Ink) };
             row.Children.Add(info.Margin(0,5,0,10));
-            var accept=Ui.Btn(yes,()=>result.TrySetResult(true),Ui.Mint,Ui.Ground,33,17);
+            bool ready=previewImage==null && !liveInput;
+            if(previewImage!=null)row.Children.Add(LocalPreview(previewImage).Margin(0,0,0,7));
+            Action<bool> approve=allSteps=>{
+                if(!ready || decision!=result || result.Task.IsCompleted || token.IsCancellationRequested ||
+                    job==null || job.Token!=token || (allSteps && group==null))return;
+                bool monitor=allSteps || drive || liveInput;
+                if(monitor && (drive || !demo) && !CanMonitorInput()) {
+                    Notice(L("无法监测键鼠，已停止。","Cannot monitor input. Stopped."),true);
+                    result.TrySetResult(false);
+                    return;
+                }
+                // Arm before the dispatcher can handle another keyboard/mouse
+                // event. A current audio onset may have raced the review.
+                if(monitor)takeover.Arm(job);
+                if(sound!=voice.OnsetVersion || token.IsCancellationRequested || !result.TrySetResult(true)) {
+                    if(monitor)takeover.Disarm();
+                    result.TrySetResult(false);
+                    return;
+                }
+                if(allSteps) {
+                    group.Approved=true;
+                    sequenceLength=group.Count;
+                    sequenceProgress=new RunProgress(group.Count);
+                }
+            };
+            var accept=Ui.Btn(yes,()=>approve(false),
+                Ui.Mint,Ui.Ground,33,17);
+            if(!ready) {
+                accept.IsEnabled=false;
+                accept.Loaded+=async delegate {
+                    // Double-clicking a field or a previous approval must not
+                    // grant microphone input, live editing or image sharing.
+                    await Task.Delay(Math.Max(600,System.Windows.Forms.SystemInformation.DoubleClickTime));
+                    if(decision==result && !token.IsCancellationRequested && accept.IsLoaded)
+                        accept.IsEnabled=ready=true;
+                };
+            }
             var no=Ui.Btn(L("取消","Cancel"),()=>result.TrySetResult(false),"#33384D",Ui.Ink,33,16);
             var buttons=Ui.Row(accept,no.Margin(7,0,0,0));
+            if(group!=null) {
+                if(group.Foreground) {
+                    string label=L("激活窗口并逐字键入。","Drive activates the window and types. ");
+                    if(group.EndsInButton)label+=L("最后会点击按钮。","It clicks the final button. ");
+                    label+=live && recording ? L("移动鼠标、按键或开口可中断。","Move, press a key or speak to stop. "):
+                        L("移动鼠标或按键中断。","Move the mouse or press a key to stop. ");
+                    label+=L("保留已输入的文字。","Text already typed stays.");
+                    row.Children.Add(Ui.Wrap(label,12,Ui.Soft).Margin(0,0,0,8));
+                    row.Children.Add(Ui.Btn(L("允许前台连续执行 "+group.Count+" 步","Drive all "+group.Count+" steps"),
+                        ()=>approve(true),"#48467C",Ui.Ink,33,13).Margin(0,0,0,6));
+                } else {
+                    var all=Ui.Btn(L("执行全部 "+group.Count+" 步","Run all "+group.Count),()=>approve(true),"#48467C",Ui.Ink,33,13);
+                    buttons.Children.Insert(1,all.Margin(7,0,0,0));
+                    row.Children.Add(Ui.Wrap(L("默认只执行当前一步。连续执行时，移动鼠标或按键可中断。",
+                        "Run once approves step 1 only. Move the mouse or type to stop a sequence."),12,Ui.Soft).Margin(0,0,0,8));
+                }
+            }
             row.Children.Add(buttons);
             var card=Ui.Box(row,Ui.Panel,12,"#535582");
             card.Padding=new Thickness(13,10,13,12);
@@ -205,54 +414,194 @@ namespace AirPilot
                 decision=null; feed.Children.Remove(card);
             }
         }
-        void Submit()
+        void Submit(bool typed=false)
         {
-            if(job!=null||recording) {Stop();return;}
+            if((job!=null||recording) && (!typed || (recording&&!live) || string.IsNullOrWhiteSpace(input.Text))) {Stop();return;}
             if(string.IsNullOrWhiteSpace(input.Text)) { input.Focus();return; }
             Dispatch(input.Text.Trim());
         }
-        async void Dispatch(string request, bool requireReview=false)
+        async void Dispatch(string request, Shot previewed=null, int selectedId=0, Task<Desktop.SpeechView> heard=null,
+            SpokenTurn spoken=null,GuidedRequest guided=null,int dictationId=0,Desktop.ScrollRegion scrollTarget=null)
         {
-            int sequence=++dispatchSequence, generation=voiceGeneration;
-            if (job!=null) {
-                var running=job; CancelTask();
-                for(int i=0;i<25 && running==job;i++) await Task.Delay(30);
-                if (job!=null || !live || quitting || generation!=voiceGeneration || sequence!=dispatchSequence) return;
-            }
+            hintGeneration++;
             if(Local.StopWord(request)){Stop();return;}
+            bool fresh=guided==null && previewed==null && selectedId==0 && dictationId==0 && scrollTarget==null;
+            var activeTrail=CurrentTrail();
+            if(spoken!=null && (spoken.Trail!=activeTrail || (activeTrail!=null &&
+                spoken.TrailRevision!=activeTrail.Plan.Revision)))activeTrail=null;
+            var move=fresh && (trail!=null || (spoken!=null && spoken.Trail!=null))?TrailRequest.Control(request,spoken!=null):null;
+            if(move!=null) {
+                int serial=++dispatchSequence;
+                input.Clear();
+                if(move=="end" && activeTrail!=null) { RetireTrail(activeTrail,false);return; }
+                var baseline=heard==null?null:await heard;
+                if(serial!=dispatchSequence || quitting || input.Text.Length>0)return;
+                if(activeTrail==null || CurrentTrail()!=activeTrail ||
+                    (heard!=null && (baseline==null || !baseline.StayedOn(activeTrail.Surface) ||
+                    spoken==null || spoken.TrailRevision!=activeTrail.Plan.Revision))) {
+                    status.Text=L("指引已变化，请重新指定。","The guide changed. Ask again.");return;
+                }
+                MoveTrail(activeTrail,move);
+                return;
+            }
+            var available=TakeChoices();
+            if(spoken!=null)available=spoken.Choices;
+            int rank=0;
+            TransferRequest direction=null;
+            TrailRequest walkthrough=null;
+            bool tour=fresh && TrailRequest.Parse(request,out walkthrough,spoken!=null);
+            bool awaitingPair=available!=null && available.CopyQuestion;
+            bool pair=!tour && TransferRequest.DirectionReply(request,out direction,awaitingPair);
+            bool answer=!tour && selectedId==0 && ControlChoices.Parse(request,available,out rank);
+            VisualRequest visual=null;
+            string dictateName=null;
+            bool dictate=dictationId!=0 || (!tour && guided==null && !answer && !pair && selectedId==0 &&
+                DictationText.Parse(request,out dictateName));
+            string areaName=scrollTarget==null?null:scrollTarget.Name;
+            bool scroll=scrollTarget!=null || (!tour && !dictate && guided==null && !answer && !pair && selectedId==0 &&
+                ScrollSpeech.Parse(request,out areaName));
+            bool liveRequest=dictate || scroll || tour;
+            bool picture=!liveRequest && guided==null && !answer && !pair && selectedId==0 && VisualRequest.Parse(request,out visual);
+            Step intent;
+            if(!liveRequest && !picture && guided==null && !answer && !pair && selectedId==0 && GuideReply.TryParse(request,out intent)) {
+                var mark=CurrentGuide();
+                if(spoken!=null && spoken.Guide!=mark)mark=null;
+                guided=new GuidedRequest { Intent=intent, Anchor=activeTrail!=null?activeTrail.Plan.Current:mark==null?null:mark.Anchor };
+            }
+            if(guided!=null || picture || liveRequest)previous=null;
+            bool superseding=spoken==null && PendingSpeech;
+            if(superseding)previous=null;
+            int sequence=++dispatchSequence, generation=voiceGeneration;
+            var chosen=target;
+            bool steering=!liveRequest && !picture && guided==null && (spoken!=null ? spoken.Interrupted : job!=null || superseding) && Local.IsFollowUp(request);
+            var correction=!steering ? null : spoken!=null ? spoken.Draft :
+                DraftAvailable && !superseding ? proposal : null;
+            var original=correction==null || spoken!=null ? null : reviewing;
+            // An interrupted guided proposal still needs its original visibility
+            // and binding checks. Capture the anchor before cancelling the card.
+            var retained=correction==null?null:spoken==null?proposalAnchor:spoken.DraftAnchor;
+            if(retained!=null)guided=new GuidedRequest { Anchor=retained };
+            if (job!=null) {
+                string draft=input.Text;
+                var running=job; CancelTask();
+                for(int i=0;i<160 && running==job;i++) await Task.Delay(25);
+                if (quitting || generation!=voiceGeneration || sequence!=dispatchSequence || chosen!=target) return;
+                if(input.Text!=draft) {
+                    status.Text=L("已保留新输入 · 按 Enter 提交","Draft kept · press Enter to submit");
+                    return;
+                }
+                if (job!=null) { Notice(L("上一步还未停止，请核对目标后重试。","Still stopping. Check the target before retrying."),true);return; }
+            }
+            if(picture && (visual==null || visual.Kind!="track")) {
+                if(spoken!=null && visual!=null && visual.Kind!="stop") {
+                    var session=watchingPicture;
+                    var baseline=heard==null?null:await heard;
+                    if(quitting || sequence!=dispatchSequence || generation!=voiceGeneration ||
+                        chosen!=target || session!=watchingPicture || input.Text.Length>0)return;
+                    // A brief switch away and back, observed during speech,
+                    // also invalidates an otherwise current picture match.
+                    if(session!=null && (baseline==null || !baseline.StayedOn(session.SurfaceStamp))) {
+                        FinishPicture(session,true);
+                        return;
+                    }
+                }
+                PictureQuestion(visual,request,spoken);
+                return;
+            }
+            if (steering && correction==null) {
+                Notice(L("已停止。请指定要修改的字段。","Stopped. Name the field to change."),true);return;
+            }
+            if((answer && rank==0) || (pair && (!awaitingPair || direction==null || !available.Active))) {
+                previous=null;
+                Unmark(); input.Clear();BeginFeed(request);
+                Notice(L("没有可用的对应选项，请重新指定目标。","No matching active choice. Name the control again."),true);
+                return;
+            }
+            if(answer) {
+                selectedId=available.Ids[rank-1];
+                request=available.Request;
+            }
+            if(pair)available.Direction=direction;
+            if(guided!=null && (guided.Anchor==null || (guided.Intent==null && correction==null))) {
+                Unmark(); input.Clear(); BeginFeed(request); lastTyped="";
+                Notice(L("请先高亮一个明确的控件，再说要做的单个操作。",
+                    "Highlight one control first, then request a single action."),true);
+                return;
+            }
             if(target==null){ Choose(); return; }
             selectionGeneration++; HidePicker(); Compact(false); Unmark(); voice.Silence();
-            lastTyped=request; recent.Remove(request); recent.Insert(0,request);
-            if(recent.Count>30)recent.RemoveRange(30,recent.Count-30);
+            // A reply belongs only to this question. Preserve the original
+            // request (including preview-only suffixes) for history and pins.
+            if(guided!=null || liveRequest)lastTyped="";
+            else if(!answer && !pair) {
+                lastTyped=request; recent.Remove(request); recent.Insert(0,request);
+                if(recent.Count>30)recent.RemoveRange(30,recent.Count-30);
+            }
             input.Clear(); BeginFeed(request);
+            if(answer)Notice(L("已选第 "+rank+" 个，重新核对中。","Option "+rank+" selected. Checking the window again."));
             var source=new CancellationTokenSource();
             source.CancelAfter(TimeSpan.FromMinutes(4));
             job=source; Refresh();
             try {
-                if(prefs.KeepHistory){
+                if(prefs.KeepHistory && !liveRequest && !answer && !pair && guided==null){
                     // Session-only requests must stay private if history is enabled later.
                     prefs.History.Remove(request); prefs.History.Insert(0,request);
                     if(prefs.History.Count>30) prefs.History.RemoveRange(30,prefs.History.Count-30);
                     prefs.Write();
                 }
-                string actual=mode;
+                string actual=answer || pair?available.Mode:mode;
+                if(guided!=null && activeTrail!=null)actual="guide";
                 const string tail="，先让我看一下";
-                if(request.EndsWith(tail,StringComparison.Ordinal)) {
+                if(!answer && !pair && request.EndsWith(tail,StringComparison.Ordinal)) {
                     request=request.Substring(0,request.Length-tail.Length);
                     actual="preview";
                 }
-                await ProcessTask(target,request,actual,source.Token,requireReview);
-            } catch(OperationCanceledException) { Notice(L("已停止。","Stopped."),true); }
-            catch(Exception e){ Notice(Short(e.Message,380),true); }
+                var onset=heard==null ? null : await heard;
+                source.Token.ThrowIfCancellationRequested();
+                if(heard!=null && onset==null) {
+                    Notice(L("开口时未能核实所选窗口，请重新说一次。","Could not verify the window when speech began. Please repeat."),true);
+                    return;
+                }
+                if(tour) {
+                    await StartTrail(chosen,walkthrough,onset,source.Token);
+                    return;
+                }
+                if(scroll) {
+                    await VoiceScroll(chosen,areaName,actual,scrollTarget,onset,source);
+                    return;
+                }
+                if(dictate) {
+                    await Dictate(chosen,dictateName,dictationId,actual,previewed,onset,source);
+                    return;
+                }
+                await ProcessTask(target,request,actual,source.Token,previewed,original,correction,selectedId,onset,
+                    spoken==null?null:spoken.Original,answer || pair?available:null,guided,visual);
+            } catch(OperationCanceledException) { previous=null; Notice(L("已停止。","Stopped."),true); }
+            catch(Exception e){ previous=null; Notice(Short(e.Message,380),true); }
             finally {
-                if(shortcuts!=null)shortcuts.TakingControl=false;
+                takeover.Disarm();
+                if(sequenceProgress!=null) {
+                    if(sequenceProgress.Verified!=sequenceLength) {
+                        previous=null;
+                        Notice(sequenceProgress.Summary(Ui.Chinese),true);
+                    }
+                    sequenceProgress=null;
+                    sequenceLength=0;
+                }
                 job=null; source.Dispose(); Refresh();
                 if (IsActive) input.Focus();
             }
         }
-        async Task<Shot> Snapshot(Target t,bool image,CancellationToken stop)
+        async Task<Shot> Snapshot(Target t,bool image,CancellationToken stop,bool copySource=false)
         {
-            var work=Task.Run(()=>Desktop.Capture(t,image,stop),stop);
+            var link=calc;
+            if(link!=null && link.Owns(t)) {
+                if(copySource)Desktop.CheckCopySource(t);
+                var view=await link.View(stop);
+                if(copySource)Desktop.CheckCopySource(t);
+                return view;
+            }
+            var work=Task.Run(()=>copySource?Desktop.CaptureCopySource(t,stop):Desktop.Capture(t,image,stop),stop);
             if (await Task.WhenAny(work,Task.Delay(8000,stop)) != work) {
                 stop.ThrowIfCancellationRequested();
                 throw new TimeoutException(L("读取窗口超时。","Window capture timed out."));
@@ -260,25 +609,190 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
             return await work;
         }
-        internal async Task ProcessTask(Target chosen,string request,string actionMode,CancellationToken stop,bool requireReview=false)
+        internal async Task ProcessTask(Target chosen,string request,string actionMode,CancellationToken stop,Shot previewed=null,
+            Shot original=null, Step correction=null,int selectedId=0,Desktop.SpeechView onset=null,
+            Desktop.SpeechView pending=null,ControlChoices choices=null,GuidedRequest guided=null,VisualRequest visual=null)
         {
+            if (visual==null && guided==null && choices==null && await TrySheetRequest(chosen,request,actionMode,stop,onset)) return;
             bool driving=actionMode=="drive";
             bool preview=actionMode=="preview", guide=actionMode=="guide";
-            var config=prefs.Profile();
+            bool requireReview=previewed!=null || choices!=null || guided!=null;
+            var config=Planner.Snapshot(prefs.Profile());
             var log=new StringBuilder();
             string prior="";
             bool model=false;
-            string approvedTitle=null;
+            string approvedSurface=null;
+            var commands=Local.Commands(request);
+            Shot planStart=null;
+            Step[] plan=null;
+            LocalSequence group=null;
+            TextBlock[] progressRows=null;
+            Border progressPanel=null;
             for(int turn=0;turn<12;turn++) {
                 stop.ThrowIfCancellationRequested();
                 status.Text=L("正在读取所选窗口…","Reading window…");
                 Shot scene=await Snapshot(chosen,model && config.SendImage,stop);
-                if(chosen.Title!=scene.Target.Title) previous=null;
+                if(onset!=null && !onset.SameWindow(scene)) {
+                    Notice(L("说话期间窗口或标签页已改变，请重新发出指令。",
+                        "The window or tab changed during speech. Please repeat the request."),true);return;
+                }
+                if(turn==0 && previewed!=null && !Rules.StillBound(previewed,scene,new Step())) {
+                    Notice(L("预览后窗口或内容已变化，请重新输入。","The preview changed. Enter a fresh request."),true);return;
+                }
+                if(choices!=null && (!choices.Active || !Desktop.CompleteControlTree(scene) ||
+                    choices.Stamp!=Desktop.ChoiceStamp(scene) || (onset!=null && !onset.SameChoices(choices.Stamp)))) {
+                    Notice(L("候选目标已变化或已过期，请重新发出指令。","Choices changed or expired. Repeat the request."),true);return;
+                }
+                if(previous!=null && previous.Surface!=scene.Surface) previous=null;
                 chosen.Title=scene.Target.Title;
                 targetName.Text=scene.Target.Title;
+                if(visual!=null) {
+                    if(!PictureMode(scene,config,visual.Grounding,actionMode)) {
+                        Notice(L("请在预览或指引中选择 Edge 网页图片，并启用本机视觉模型和图片权限。",
+                            "Choose an Edge page in Preview or Guide. Enable the local vision model and image access."),true);
+                        return;
+                    }
+                    await PictureGuide(scene,config,visual.Grounding,actionMode,stop,visual);
+                    return;
+                }
+                if(choices!=null && choices.CopyQuestion) {
+                    await TryTransferRequest(scene,request,actionMode,stop,onset,choices.Direction);
+                    return;
+                }
+                if(guided==null && turn==0 && correction==null && choices==null) {
+                    WatchRequest watch;
+                    if(WatchRequest.Recognize(request,out watch)) {
+                        previous=null;
+                        await WatchCopy(scene,watch,actionMode,stop,onset);
+                        return;
+                    }
+                    if(await TryTransferRequest(scene,request,actionMode,stop,onset))return;
+                }
                 Step step=null;
-                if (!model) step=Local.Parse(scene,request,previous);
+                Desktop.ListItem listItem=null;
+                if(guided!=null) {
+                    var match=guided.Anchor.Resolve(scene);
+                    if(correction!=null && match!=null && match.Id==correction.Id && commands.Length==1 &&
+                        (pending!=null?pending.Unchanged(scene,correction):original!=null && Rules.StillBound(original,scene,correction))) {
+                        var draft=new Step { Op="set",Id=match.Id,Text=match.Value,Why=match.Name,
+                            Surface=scene.Surface,RuntimeKey=match.RuntimeKey };
+                        var revised=Local.Parse(scene,request,draft,correction.Text);
+                        if(revised!=null && revised.Op=="set" && revised.Id==match.Id)guided.Intent=revised;
+                    }
+                    step=GuideReply.Bind(guided.Intent,match);
+                    if(step==null || !guided.Anchor.SamePlacement(scene,match) || !guided.Anchor.Unchanged(scene,match) ||
+                        !await Task.Run(()=>Desktop.GuideVisible(scene,match.Id,stop),stop)) {
+                        Notice(L("标注目标不再匹配，或不支持此操作。请重新指定。",
+                            "The highlighted target changed or does not support this action. Name it again."),true);
+                        return;
+                    }
+                    stop.ThrowIfCancellationRequested();
+                    if(step.Op=="read") {
+                        bool changed;
+                        if(!Desktop.TransferField(scene,match,true,true) ||
+                            (onset!=null && (!onset.Known(match,out changed) || changed))) {
+                            Notice(L("无法核实这个字段的内容。","Cannot verify the contents of this field."),true);
+                            return;
+                        }
+                        Reply(match.Name+"   ·   "+(match.Value.Length==0?L("空白","Empty"):match.Value));
+                        BeginGuide(scene,match,guided.Anchor);
+                        return;
+                    }
+                } else if (!model && commands.Length>1) {
+                    if (turn==0) {
+                        if(commands.Length>12) { Notice(L("请分成每组最多 12 步。","Use up to 12 steps per request."),true);return; }
+                        plan=commands.Select(c=>Local.Parse(scene,c,null)).ToArray();
+                        if(plan.Any(s=>s==null || Rules.Restricted(s,Rules.Bound(scene,s)) ||
+                                (!preview && !guide && !driving && Rules.RequiresDrive(s))) ||
+                            plan.Take(plan.Length-1).Any(s=>s.Op!="set" && s.Op!="append" && s.Op!="toggle") ||
+                            plan.Where(s=>s.Id!=0).GroupBy(s=>s.Id).Any(g=>g.Count()>1)) {
+                            Notice(L("无法安全定位每一步。请分别输入，或给要填写的正文加引号。",
+                                "Cannot safely match every step. Try separate commands or quote literal text."),true);return;
+                        }
+                        planStart=scene;
+                        if(guide && plan.Length<=TrailPlan.Limit &&
+                            plan.All(p=>p.Id>0 && (p.Op=="set" || p.Op=="append" || p.Op=="toggle" || p.Op=="click"))) {
+                            foreach(var actionStep in plan)Rules.Validate(scene,actionStep);
+                            await BeginTrail(scene,plan.Select(p=>Rules.Bound(scene,p)).ToArray(),plan,stop);
+                            return;
+                        }
+                        progressRows=new TextBlock[plan.Length];
+                        var list=new StackPanel();
+                        for (int i=0;i<plan.Length;i++) {
+                            Rules.Validate(scene,plan[i]);
+                            progressRows[i]=Ui.Wrap((i+1)+"     "+Description(scene,plan[i]),13,Ui.Soft);
+                            list.Children.Add(progressRows[i].Margin(12,5,12,5));
+                        }
+                        progressPanel=Ui.Box(list,Ui.Panel,9).Margin(0,4,0,6);
+                        feed.Children.Add(progressPanel);
+                        if(actionMode=="background" && (demo || CanMonitorInput()))
+                            group=LocalSequence.Create(scene,plan);
+                        if(driving && Desktop.CompleteControlTree(scene) && CanMonitorInput())
+                            group=await Task.Run(()=>LocalSequence.Create(scene,plan,true,Desktop.DriveScope),stop);
+                    }
+                    step=plan[turn];
+                    progressRows[turn].Foreground=Ui.B(Ui.Violet);
+                    progressRows[turn].FontWeight=FontWeights.SemiBold;
+                    if (!Rules.StillBound(planStart,scene,step)) {
+                        Notice(L("后续目标已变化，已停止。","A later target changed. Stopped."),true);return;
+                    }
+                    requireReview=true;
+                } else if (!model) {
+                    var context=previous;
+                    if(correction!=null) {
+                        if (pending!=null ? !pending.Unchanged(scene,correction) :
+                            original==null || !Rules.StillBound(original,scene,correction)) {
+                            Notice(L("正在修改的目标已变化，请重新指定。","The pending field changed. Specify it again."),true);return;
+                        }
+                        var field=Rules.Bound(scene,correction);
+                        context=new Step { Op="set",Id=field.Id,Text=field.Value,Why=field.Name,
+                            Surface=scene.Surface,RuntimeKey=field.RuntimeKey };
+                    }
+                    if(correction==null && await WatchField(scene,request,stop,onset)) return;
+                    string item=correction==null?ListRequest(request):null;
+                    if(item!=null) {
+                        var shown=await FindInList(scene,item,actionMode,stop);
+                        if(shown==null)return;
+                        listItem=shown;
+                        scene=shown.Scene;
+                        step=new Step{ Op="click",Id=shown.Visible.Id };
+                        requireReview=true;
+                    } else {
+                        var alternatives=new List<Step>();
+                        step=Local.Parse(scene,request,context,correction==null ? null : correction.Text,alternatives);
+                        if(selectedId!=0) {
+                            step=alternatives.SingleOrDefault(s=>s.Id==selectedId);
+                            if((previewed==null && choices==null) || step==null || (choices!=null &&
+                                !alternatives.Select(s=>s.Id).OrderBy(id=>id).SequenceEqual(choices.Ids.OrderBy(id=>id)))) {
+                                Notice(L("候选目标已变化。","The available choices changed."),true);return;
+                            }
+                        } else if(alternatives.Count>1) {
+                            Clarify(scene,request,alternatives,actionMode,onset);return;
+                        }
+                        if(onset!=null && step==null && guide && correction==null) {
+                            var suggestion=SpokenCommand.GuideSuggestion(scene,request);
+                            if(suggestion!=null && !Rules.Restricted(new Step{Op="set"},suggestion)) {
+                                step=new Step{Op="highlight",Id=suggestion.Id,
+                                    Why=L("可能是这个字段 · ","Possible field · ")+suggestion.Name};
+                            }
+                        }
+                        if((choices==null ? onset!=null : choices.Spoken) && step!=null && step.Op=="set") {
+                            var text=SpokenCommand.DisplayValue(request,Rules.Bound(scene,step),step.Text);
+                            if(text!=step.Text) {
+                                Notice(L("语音格式建议 · ","Suggested formatting · ")+step.Text+"  →  "+text);
+                                step.Text=text;
+                                requireReview=true;
+                            }
+                        }
+                    }
+                    if(step==null && Local.IsFollowUp(request)) {
+                        Notice(L("找不到仍然有效的上一步，请明确指定目标。","No matching previous step. Name the target again."),true);return;
+                    }
+                }
                 if (step==null) {
+                    if(!model && PictureMode(scene,config,request,actionMode)) {
+                        await PictureGuide(scene,config,request,actionMode,stop);return;
+                    }
                     if(config.Provider=="local") {
                         Notice(L("没有找到唯一匹配的控件。可使用控件名称或编号，复杂任务请在设置里选择模型。",
                             "No unique local match. Try a control name or number, or configure a planner."),true);
@@ -286,25 +800,33 @@ namespace AirPilot
                             feed.Children.Add(Ui.Txt("#"+n.Id+"    "+n.Name,12,Ui.Soft).Margin(19,3,3,0));
                         Bottom(); return;
                     }
-                    if (!model || approvedTitle!=scene.Target.Title) {
+                    if (!model || approvedSurface!=scene.Surface) {
                         model=true;
                         string destination=Planner.Destination(config).GetLeftPart(UriPartial.Authority);
+                        status.Text=L("等待模型访问授权","Waiting for model permission");
                         bool share=await Ask(L("允许本次任务访问模型？","Allow this model for this task?"),
                             destination+"  ·  "+config.Model+"\n"+scene.Target.Title+"\n"+
                             L("发送指令、当前任务步骤、标题和控件内容。","Shares the task, steps, window title and control content.")+
                             (config.SendImage?L("包含可用的窗口截图。"," Includes available window images."):""),
                             L("允许本次","Allow once"),stop);
                         if(!share) { Notice(L("已取消，未发送。","Canceled before sharing."));return; }
-                        approvedTitle=scene.Target.Title;
+                        approvedSurface=scene.Surface;
                         scene=await Snapshot(chosen,config.SendImage,stop);
-                        if(scene.Target.Title!=approvedTitle) throw new InvalidOperationException(L("窗口标题发生变化，未分享。","Window title changed. Sharing canceled."));
+                        if(scene.Surface!=approvedSurface) throw new InvalidOperationException(L("窗口或标签页已变化，未分享。","Window or tab changed. Sharing canceled."));
                     }
+                    if(config.SendImage && scene.Jpeg==null && turn==0)
+                        Notice(scene.Sensitive ? L("已隐藏受保护画面，仅使用控件。","Protected image withheld. Using controls only.") :
+                            L("画面为空，已改用控件。可还原窗口后重试。","Blank image. Using controls only. Restore the window to retry."),true);
                     status.Text=config.Model+"  ·  "+L("规划中…","Planning…");
                     step=await Task.Run(()=>Planner.NextAsync(config,scene,request,log.ToString(),actionMode,
                         msg=>UI(()=>{if (job!=null && !stop.IsCancellationRequested) status.Text=Short(msg,48);}),stop),stop);
                 }
                 stop.ThrowIfCancellationRequested();
                 Rules.Validate(scene,step);
+                if(turn==0 && onset!=null && (plan??new[]{step}).Any(s=>!onset.Unchanged(scene,s))) {
+                    Notice(L("说话期间目标字段已变化，请重新核对。","A target field changed during speech. Please review it again."),true);
+                    return;
+                }
                 var node=Rules.Bound(scene,step);
                 string action=Description(scene,step);
                 if (step.Op=="done" || step.Op=="say") { Reply(action.Length>0?action:L("任务结束","Task finished"));return; }
@@ -315,60 +837,134 @@ namespace AirPilot
                 bool restricted=Rules.Restricted(step,node);
                 bool mark=step.Id>0 || step.X>=0;
                 if(preview || guide || restricted || !Rules.Writes(step)) {
-                    if(mark) Mark(scene,step,caption,8500);
+                    if(model && mark) {
+                        var latest=await Snapshot(chosen,step.Id==0,stop);
+                        if(!await Task.Run(()=>Desktop.SameMark(scene,latest,step),stop)) {
+                            Notice(L("画面或目标已改变。请重新请求标注。","The view changed. Ask for a fresh annotation."),true);
+                            return;
+                        }
+                        stop.ThrowIfCancellationRequested();
+                    }
+                    bool followable=mark && node!=null && !restricted && choices==null && listItem==null &&
+                        (guided!=null || ((step.Op=="highlight" || step.Op=="point") &&
+                            (model || string.IsNullOrEmpty(step.Why)))) &&
+                        GuideReply.Bind(new Step { Op="highlight" },node)!=null;
+                    var anchor=!followable?null:guided!=null?guided.Anchor:GuideAnchor.Create(scene,node.Id);
+                    if(anchor!=null && guided==null)MakeRoom(scene,node);
+                    if(anchor!=null && guided==null && !await Task.Run(()=>Desktop.GuideVisible(scene,node.Id,stop),stop)) {
+                        Notice(L("控件可能被遮挡或已变化。请移开遮挡并重新标注。",
+                            "The control may be covered or changed. Clear the view and highlight it again."),true);
+                        return;
+                    }
+                    stop.ThrowIfCancellationRequested();
+                    if(mark && anchor==null)Mark(scene,step,caption,8500);
                     if(restricted)Notice(L("敏感操作需要你亲自完成。","This action needs your direct input."),true);
-                    else Notice(guide?L("指引模式 · 不会操作","Guide only · no input"):L("仅预览 · 未写入","Preview only · no input"));
+                    else if(guide || preview)Notice(guide?L("指引模式 · 不会操作","Guide only · no input"):L("仅预览 · 未写入","Preview only · no input"));
                     Reply(action);
                     if(step.Why.Length>0) Notice(step.Why);
-                    if (preview && !restricted && Rules.Writes(step) && !live)
+                    if(anchor!=null) {
+                        previous=null;
+                        var tracked=BeginGuide(scene,node,anchor);
+                        if(guided!=null && Rules.Writes(step))OfferGuidedReview(tracked,guided,request);
+                    } else if (preview && !restricted && Rules.Writes(step) && !live)
                     {
                         var run=Ui.Btn(L("切换到后台并重新预览","Review in Background"),()=>{
                             if(job!=null || recording || target!=chosen) return;
-                            SelectMode("background"); Dispatch(request,true); },Ui.Panel,Ui.Violet,35);
+                            SelectMode("background"); Dispatch(request,scene,selectedId); },Ui.Panel,Ui.Violet,35);
                         run.HorizontalAlignment=HorizontalAlignment.Left;
                         feed.Children.Add(run.Margin(0,10,0,0)); Bottom();
                     }
                     return;
                 }
-                if(!driving && (step.Op=="keys" || step.Op=="drag" || step.Op=="type" || step.Op=="double" ||
-                    step.Op=="focus" || (step.Op=="click" && step.Id==0))) {
+                if(!driving && Rules.RequiresDrive(step)) {
                     Notice(L("此操作需要接管模式。请切换后重新确认。","This action requires Drive. Switch modes and review again."),true);return;
                 }
-                if (requireReview || model || prefs.Review || driving || step.Op!="scroll") {
+                if ((group==null || !group.Approved) && (requireReview || model || prefs.Review || driving || step.Op!="scroll")) {
                     if(mark) Mark(scene,step,action,60000);
-                    status.Text=L("等待你确认…","Waiting for review…");
+                    string progress=plan!=null ? (turn+1)+" / "+plan.Length+"   " :
+                        model ? L("第 "+(turn+1)+" 步   ","Step "+(turn+1)+"   ") : "";
+                    status.Text=progress+(live?L("等待确认 · 可说话或键入改口","Review · speak or type to revise"):
+                        L("等待确认 · 输入新指令可改口","Review · type to steer"));
                     string scope=Short(scene.Target.Title,70);
+                    if(group!=null && group.Foreground) {
+                        var t=scene.Target;
+                        scope=t.Name+" · PID "+t.Pid;
+                        if(t.Name=="msedge" || t.Name=="chrome") {
+                            string origin=Desktop.DriveOrigin(scene.Nodes.Single(n=>n.Role=="document").Value);
+                            scope+=" · "+(origin=="file://"?L("本地文件","Local file"):origin);
+                        }
+                        scope+="\n"+Short(t.Title,70);
+                    }
                     bool accept;
                     try {
-                        accept=await Ask((driving?L("接管","Drive"):L("后台","Background"))+"  ·  "+scope,
-                            action+(model && step.Why.Length>0?"\n"+step.Why:""),
-                            driving?L("允许接管一次","Allow Drive once"):L("确认执行","Run once"),stop);
-                    } finally { Unmark(); }
-                    if(!accept) {Notice(L("已取消本步。","Step canceled."));return;}
+                        reviewing=scene; proposal=step; proposalAnchor=guided==null?null:guided.Anchor;
+                        if(group!=null)progressPanel.Visibility=Visibility.Collapsed;
+                        string details=group==null ? action+(model && step.Why.Length>0?"\n"+step.Why:"") :
+                            string.Join("\n",plan.Select((s,i)=>(i+1)+"    "+Description(scene,s)));
+                        accept=await Ask(progress+(driving?L("接管","Drive"):L("后台","Background"))+"  ·  "+scope,
+                            details,driving?L("允许接管一次","Allow Drive once"):L("确认执行","Run once"),stop,group,null,driving);
+                    } finally {
+                        if(progressPanel!=null)progressPanel.Visibility=Visibility.Visible;
+                        reviewing=null; proposal=null; proposalAnchor=null; Unmark();
+                    }
+                    if(!accept) {previous=null;Notice(L("已取消本步。","Step canceled."));return;}
+                    if(group!=null && !group.Approved)group=null;
                 }
                 stop.ThrowIfCancellationRequested();
-                if(driving) {
-                    if(shortcuts==null || !shortcuts.Watch(true))throw new InvalidOperationException(
-                        L("无法监测键鼠中断，已禁用接管。","Cannot monitor takeover. Drive is disabled."));
-                    shortcuts.TakingControl=true;
-                }
+                if((driving || group!=null) && !takeover.Armed)throw new OperationCanceledException(stop);
                 Receipt receipt;
                 try {
-                    var current=await Snapshot(chosen,false,stop);
-                    if (!Rules.StillBound(scene,current,step)) {
-                        Notice(L("窗口或控件已变化，请重新预览。","Target changed. Preview again."),true);return;
+                    int index=turn;
+                    Func<Shot,bool> guard=null;
+                    if(guided!=null)guard=s=>GuideStillValid(s,guided,step,stop);
+                    var progress=sequenceProgress;
+                    if(group!=null) {
+                        progress.Begin(index);
+                        guard=s=>group.Matches(s,index);
+                        Mark(scene,step,action,5000);
+                        status.Text=(turn+1)+" / "+group.Count+L("   移动鼠标或按键可中断","   Move or type to stop");
+                        if(turn>0) await Task.Delay(650,stop);
                     }
-                    status.Text=L("正在执行…","Working…");
-                    receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving,stop),stop);
-                } finally { if(shortcuts!=null)shortcuts.TakingControl=false; }
+                    if(group!=null && group.Foreground) {
+                        // The native path reads and verifies the whole plan on
+                        // its worker before activating or changing focus.
+                        receipt=await Task.Run(()=>Desktop.ExecuteFocused(scene,step,index==0?0:plan[index-1].Id,stop,
+                            (s,prefix)=>group.MatchesStep(step,index) && (prefix==null?group.Matches(s,index):
+                                group.MatchesPartial(s,index,prefix)),progress.Sending),stop);
+                    } else {
+                        var current=await Snapshot(chosen,false,stop);
+                        if (!Rules.StillBound(scene,current,step) ||
+                            (guard!=null && !(guided==null?guard(current):await Task.Run(()=>guard(current),stop)))) {
+                            Notice(L("窗口或控件已变化，请重新预览。","Target changed. Preview again."),true);return;
+                        }
+                        if(group==null)status.Text=L("正在执行…","Working…");
+                        Action signal=progress==null?null:new Action(progress.Sending);
+                        receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving && guided==null,stop,guard,listItem,signal),stop);
+                    }
+                    if(progress!=null)progress.Finish(receipt.Verified);
+                } finally {
+                    if(driving && !model && group==null)takeover.Disarm();
+                    if(group!=null)Unmark();
+                }
                 stop.ThrowIfCancellationRequested();
-                Notice(action);
+                if(plan==null) Notice(action);
+                else if(receipt.Verified) {
+                    progressRows[turn].Foreground=Ui.B(Ui.Mint);
+                    progressRows[turn].Text="✓    "+action;
+                }
                 string detail=receipt.Detail;
                 if (receipt.Verified && Ui.Chinese) detail=step.Op=="set" || step.Op=="append" ? "已读回并核对文字。" : "已核对操作结果。";
                 if (!receipt.Verified && Ui.Chinese) detail="指令已发出，请检查目标窗口。";
-                if(receipt.Verified) Reply(detail); else Notice(detail,true);
+                if(!receipt.Verified) Notice(detail,true);
+                else if(plan==null || turn==plan.Length-1) Reply(detail);
                 if(!model) {
-                    previous=receipt.Verified ? new Step { Op=step.Op, Id=step.Id, Text=step.Text, Amount=step.Amount, Why=node==null?"":node.Name } : null;
+                    previous=Desktop.FollowUp(scene,step,receipt);
+                    if (plan!=null && turn+1<plan.Length) {
+                        if (!receipt.Verified) {
+                            Notice(L("结果未核实，后续步骤已停止。","Unverified result. Remaining steps stopped."),true);return;
+                        }
+                        continue;
+                    }
                     return;
                 }
                 log.AppendLine(action+" => "+receipt.Detail);

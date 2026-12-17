@@ -203,7 +203,7 @@ class NativeMatrix
                 f.One(previous, expected);
                 if (step.Op != "click" && step.Op != "scroll")
                     Require(receipt.Verified, "Unverified state");
-                last = new Step { Op = step.Op, Id = step.Id, Text = step.Text, Amount = step.Amount, Why = node == null ? "" : node.Name };
+                last = Desktop.FollowUp(frame, step, receipt);
                 completed++;
                 Console.WriteLine("OK");
             };

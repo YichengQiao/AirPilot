@@ -1,0 +1,369 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AirPilot
+{
+    // Simulated audio, dispatcher and worker callbacks. A successful Claim
+    // increments a test counter only. This assembly contains no input code.
+    static class ScrollMotionTests
+    {
+        static int checks,failures;
+        static void Check(bool ok,string reason)
+        {
+            checks++;
+            if(!ok) { failures++;Console.WriteLine("FAIL "+reason); }
+        }
+        static int Plan(ScrollMotion m,int direction)
+        {
+            int actual;
+            int ticket=m.Plan(out actual);
+            Check(actual==direction && m.Direction==direction,"expected direction "+direction+", got "+actual);
+            return ticket;
+        }
+        static void Idle(ScrollMotion m,string reason)
+        {
+            int direction;
+            int ticket=m.Plan(out direction);
+            Check(direction==0 && m.Direction==0 && !m.Claim(ticket),reason);
+        }
+        static void Final(ScrollMotion m,int id,string word,bool single=false)
+        {
+            m.Freeze(id);
+            Check(m.Hearing(id) && m.Direction==0,"onset failed to halt prior motion");
+            Check(m.Listen(id,word,true,single) && !m.Hearing(id),"final failed to close utterance");
+        }
+        static ScrollMotion Pair(string word="down")
+        {
+            var m=new ScrollMotion();
+            m.Freeze(1);
+            m.Listen(1,word,false);
+            m.Listen(1,word,false);
+            return m;
+        }
+        static void Epochs()
+        {
+            var m=new ScrollMotion();
+            Idle(m,"initially running");
+            Check(m.Speed==1 && m.Interval==760,"unexpected default pace");
+            m.Freeze(0);m.Freeze(-1);
+            Check(!m.Hearing(-1) && !m.Hearing(0) && !m.Listen(0,"down",true),"invalid onset accepted");
+            Final(m,1,"resume");
+            Idle(m,"resume invented a direction");
+            Final(m,2,"down");
+            int first=Plan(m,1);
+            Check(m.Claim(first) && m.Direction==1,"continuous direction ended after one step");
+            m.Freeze(2);m.Freeze(1);
+            Check(!m.Hearing(2) && !m.Listen(2,"up",true) && !m.Listen(1,"pause",false) &&
+                m.Direction==1,"stale onset or duplicate final changed motion");
+            m.Freeze(4);
+            Check(!m.Claim(first) && m.Hearing(4) && !m.Hearing(2),"queue survived a new onset");
+            foreach(string word in new[]{"down","up","faster","slower","pause","resume","stop",null}) {
+                Check(!m.Listen(3,word,true) && !m.Listen(2,word,false) && !m.Listen(5,word,true),
+                    "stale or future callback accepted");
+            }
+            Idle(m,"old callback restarted motion");
+            m.Freeze(4);
+            Check(m.Listen(4,"up",true) && m.Direction==-1,"stale stop killed the new utterance");
+            int latest=Plan(m,-1);
+            Check(!m.Claim(int.MinValue) && !m.Claim(int.MaxValue),"unknown version was claimable");
+            m.Boundary(first);
+            Check(!m.Claim(first) && m.Claim(latest),"old boundary or ticket impacted the active direction");
+            m.Boundary(latest);
+            Idle(m,"current boundary did not stop motion");
+            Check(!m.Claim(latest) && !m.Listen(4,"down",true),"old motion resumed at boundary");
+            Final(m,5,"down");
+            Check(m.Claim(Plan(m,1)),"new direction after boundary was lost");
+            Final(m,6,null);
+            Idle(m,"unrecognized final resumed motion");
+            Final(m,7,"scroll down");
+            Idle(m,"raw wording was interpreted as an approved direction");
+            m.Freeze(int.MaxValue);m.Freeze(8);
+            Check(m.Hearing(int.MaxValue) && !m.Hearing(8),"utterance comparisons overflowed");
+        }
+        static void DelayedBoundary()
+        {
+            // The native worker may finish an already claimed partial after
+            // the dispatcher has processed another token from the same utterance.
+            foreach(string word in new[]{"up","down"})foreach(bool interim in new[]{false,true}) {
+                var m=Pair(word);
+                int ticket=Plan(m,word=="down"?1:-1);
+                Check(m.Claim(ticket),"missing step before delayed boundary");
+                if(interim)m.Listen(1,null,false);
+                else m.Listen(1,word,true);
+                m.Boundary(ticket);
+                if(interim)m.Listen(1,word,true);
+                Idle(m,"delayed boundary lost to "+(interim?"intermediate hypothesis":"final")+" "+word);
+                Final(m,2,word);
+                int next=Plan(m,word=="down"?1:-1);
+                m.Boundary(ticket);
+                Check(m.Claim(next),"old boundary canceled a new utterance with the same direction");
+            }
+            var state=Pair();
+            int v=Plan(state,1);
+            state.Claim(v);
+            state.Freeze(2);
+            state.Boundary(v);
+            Check(state.Hearing(2) && state.Listen(2,"up",true) && state.Direction==-1,
+                "previous phrase boundary closed the new speech window");
+        }
+        static void Partials()
+        {
+            var m=new ScrollMotion();
+            m.Freeze(1);
+            foreach(var fragment in new[]{"down",null,"down","up","faster","slower","resume","up"}) {
+                Check(m.Listen(1,fragment,false),"current partial rejected");
+                Idle(m,"nonconsecutive partials moved");
+            }
+            Check(m.Speed==1,"partial speed changed pace");
+            m.Listen(1,"up",false);
+            int provisional=Plan(m,-1);
+            Check(m.Claim(provisional) && !m.Claim(provisional),"provisional ticket has more than one use");
+            for(int i=0;i<12;i++) {
+                m.Listen(1,"up",false);
+                Idle(m,"repeated hypothesis issued another step");
+            }
+            m.Listen(1,"up",true);
+            Check(m.Direction==-1 && !m.Claim(provisional),"continuous final reused its provisional ticket");
+            int final=Plan(m,-1);
+            m.Freeze(2);
+            Check(!m.Claim(final),"queued continuous step survived new speech");
+            m.Listen(2,"down",false);
+            m.Freeze(3);
+            m.Listen(3,"down",false);
+            Idle(m,"two different utterances supplied one partial each");
+            m.Listen(3,"down",false);
+            int tentative=Plan(m,1);
+            m.Freeze(4);
+            Check(!m.Claim(tentative) && !m.Listen(3,"down",true),"superseded provisional motion survived");
+            m.Listen(4,"faster",true);
+            Idle(m,"overlap inherited an unconfirmed direction");
+        }
+        static void Revisions()
+        {
+            foreach(bool issued in new[]{false,true}) {
+                var m=Pair();
+                int provisional=Plan(m,1);
+                if(issued)Check(m.Claim(provisional),"first step missing");
+                m.Listen(1,null,false);
+                Check(!m.Claim(provisional),"uncertain tail did not invalidate the queue");
+                for(int i=0;i<3;i++)m.Listen(1,"down",false);
+                Idle(m,"a partial restarted motion after an uncertain tail");
+                m.Listen(1,"down",true);
+                Check(m.Claim(Plan(m,1)),"an unambiguous matching final could not continue");
+                m=Pair();
+                int pending=Plan(m,1);
+                if(issued)m.Claim(pending);
+                m.Listen(1,null,true);
+                Idle(m,"unrecognized final allowed a partial step");
+                Check(!m.Claim(pending),"stale provisional ticket remained valid");
+                foreach(string word in new[]{"down","up","resume","faster","slower",null}) {
+                    m=Pair();
+                    int v=Plan(m,1);
+                    if(issued)m.Claim(v);
+                    m.Boundary(v);
+                    m.Listen(1,"down",false);
+                    m.Listen(1,"down",false);
+                    m.Listen(1,word,true);
+                    Idle(m,"boundary reopened by same phrase final "+word+" after claim "+issued);
+                    Check(!m.Claim(v),"ticket still valid past boundary");
+                }
+            }
+            foreach(string word in new[]{"up",null,"resume","faster","slower"}) {
+                var m=Pair();
+                m.Claim(Plan(m,1));
+                m.Listen(1,"up",false);
+                m.Listen(1,"up",false);
+                Idle(m,"partial reversed a dispatched step");
+                m.Listen(1,word,true);
+                Idle(m,"different final automatically compensated for provisional step");
+            }
+            var opposite=Pair();
+            opposite.Claim(Plan(opposite,1));
+            opposite.Listen(1,"up",true);
+            Idle(opposite,"opposite final undid a dispatched partial");
+        }
+        static void PauseAndSpeed()
+        {
+            foreach(bool provisional in new[]{false,true})foreach(bool issued in new[]{false,true}) {
+                if(issued && !provisional)continue;
+                foreach(string final in new[]{"resume","faster","slower","up","down",null}) {
+                    var state=new ScrollMotion();
+                    Final(state,1,"up");
+                    state.Freeze(2);
+                    if(provisional) {
+                        state.Listen(2,"down",false);state.Listen(2,"down",false);
+                        if(issued)state.Claim(Plan(state,1));
+                    }
+                    state.Listen(2,"pause",false);
+                    state.Listen(2,"down",false);state.Listen(2,"down",false);
+                    Idle(state,"pause was overridden by partials");
+                    state.Listen(2,final,true);
+                    Idle(state,"explicit pause overridden by same phrase final "+final+
+                        " provisional="+provisional+" issued="+issued);
+                    Final(state,3,"down");
+                    Check(state.Direction==1,"a new affirmative phrase after pause was lost");
+                }
+            }
+            var m=new ScrollMotion();
+            Final(m,1,"down");Final(m,2,"faster");
+            Check(m.Speed==2 && m.Interval==360 && m.Direction==1,"accelerating lost confirmed direction");
+            Final(m,3,"faster");
+            Check(m.Speed==2 && m.Interval==360,"exceeded top speed");
+            Final(m,4,"pause");Final(m,5,"slower");
+            Check(m.Speed==1 && m.Interval==760 && m.Direction==0,"speed resumed paused motion");
+            Final(m,6,"slower");Final(m,7,"slower");
+            Check(m.Speed==0 && m.Interval==1400 && m.Direction==0,"slow floor or paused direction changed");
+            Final(m,8,"resume");
+            Check(m.Speed==0 && m.Direction==1,"resume did not use the last confirmed direction");
+            Final(m,9,"up");Final(m,10,"faster");
+            Check(m.Direction==-1 && m.Speed==1 && m.Interval==760,"speed reversed upward movement");
+            Final(m,11,"down",true);Final(m,12,"faster");
+            Idle(m,"pace turned an unissued single step into continuous motion");
+            m=Pair();
+            m.Listen(1,"pause",false);
+            Final(m,2,"resume");
+            Idle(m,"resume invented a direction from an unconfirmed partial");
+            Final(m,3,"up");m.Freeze(4);
+            m.Listen(4,"down",false);m.Listen(4,"down",false);m.Listen(4,"pause",false);
+            Final(m,5,"resume");
+            Check(m.Direction==-1,"resume used the provisional direction instead of the confirmed one");
+        }
+        static void SingleSteps()
+        {
+            foreach(string dir in new[]{"down","up"})foreach(bool issued in new[]{false,true}) {
+                var m=Pair(dir);
+                int sign=dir=="down"?1:-1;
+                int v=Plan(m,sign);
+                if(issued)Check(m.Claim(v),"early single step was lost");
+                m.Listen(1,dir,true,true);
+                Check(!m.Claim(v),"stale single ticket accepted after final");
+                if(!issued)Check(m.Claim(Plan(m,sign)),"single final never issued a step");
+                Idle(m,"single final replayed a step");
+                Check(!m.Listen(1,dir,true,true),"duplicate single final accepted");
+                Final(m,2,"slower");
+                Idle(m,"pace extended a completed one-shot");
+                Final(m,3,dir,true);
+                Check(m.Claim(Plan(m,sign)),"single final without partial not claimable");
+                Idle(m,"single final without partial repeated");
+            }
+            foreach(string phrase in new[]{"Scroll down the page a little more.","向上滚动列表一点点。"}) {
+                var m=new ScrollMotion();
+                m.Freeze(1);
+                string first=phrase.StartsWith("Scroll")?"Scroll down":"向上滚动";
+                int steps=0;
+                foreach(string part in new[]{first,phrase,phrase,phrase}) {
+                    m.Listen(1,ScrollSpeech.Control(part,true),false);
+                    int direction;
+                    if(m.Claim(m.Plan(out direction)))steps++;
+                }
+                m.Listen(1,ScrollSpeech.Control(phrase,false),true,ScrollSpeech.SingleStep(phrase));
+                int last;
+                if(m.Claim(m.Plan(out last)))steps++;
+                Check(steps==1 && m.Direction==0,"natural one-shot repeated "+phrase);
+            }
+        }
+        static void Termination()
+        {
+            for(int mode=0;mode<3;mode++) {
+                var m=Pair();
+                int v=Plan(m,1);
+                if(mode==0)m.End();
+                else Check(m.Listen(1,"stop",mode==1),"stop not accepted");
+                m.End();m.Boundary(v);m.Freeze(99);
+                Check(!m.Hearing(1) && !m.Hearing(99) && !m.Claim(v) &&
+                    !m.Listen(1,"down",true) && !m.Listen(99,"resume",true),"ended session was revived");
+                Idle(m,"ended session moved");
+            }
+        }
+        // Synchronize starts; assert only outcomes that hold for all possible
+        // lock orders. A lost race never changes which phrase owns the session.
+        static void Race(int count,Action<int> act)
+        {
+            using(var ready=new CountdownEvent(count))
+            using(var go=new ManualResetEventSlim(false)) {
+                var workers=new Task[count];
+                for(int n=0;n<count;n++) {
+                    int index=n;
+                    workers[n]=Task.Factory.StartNew(()=>{
+                        ready.Signal();
+                        if(!go.Wait(6000))throw new TimeoutException("worker start");
+                        act(index);
+                    },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+                }
+                bool complete=ready.Wait(5000);
+                go.Set();
+                if(!Task.WaitAll(workers,8000) || !complete)throw new TimeoutException("motion race");
+            }
+        }
+        static void Concurrency()
+        {
+            var m=Pair();
+            int count=0,ticket=Plan(m,1);
+            Race(8,i=>{ if(m.Claim(ticket))Interlocked.Increment(ref count); });
+            Check(count==1,"multiple workers claimed one provisional step");
+            m=new ScrollMotion();
+            Race(8,i=>m.Freeze(i+1));
+            Check(m.Hearing(8) && !m.Hearing(7),"concurrent older onset won");
+            Race(8,i=>{if(i==7)m.Listen(8,"up",true);else m.Listen(i+1,"stop",true);});
+            Check(m.Direction==-1,"a late stop from an older phrase won");
+            for(int round=0;round<12;round++) {
+                m=Pair();
+                ticket=Plan(m,1);count=0;
+                Race(3,i=>{
+                    if(i==0)m.Listen(1,"down",true,true);
+                    else if(m.Claim(ticket))Interlocked.Increment(ref count);
+                });
+                int direction;
+                if(m.Claim(m.Plan(out direction)))count++;
+                Check(count==1 && m.Direction==0,"final racing a worker lost or duplicated one step");
+            }
+            m=Pair();
+            ticket=Plan(m,1);
+            Check(m.Claim(ticket),"worker failed to start delayed step");
+            Race(2,i=>{ if(i==0)m.Boundary(ticket);else m.Listen(1,"down",true); });
+            Idle(m,"same-utterance final raced past boundary");
+            m=Pair();
+            ticket=Plan(m,1);
+            Race(6,i=>{if(i==0)m.Freeze(2);else m.Listen(1,"down",true);});
+            Check(m.Hearing(2) && m.Direction==0 && !m.Claim(ticket),"new onset lost to a stale final");
+            Race(8,i=>{
+                if(i==0)m.End();
+                else {m.Freeze(2+i);m.Listen(2+i,"up",true);}
+            });
+            m.Freeze(100);
+            Check(!m.Hearing(100) && !m.Listen(100,"down",true),"concurrent End did not seal the session");
+            Idle(m,"concurrent shutdown left motion active");
+        }
+        static int Main()
+        {
+            Epochs();Partials();Revisions();DelayedBoundary();PauseAndSpeed();SingleSteps();Termination();Concurrency();
+            var motion=new ScrollMotion();
+            motion.Freeze(1);
+            Check(motion.Listen(1,"up",true,false,-1) && motion.Speed==0 && motion.Direction==-1,
+                "Slow direction did not update both settings.");
+            motion.Freeze(2);
+            Check(motion.Listen(2,"down",true,false,1) && motion.Speed==2 && motion.Direction==1,
+                "Fast direction did not update both settings.");
+            motion.Freeze(3);
+            Check(motion.Listen(3,"pause",false) && motion.Current(3) && !motion.Current(2) && !motion.Hearing(3),
+                "A stop should still close the latest paused utterance.");
+            motion.End();
+            Check(!motion.Current(3),"An ended session was still current.");
+            motion=Pair();
+            motion.Freeze(2);
+            motion.Listen(2,"down",true);
+            int pending=Plan(motion,1);
+            Check(!motion.TryStop(0,true) && !motion.TryStop(3,true) && !motion.TryStop(1,false),
+                "Invalid, future or stale tentative word stopped the session.");
+            Check(motion.TryStop(1,true) && !motion.Claim(pending) && !motion.TryStop(2,true),
+                "A delayed final stop must revoke the entire recording exactly once.");
+            motion.Freeze(3);
+            Idle(motion,"A new onset revived an ended recording.");
+            motion=Pair();
+            Check(motion.TryStop(1,false) && !motion.Current(1),"Current interim stop ignored.");
+            Console.WriteLine("{0} scroll motion and concurrency checks, {1} failures",checks,failures);
+            return failures==0?0:1;
+        }
+    }
+}

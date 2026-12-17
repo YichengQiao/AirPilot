@@ -1,0 +1,92 @@
+suite	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_draft_ms	audio_start_ms	speech_end_ms	source_closed_ms	final_transcript_ms	draft_vs_end_ms	result_vs_end_ms	no_speech_cutoff_ms	transcripts
+first	zh	703	PASS	503	4628	1	0	Events notes notes	3281	NA	NA	NA	NA	NA	NA	NA	NA
+first	zh	702	PASS	911	959	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	zh	704	PASS	495	4070	1	0	Events notes notes	3400	NA	NA	NA	NA	NA	NA	NA	NA
+asr	zh	701	PASS	536	9873	1	0	Events notes notes notes notes notes	4143	NA	7310	NA	NA	-3167	2563	NA	明天上午我们一起讨论新的项目计划和下周的工作安排。
+asr	en	701	PASS	496	8961	1	0	Events notes notes notes notes	4070	NA	5914	NA	NA	-1844	3047	NA	Tomorrow morning we will review the new project plan and prepare the meeting notes.
+guard-first	zh	702	PASS	926	966	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	703	PASS	691	5495	1	0	Events notes notes	3766	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	704	PASS	536	3899	1	0	Events notes notes	3324	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	705	FAIL	592	NA	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	706	FAIL	526	NA	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	707	PASS	700	3795	1	0	Events notes	3641	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	708	PASS	681	3915	1	0	Events notes	3788	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	709	PASS	626	1976	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	710	PASS	847	4377	1	0	Events notes	3754	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	711	PASS	492	3739	1	0	Events notes	3572	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	zh	712	PASS	503	1818	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	702	PASS	1079	1124	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	703	PASS	450	5155	1	0	Events notes notes	3604	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	704	PASS	484	4375	1	0	Events notes notes	3690	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	705	FAIL	561	NA	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	706	FAIL	544	NA	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	707	PASS	545	3700	1	0	Events notes	3577	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	708	PASS	533	3823	1	0	Events notes	3684	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	709	PASS	524	1826	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	710	PASS	571	4227	1	0	Events notes	3665	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	711	PASS	503	3587	1	0	Events notes	3399	NA	NA	NA	NA	NA	NA	NA	NA
+guard-first	en	712	PASS	586	1874	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+real	zh	701	PASS	557	9228	1	0	Events notes notes notes notes notes	3956	1732	7132	7786	8067	-3176	2096	NA	明天上午我们一起讨论新的项目计划和下周的工作安排。
+real	zh	713	PASS	2767	13189	1	0	Events notes notes notes notes notes	6580	3861	9261	9915	10263	-2681	3928	NA	听写到备注。 / 明天上午我们一起讨论新的项目计划和下周的工作安排。
+real	en	701	PASS	576	7990	1	0	Events notes notes notes notes	3652	1736	5886	6540	7047	-2234	2104	NA	Tomorrow morning we will review the new project plan and prepare the meeting notes.
+real	en	713	PASS	3654	11566	1	0	Events notes notes notes notes	7070	4779	8929	9593	10268	-1859	2637	NA	Dictate into notes / Tomorrow morning we will review the new project plan and prepare the meeting notes.
+takeover	zh	705	PASS	522	3596	1	0	Events notes	3449	NA	NA	NA	NA	NA	NA	NA	NA
+takeover	zh	706	PASS	931	3982	1	0	Events notes	3845	NA	NA	NA	NA	NA	NA	NA	NA
+takeover	en	705	PASS	775	3952	1	0	Events notes	3802	NA	NA	NA	NA	NA	NA	NA	NA
+takeover	en	706	PASS	722	3821	1	0	Events notes	3636	NA	NA	NA	NA	NA	NA	NA	NA
+voice-final	zh	701	PASS	577	10230	1	0	Events notes notes notes notes notes	4202	1927	7327	7981	8270	-3125	2903	NA	明天上午我们一起讨论新的项目计划和下周的工作安排。
+voice-final	zh	713	PASS	2868	12444	1	0	Events notes notes notes notes	6595	4039	9439	10108	10512	-2844	3005	NA	听写到备注。 / 明天上午我们一起讨论新的项目计划和下周的工作安排。
+voice-final	en	701	PASS	833	9307	1	0	Events notes notes notes	4773	2116	6266	6920	7935	-1493	3041	NA	Tomorrow morning we will review the new project plan and prepare the meeting notes.
+voice-final	en	713	PASS	3970	12232	1	0	Events notes notes notes	7924	5203	9353	10005	10786	-1429	2879	NA	Dictate into notes / Tomorrow morning we will review the new project plan and prepare the meeting notes.
+edge-final	zh	702	PASS	902	954	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	703	PASS	573	5263	1	0	Events notes notes	3605	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	704	PASS	623	4274	1	0	Events notes notes	3483	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	705	PASS	530	3787	1	0	Events notes	3661	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	706	PASS	512	3690	1	0	Events notes	3553	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	707	PASS	533	3731	1	0	Events notes	3553	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	708	PASS	610	3728	1	0	Events notes	3532	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	709	PASS	506	1930	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	710	PASS	515	4045	1	0	Events notes	3555	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	711	PASS	547	3763	1	0	Events notes	3597	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	zh	712	PASS	530	1861	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	702	PASS	1186	1234	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	703	PASS	605	5395	1	0	Events notes notes	3474	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	704	PASS	609	4282	1	0	Events notes notes	3599	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	705	PASS	607	3787	1	0	Events notes	3625	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	706	PASS	530	3889	1	0	Events notes	3745	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	707	PASS	603	3755	1	0	Events notes	3616	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	708	PASS	521	3701	1	0	Events notes	3545	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	709	PASS	497	1782	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	710	PASS	520	4333	1	0	Events notes	3790	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	711	PASS	552	3706	1	0	Events notes	3557	NA	NA	NA	NA	NA	NA	NA	NA
+edge-final	en	712	PASS	549	1900	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+deadline-final	zh	714	PASS	547	36989	1	0	Events	NA	NA	NA	NA	NA	NA	NA	35031	NA
+deadline-final	en	714	PASS	483	36768	1	0	Events	NA	NA	NA	NA	NA	NA	NA	35021	NA
+voice-locked	zh	701	PASS	571	9937	1	0	Events notes notes notes notes notes	4074	1968	7368	8023	8334	-3294	2569	NA	明天上午我们一起讨论新的项目计划和下周的工作安排。
+voice-locked	zh	713	PASS	2797	12539	1	0	Events notes notes notes notes notes	6458	4019	9419	10074	10500	-2961	3120	NA	听写到备注。 / 明天上午我们一起讨论新的项目计划和下周的工作安排。
+voice-locked	en	701	PASS	576	9532	1	0	Events notes notes notes notes	4509	2089	6239	6893	8325	-1730	3293	NA	Tomorrow morning we will review the new project plan and prepare the meeting notes.
+voice-locked	en	713	PASS	3301	11409	1	0	Events notes notes notes	7180	4741	8891	9543	10177	-1711	2518	NA	Dictate into notes / Tomorrow morning we will review the new project plan and prepare the meeting notes.
+edge-locked	zh	702	PASS	944	982	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	703	PASS	682	5318	1	0	Events notes notes	3781	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	704	PASS	831	4529	1	0	Events notes notes	3787	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	705	PASS	575	3812	1	0	Events notes	3661	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	706	PASS	508	3712	1	0	Events notes	3552	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	707	PASS	816	3921	1	0	Events notes	3802	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	708	PASS	502	3785	1	0	Events notes	3586	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	709	PASS	560	1839	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	710	PASS	597	4548	1	0	Events notes	3854	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	711	PASS	718	3518	1	0	Events notes	3388	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	zh	712	PASS	524	1872	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	702	PASS	938	968	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	703	PASS	597	4998	1	0	Events notes notes	3557	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	704	PASS	555	4322	1	0	Events notes notes	3711	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	705	PASS	534	3676	1	0	Events notes	3532	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	706	PASS	528	3653	1	0	Events notes	3476	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	707	PASS	537	3713	1	0	Events notes	3536	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	708	PASS	529	3656	1	0	Events notes	3471	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	709	PASS	862	2137	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	710	PASS	567	4006	1	0	Events notes	3403	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	711	PASS	502	3063	1	0	Events notes	2937	NA	NA	NA	NA	NA	NA	NA	NA
+edge-locked	en	712	PASS	837	2111	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA
+deadline-locked	zh	714	PASS	765	37019	1	0	Events	NA	NA	NA	NA	NA	NA	NA	35025	NA
+deadline-locked	en	714	PASS	521	36798	1	0	Events	NA	NA	NA	NA	NA	NA	NA	35009	NA

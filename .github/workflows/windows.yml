@@ -25,6 +25,43 @@ jobs:
         run: .\tests\ModelTests.ps1
       - name: Test local proposal bridge
         run: .\tests\BridgeTests.ps1
+      - name: Test desktop geometry, targeting and speech cancellation
+        run: |
+          .\tests\GeometryTests.ps1
+          .\tests\DriveGuardTests.ps1
+          .\tests\SequenceTests.ps1
+          .\tests\RunProgressTests.ps1
+          .\tests\GuideAnchorTests.ps1
+          .\tests\GuideReplyTests.ps1
+          .\tests\TrailRequestTests.ps1
+          .\tests\TrailPlanTests.ps1
+          .\tests\TrailLayoutTests.ps1
+          .\tests\VisualRequestTests.ps1
+          .\tests\DictationTextTests.ps1
+          .\tests\DictationGuardTests.ps1
+          .\tests\ScrollSpeechTests.ps1
+          .\tests\ScrollMotionTests.ps1
+          .\tests\VisualTrackerTests.ps1
+          .\tests\VoiceTests.ps1
+          .\tests\MicTrial.ps1 -SelfTest
+          .\tests\TransferTests.ps1
+          .\tests\TransferIntentTests.ps1
+          .\tests\WatchRequestTests.ps1
+          .\tests\SheetRequestTests.ps1
+          python -I -S -B .\tests\SenseTests.py
+          if ($LASTEXITCODE) { throw 'Sense audio tests failed.' }
+          python -I -S -B .\tests\CalcWorkerTests.py
+          if ($LASTEXITCODE) { throw 'Calc worker tests failed.' }
+          .\tests\EdgeSurface.ps1
+      - name: Compile isolated desktop checks
+        run: |
+          .\build.ps1 -TestHost
+          .\tests\BrowserLab.ps1 -BuildOnly
+          .\tests\BrowserLab.ps1 -DriveSignalCase 324 -BuildOnly
+          .\tests\EdgeTests.ps1 -BuildOnly
+          .\tests\BrowserGrounding.ps1 -BuildOnly
+          .\tests\CrossAppTests.ps1 -BuildOnly
+          .\tests\RichEditLab.ps1 -BuildOnly
       - name: Build and verify the portable package
         run: |
           .\tools\Package.ps1

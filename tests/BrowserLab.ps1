@@ -1,0 +1,109 @@
+# Each case gets an isolated WPF session and, except for 22, a private Edge profile.
+[CmdletBinding()]
+param(
+    [ValidateSet('both','zh','en')][string]$Language='both',
+    [ValidateScript({($_ -ge 1 -and $_ -le 10) -or $_ -in 15,16,18,27,28,29,30})][int[]]$Case=((1..10)+15+16+18),
+    [ValidateRange(501,514)][int[]]$GuideCase,
+    [ValidateRange(601,613)][int[]]$PictureCase,
+    [ValidateRange(701,714)][int[]]$DictationCase,
+    [ValidateRange(801,816)][int[]]$VoiceScrollCase,
+    [ValidateRange(901,913)][int[]]$TrailCase,
+    [switch]$ScrollSafetyOnly,
+    [switch]$ChoiceSafetyOnly,
+    [switch]$ChoiceReplyOnly,
+    [switch]$SpokenChoiceOnly,
+    [switch]$ListMutationOnly,
+    [switch]$SpokenWatchOnly,
+    [switch]$ListeningOnly,
+    [switch]$SteeringOnly,
+    [switch]$SpokenSteeringOnly,
+    [switch]$WatchCopyOnly,
+    [switch]$WatchTypingOnly,
+    [switch]$SpokenWatchCopyOnly,
+    [switch]$RestartStressOnly,
+    [ValidateSet(24,25)][int[]]$TakeoverCase,
+    [switch]$ManualTakeover,
+    [switch]$AttendedDrive,
+    [ValidateRange(324,337)][int[]]$DriveSignalCase,
+    [switch]$Sense,
+    [switch]$Bilingual,
+    [ValidateSet(22,23)][int[]]$SheetCase,
+    [ValidateSet(11,12,13,14,26)][int[]]$SpokenCase,
+    [switch]$PictureOnly,
+    [switch]$PictureSafetyOnly,
+    [ValidateRange(1024,65535)][int]$VisionPort=18335,
+    [switch]$BuildOnly
+)
+$ErrorActionPreference='Stop'
+if ($Sense -and $Bilingual) { throw 'Choose one speech profile.' }
+if ($ManualTakeover -and !$TakeoverCase) { throw 'Choose a -TakeoverCase for the manual test.' }
+if (($GuideCase -or $PictureCase -or $DictationCase -or $VoiceScrollCase -or $TrailCase) -and ($AttendedDrive -or $DriveSignalCase -or $ManualTakeover -or $TakeoverCase)) {
+    throw 'Guide checks require a separate run.'
+}
+if ($AttendedDrive -and ($ManualTakeover -or $DriveSignalCase -or $TakeoverCase.Count -ne 1 -or $Language -eq 'both')) {
+    throw 'Attended Drive requires one language and one -TakeoverCase 24 or 25 on a dedicated desktop.'
+}
+if ($DriveSignalCase -and ($ManualTakeover -or $TakeoverCase)) { throw 'Do not mix Drive simulation and takeover tests.' }
+$base=Split-Path -Parent $PSScriptRoot
+$out=Join-Path $base '.build\browser-lab'
+$fx=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+New-Item -ItemType Directory -Path $out -Force | Out-Null
+$refs=@('WindowsBase','PresentationFramework','PresentationCore','UIAutomationClient','UIAutomationTypes','System.Speech') |
+    ForEach-Object { "/r:$fx\WPF\$_.dll" }
+$sources=Get-ChildItem -LiteralPath "$base\src" -Recurse -Filter '*.cs' -File | ForEach-Object FullName
+$exe=Join-Path $out 'BrowserLab.exe'
+if ($DriveSignalCase) { $exe=Join-Path $out 'DriveLab.exe' }
+# Calc may expand dictionary help files beyond MAX_PATH. The framework reads
+# these switches before Main. Never change the machine-wide long path policy.
+'<configuration><runtime><AppContextSwitchOverrides value="Switch.System.IO.UseLegacyPathHandling=false;Switch.System.IO.BlockLongPaths=false" /></runtime></configuration>' |
+    Set-Content -LiteralPath "$exe.config" -Encoding Ascii
+$worker=Join-Path $out 'WorkerTest.py'
+$labSources=@("/resource:$worker,AirPilot.CalcWorker","$PSScriptRoot\SheetLab.cs","$PSScriptRoot\SheetBrowser.cs","$PSScriptRoot\BrowserSafety.cs")
+$labSources+="$PSScriptRoot\TakeoverLab.cs"
+$labSources+="$PSScriptRoot\AttendedDrive.cs"
+if ($DriveSignalCase) { $labSources+=@('/define:AIRPILOT_DRIVE_LAB',"$PSScriptRoot\DriveLab.cs") }
+$labSources+="$PSScriptRoot\ListeningLab.cs"
+$labSources+="$PSScriptRoot\SteeringLab.cs"
+$labSources+="$PSScriptRoot\ChoiceLab.cs"
+$labSources+="$PSScriptRoot\GuideLab.cs"
+$labSources+="$PSScriptRoot\TrailLab.cs"
+$labSources+="$PSScriptRoot\LivePictureLab.cs"
+$labSources+="$PSScriptRoot\DictationLab.cs"
+$labSources+="$PSScriptRoot\VoiceScrollLab.cs"
+$labSources+="$PSScriptRoot\WatchLab.cs"
+$code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[IO.File]::ReadAllText("$PSScriptRoot\CalcFixture.py")
+[IO.File]::WriteAllText($worker,$code,[Text.UTF8Encoding]::new($false))
+& "$fx\csc.exe" /nologo /platform:x64 /target:exe /codepage:65001 /langversion:5 /main:AirPilot.BrowserLab @refs `
+    /r:System.Xaml.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Drawing.dll `
+    /r:System.Windows.Forms.dll "/win32manifest:$base\src\App.manifest" "/out:$exe" @sources "$PSScriptRoot\BrowserLab.cs" `
+    "$PSScriptRoot\InteractiveTests.cs" "$PSScriptRoot\SpokenDesktop.cs" "$PSScriptRoot\PictureLab.cs" "$PSScriptRoot\SpokenLab.cs" @labSources
+if ($LASTEXITCODE) { throw 'Browser lab failed to build.' }
+if ($BuildOnly) { return }
+$edge=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
+    Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (!$edge) {
+    if ($SheetCase -and $SheetCase -notcontains 23) { $edge='unused' }
+    else { throw 'Microsoft Edge is required.' }
+}
+$languages=if ($Language -eq 'both') { 'zh','en' } else { $Language }
+$log=Join-Path $out ('results-'+[guid]::NewGuid().ToString('N')+'.tsv')
+"language`tcase`tstatus`tfirst_review_ms`tresult_ms`tapproved`tcancelled`tevents`tfirst_marker_ms" | Set-Content -LiteralPath $log -Encoding UTF8
+if ($edge -eq 'unused') { Write-Output "Calc - $log" }
+else { Write-Output "Edge $((Get-Item -LiteralPath $edge).VersionInfo.ProductVersion) - $log" }
+$failed=0
+$ids=if ($TrailCase) { $TrailCase } elseif ($VoiceScrollCase) { $VoiceScrollCase } elseif ($DictationCase) { $DictationCase } elseif ($PictureCase) { $PictureCase } elseif ($GuideCase) { $GuideCase } elseif ($DriveSignalCase) { $DriveSignalCase } elseif ($TakeoverCase) { $TakeoverCase } elseif ($SheetCase) { $SheetCase } elseif ($ScrollSafetyOnly) { 0 } elseif ($ChoiceSafetyOnly) { 109 } elseif ($ListMutationOnly) { 118..120 }
+    elseif($ChoiceReplyOnly) { 209,210 } elseif($SpokenChoiceOnly) { 309,409 }
+    elseif($WatchTypingOnly) { 318,319 } elseif($WatchCopyOnly) { 316,317 } elseif($SpokenWatchCopyOnly) { 416 }
+    elseif($SpokenSteeringOnly) { 415 } elseif($SteeringOnly) { 215 } elseif($ListeningOnly) { 216 } elseif($SpokenWatchOnly) { 116 } elseif($RestartStressOnly) { 126 } elseif($SpokenCase) { $SpokenCase }
+    elseif($PictureOnly) { 117 } elseif($PictureSafetyOnly) { 217 } else { $Case }
+$savedHome=$env:AIRPILOT_CALC_HOME
+try {
+    if ($SheetCase) { $env:AIRPILOT_CALC_HOME=Join-Path (& "$base\tools\Prepare-Calc.ps1") 'program' }
+    foreach ($lang in $languages) {
+        foreach ($id in $ids) {
+            & $exe $edge "$PSScriptRoot\fixtures\lab.html" $lang $id $log $VisionPort $Sense.IsPresent $Bilingual.IsPresent $ManualTakeover.IsPresent $AttendedDrive.IsPresent
+            if ($LASTEXITCODE) { $failed++ }
+        }
+    }
+} finally { [Environment]::SetEnvironmentVariable('AIRPILOT_CALC_HOME',$savedHome,'Process') }
+if ($failed) { throw "$failed browser lab cases failed. See $log" }

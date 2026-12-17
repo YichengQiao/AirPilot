@@ -80,6 +80,33 @@ class NativeSmoke
 
     static Node Find(Shot s, string name) { return s.Nodes.Single(n => n.Name == name); }
 
+    // InvokePattern may return before the fixture's click handler runs. Wait
+    // for the log only, then keep watching briefly for a duplicate callback.
+    static void CheckApply(string log, string expected)
+    {
+        var clock = Stopwatch.StartNew();
+        long first = -1;
+        while (true)
+        {
+            Thread.Sleep(25);
+            string[] events;
+            try { events = File.ReadAllLines(log).Where(line => line.StartsWith("applied ")).ToArray(); }
+            catch (IOException) { if (clock.ElapsedMilliseconds >= 2200) throw; continue; }
+            if (events.Length == 0)
+            {
+                if (clock.ElapsedMilliseconds >= 2000) throw new TimeoutException("No Apply callback within 2 seconds.");
+                continue;
+            }
+            if (events.Length != 1) throw new Exception("Expected one Apply callback, saw " + events.Length);
+            if (events[0] != "applied " + expected)
+                throw new Exception("Apply received different text (UTF-8 Base64): " +
+                    Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(events[0].Substring("applied ".Length))));
+            if (first < 0) first = clock.ElapsedMilliseconds;
+            if (clock.ElapsedMilliseconds - first >= 200) break;
+        }
+        Console.WriteLine("OK  Single verified button event");
+    }
+
     static void Exercise(Target t, string log, bool secure)
     {
         Shot start = Desktop.Capture(t, true, Live);
@@ -114,9 +141,9 @@ class NativeSmoke
         Check(Desktop.Execute(s, new Step { Op = "toggle", Id = Find(s, "Include").Id }, false, Live).Verified,
             "Checkbox read-back");
         s = Desktop.Capture(t, false, Live);
+        Check(Find(s, "Notes").Value == value + " OK", "Notes unchanged after toggle");
         Desktop.Execute(s, new Step { Op = "click", Id = Find(s, "Apply").Id }, false, Live);
-        Thread.Sleep(200);
-        Check(File.ReadAllLines(log).Count(line => line == "applied " + value + " OK") == 1, "Single verified button event");
+        CheckApply(log, value + " OK");
         if (secure) return;
         int seen = 0;
         foreach (int count in new[] { 1, -1, 3 })

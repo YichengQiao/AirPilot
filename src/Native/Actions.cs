@@ -58,20 +58,29 @@ namespace AirPilot
             Guard(shot, stop);
         }
 
-        static Receipt Edit(Shot shot, Anchor anchor, Step step, CancellationToken stop)
+        static void BeforeMutation(Action sending,CancellationToken stop)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(sending!=null)sending();
+            stop.ThrowIfCancellationRequested();
+        }
+
+        static Receipt Edit(Shot shot, Anchor anchor, Step step, CancellationToken stop,Action sending)
         {
             var e = anchor.Element;
             var pattern = Pattern<ValuePattern>(e, ValuePattern.Pattern);
             if ((pattern != null && pattern.Current.IsReadOnly) || anchor.ValueDigest == null)
                 throw new InvalidOperationException("This control does not support direct editing.");
             GuardElement(shot, e, stop);
-            string before = pattern == null ? ClassicValue(e, shot.Target) : pattern.Current.Value ?? "";
+            var edit=EditHandle(e,shot.Target);
+            string before=EditableValue(e,shot.Target,pattern,edit);
             if (before == null || !Digest(before).SequenceEqual(anchor.ValueDigest))
                 throw new InvalidOperationException("Field changed. Preview again.");
             string value = (step.Op == "append" ? before : "") + step.Text;
             if (value == before) return Result(true, "Already matches");
             GuardElement(shot, e, stop);
             if (value.IndexOf('\0') >= 0) throw new InvalidOperationException("Invalid text.");
+            BeforeMutation(sending,stop);
             if (pattern == null) SetClassicValue(e, shot, before, step, stop);
             else pattern.SetValue(value);
             // Single write, bounded read-back. A stale or delayed echo is never
@@ -80,13 +89,13 @@ namespace AirPilot
             {
                 if (i != 0) Pause(45, stop);
                 GuardElement(shot, e, stop);
-                string after = pattern == null ? ClassicValue(e, shot.Target) : pattern.Current.Value ?? "";
+                string after=EditableValue(e,shot.Target,pattern,edit);
                 if (after == value) return Result(true, "Text verified");
             }
             return Result(false, "Write dispatched. Text did not match during read-back.");
         }
 
-        static Receipt Press(Shot shot, AutomationElement e, Step step, CancellationToken stop)
+        static Receipt Press(Shot shot, AutomationElement e, Step step, CancellationToken stop,Action sending)
         {
             if (step.Op == "click")
             {
@@ -94,24 +103,34 @@ namespace AirPilot
                 if (invoke != null && e.Current.ControlType != ControlType.CheckBox)
                 {
                     GuardElement(shot, e, stop);
+                    BeforeMutation(sending,stop);
                     invoke.Invoke();
                     return Result(false, "Invoked. Check the app for the result.");
                 }
             }
             var toggle = Pattern<TogglePattern>(e, TogglePattern.Pattern);
+            var node=Rules.Bound(shot,step);
+            bool checkbox=node!=null && node.Role=="checkbox";
+            if(checkbox && toggle==null)
+                throw new InvalidOperationException("Checkbox unavailable. Preview again.");
             if (toggle != null)
             {
-                var previous = toggle.Current.ToggleState;
                 GuardElement(shot, e, stop);
+                var previous = toggle.Current.ToggleState;
+                if(checkbox && ((previous!=ToggleState.On && previous!=ToggleState.Off) || previous.ToString()!=node.Value))
+                    throw new InvalidOperationException("Checkbox state changed. Preview again.");
+                BeforeMutation(sending,stop);
                 toggle.Toggle();
                 Pause(60, stop);
-                if (toggle.Current.ToggleState != previous) return Result(true, "Toggle verified");
+                var current=toggle.Current.ToggleState;
+                if (current!=previous && (!checkbox || current!=ToggleState.Indeterminate)) return Result(true, "Toggle verified");
                 return Result(false, "Toggle sent. Check the current state.");
             }
             var item = Pattern<SelectionItemPattern>(e, SelectionItemPattern.Pattern);
             if (item != null)
             {
                 GuardElement(shot, e, stop);
+                BeforeMutation(sending,stop);
                 item.Select();
                 Pause(60, stop);
                 return item.Current.IsSelected ? Result(true, "Selection verified") :
@@ -122,6 +141,7 @@ namespace AirPilot
             {
                 var previous = expand.Current.ExpandCollapseState;
                 GuardElement(shot, e, stop);
+                BeforeMutation(sending,stop);
                 if (previous == ExpandCollapseState.Collapsed) expand.Expand(); else expand.Collapse();
                 Pause(60, stop);
                 return expand.Current.ExpandCollapseState != previous ? Result(true, "State change verified") :
@@ -196,13 +216,27 @@ namespace AirPilot
 
         public static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token)
         {
+            return Execute(shot,step,drive,token,null);
+        }
+
+        internal static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
+            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null)
+        {
             using (new PhysicalPixels())
             {
                 Guard(shot, token);
                 Rules.Validate(shot, step);
                 if (!Rules.Writes(step)) throw new InvalidOperationException("This is a guidance step.");
-                Shot now = ReadTree(shot.Target, token);
-                if (!SameSurface(shot, now) || !Rules.StillBound(shot, now, step))
+                Shot now;
+                if(listItem!=null) {
+                    var current=LocateButton(shot,listItem.Name,token);
+                    if(step.Op!="click" || listItem.Scene!=shot || !listItem.SameList(current) ||
+                        current.Visible==null || current.Visible.Id!=step.Id || current.Position!=listItem.Position)
+                        throw new InvalidOperationException("列表或项目已变化，未点击。 List changed. Click canceled.");
+                    now=current.Scene;
+                } else now=ReadTree(shot.Target,token);
+                if (!SameSurface(shot, now) || !Rules.StillBound(shot, now, step) ||
+                    (stillApproved!=null && !stillApproved(now)))
                     throw new InvalidOperationException("Something changed. Preview the target again.");
                 Node node = Rules.Bound(now, step);
                 if (node != null && (step.Op == "type" || step.Op == "keys" || step.Op == "drag"))
@@ -218,10 +252,10 @@ namespace AirPilot
                     GuardElement(now, anchor.Element, token);
                 }
                 if (step.Op == "scroll") return Wheel(now, step, node, token);
-                if (step.Op == "set" || step.Op == "append") return Edit(now, anchor, step, token);
+                if (step.Op == "set" || step.Op == "append") return Edit(now, anchor, step, token,sending);
                 if ((step.Op == "click" || step.Op == "toggle") && node != null)
                 {
-                    Receipt result = Press(now, anchor.Element, step, token);
+                    Receipt result = Press(now, anchor.Element, step, token,sending);
                     if (result != null) return result;
                 }
                 if (!drive)
