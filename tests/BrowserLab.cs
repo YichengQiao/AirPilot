@@ -452,6 +452,8 @@ namespace AirPilot
                 return;
             }
             if(labMonitor!="auto")initial=await MoveFixture(initial,labMonitor=="primary");
+            if(id>=1101 && id<=1108) { await RevisionLab(initial,id);return; }
+            if(id==1109) { await SpokenRevisionLab(initial);return; }
             if(id>=901 && id<=915) { await TrailLab(initial,id);return; }
             if(id>=801 && id<=816) { await VoiceScrollLab(initial,id);return; }
             if(id>=701 && id<=714) { await DictationLab(initial,id);return; }

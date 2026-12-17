@@ -9,6 +9,7 @@ param(
     [ValidateRange(801,816)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
+    [ValidateRange(1101,1109)][int[]]$RevisionCase,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
     [switch]$ScrollSafetyOnly,
     [switch]$ChoiceSafetyOnly,
@@ -38,6 +39,12 @@ param(
 )
 $ErrorActionPreference='Stop'
 if ($Sense -and $Bilingual) { throw 'Choose one speech profile.' }
+if ($RevisionCase -and ($ManualTakeover -or $AttendedDrive -or $DriveSignalCase -or $TakeoverCase -or $SheetCase -or $DisplayCase)) {
+    throw 'Revision checks require their own isolated Edge run.'
+}
+if (!$BuildOnly -and !$Bilingual -and ($RevisionCase -contains 1109)) {
+    throw 'Spoken revision requires -Bilingual with both local recognizers running.'
+}
 if ($DisplayCase -and ($ManualTakeover -or $AttendedDrive -or $DriveSignalCase -or $TakeoverCase -or $SheetCase)) {
     throw 'Display checks require their own isolated Edge run.'
 }
@@ -72,6 +79,8 @@ $labSources+="$PSScriptRoot\AttendedDrive.cs"
 if ($DriveSignalCase) { $labSources+=@('/define:AIRPILOT_DRIVE_LAB',"$PSScriptRoot\DriveLab.cs") }
 $labSources+="$PSScriptRoot\ListeningLab.cs"
 $labSources+="$PSScriptRoot\SteeringLab.cs"
+$labSources+="$PSScriptRoot\RevisionLab.cs"
+$labSources+="$PSScriptRoot\SpokenRevisionLab.cs"
 $labSources+="$PSScriptRoot\ChoiceLab.cs"
 $labSources+="$PSScriptRoot\GuideLab.cs"
 $labSources+="$PSScriptRoot\TrailLab.cs"
@@ -109,6 +118,7 @@ $ids=if ($TrailCase) { $TrailCase } elseif ($VoiceScrollCase) { $VoiceScrollCase
     elseif($SpokenSteeringOnly) { 415 } elseif($SteeringOnly) { 215 } elseif($ListeningOnly) { 216 } elseif($SpokenWatchOnly) { 116 } elseif($RestartStressOnly) { 126 } elseif($SpokenCase) { $SpokenCase }
     elseif($PictureOnly) { 117 } elseif($PictureSafetyOnly) { 217 } else { $Case }
 if ($DisplayCase) { $ids=$DisplayCase }
+if ($RevisionCase) { $ids=$RevisionCase }
 $savedHome=$env:AIRPILOT_CALC_HOME
 try {
     if ($SheetCase) { $env:AIRPILOT_CALC_HOME=Join-Path (& "$base\tools\Prepare-Calc.ps1") 'program' }

@@ -41,17 +41,20 @@ namespace AirPilot
             }
         }
 
-        internal void Finish(bool verified)
+        // Return true only for a verified operation that reached Sending.
+        // An already matching value still advances the verified prefix.
+        internal bool Finish(bool verified)
         {
             lock (gate) {
                 RequireActive();
                 if (!verified) {
                     phase = Phase.Unverified;
-                    return;
+                    return false;
                 }
-                // An already matching value can be verified without a write.
+                bool sent = phase == Phase.Sending;
                 this.verified++;
                 phase = Phase.Idle;
+                return sent;
             }
         }
 

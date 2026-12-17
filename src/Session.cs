@@ -48,7 +48,7 @@ namespace AirPilot
         void BindVoice()
         {
             voice.Post = UI;
-            voice.RevokeInput=takeover.Revoke;
+            voice.RevokeInput=RevokeForSpeech;
             // Command speech interrupts an approved sequence. A separate,
             // explicitly authorized dictation consumes exactly one onset.
             voice.PhraseStarted += SpeechBegan;
@@ -536,18 +536,23 @@ namespace AirPilot
             selectionGeneration++; HidePicker(); Compact(false); Unmark(); voice.Silence();
             // A reply belongs only to this question. Preserve the original
             // request (including preview-only suffixes) for history and pins.
-            if(guided!=null || liveRequest)lastTyped="";
+            // A late final can arrive after an interrupted run has retired.
+            // A context-dependent correction is never a replayable command.
+            bool ephemeral=guided!=null || liveRequest || (spoken!=null && Local.IsFollowUp(request));
+            if(ephemeral)lastTyped="";
             else if(!answer && !pair) {
                 lastTyped=request; recent.Remove(request); recent.Insert(0,request);
                 if(recent.Count>30)recent.RemoveRange(30,recent.Count-30);
             }
             input.Clear(); BeginFeed(request);
+            if(steering && spoken!=null && spoken.RevisingWrite)
+                Notice(L("已停止后续步骤。只核对刚写入的字段。","Remaining steps stopped. Reviewing only the last field written."));
             if(answer)Notice(L("已选第 "+rank+" 个，重新核对中。","Option "+rank+" selected. Checking the window again."));
             var source=new CancellationTokenSource();
             source.CancelAfter(TimeSpan.FromMinutes(4));
             job=source; Refresh();
             try {
-                if(prefs.KeepHistory && !liveRequest && !answer && !pair && guided==null){
+                if(prefs.KeepHistory && !ephemeral && !answer && !pair){
                     // Session-only requests must stay private if history is enabled later.
                     prefs.History.Remove(request); prefs.History.Insert(0,request);
                     if(prefs.History.Count>30) prefs.History.RemoveRange(30,prefs.History.Count-30);
@@ -630,6 +635,7 @@ namespace AirPilot
             Shot planStart=null;
             Step[] plan=null;
             LocalSequence group=null;
+            bool lastSent=false;
             TextBlock[] progressRows=null;
             Border progressPanel=null;
             for(int turn=0;turn<12;turn++) {
@@ -681,13 +687,18 @@ namespace AirPilot
                         var draft=new Step { Op="set",Id=match.Id,Text=match.Value,Why=match.Name,
                             Surface=scene.Surface,RuntimeKey=match.RuntimeKey };
                         var revised=Local.Parse(scene,request,draft,correction.Text);
-                        if(revised!=null && revised.Op=="set" && revised.Id==match.Id)guided.Intent=revised;
+                        if(revised!=null && revised.Op=="set" && revised.Id==match.Id) {
+                            if(onset!=null)SuggestSpokenFormat(request,match,revised);
+                            guided.Intent=revised;
+                        }
                     }
                     step=GuideReply.Bind(guided.Intent,match);
                     if(step==null || !guided.Anchor.SamePlacement(scene,match) || !guided.Anchor.Unchanged(scene,match) ||
                         !await Task.Run(()=>Desktop.GuideVisible(scene,match.Id,stop),stop)) {
-                        Notice(L("标注目标不再匹配，或不支持此操作。请重新指定。",
-                            "The highlighted target changed or does not support this action. Name it again."),true);
+                        Notice(correction!=null
+                            ? L("无法核实这次修改。请重新指定字段。","Cannot verify this change. Name the field again.")
+                            : L("标注目标不再匹配，或不支持此操作。请重新指定。",
+                                "The highlighted target changed or does not support this action. Name it again."),true);
                         return;
                     }
                     stop.ThrowIfCancellationRequested();
@@ -780,14 +791,8 @@ namespace AirPilot
                                     Why=L("可能是这个字段 · ","Possible field · ")+suggestion.Name};
                             }
                         }
-                        if((choices==null ? onset!=null : choices.Spoken) && step!=null && step.Op=="set") {
-                            var text=SpokenCommand.DisplayValue(request,Rules.Bound(scene,step),step.Text);
-                            if(text!=step.Text) {
-                                Notice(L("语音格式建议 · ","Suggested formatting · ")+step.Text+"  →  "+text);
-                                step.Text=text;
-                                requireReview=true;
-                            }
-                        }
+                        if((choices==null ? onset!=null : choices.Spoken) && step!=null && step.Op=="set" &&
+                            SuggestSpokenFormat(request,Rules.Bound(scene,step),step))requireReview=true;
                     }
                     if(step==null && Local.IsFollowUp(request)) {
                         Notice(L("找不到仍然有效的上一步，请明确指定目标。","No matching previous step. Name the target again."),true);return;
@@ -883,6 +888,7 @@ namespace AirPilot
                 if(!driving && Rules.RequiresDrive(step)) {
                     Notice(L("此操作需要接管模式。请切换后重新确认。","This action requires Drive. Switch modes and review again."),true);return;
                 }
+                int reviewSound=voice.OnsetVersion;
                 if ((group==null || !group.Approved) && (requireReview || model || prefs.Review || driving || step.Op!="scroll")) {
                     if(mark) Mark(scene,step,action,60000);
                     string progress=plan!=null ? (turn+1)+" / "+plan.Length+"   " :
@@ -927,7 +933,12 @@ namespace AirPilot
                         guard=s=>group.Matches(s,index);
                         Mark(scene,step,action,5000);
                         status.Text=(turn+1)+" / "+group.Count+L("   移动鼠标或按键可中断","   Move or type to stop");
-                        if(turn>0) await Task.Delay(650,stop);
+                        if(turn>0) {
+                            await BetweenSteps(scene,group,turn,plan[turn-1],lastSent,stop);
+                            // Speech detaches the lease before it cancels the token.
+                            if(!takeover.Armed)throw new OperationCanceledException(stop);
+                            stop.ThrowIfCancellationRequested();
+                        }
                     }
                     if(group!=null && group.Foreground) {
                         // The native path reads and verifies the whole plan on
@@ -943,9 +954,13 @@ namespace AirPilot
                         }
                         if(group==null)status.Text=L("正在执行…","Working…");
                         Action signal=progress==null?null:new Action(progress.Sending);
+                        // A fresh onset may still be queued on the UI thread.
+                        // Check again immediately before sending a revised edit.
+                        if(guided!=null && correction!=null && onset!=null)
+                            signal=()=>{ if(voice.OnsetVersion!=reviewSound)throw new OperationCanceledException(stop); };
                         receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving && guided==null,stop,guard,listItem,signal),stop);
                     }
-                    if(progress!=null)progress.Finish(receipt.Verified);
+                    if(progress!=null)lastSent=progress.Finish(receipt.Verified);
                 } finally {
                     if(driving && !model && group==null)takeover.Disarm();
                     if(group!=null)Unmark();

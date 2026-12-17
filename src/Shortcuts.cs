@@ -18,7 +18,12 @@ namespace AirPilot
         public void Disarm() { Interlocked.Exchange(ref active,null); }
         internal Action Revoke()
         {
-            var source=Interlocked.Exchange(ref active,null);
+            CancellationTokenSource ignored;
+            return Revoke(out ignored);
+        }
+        internal Action Revoke(out CancellationTokenSource owner)
+        {
+            var source=owner=Interlocked.Exchange(ref active,null);
             if(source==null)return null;
             return delegate {
                 try { source.Cancel(); }

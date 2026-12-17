@@ -35,7 +35,7 @@ namespace AirPilot
         internal Action<Action> Post { get; set; }
         // Only detach an active lease under gate. Run its cancellation after
         // releasing the session lock, without waiting for a UI message.
-        internal Func<Action> RevokeInput { get; set; }
+        internal Func<int,Action> RevokeInput { get; set; }
         int onsetVersion;
         internal int OnsetVersion { get { return Volatile.Read(ref onsetVersion); } }
 
@@ -158,7 +158,7 @@ namespace AirPilot
                     // A scrolling session must freeze the current motion before
                     // the recognizer or UI can interpret the new direction.
                     if(source.Freeze!=null)source.Freeze(phrase);
-                    else if(revoke!=null && !(source.OnePhrase && phrase==1))cancel=revoke();
+                    else if(revoke!=null && !(source.OnePhrase && phrase==1))cancel=revoke(phrase);
                 }
             }
             if(cancel!=null)cancel();

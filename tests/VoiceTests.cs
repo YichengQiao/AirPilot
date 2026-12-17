@@ -274,7 +274,7 @@ internal static class VoiceTests
             }) { Language="zh-CN",Endpoint="http://"+server.LocalEndpoint,Post=queue.Add }) {
                 var events=new List<string>();
                 int revoked=0;
-                input.RevokeInput=()=>()=>Interlocked.Increment(ref revoked);
+                input.RevokeInput=id=>()=>Interlocked.Increment(ref revoked);
                 input.PhraseStarted+=id=>events.Add("start "+id);
                 input.PhraseReady+=(id,text)=>events.Add("final "+id+" "+text);
                 input.DictationCaptured+=()=>events.Add("captured");
@@ -331,7 +331,8 @@ internal static class VoiceTests
             {
                 var events = new List<string>();
                 int revoked = 0;
-                input.RevokeInput = () => () => Interlocked.Increment(ref revoked);
+                input.RevokeInput = id => () => Check(Interlocked.Increment(ref revoked)==id,
+                    "Input revocation did not identify the matching onset");
                 input.PhraseStarted += id => events.Add("start " + id);
                 input.PhraseMissed += id => events.Add("missed " + id);
                 input.PhraseReady += (id, text) => events.Add("ready " + id + " " + text);

@@ -26,13 +26,13 @@ namespace AirPilot
             run.Begin(0);
             Check(!run.Uncertain && run.Verified == 0 && run.Summary(true).Contains("所有步骤均未执行") &&
                 run.Summary(false).Contains("No steps ran"), "Canceled before dispatch");
-            run.Finish(true); // Field already matched.
+            Check(!run.Finish(true), "An already matching field counted as a write");
             Reject(() => run.Begin(0));
             run.Begin(1);
             Check(run.Verified == 1 && !run.Uncertain && run.Summary(true).Contains("剩余 2 步未执行") &&
                 run.Summary(false).Contains("remaining 2 steps did not run"), "Canceled before the next write");
             run.Sending();
-            run.Finish(true);
+            Check(run.Finish(true), "Verified write was not recorded");
             run.Begin(2);
             run.Sending();
             run.Finish(true);
@@ -49,7 +49,7 @@ namespace AirPilot
             run.Finish(true);
             run.Begin(1);
             run.Sending();
-            run.Finish(false);
+            Check(!run.Finish(false), "An unverified send counted as a verified write");
             string zh = run.Summary(true), en = run.Summary(false);
             Check(run.Verified == 1 && run.Uncertain && zh.Contains("已核验 1 步") && zh.Contains("第 2 步已发出") &&
                 zh.Contains("结果未核实") && zh.Contains("不要重复执行") && zh.Contains("剩余 1 步未执行") &&

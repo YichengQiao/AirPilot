@@ -57,6 +57,12 @@ Typing a new request and pressing Enter takes priority over a pending transcript
 
 During a [foreground form plan](native-tests.md#foreground-form-plans), a new speech onset in hands-free mode cancels the current approval before the transcript arrives. The audio worker can request cancellation even while the panel is busy. Stop with the mouse or keyboard if speech detection misses you. Check any partial field value before issuing another instruction.
 
+### Revise a field between background steps
+
+In a hands-free Background run, say “Change to Friday” if AirPilot just filled Title and has yet to click Save. The app can use the field name from the previous step only if it verified a write and detected speech during the short pause before the next step. Check the new value and approve it separately. The original Save is canceled. Declining leaves the first value in place.
+
+The pause is about 650 ms. A late interruption cannot undo a click. For work that needs a reliable review before saving, choose **Run once**. If the field changed, name it again and check the current value.
+
 ### Answer a question
 
 When several controls match, AirPilot labels up to 12 of them in the window and lists them in the same order in the panel. Say “Choose the second one” or type “Option 2”. For a pair in one row you can also say “Choose the right one”. The small numbers are positions in this list. The # numbers are control IDs.
@@ -149,6 +155,12 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 两句的识别过程重叠时，以后开口的那句为准。漏听、字段身份不明确、上一步可能已经执行时，请再次说出字段名。输入新命令并按 Enter 可使先前未返回的转写失效。停止词仍会生效。环境噪声也可能中断等待确认的操作，嘈杂环境可使用按住说话。已经发给目标应用的操作无法通过改口撤回。
 
 在[前台连续执行](parity.md#前台连续执行)期间，持续聆听检测到新语音就会请求中断，无需等待整句识别或面板刷新。如果没有检测到开口，请移动鼠标或按键停止。再次发送指令前，先核对字段中已输入的内容。
+
+## 后台连续执行时改口
+
+开启持续聆听并批准整组操作。如果标题刚填好，还没点保存，可以说「改成周五」。只有在上一步确实写入、读回核验通过，且在下一步之前的短暂停顿中检测到开口时，才可以省略字段名。请单独核对并确认新的标题。原来的保存步骤会取消，拒绝修改则保留第一次写入的值。
+
+两步间只停顿约 650 毫秒，已经发出的点击无法撤回。如果需要在保存前留足核对时间，请先选「确认执行」，只批准第一步。字段发生过变化时，请重新说出字段名并检查当前值。
 
 ## 回答澄清问题
 

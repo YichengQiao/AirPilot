@@ -59,6 +59,12 @@ namespace AirPilot
                 return Hash(string.Join("|",n.Id,n.RuntimeKey,n.Role,n.Editable,n.Enabled,n.X,n.Y,n.W,n.H,n.Name));
             }
             static string Value(Node n) { return n.ValueHash ?? Hash(n.Value); }
+            // The interrupted run needs only the one field it just wrote.
+            internal SpeechView(Shot shot,Node field)
+            {
+                surface=SurfaceStamp(shot);
+                fields[Key(field)]=Value(field);
+            }
             internal SpeechView(Shot shot)
             {
                 surface=SurfaceStamp(shot);
@@ -119,7 +125,7 @@ namespace AirPilot
         sealed class SpokenTurn
         {
             internal int Phrase,Sequence;
-            internal bool Interrupted;
+            internal bool Interrupted,RevisingWrite;
             internal Step Draft;
             internal GuideAnchor DraftAnchor;
             internal Desktop.SpeechView Original;
@@ -130,6 +136,14 @@ namespace AirPilot
             internal int PictureId;
         }
         SpokenTurn spokenTurn;
+        bool SuggestSpokenFormat(string request,Node field,Step step)
+        {
+            string text=SpokenCommand.DisplayValue(request,field,step.Text);
+            if(text==step.Text)return false;
+            Notice(L("语音格式建议 · ","Suggested formatting · ")+step.Text+"  →  "+text);
+            step.Text=text;
+            return true;
+        }
         bool PendingSpeech { get { return spokenTurn!=null && spokenTurn.Sequence==dispatchSequence; } }
         bool DraftAvailable { get { return job!=null && !job.IsCancellationRequested && decision!=null &&
             !decision.Task.IsCompleted && reviewing!=null && proposal!=null && proposal.Op=="set"; } }
@@ -143,6 +157,7 @@ namespace AirPilot
 
         void EndListeningViews()
         {
+            ClearRevisions();
             spokenTurn=null;
             StopSampling();
             ClearSpeechHint();
@@ -157,15 +172,21 @@ namespace AirPilot
             if(scrolling!=null) { ScrollHearing(phrase);return; }
             if(dictation!=null) { DictationBegan(phrase);return; }
             bool overlap=PendingSpeech;
+            var revision=TakeRevision(phrase);
             var turn=new SpokenTurn { Phrase=phrase,Sequence=++dispatchSequence,Interrupted=job!=null || overlap };
             turn.Choices=TakeChoices();
             turn.Guide=overlap?null:CurrentGuide();
             turn.Trail=overlap?null:CurrentTrail();
             if(turn.Trail!=null)turn.TrailRevision=turn.Trail.Plan.Revision;
             turn.PictureId=overlap || watchingPicture==null?0:watchingPicture.Id;
-            // An approved edit could already have reached the application.
-            // Only an unapproved, unambiguous field can be revised by name omission.
-            if(!overlap && DraftAvailable) {
+            // Never infer an in-flight edit from previous. The audio thread may
+            // have canceled the old run before this callback reached the UI.
+            if(!overlap && revision!=null) {
+                turn.Interrupted=turn.RevisingWrite=true;
+                turn.Draft=new Step { Op="set",Id=revision.Id,Text=null };
+                turn.DraftAnchor=revision.Anchor;
+                turn.Original=revision.Original;
+            } else if(!overlap && DraftAvailable) {
                 turn.Draft=new Step { Op="set", Id=proposal.Id, Text=proposal.Text };
                 turn.DraftAnchor=proposalAnchor;
                 turn.Original=new Desktop.SpeechView(reviewing);
