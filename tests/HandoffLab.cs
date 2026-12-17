@@ -46,6 +46,8 @@ namespace AirPilot
                 }
                 if(id==1214 || id==1215) {
                     long began=layer.HintPaintedAt+1;
+                    Require(hint.Created>0 && hint.Created<=layer.HintPaintedAt && layer.HintPaintedAt-hint.Created<
+                        System.Diagnostics.Stopwatch.Frequency*26/10,"The field hint expired before first paint.");
                     SpeechReady(1,mark);
                     await WaitLab();
                     await GuideWait(()=>CurrentGuide()!=null && overlay==layer && layer.FollowingPaintedAt>began,

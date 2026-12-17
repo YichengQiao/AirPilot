@@ -44,7 +44,7 @@ namespace AirPilot
             var anchor=GuideAnchor.Create(scene,n.Id);
             if(anchor==null)return null;
             var item=new FieldHint { Serial=++fieldHintSerial,Phrase=spokenTurn.Phrase,
-                Generation=voiceGeneration,Sequence=dispatchSequence,Id=n.Id,Created=Stopwatch.GetTimestamp(),
+                Generation=voiceGeneration,Sequence=dispatchSequence,Id=n.Id,
                 NameStamp=stamp,Anchor=anchor,First=baseline.Result };
             return item.Matches(scene,n)?item:null;
         }
@@ -52,7 +52,7 @@ namespace AirPilot
         bool PaintedHint(FieldHint hint,long at)
         {
             return hint!=null && !hint.Invalid && hint.Generation==voiceGeneration &&
-                hint.Sequence==dispatchSequence && at>=hint.Created &&
+                hint.Sequence==dispatchSequence && hint.Created>0 && at>=hint.Created &&
                 at-hint.Created<=Stopwatch.Frequency*26/10 &&
                 overlay!=null && overlay.Painted && overlay.HintPaintedAt>0 && overlay.HintPaintedAt<=at && overlay.InPlace;
         }

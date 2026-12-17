@@ -126,6 +126,9 @@ namespace AirPilot
                             !PendingSpeech || spokenTurn.Phrase!=item.Phrase || item.Sequence!=dispatchSequence ||
                             job!=null || input.Text.Length!=0 || !live || !item.Matches(shot,n) ||
                             !SpokenField.Names(partialText,item.NameStamp))return;
+                        // Start the 2.6 s lifetime with the outline, after
+                        // the potentially slow accessibility provider returns.
+                        item.Created=System.Diagnostics.Stopwatch.GetTimestamp();
                         ShowLayer(Overlay.FieldHint(shot,n,L("聆听中 · ","Hearing · ")+Short(n.Name,60),item.Serial));
                         fieldHint=item;
                     }
