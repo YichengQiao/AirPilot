@@ -55,6 +55,12 @@ namespace AirPilot
         }
 
         internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1332; }
+        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1421; }
+        internal static bool IsSpokenToggle(int test)
+        {
+            return test==1402 || test==1410 || test==1411 || test==1417 || test==1418;
+        }
+        internal static bool InitiallyChecked(int test) { return test==1412 || test==1418; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=740; }
         internal static bool IsScrollCase(int test) { return test>=801 && test<=843; }
         internal static bool IsSpokenScroll(int test)
@@ -70,7 +76,7 @@ namespace AirPilot
         }
         internal static bool RequiresPrivateDesktop(int test)
         {
-            return IsSwitchCase(test) || (IsScrollCase(test) && test>=817) || (IsDictationCase(test) && test>=719);
+            return IsSwitchCase(test) || IsToggleCase(test) || (IsScrollCase(test) && test>=817) || (IsDictationCase(test) && test>=719);
         }
 
         internal static string ScrollPage(string page,int test)
@@ -101,11 +107,11 @@ namespace AirPilot
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
                 ((test==720 || test==721 || test==723 || test==724 || test==730 || (test>=732 && test<=740) || IsSpokenScroll(test) || test==1109 || test==1211 ||
-                  test==1301 || test==1312 || test==1321) && !bilingual) ||
+                  test==1301 || test==1312 || test==1321 || IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test>=501 && test<=515 || IsDictationCase(test) || IsScrollCase(test) ||
-                  test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test)))
+                  test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test) || IsToggleCase(test)))
                 throw new InvalidOperationException("Expected an isolated guidance, speech or window switch case.");
             var edge=new[]{Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.ProgramFiles}
                 .Select(f=>Path.Combine(Environment.GetFolderPath(f),@"Microsoft\Edge\Application\msedge.exe"));

@@ -12,6 +12,7 @@ param(
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
     [ValidateRange(1301,1332)][int[]]$SwitchCase,
+    [ValidateRange(1401,1421)][int[]]$VoiceToggleCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
@@ -42,6 +43,12 @@ param(
     [switch]$BuildOnly
 )
 $ErrorActionPreference='Stop'
+if ($PSBoundParameters.ContainsKey('VoiceToggleCase') -and (!$PrivateDesktop -or !$VoiceToggleCase)) {
+    throw 'Voice toggle cases require -PrivateDesktop and one or more case numbers.'
+}
+if (!$Bilingual -and ($VoiceToggleCase | Where-Object { $_ -in 1402,1410,1411,1417,1418 })) {
+    throw 'Spoken checkbox cases 1402, 1410, 1411, 1417 and 1418 require -Bilingual with both local recognizers running.'
+}
 if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$SwitchCase)) {
     throw 'Window switch cases require -PrivateDesktop and one or more case numbers.'
 }
@@ -61,9 +68,9 @@ if ($PrivateDesktop) {
     # Resolve conflicting selectors before any optional fixture preparation.
     $selectors=@($PSBoundParameters.Keys | Where-Object { $_ -ne 'BuildOnly' -and $_ -match '(Case|Only)$' })
     if ($ManualTakeover -or $AttendedDrive -or $selectors.Count -ne 1 -or
-        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase','VoiceScrollCase' -or
-        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase)) {
-        throw 'Choose exactly one guide, dictation, handoff, revision, window switch or voice scroll group for the separate desktop.'
+        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase','VoiceScrollCase','VoiceToggleCase' -or
+        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase -or $VoiceToggleCase)) {
+        throw 'Choose exactly one guide, dictation, handoff, revision, window switch, voice scroll or voice toggle group for the separate desktop.'
     }
     if (!$Bilingual -and ($VoiceScrollCase | Where-Object { $_ -in 802,817,820,831,832,834,835,836,840,841,842 })) {
         throw 'Spoken scrolling requires -Bilingual with both local recognizers running.'
@@ -136,6 +143,7 @@ $labSources+="$PSScriptRoot\PairedGuardLab.cs"
 $labSources+="$PSScriptRoot\SpokenPairStopLab.cs"
 $labSources+="$PSScriptRoot\FixtureDesktop.cs"
 $labSources+="$PSScriptRoot\VoiceScrollLab.cs"
+$labSources+="$PSScriptRoot\VoiceToggleLab.cs"
 $labSources+="$PSScriptRoot\ScrollTraceLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"
 $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[IO.File]::ReadAllText("$PSScriptRoot\CalcFixture.py")
@@ -182,6 +190,7 @@ if ($DisplayCase) { $ids=$DisplayCase }
 if ($RevisionCase) { $ids=$RevisionCase }
 if ($HandoffCase) { $ids=$HandoffCase }
 if ($SwitchCase) { $ids=$SwitchCase }
+if ($VoiceToggleCase) { $ids=$VoiceToggleCase }
 $savedHome=$env:AIRPILOT_CALC_HOME
 try {
     if ($SheetCase) { $env:AIRPILOT_CALC_HOME=Join-Path (& "$base\tools\Prepare-Calc.ps1") 'program' }

@@ -1,0 +1,555 @@
+// A disposable Edge profile on the private desktop. SpokenDesktop supplies
+// original-rate synthetic PCM or silence. There is no physical input here.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+
+namespace AirPilot
+{
+    public static partial class Desktop
+    {
+        internal static volatile Action<string> ToggleProbe;
+        static partial void OnToggleStage(string stage)
+        {
+            var probe=ToggleProbe;
+            if(probe!=null)probe(stage);
+        }
+    }
+
+    internal sealed partial class Cockpit
+    {
+        sealed class ToggleObservation
+        {
+            internal int Phrase,Voiced;
+            internal long At;
+            internal bool Final;
+            internal string Text;
+        }
+
+        sealed class ToggleTrace
+        {
+            internal readonly List<ToggleObservation> Heard=new List<ToggleObservation>();
+            internal readonly List<string> Stages=new List<string>();
+            internal long Claim=-1,Provider=-1,Readback=-1,Verified=-1;
+            internal int HeardAtClaim=-1,Checks,Claims,Calls,Readbacks,Receipts,Errors,Lost;
+            internal Action Block,Bound;
+        }
+        volatile ToggleTrace toggleTrace;
+
+        // The real recognizer updates the intent before posting UI work.
+        // Controlled tests drive the same two entry points without a decoder.
+        void ToggleWords(int phrase,string text,bool final,int voiced)
+        {
+            var s=toggling;
+            if(s==null || !recording)return;
+            ObserveToggle(s,phrase,text,final,voiced);
+            ShowToggleWords(phrase,text,final);
+        }
+
+        // This callback can run under the recording lock. Just record the
+        // sample and its order. Score the actual hypotheses after capture.
+        partial void OnToggleHeard(int phrase,string text,bool final,int voiced)
+        {
+            var trace=toggleTrace;
+            if(trace==null)return;
+            lock(trace)trace.Heard.Add(new ToggleObservation { Phrase=phrase,Text=text,Final=final,
+                Voiced=voiced,At=labTimer.ElapsedMilliseconds });
+        }
+        partial void BeforeToggleClaim()
+        {
+            var trace=toggleTrace;
+            if(trace==null)return;
+            if(Dispatcher.CheckAccess())throw new InvalidOperationException("Native toggle on dispatcher.");
+            Interlocked.Increment(ref trace.Checks);
+            var block=trace.Block;
+            if(block!=null)block();
+        }
+        partial void OnToggleSent()
+        {
+            var trace=toggleTrace;
+            if(trace==null)return;
+            lock(trace) {
+                if(++trace.Claims==1) {
+                    trace.Claim=labTimer.ElapsedMilliseconds;
+                    trace.HeardAtClaim=trace.Heard.Count;
+                }
+            }
+        }
+        partial void OnToggleVerified()
+        {
+            var trace=toggleTrace;
+            if(trace==null)return;
+            if(!Dispatcher.CheckAccess())Interlocked.Increment(ref trace.Errors);
+            if(Interlocked.Increment(ref trace.Receipts)==1) {
+                trace.Verified=labTimer.ElapsedMilliseconds;
+                firstVerifiedMark=trace.Verified;
+            }
+        }
+
+        async Task<Shot> CheckPin(string key,bool expected,bool changed)
+        {
+            var scene=await InspectLab("","",changed?" pin":"");
+            var field=One(scene,"checkbox",L("置顶","Pin"));
+            Require(field.RuntimeKey==key && field.Enabled && field.Value==(expected?"On":"Off"),
+                "The approved Pin checkbox or its checked state changed unexpectedly.");
+            return scene;
+        }
+
+        async Task BeginToggleReview(int id,Node pin,ToggleTrace trace)
+        {
+            int generation=voiceGeneration;
+            if(id==1416) {
+                // TransferChoice does not open a decision until a row is
+                // selected. Identify it by the visible label and checked state.
+                input.Text=L("语音开关","Voice toggle");
+                labTimer.Start();
+                send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Func<Button[]> choices=()=>{
+                    feed.UpdateLayout();
+                    return Elements(feed).OfType<Button>().Where(b=>(AutomationProperties.GetAutomationId(b)??"")
+                        .StartsWith("Voice toggle ",StringComparison.Ordinal)).ToArray();
+                };
+                await GuideWait(()=>job==null || decision!=null || choices().Length!=0,"Missing checkbox list.");
+                var rows=choices();
+                string text=pin.Name+L(" · 未勾选"," · Unchecked");
+                Require(rows.Length==1 && rows[0].IsEnabled && rows[0].IsVisible &&
+                    Elements(rows[0]).OfType<TextBlock>().Any(t=>t.Text==text) &&
+                    AutomationProperties.GetHelpText(rows[0])==text && job!=null && decision==null &&
+                    overlay==null && !recording && !takeover.Armed && toggling==null && voice.CaptureReleased,
+                    "Choosing a checkbox bypassed review, opened capture or showed an ambiguous row.");
+                await CheckPin(pin.RuntimeKey,false,false);
+                rows[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await WaitLab();
+            } else {
+                if(id==1415)SelectMode("preview");
+                await SendLab(L("语音开关 置顶","Voice toggle Pin"));
+                if(id!=1415)return;
+                await GuideWait(()=>overlay!=null && overlay.InPlace && overlay.Painted,"No preview of Pin.");
+                var scene=await CheckPin(pin.RuntimeKey,false,false);
+                await CheckHighlight(scene,One(scene,"checkbox",pin.Name));
+                Require(mode=="preview" && job==null && decision==null && !recording && !takeover.Armed &&
+                    voice.CaptureReleased && toggling==null && voiceGeneration==generation && trace.Claims==0,
+                    "Preview permitted capture or a checkbox change.");
+                var review=Elements(feed).OfType<Button>().Single(b=>L("切换到后台并核对","Review in Background").Equals(b.Content));
+                review.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await WaitLab();
+            }
+            Require(mode=="background" && decision!=null && voiceGeneration==generation &&
+                voice.CaptureReleased && trace.Stages.Count==0 && trace.Checks==0,
+                "Preview or selection must lead to a separate background approval.");
+        }
+
+        async Task ChangeBoundToggle(int id,VoiceToggleSession session,string word,ToggleTrace trace)
+        {
+            var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var owner=job;
+            var lease=owner.Token;
+            var doc=One(session.Scene,"document","AirPilot Lab "+labRun);
+            int resumed=0;
+            trace.Bound=()=>{
+                if(Dispatcher.CheckAccess() || !entered.TrySetResult(true) || !release.Task.Wait(4000))
+                    throw new TimeoutException("Checkbox binding repeated or not released.");
+                Interlocked.Increment(ref resumed);
+            };
+            try {
+                ToggleWords(1,word,false,19200);
+                await GuideWait(()=>entered.Task.IsCompleted || job==null,"No native checkbox binding.");
+                var work=liveInputFlight;
+                Func<bool> pending=()=>entered.Task.IsCompleted && owner==job && takeover.Owns(owner) &&
+                    !lease.IsCancellationRequested && session==toggling && session.Intent.Ready &&
+                    !session.Intent.Claimed && work!=null && liveInputFlight==work && !work.IsCompleted &&
+                    trace.Stages.SequenceEqual(new[]{"bound"}) && trace.Checks==0 && trace.Calls==0 &&
+                    Volatile.Read(ref resumed)==0;
+                Require(pending() && !string.IsNullOrEmpty(doc.RuntimeKey) && doc.Value==labUrl,
+                    "Checkbox not parked between binding and revalidation.");
+                var scene=await CheckPin(session.Field.RuntimeKey,false,false);
+                var operation=id==1419?new Step { Op="toggle",Id=One(scene,"checkbox",session.Field.Name).Id }:
+                    new Step { Op="click",Id=One(scene,"button","Change lab address").Id };
+                Require(pending(),"The bound worker retired before the external change.");
+                var receipt=await Task.Run(()=>Desktop.Execute(scene,operation,false,lease));
+                if(id==1419)Require(receipt.Verified,"Could not arrange the independent checked-state change.");
+                else labUrl+="#changed";
+                // Invoke can return before the browser updates the accessibility tree.
+                Shot changed=null;
+                for(int attempt=0;attempt<10 && pending();attempt++) {
+                    await Task.Delay(50);
+                    var observed=await Snapshot(target,false,lease);
+                    string eventsExpected=id==1419?" pin":"";
+                    if(SameFixture(observed) && observed.Nodes.Any(n=>n.Role=="text" && n.Name=="Events"+eventsExpected)) {
+                        changed=InspectSnapshot(observed,"","",eventsExpected);
+                        break;
+                    }
+                }
+                Require(changed!=null && pending() && One(changed,"document",doc.Name).RuntimeKey==doc.RuntimeKey &&
+                    One(changed,"checkbox",session.Field.Name).RuntimeKey==session.Field.RuntimeKey,
+                    "The original document, field or binding was lost during the external change.");
+                release.TrySetResult(true);
+                await GuideWait(()=>job==null && liveInputFlight==null,"Checkbox revalidation did not finish.",7000);
+                Require(Volatile.Read(ref resumed)==1 && !lease.IsCancellationRequested && work.IsFaulted &&
+                    work.Exception.InnerException is InvalidOperationException && !session.Intent.Claimed &&
+                    trace.Stages.SequenceEqual(new[]{"bound"}) && trace.Checks==0 && trace.Calls==0,
+                    "Expected the original revalidation to fail before claim, without timeout, cancellation or retry.");
+            } finally { release.TrySetResult(true);trace.Bound=null; }
+        }
+
+        // Gate the native worker after the field has been located but before
+        // it consumes the paired evidence. Do not manufacture a provider reply.
+        async Task InvalidateToggle(int id,VoiceToggleSession session,string word,ToggleTrace trace)
+        {
+            var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var owner=job;
+            var lease=owner.Token;
+            Action cancel=null;
+            int resumed=0;
+            trace.Block=()=>{
+                if(!entered.TrySetResult(true) || !release.Task.Wait(4000))
+                    throw new TimeoutException("Toggle claim was repeated or not released.");
+                Interlocked.Increment(ref resumed);
+            };
+            try {
+                ToggleWords(1,word,false,19200);
+                await GuideWait(()=>entered.Task.IsCompleted || job==null,"No toggle claim following two votes.");
+                Require(entered.Task.IsCompleted && owner==job && takeover.Owns(owner) && toggling==session &&
+                    session.Intent.Ready && !session.Intent.Claimed && !lease.IsCancellationRequested &&
+                    trace.Checks==1 && trace.Claims==0 && trace.Calls==0 && trace.Receipts==0,
+                    "The pending toggle was not held before the claim.");
+                if(id==1403) {
+                    CancellationTokenSource detached;
+                    cancel=takeover.Revoke(out detached);
+                    Require(cancel!=null && detached==owner && !takeover.Armed && !lease.IsCancellationRequested,
+                        "Could not detach precisely the current lease.");
+                } else if(id==1405) {
+                    ObserveToggle(session,1,L("取消勾选置顶","Uncheck Pin"),false,22400);
+                    Require(session.Intent.Ended && takeover.Owns(owner) && !lease.IsCancellationRequested,
+                        "A contradictory direction needed UI cancellation to retire the intent.");
+                } else if(id==1406 || id==1421) {
+                    ObserveToggle(session,1,"",false,22400);
+                    Require(!session.Intent.Ready,"An empty recognition retained the pair.");
+                    if(id==1406) {
+                        ObserveToggle(session,1,word,false,25600);
+                        Require(!session.Intent.Ready,"One fresh vote reused a vote preceding the gap.");
+                    }
+                } else {
+                    Require(id==1408,"Unknown toggle interruption.");
+                    // Audio onset precedes the posted UI notification. Hold
+                    // the latter until the worker has had a chance to claim.
+                    session.Intent.Freeze(2);
+                    Require(session.Intent.Ended && takeover.Owns(owner) && !lease.IsCancellationRequested,
+                        "A second onset needed dispatcher cancellation to seal the intent.");
+                }
+                release.TrySetResult(true);
+                await GuideWait(()=>Volatile.Read(ref resumed)==1 && liveInputFlight==null,
+                    "The held native toggle did not settle.",6500);
+                Require(trace.Checks==1 && trace.Claims==0 && trace.Calls==0 && !session.Intent.Claimed,
+                    "A revoked vote or lease reached the provider.");
+                if(id==1421) {
+                    // Settle the first worker completely. A later matching
+                    // final may wake a new check, never the parked claim.
+                    trace.Block=null;
+                    await CheckPin(session.Field.RuntimeKey,false,false);
+                    Require(owner==job && takeover.Owns(owner) && toggling==session && recording &&
+                        !lease.IsCancellationRequested && !session.Intent.Ready && !session.Intent.Ended &&
+                        !session.Final && trace.Checks==1 && trace.Claims==0 && trace.Calls==0 &&
+                        trace.Readbacks==0 && trace.Receipts==0 && liveInputFlight==null,
+                        "Empty recognition did not leave the original phrase open and unchanged.");
+                    ToggleWords(1,word,true,0);
+                    return;
+                }
+                if(id==1408 && toggling==session)ToggleHearing(2);
+                if(toggling==session && id!=1403)ToggleWords(1,L("查看备注","Read Notes"),true,0);
+                if(id==1403) {
+                    await GuideWait(()=>job==null,"Detached permission needed an explicit cancellation.");
+                    Require(!lease.IsCancellationRequested,"Detached permission relied on token cancellation.");
+                }
+            } finally {
+                release.TrySetResult(true);
+                trace.Block=null;
+                if(cancel!=null)cancel();
+            }
+        }
+
+        async Task ControlledToggle(int id,VoiceToggleSession session,ToggleTrace trace)
+        {
+            string word=session.DesiredOn?L("勾选置顶","Check Pin"):L("取消勾选置顶","Uncheck Pin");
+            session.Intent.Freeze(1);
+            ToggleHearing(1);
+            ToggleWords(1,word,false,16000);
+            Require(!session.Intent.Ready && !session.Intent.Claimed && trace.Claims==0 && trace.Calls==0,
+                "A single hypothesis authorized a checkbox change.");
+            if(id==1419 || id==1420) {
+                await ChangeBoundToggle(id,session,word,trace);return;
+            }
+            if(id==1403 || id==1405 || id==1406 || id==1408 || id==1421) {
+                await InvalidateToggle(id,session,word,trace);return;
+            }
+            if(id==1407) {
+                ToggleWords(1,word,false,16000);
+                ToggleWords(1,word,false,15200);
+                await Task.Delay(400);
+                Require(toggling==session && takeover.Armed && !session.Intent.Ready && !session.Intent.Claimed &&
+                    trace.Checks==0 && trace.Claims==0 && trace.Calls==0,"Repeated or older audio counted as a vote.");
+                ToggleWords(1,L("查看备注","Read Notes"),true,0);
+                return;
+            }
+            ToggleWords(1,word,false,19200);
+            if(id==1409) {
+                await GuideWait(()=>trace.Lost!=0 || job==null,"No real toggle before losing the response.");
+                Require(trace.Lost==1 && session.Intent.Claimed,"A failure before dispatch masked the missing response.");
+                if(toggling==session)ToggleWords(1,word,true,0);
+                return;
+            }
+            await GuideWait(()=>trace.Receipts!=0 || job==null,"No provisional checkbox result.",7500);
+            Require(toggling==session && session.Intent.Claimed && trace.Receipts==1 && trace.Calls==1 &&
+                trace.Claims==1 && trace.Readbacks==1 && decision==null && job!=null,
+                "A verified change did not wait for the utterance to finish.");
+            await CheckPin(session.Field.RuntimeKey,session.DesiredOn,true);
+            if(id==1413) {
+                session.Intent.Freeze(2);
+                ToggleHearing(2);
+                if(toggling==session)ToggleWords(1,word,true,0);
+            } else {
+                ToggleWords(1,word,false,22400);
+                ToggleWords(1,word,false,25600);
+                ToggleWords(1,word,true,0);
+            }
+        }
+
+        static string ToggleDelta(long at,long end)
+        {
+            return at<0?"NA":(at-end).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        string ToggleAudioError(int id,ToggleTrace trace,long start,long onset,int starts,int version)
+        {
+            // These are actual decoder results in arrival order, including
+            // empty recognition. The synthesis prompt never casts a vote.
+            var label=L("置顶","Pin");
+            string expected=FixtureDesktop.InitiallyChecked(id)?"off":"on";
+            long end=start+labSpeech.SpeechEnd;
+            ToggleObservation a=null,b=null,last=null,veto=null;
+            int progress=0,finals=0;
+            bool matchingFinal=false;
+            for(int i=0;i<trace.Heard.Count;i++) {
+                var sample=trace.Heard[i];
+                string word=ToggleSpeech.Control(sample.Text,label,!sample.Final);
+                Console.WriteLine("Toggle phrase={0} final={1} at_ms={2} voiced_ms={3} control={4} [{5}]",
+                    sample.Phrase,sample.Final,sample.At-start,sample.Voiced/32,word??"-",sample.Text);
+                if(sample.Phrase!=1)trace.Errors++;
+                if(word=="stop" && veto==null) {
+                    string words=Words(sample.Text);
+                    if(words.StartsWith(L("不要勾选","don t check"),StringComparison.Ordinal) ||
+                        (!Ui.Chinese && words.StartsWith("do not check",StringComparison.Ordinal)))veto=sample;
+                }
+                if(sample.Final) {
+                    last=sample;finals++;matchingFinal=word==expected;continue;
+                }
+                if(i>=trace.HeardAtClaim)continue;
+                if(word!=expected)a=b=null;
+                else if(sample.Voiced>progress) {
+                    if(a==null)a=sample;
+                    else if(b==null)b=sample;
+                }
+                progress=Math.Max(progress,sample.Voiced);
+            }
+            long final=last==null?-1:last.At;
+            bool pair=a!=null && b!=null && a.At>=start && b.At>=a.At &&
+                b.At<=trace.Claim && b.Voiced>a.Voiced && a.Voiced>0;
+            Console.WriteLine("Toggle evidence case={0} lang={1} input_ms={2} audio_ms={3} fine_ms={4} onset_ms={5} "+
+                "first_voiced_ms={6} second_voiced_ms={7} vote1_vs_end_ms={8} vote2_vs_end_ms={9} pair={10} "+
+                "claim_vs_end_ms={11} sent_vs_end_ms={12} readback_vs_end_ms={13} verified_vs_end_ms={14} "+
+                "final_vs_end_ms={15} veto_vs_end_ms={16} starts={17} finals={18} errors={19}",
+                id,L("zh","en"),start,labSpeech.SpeechEnd,labSpeech.ShortFrameEnd,ToggleDelta(onset,start),
+                a==null?0:a.Voiced/32,b==null?0:b.Voiced/32,ToggleDelta(a==null?-1:a.At,end),
+                ToggleDelta(b==null?-1:b.At,end),pair,ToggleDelta(trace.Claim,end),ToggleDelta(trace.Provider,end),
+                ToggleDelta(trace.Readback,end),ToggleDelta(trace.Verified,end),ToggleDelta(final,end),
+                ToggleDelta(veto==null?-1:veto.At,end),starts,finals,trace.Errors);
+            if(starts!=1 || voice.OnsetVersion!=version+1 || onset<start-10 || onset>=end || trace.Errors!=0)
+                return "Missing or unexpected real audio onset or recognition error.";
+            if(id==1411) {
+                if(veto==null || veto.At<onset || finals>1 || trace.Claims!=0 || trace.Calls!=0)
+                    return "The spoken negation was not explicitly recognized or sent an edit.";
+                return null;
+            }
+            if(finals!=1 || !matchingFinal || final<end || elapsed<final)
+                return "The approved recording did not finish with a matching first transcript.";
+            if(trace.Claim<onset || trace.Provider<trace.Claim || trace.Readback<trace.Provider ||
+                trace.Verified<trace.Readback || (trace.Claim<final && !pair))
+                return "Missing two independent voiced votes or a complete final followed by a checked-state receipt.";
+            // Preserve the published 50 ms last-loud-block deadline. A native
+            // send or an echo without UI verification cannot satisfy it.
+            return pair && trace.Verified<end?null:"First verified checkbox change was late.";
+        }
+
+        async Task VoiceToggleLab(Shot initial,int id)
+        {
+            bool spoken=FixtureDesktop.IsSpokenToggle(id);
+            bool uncheck=FixtureDesktop.InitiallyChecked(id);
+            Require(FixtureDesktop.PrivateWorker && Preferences.Isolated && demo && shortcuts==null &&
+                FixtureDesktop.IsToggleCase(id) && SameFixture(initial) && prefs.Provider=="local" &&
+                prefs.SpeechKey=="" && !prefs.Speak && mode=="background" && labSpeech!=null && labSpeech.KeepAlive &&
+                !recording && job==null && decision==null && !takeover.Armed && voice.CaptureReleased &&
+                toggling==null && toggleTrace==null && Desktop.ToggleProbe==null,
+                "Voice toggle requires the private Edge fixture with an isolated PCM source.");
+            FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
+            // Controlled cases use this same route with a silent source. No
+            // speech is submitted to a recognizer unless the case is spoken.
+            if(!spoken) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
+            Require(prefs.Bilingual && !prefs.PreferWindowsSpeech &&
+                prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
+                prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected speech profile.");
+            var label=L("置顶","Pin");
+            var pin=One(initial,"checkbox",label);
+            Require(pin.Enabled && !string.IsNullOrEmpty(pin.RuntimeKey) && pin.Value==(uncheck?"On":"Off"),
+                "Unexpected initial checkbox or state.");
+            string permission=uncheck?L("允许语音取消勾选","Allow voice uncheck"):L("允许语音勾选","Allow voice check");
+            string phrase=id==1402?L("勾选置顶这个选项","Check the Pin checkbox, please"):
+                id==1417?L("勾选这个选项，谢谢","Check this box for me, please"):
+                id==1418?L("取消勾选这个选项，谢谢","Uncheck this box for me, please"):
+                id==1410?L("勾选这个选项","Check this box"):L("不要勾选置顶","Don't check the Pin checkbox");
+            var pcm=spoken?await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,phrase)):null;
+            int starts=0,version=voice.OnsetVersion;
+            long onset=-1,start=-1;
+            var trace=new ToggleTrace();
+            Action<int> began=n=>{
+                if(n!=++starts)Interlocked.Increment(ref trace.Errors);
+                onset=labTimer.ElapsedMilliseconds-(Stopwatch.GetTimestamp()-voice.DetectedAt)*1000/Stopwatch.Frequency;
+            };
+            Action<string> failed=msg=>Interlocked.Increment(ref trace.Errors);
+            Action<int> missed=n=>Interlocked.Increment(ref trace.Errors);
+            try {
+                toggleTrace=trace;
+                voice.PhraseStarted+=began;
+                voice.PhraseMissed+=missed;
+                voice.Error+=failed;
+                Desktop.ToggleProbe=stage=>{
+                    trace.Stages.Add(stage);
+                    if(stage=="bound" && trace.Bound!=null)trace.Bound();
+                    if(stage=="sent") {
+                        trace.Provider=labTimer.ElapsedMilliseconds;
+                        if(Interlocked.Increment(ref trace.Calls)==1 && id==1409) {
+                            Interlocked.Increment(ref trace.Lost);
+                            throw new InvalidOperationException("Simulated lost checkbox receipt.");
+                        }
+                    }
+                    if(stage=="verified") {
+                        trace.Readback=labTimer.ElapsedMilliseconds;
+                        Interlocked.Increment(ref trace.Readbacks);
+                    }
+                };
+                await BeginToggleReview(id,pin,trace);
+                firstReview=labTimer.ElapsedMilliseconds;
+                Require(decision!=null && !recording && !takeover.Armed && toggling==null,
+                    "Missing separate checkbox approval.");
+                feed.UpdateLayout();
+                var allow=Elements(feed).OfType<Button>().Single(b=>permission.Equals(b.Content));
+                if(!allow.IsEnabled) {
+                    allow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Require(!decision.Task.IsCompleted && !takeover.Armed,"Checkbox approval accepted a click-through.");
+                }
+                await GuideWait(()=>allow.IsEnabled && overlay!=null && overlay.Painted && overlay.InPlace,
+                    "Checkbox approval was not ready.");
+                var reviewed=await CheckPin(pin.RuntimeKey,uncheck,false);
+                string consent=LabNotices();
+                Require(consent.Contains(label) && consent.Contains(L("20 秒","20 seconds")) &&
+                    consent.Contains(L("可在说完前点击","May click before you finish")) &&
+                    starts==0 && trace.Claims==0 && trace.Calls==0 &&
+                    !recording && voice.CaptureReleased && !takeover.Armed && decision!=null && !decision.Task.IsCompleted,
+                    "Capture, provider change or missing field before approval.");
+                if(id==1404) {
+                    var step=new Step { Op="toggle",Id=One(reviewed,"checkbox",label).Id };
+                    var receipt=await Task.Run(()=>Desktop.Execute(reviewed,step,false,CancellationToken.None));
+                    Require(receipt.Verified,"Could not arrange an independent checkbox edit.");
+                    await CheckPin(pin.RuntimeKey,true,true);
+                    Require(decision!=null && !decision.Task.IsCompleted && !recording && !takeover.Armed,
+                        "Approval was lost before the external edit.");
+                }
+                int generation=voiceGeneration;
+                if(id==1414) {
+                    await LabConsent(permission,true);
+                    // A queued click on the now detached button cannot undo rejection.
+                    allow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                } else {
+                    allow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));approvals++;
+                }
+                await GuideWait(()=>job==null || (toggling!=null && recording && !voice.CaptureReleased),
+                    "No authorized checkbox session.",8500);
+                var session=toggling;
+                if(id==1414) {
+                    Require(session==null && job==null && voiceGeneration==generation && trace.Stages.Count==0 &&
+                        trace.Heard.Count==0 && trace.Checks==0,"A declined review opened a session or prepared input.");
+                } else if(id==1404) {
+                    // Closing prior audio invalidates its generation even when
+                    // silent. Starting a new recording would advance it again.
+                    Require(job==null && session==null && starts==0 && voice.CaptureReleased && voiceGeneration<=generation+1,
+                        "The approval followed an already changed checkbox.");
+                } else {
+                    Require(session!=null && SameFixture(session.Scene) && session.Field.RuntimeKey==pin.RuntimeKey &&
+                        session.Field.Value==pin.Value && session.DesiredOn!=uncheck && !session.Intent.Claimed &&
+                        takeover.Owns(job) && recording && live && !voice.CommandSession() && decision==null,
+                        "Wrong checkbox, source, permission or direction.");
+                    if(spoken) {
+                        // Pre-roll only. Queue once, unmodified, at real time.
+                        await Task.Delay(350);
+                        Require(toggling==session && takeover.Owns(job) && !voice.CaptureReleased && trace.Calls==0,
+                            "Recording was not active before the first sound.");
+                        start=labTimer.ElapsedMilliseconds;
+                        labSpeech.Say(pcm,true);
+                    } else await ControlledToggle(id,session,trace);
+                }
+                await GuideWait(()=>job==null && voice.CaptureReleased && liveInputFlight==null,
+                    "Voice toggle did not release its recording and worker.",spoken?16000:8500);
+                elapsed=labTimer.ElapsedMilliseconds;
+                if(id==1413) {
+                    // Retired state must remain unusable even with delayed
+                    // recognition and a second onset from the same source.
+                    session.Intent.Freeze(2);
+                    ObserveToggle(session,1,L("勾选置顶","Check Pin"),true,0);
+                    ObserveToggle(session,2,L("取消勾选置顶","Uncheck Pin"),true,0);
+                    Require(session.Intent.Ended && session.Intent.Claimed,"A retired intent was rearmed.");
+                }
+                await Task.Delay(650);
+                bool success=id==1401 || id==1402 || id==1410 || id==1412 || id==1413 || (id>=1415 && id<=1418) || id==1421;
+                int sent=success || id==1409?1:0;
+                bool changed=sent==1 || id==1404 || id==1419;
+                Console.WriteLine("Toggle result case={0} lang={1} controls={2} checks={3} claims={4} provider_calls={5} "+
+                    "readbacks={6} receipts={7} lost={8} approvals={9} stages=[{10}]",id,L("zh","en"),
+                    spoken?"synthetic":"controlled",trace.Checks,trace.Claims,trace.Calls,trace.Readbacks,
+                    trace.Receipts,trace.Lost,approvals,string.Join(" ",trace.Stages));
+                // Emit timing and both recognizer results even if the actual
+                // page failed to change. Check the independent fixture before
+                // rejecting a run solely for missing its acoustic deadline.
+                string audioError=spoken?ToggleAudioError(id,trace,start,onset,starts,version):null;
+                await CheckPin(pin.RuntimeKey,uncheck!=changed,changed);
+                if(id==1421)Require(trace.Checks==2 && trace.Claims==1 && trace.HeardAtClaim==4 &&
+                    trace.Heard.Count==4 && trace.Heard[3].Final && trace.Heard[3].Phrase==1 &&
+                    trace.Stages.SequenceEqual(new[]{"bound","bound","sent","verified"}),
+                    "The matching final must trigger a new full check and exactly one claim.");
+                Require(job==null && liveInputFlight==null && toggling==null && !recording && !live &&
+                    !takeover.Armed && voice.CaptureReleased && overlay==null && decision==null && input.Text=="" &&
+                    heardViews.Count==0 && approvals==(id==1414?0:1) && cancellations==(id==1414?1:0) &&
+                    trace.Errors==0 && trace.Claims==sent && trace.Calls==sent &&
+                    trace.Readbacks==(success?1:0) && trace.Receipts==(success?1:0) && trace.Lost==(id==1409?1:0) &&
+                    (sent==0 || trace.Checks==(id==1421?2:1)) && (session==null || session.Verified==success) &&
+                    (!success || id==1413 || (session.Final && session.Confirmed)) &&
+                    (session==null || session.Intent.Claimed==(sent==1)) && (spoken || (starts==0 && voice.OnsetVersion==version)),
+                    "Unexpected checkbox action, retry, receipt or surviving permission.");
+                Require(audioError==null,audioError);
+            } finally {
+                voice.PhraseStarted-=began;
+                voice.PhraseMissed-=missed;
+                voice.Error-=failed;
+                Stop();
+                Desktop.ToggleProbe=null;
+                toggleTrace=null;
+            }
+        }
+    }
+}

@@ -165,6 +165,7 @@ namespace AirPilot
             if(id==613)url+="&motion=1&practice=1";
             if(id==710)url+="&pictureSafety=1";
             if(FixtureDesktop.IsScrollCase(id))url+="&scrollVoice="+id;
+            if(FixtureDesktop.InitiallyChecked(id) || id==1420)url+="&toggleVoice="+id;
             if(id==914)url+="&trailFocus=1";
             if(id>=118 && id<=120) url+="&mutation="+new[]{"rename","duplicate","truncate"}[id-118];
             var failures=new List<Exception>();
@@ -365,7 +366,8 @@ namespace AirPilot
             }
             Require(One(s,"field",L("标题","Title")).Value==title &&
                 One(s,"field",L("备注","Notes")).Value==notes,"Field values differ.");
-            Require(One(s,"checkbox",L("置顶","Pin")).Value==(log==" pin"?"On":"Off"),"Wrong pin state.");
+            bool pinOn=(log==" pin") ^ initialPin;
+            Require(One(s,"checkbox",L("置顶","Pin")).Value==(pinOn?"On":"Off"),"Wrong pin state.");
             var code=One(s,"field",L("代号","Code"));
             Require(!code.Editable && code.ValueHash!=null && code.Value==(log.StartsWith(" timer")?"M4":"K7"),"Unexpected code.");
             Require(s.Nodes.Count(n=>n.Role=="button" && n.Name==L("检查","Check"))==2,"Expected duplicate controls.");
@@ -553,9 +555,11 @@ namespace AirPilot
             throw new Exception("Drawn highlight did not match the field center / "+LabNotices());
         }
 
+        bool initialPin;
         internal async Task LabCase(Target fixture,string url,string run,int id)
         {
             labUrl=url; labRun=run;
+            initialPin=FixtureDesktop.InitiallyChecked(id);
             ReadingFixture=FixtureDesktop.IsReadingPage(id) || FixtureDesktop.IsDocumentCase(id);
             Select(fixture);
             // The window caption is assigned before the document's accessible
@@ -584,6 +588,7 @@ namespace AirPilot
                 await PlaceSpeechFixture(initial,labMonitor=="primary",id) :
                 await MoveFixture(initial,labMonitor=="primary");
             if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
+            if(FixtureDesktop.IsToggleCase(id)) { await VoiceToggleLab(initial,id);return; }
             if(id==1211) { await SpokenHandoffLab(initial);return; }
             if(id>=1201 && id<=1215) { await HandoffLab(initial,id);return; }
             if(id>=1101 && id<=1108) { await RevisionLab(initial,id);return; }
