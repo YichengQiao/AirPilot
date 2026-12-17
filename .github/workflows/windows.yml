@@ -41,6 +41,7 @@ jobs:
           .\tests\VisualRequestTests.ps1
           .\tests\DictationTextTests.ps1
           .\tests\DictationGuardTests.ps1
+          .\tests\PairedDictationTests.ps1
           .\tests\ScrollSpeechTests.ps1
           .\tests\ScrollMotionTests.ps1
           .\tests\ScrollPreviewTests.ps1

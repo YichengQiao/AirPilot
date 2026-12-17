@@ -5,7 +5,7 @@ param(
     [ValidateScript({($_ -ge 1 -and $_ -le 10) -or $_ -in 15,16,18,27,28,29,30})][int[]]$Case=((1..10)+15+16+18),
     [ValidateRange(501,515)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
-    [ValidateRange(701,731)][int[]]$DictationCase,
+    [ValidateRange(701,740)][int[]]$DictationCase,
     [ValidateRange(801,839)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
@@ -52,10 +52,10 @@ if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
     throw 'Voice scroll cases 817 through 839 require -PrivateDesktop.'
 }
 if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
-    throw 'Dictation cases 719 through 731 require -PrivateDesktop.'
+    throw 'Dictation cases 719 through 740 require -PrivateDesktop.'
 }
-if (!$Bilingual -and ($DictationCase | Where-Object { $_ -in 720,721,723,724,730 })) {
-    throw 'Dictation cases 720, 721, 723, 724 and 730 require -Bilingual with both local recognizers running.'
+if (!$Bilingual -and ($DictationCase | Where-Object { $_ -in 720,721,723,724,730 -or $_ -ge 732 })) {
+    throw 'Dictation cases 720, 721, 723, 724, 730 and 732 through 740 require -Bilingual with both local recognizers running.'
 }
 if ($PrivateDesktop) {
     # Resolve conflicting selectors before any optional fixture preparation.
@@ -132,6 +132,8 @@ $labSources+="$PSScriptRoot\LabReadiness.cs"
 $labSources+="$PSScriptRoot\DisplayLab.cs"
 $labSources+="$PSScriptRoot\LivePictureLab.cs"
 $labSources+="$PSScriptRoot\DictationLab.cs"
+$labSources+="$PSScriptRoot\PairedGuardLab.cs"
+$labSources+="$PSScriptRoot\SpokenPairStopLab.cs"
 $labSources+="$PSScriptRoot\FixtureDesktop.cs"
 $labSources+="$PSScriptRoot\VoiceScrollLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"

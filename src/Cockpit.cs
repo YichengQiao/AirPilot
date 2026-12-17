@@ -234,9 +234,11 @@ namespace AirPilot
             AutomationProperties.SetName(targetButton,choose);
             modes.Root.IsHitTestVisible=!busy;
             modelName.Text=prefs.Provider=="local"?L("本地指令","Local commands"):prefs.Profile().Model;
-            bool listening=recording && (dictation==null || !dictation.Captured);
+            bool listening=recording && (dictation==null || !(dictation.Next??dictation).Released);
             status.Text=scrolling!=null?L("语音滚动 · 移动鼠标或按键结束","Voice scrolling · Move or type to end"):
-                dictation!=null?(listening?L("实时听写 · 仅一句","Live dictation · One phrase"):
+                dictation!=null?(listening?(dictation.Continuous?L("两句听写 · 正在收音","Two phrases · Listening"):
+                dictation.Total==2?(dictation.Number==1?L("正在收音 · 第 1 句","Listening · Phrase 1"):L("正在收音 · 第 2 句","Listening · Phrase 2")):
+                L("实时听写 · 仅一句","Live dictation · One phrase")):
                 L("正在核对听写结果","Checking dictation")):
                 trail!=null?(recording?L("分步指引 · 正在聆听","Walkthrough · Listening"):
                     L("仅作指引 · 不操作窗口","Guidance only · no input")):

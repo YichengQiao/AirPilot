@@ -128,6 +128,12 @@ namespace AirPilot
 
         static void Fidelity()
         {
+            foreach(var text in new[]{"停止听写！","请取消本次听写。","  Stop dictation. ","Please stop!",
+                "Friday, cancel dictation.","Never mind.","停止操作","停下","别动","Pause dictation."})
+                Check(DictationText.IsHalt(text),"missed dictation stop "+text);
+            foreach(var text in new[]{null,"","  ","A\tB","The bus stop is here.","Stop by the store.",
+                "取消明天的会议。","Click Save","这周请停止加班","We will stop tomorrow."})
+                Check(!DictationText.IsHalt(text),"misclassified dictation stop "+text);
             string max=new string('字',512);
             foreach(string s in new[]{max,new string('x',510)+"\U0001f60a","周五，10:30。请核实！",
                 "Meeting   on  Friday, at 9:15.","L'été, Cafe\u0301 & 🍎.","The bus stop is here.","Stop by the store.",

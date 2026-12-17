@@ -36,6 +36,7 @@ namespace AirPilot
         string verifiedPhrase;
         int verifiedFinals;
         bool dictationMetricsOnly;
+        Action<bool,string> pairedReceipt;
         long firstDraft=-1,firstFinalVerified=-1;
         partial void OnDictationVerified(bool final,string text)
         {
@@ -48,6 +49,7 @@ namespace AirPilot
                 verifiedDrafts.Add(text);
                 verifiedDraftTimes.Add(labTimer.ElapsedMilliseconds);
             }
+            if(pairedReceipt!=null)pairedReceipt(final,text);
             if(!dictationMetricsOnly)
                 Console.WriteLine("Dictation "+(final?"final":"draft")+" verified at "+labTimer.ElapsedMilliseconds+" ms ["+text+"]");
         }
@@ -91,40 +93,119 @@ namespace AirPilot
             } finally { resume.TrySetResult(true);Desktop.DictationProbe=null; }
         }
 
+        // Use the same 50 ms blocks and RMS threshold as SpokenDesktop.Say.
+        // Only silent leading/trailing blocks are removed; the speech is
+        // copied sample-for-sample, including any pauses inside a phrase.
+        static Tuple<int,int> PairedVoiceBounds(byte[] pcm)
+        {
+            int begin=-1,end=-1;
+            for(int offset=0;offset+1600<=pcm.Length;offset+=1600) {
+                long energy=0;
+                for(int j=offset;j<offset+1600;j+=2) {
+                    int sample=BitConverter.ToInt16(pcm,j);
+                    energy+=sample*sample;
+                }
+                if(energy/800<180*180)continue;
+                if(begin<0)begin=offset;
+                end=offset+1600;
+            }
+            Require(begin>=0 && end>begin,"Silent paired dictation fixture.");
+            return Tuple.Create(begin,end);
+        }
+
+        sealed class PairedAudio
+        {
+            internal byte[] Pcm;
+            internal int FirstEnd,SecondAt,SecondEnd,ThirdAt,ThirdEnd;
+
+            internal PairedAudio(byte[] first,byte[] second,byte[] probe)
+            {
+                var a=PairedVoiceBounds(first);
+                var b=PairedVoiceBounds(second);
+                var c=PairedVoiceBounds(probe);
+                FirstEnd=a.Item2/32;
+                SecondAt=FirstEnd+750;
+                SecondEnd=SecondAt+(b.Item2-b.Item1)/32;
+                ThirdAt=SecondEnd+1300;
+                ThirdEnd=ThirdAt+(c.Item2-c.Item1)/32;
+                Pcm=new byte[(ThirdEnd+750)*32];
+                Buffer.BlockCopy(first,0,Pcm,0,a.Item2);
+                Buffer.BlockCopy(second,b.Item1,Pcm,SecondAt*32,b.Item2-b.Item1);
+                Buffer.BlockCopy(probe,c.Item1,Pcm,ThirdAt*32,c.Item2-c.Item1);
+            }
+        }
+
         async Task TwoPhraseLab(int id)
         {
             dictationMetricsOnly=true;
-            bool spoken=id==724 || id==730,command=id==730;
+            bool spoken=id==724 || id==730 || id==732,command=id==730;
             string request=L("听写两句到备注","Dictate two sentences into Notes");
             string label=L("备注","Notes"),permission=L("允许听写两句","Dictate two phrases");
             string first=L("明天上午我们一起讨论新的项目计划和下周的工作安排",
                 "Tomorrow morning we will review the new project plan and prepare the meeting notes");
             string second=L("今天下午我们一起去公园散步","We can take a walk in the park this afternoon");
             byte[] a=null,b=null;
+            PairedAudio track=null;
             if(spoken) {
                 Require(prefs.Bilingual && labSpeech.KeepAlive,"Two local recognizers and an isolated source are required.");
                 a=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,first));
                 b=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,second));
+                if(id==732) {
+                    byte[] probe=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,L("点击保存","Click Save")));
+                    track=new PairedAudio(a,b,probe);
+                    using(var hash=System.Security.Cryptography.SHA256.Create())
+                        Console.WriteLine("Continuous PCM lang={0} rate=16000 gap_ms={1} probe_gap_ms={2} sha256={3}",
+                            L("zh","en"),track.SecondAt-track.FirstEnd,track.ThirdAt-track.SecondEnd,
+                            BitConverter.ToString(hash.ComputeHash(track.Pcm)).Replace("-",""));
+                }
             } else {
+                // A mixed -Bilingual run must not silently upgrade these
+                // manually driven, two-generation cancellation fixtures.
+                prefs.Bilingual=prefs.SingleSense=false;
                 prefs.PreferWindowsSpeech=false;
                 prefs.SpeechEndpoint=Preferences.LocalVoiceUrl;
                 prefs.SpeechModel="whisper-1";
             }
             int starts=0,closed=0,writes=0,directWrites=0,errors=0;
             var transcripts=new List<string>();
-            var pairs=new List<Tuple<int,string,string>>();
+            var pairs=new List<Tuple<int,string,string,long>>();
+            var receipts=new List<Tuple<DictationSession,string,int,long>>();
+            var sessions=new HashSet<int>();
             var launch=new SpokenRun();
             string prior=null,heard=null;
-            long firstFinal=-1;
-            voice.PhraseStarted+=n=>{
-                if(n!=1)errors++;
-                if(command) { launch.Starts++;launch.Onset=labTimer.ElapsedMilliseconds;return; }
-                starts++;prior=null;
+            int beforeCapture=0,firstGeneration=0;
+            long firstFinal=-1,secondFinal=-1,firstStart=-1,secondStart=-1,capturedAt=-1;
+            long promptAt=-1;
+            TextBlock observed=null;
+            var stateText=System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock));
+            EventHandler observePrompt=delegate {
+                if(promptAt<0 && observed.IsVisible && observed.Text==L("第 2 句 · 可以说话了","Phrase 2 · speak now"))
+                    promptAt=labTimer.ElapsedMilliseconds;
             };
-            voice.DictationCaptured+=()=>closed++;
+            bool speakingBeforeCheck=false;
+            voice.PhraseStarted+=n=>{
+                if(command) {
+                    if(n!=1)errors++;
+                    launch.Starts++;launch.Onset=labTimer.ElapsedMilliseconds;return;
+                }
+                starts++;prior=null;
+                sessions.Add(voiceGeneration);
+                if(n!=starts || starts>2 || voiceGeneration!=firstGeneration)errors++;
+                // VoiceInput timestamps the first voiced frame, even when
+                // its dispatcher's callback runs later than that frame.
+                long at=labTimer.ElapsedMilliseconds-
+                    (System.Diagnostics.Stopwatch.GetTimestamp()-voice.DetectedAt)*1000/System.Diagnostics.Stopwatch.Frequency;
+                if(starts==1)firstStart=at;
+                if(starts==2) {
+                    secondStart=at;
+                    speakingBeforeCheck=firstFinalVerified<0 || at<firstFinalVerified;
+                }
+            };
+            voice.DictationCaptured+=()=>{ closed++;capturedAt=labTimer.ElapsedMilliseconds; };
             voice.Final+=text=>{
                 if(command) { launch.Finals++;launch.Final=labTimer.ElapsedMilliseconds;heard=text;return; }
                 if(transcripts.Count==0)firstFinal=labTimer.ElapsedMilliseconds;
+                if(transcripts.Count==1)secondFinal=labTimer.ElapsedMilliseconds;
                 transcripts.Add(text);
             };
             voice.PhraseMissed+=n=>{if(command)launch.Error="Missed two-phrase request";else errors++;};
@@ -132,10 +213,20 @@ namespace AirPilot
             voice.PhrasePartial+=(n,text)=>{
                 if(command)return;
                 var d=dictation;
-                if(!spoken || d==null || n!=1 || d.Phrase!=n) { errors++;return; }
-                var current=DictationText.Join(d.Prefix,text);
-                if(prior!=null && current!=null)pairs.Add(Tuple.Create(d.Number,prior,current));
-                prior=current;
+                if(!spoken || d==null || n!=starts || n<1 || n>2 ||
+                    !((d.Number==n && d.Phrase==n) || (id==732 && n==2 && d.Number==1 && d.Phrase==1))) {
+                    errors++;return;
+                }
+                // The second utterance may already be decoding while the first
+                // is being verified. Rebuild its prefix from the real final later.
+                if(prior!=null)pairs.Add(Tuple.Create(n,prior,text,labTimer.ElapsedMilliseconds));
+                prior=text;
+            };
+            if(spoken)pairedReceipt=(final,text)=>{
+                var current=dictation;
+                if(current==null || current.Number!=receipts.Count+1 || current.Total!=2 ||
+                    current.Phrase!=current.Number)errors++;
+                if(final)receipts.Add(Tuple.Create(current,text,verifiedDrafts.Count,labTimer.ElapsedMilliseconds));
             };
             Desktop.DictationProviderProbe=direct=>{
                 Interlocked.Increment(ref writes);
@@ -202,11 +293,28 @@ namespace AirPilot
                 int generation=voiceGeneration,sequence=dispatchSequence;
                 Require(one!=null && one.Number==1 && one.Total==2 && one.Prefix==null && recording && live &&
                     generation>beforeApproval && takeover.Owns(owner) && decision==null,"Unexpected first grant.");
+                firstGeneration=generation;
+                if(spoken) {
+                    observed=one.State;
+                    stateText.AddValueChanged(observed,observePrompt);
+                }
+                beforeCapture=voice.OnsetVersion;
                 string value=L("点击保存并保留第一句。","Click Save and keep the first sentence.");
                 int expectedWrites=1,external=0;
-                long firstAt=labTimer.ElapsedMilliseconds,firstEnd=-1;
-                if(spoken) {
-                    labSpeech.Say(a);
+                long firstAt=labTimer.ElapsedMilliseconds,firstEnd=-1,secondAt=-1,secondEnd=-1;
+                DictationSession prompted=null;
+                if(track!=null) {
+                    // Queue once. The capture source owns the inter-phrase
+                    // timing. Neither receipt nor UI progress can delay B.
+                    labSpeech.Say(track.Pcm);
+                    firstEnd=firstAt+track.FirstEnd;
+                    secondAt=firstAt+track.SecondAt;
+                    secondEnd=firstAt+track.SecondEnd;
+                    Require(labSpeech.SpeechEnd==track.ThirdEnd,"Missing third-phrase audio probe.");
+                } else if(spoken) {
+                    // The same capture stays open. Let its silent source
+                    // finish the gap so Say(B) cannot reset A's padding clock.
+                    labSpeech.Say(a,true);
                     firstEnd=firstAt+labSpeech.SpeechEnd;
                 } else {
                     SpeechBegan(1);
@@ -219,7 +327,7 @@ namespace AirPilot
                         Stop();
                     } else SpeechReady(1,value);
                 }
-                if(id!=725) {
+                if(id!=725 && track==null) {
                     await GuideWait(()=>job==null || (dictation!=null && dictation.Number==2 && voice.DictationOpen),
                         "No second recording after first verification.",18000);
                     feed.UpdateLayout();
@@ -227,14 +335,16 @@ namespace AirPilot
                     var two=dictation;
                     int split=verifiedDrafts.Count;
                     if(spoken) {
-                        Require(starts==1 && closed==1 && transcripts.Count==1 && Words(transcripts[0])==Words(first),
+                        Require(starts==1 && closed==0 && !voice.CaptureReleased && voice.OnsetVersion==beforeCapture+1 &&
+                            transcripts.Count==1 && Words(transcripts[0])==Words(first),
                             "First phrase recognition or capture count differs.");
                         value=transcripts[0];
                         expectedWrites=split+(verifiedDrafts.LastOrDefault()==value?0:1);
                     }
                     Require(one.Verified && verifiedFinals==1 && verifiedPhrase==value && two!=null && two!=one &&
-                        two.Number==2 && two.Total==2 && two.Prefix==value && two.Phrase==0 && !two.Final &&
-                        two.State.Text==L("第 2 句 · 可以说话了","Phrase 2 · speak now") && voiceGeneration>generation &&
+                        two.Number==2 && two.Total==2 && two.Prefix==value && !two.Final &&
+                        two.Phrase==0 && (spoken?voiceGeneration==generation:voiceGeneration>generation) &&
+                        two.State.Text==L("第 2 句 · 可以说话了","Phrase 2 · speak now") &&
                         recording && live && job==owner && takeover.Owns(owner) && decision==null &&
                         Volatile.Read(ref writes)==expectedWrites,"First receipt did not precede the second prompt.");
                     if(spoken) {
@@ -245,39 +355,15 @@ namespace AirPilot
                             firstFinalVerified-firstEnd,secondReady-firstEnd,secondReady-firstFinalVerified);
                     }
                     var scene=await DictationFieldLab(value,expectedWrites);
-                    Require(dictation==two && voice.DictationOpen && two.Phrase==0 && takeover.Owns(owner),
+                    Require(dictation==two && two.Phrase==0 && voice.DictationOpen && takeover.Owns(owner) &&
+                        (!spoken || (starts==1 && voice.OnsetVersion==beforeCapture+1 && closed==0 &&
+                            voiceGeneration==generation && !voice.CaptureReleased)),
                         "Second recording ended or advanced without speech.");
                     if(spoken) {
-                        long start=labTimer.ElapsedMilliseconds;
+                        prompted=two;
+                        secondAt=labTimer.ElapsedMilliseconds;
                         labSpeech.Say(b);
-                        long end=start+labSpeech.SpeechEnd;
-                        await GuideWait(()=>job==null,"Second recording did not settle.",16000);
-                        elapsed=labTimer.ElapsedMilliseconds;
-                        Require(starts==2 && closed==2 && transcripts.Count==2 && Words(transcripts[1])==Words(second),
-                            "Second phrase recognition or capture count differs.");
-                        string joined=DictationText.Join(value,transcripts[1]);
-                        Require(joined!=null && joined.StartsWith(value,StringComparison.Ordinal) &&
-                            Words(joined)==Words(first+" "+second) && two.Verified &&
-                            verifiedFinals==2 && verifiedPhrase==joined && previous!=null && previous.Text==joined &&
-                            dispatchSequence==sequence,"Combined dictation changed the first phrase or dispatched a command.");
-                        string prefix="";
-                        for(int i=0;i<verifiedDrafts.Count;i++) {
-                            int number=i<split?1:2;
-                            if(i==split)prefix=value;
-                            string draft=verifiedDrafts[i];
-                            Require(draft.Length>prefix.Length && draft.StartsWith(prefix,StringComparison.Ordinal) &&
-                                pairs.Any(p=>p.Item1==number && p.Item2.StartsWith(draft,StringComparison.Ordinal) &&
-                                    p.Item3.StartsWith(draft,StringComparison.Ordinal)),"Unstable or replayed draft.");
-                            prefix=draft;
-                        }
-                        long early=verifiedDraftTimes.Skip(split).FirstOrDefault();
-                        Console.WriteLine("Two phrases lang={0} first_audio_ms={1} second_audio_ms={2} first_drafts={3} "+
-                            "second_drafts={4} second_draft_vs_end_ms={5} settled_vs_end_ms={6}",
-                            L("zh","en"),firstEnd-firstAt,end-start,split,verifiedDrafts.Count-split,
-                            early==0?"NA":DictationOffset(early,end),elapsed-end);
-                        Require(early>=start && early<end,"Second phrase did not grow the field before speech ended.");
-                        expectedWrites+=verifiedDrafts.Count-split+(prefix==joined?0:1);
-                        value=joined;
+                        secondEnd=secondAt+labSpeech.SpeechEnd;
                     } else if(id==726) {
                         var lease=owner.Token;
                         takeover.Observe(false,512,0);
@@ -299,6 +385,98 @@ namespace AirPilot
                         SpeechBegan(1);SpeechReady(1,more);
                     }
                 }
+                if(spoken) {
+                    // The old two-capture implementation discards the rest of
+                    // a queued clip on its first close. Observe that outcome
+                    // without feeding a second clip or waiting out the 35 s grant.
+                    long deadline=track==null?secondAt+16000:secondEnd+8500;
+                    long probeEnd=track==null?0:firstAt+track.ThirdEnd+750;
+                    while(job!=null && labTimer.ElapsedMilliseconds<deadline) {
+                        if(voice.DictationOpen && dictation!=null)sessions.Add(voiceGeneration);
+                        if(track!=null && sessions.Count>1 && starts==1 &&
+                            labTimer.ElapsedMilliseconds>=probeEnd)break;
+                        await Task.Delay(20);
+                    }
+                    elapsed=labTimer.ElapsedMilliseconds;
+                    bool done=job==null;
+                    int commands=dispatchSequence-sequence;
+                    if(!done) {
+                        Stop();
+                        await GuideWait(()=>job==null,"Timed-out recording did not release.",8500);
+                    }
+                    if(probeEnd>labTimer.ElapsedMilliseconds)
+                        await Task.Delay((int)Math.Max(0,probeEnd-labTimer.ElapsedMilliseconds));
+                    var state=await Snapshot(target,false,CancellationToken.None);
+                    Require(SameFixture(state),"Lost the two-phrase fixture.");
+                    string actual=One(state,"field",label).Value;
+                    int sent=Volatile.Read(ref writes);
+                    string oneText=transcripts.FirstOrDefault();
+                    string joined=transcripts.Count==2?DictationText.Join(oneText,transcripts[1]):null;
+                    int split=receipts.Count==0?verifiedDrafts.Count:receipts[0].Item3;
+                    long early=verifiedDraftTimes.Skip(split).DefaultIfEmpty(-1).First();
+                    long lastCheck=receipts.Count==2?receipts[1].Item4:-1;
+                    bool firstCorrect=receipts.Count>=1 && Words(oneText)==Words(first) && receipts[0].Item2==oneText;
+                    bool bothCorrect=firstCorrect && joined!=null && Words(transcripts[1])==Words(second) &&
+                        Words(joined)==Words(first+" "+second) && receipts.Count==2 && receipts[1].Item2==joined;
+                    bool fieldMatches=receipts.Count>0 && actual==receipts.Last().Item2;
+                    if(firstDraft>=0)firstVerifiedMark=firstDraft;
+                    Console.WriteLine("Paired capture case={0} lang={1} sessions={2} starts={3} closes={4} finals={5} "+
+                        "verified={6} writes={7} approvals={8} extra_commands={9} first_correct={10} both_correct={11} "+
+                        "field_matches_last={12} settled={13} errors={14}",id,L("zh","en"),sessions.Count,starts,closed,
+                        transcripts.Count,receipts.Count,sent,approvals,commands,firstCorrect,bothCorrect,fieldMatches,done,errors);
+                    Console.WriteLine("Paired cue case={0} lang={1} prompt_after_end_ms={2}",id,L("zh","en"),
+                        promptAt<0?"NA":(promptAt-firstEnd).ToString());
+                    Console.WriteLine("Paired audio case={0} lang={1} onset1_ms={2} end1_ms={3} draft1_ms={4} final1_ms={5} "+
+                        "verified1_ms={6} input2_ms={7} onset2_ms={8} end2_ms={9} draft2_ms={10} final2_ms={11} "+
+                        "verified2_ms={12} closed_ms={13} input2_before_verified1={14} onset2_before_verified1={15} probe3_ms={16}",
+                        id,L("zh","en"),DictationOffset(firstStart,firstAt),firstEnd-firstAt,DictationOffset(firstDraft,firstAt),
+                        DictationOffset(firstFinal,firstAt),DictationOffset(firstFinalVerified,firstAt),secondAt-firstAt,
+                        DictationOffset(secondStart,firstAt),secondEnd-firstAt,DictationOffset(early,firstAt),
+                        DictationOffset(secondFinal,firstAt),DictationOffset(lastCheck,firstAt),DictationOffset(capturedAt,firstAt),
+                        secondAt<firstFinalVerified,speakingBeforeCheck && firstFinalVerified>=0,
+                        track==null?"NA":track.ThirdAt.ToString());
+                    Console.WriteLine("Two phrases lang={0} first_audio_ms={1} second_audio_ms={2} first_drafts={3} "+
+                        "second_drafts={4} second_draft_vs_end_ms={5} settled_vs_end_ms={6}",
+                        L("zh","en"),firstEnd-firstAt,secondEnd-secondAt,split,verifiedDrafts.Count-split,
+                        DictationOffset(early,secondEnd),done?DictationOffset(elapsed,secondEnd):"NA");
+                    // Keep the actual page events even on an incomplete baseline.
+                    InspectSnapshot(state,"",actual,string.Concat(Enumerable.Repeat(" notes",sent)));
+                    Require(done && sessions.Count==1 && sessions.Contains(generation) && starts==2 && closed==1 &&
+                        voice.OnsetVersion==beforeCapture+2 && capturedAt>=secondEnd && errors==0 && bothCorrect &&
+                        fieldMatches && verifiedFinals==2 && verifiedPhrase==joined && previous!=null &&
+                        previous.Text==joined && commands==0 && dispatchSequence==sequence,
+                        "Two complete verified phrases required from one recording, without a new command.");
+                    var secondSession=receipts[1].Item1;
+                    Require(receipts[0].Item1==one && one.Verified && one.Number==1 && one.Phrase==1 &&
+                        secondSession!=null && secondSession!=one && secondSession.Number==2 && secondSession.Total==2 &&
+                        secondSession.Phrase==2 && secondSession.Verified && secondSession.Prefix==oneText &&
+                        (prompted==null || secondSession==prompted) && joined.StartsWith(oneText,StringComparison.Ordinal),
+                        "Combined dictation changed the reviewed prefix, field or phrase ownership.");
+                    Require(promptAt>=firstEnd && promptAt<=firstFinal && firstStart>=firstAt-10 && firstStart<firstEnd && firstFinal>=firstEnd &&
+                        firstFinalVerified>=firstFinal && secondStart>=secondAt-10 && secondStart<secondEnd &&
+                        secondFinal>=secondEnd && lastCheck>=secondFinal && lastCheck>=firstFinalVerified,
+                        "Impossible onset, phrase-end or verification timing.");
+                    if(track!=null)Require(secondAt<firstFinalVerified && secondStart<firstFinalVerified &&
+                        speakingBeforeCheck && capturedAt<firstAt+track.ThirdAt,
+                        "The second onset did not overlap the first check, or capture extended into the third phrase.");
+                    string prefix="";
+                    for(int i=0;i<verifiedDrafts.Count;i++) {
+                        int number=i<split?1:2;
+                        string head=number==1?null:oneText;
+                        if(i==split)prefix=oneText;
+                        string draft=verifiedDrafts[i];
+                        Require(draft.Length>prefix.Length && draft.StartsWith(prefix,StringComparison.Ordinal) &&
+                            pairs.Any(p=>p.Item1==number && p.Item4<=verifiedDraftTimes[i] &&
+                                (DictationText.Join(head,p.Item2)??"").StartsWith(draft,StringComparison.Ordinal) &&
+                                (DictationText.Join(head,p.Item3)??"").StartsWith(draft,StringComparison.Ordinal)),
+                            "Unstable, replayed or unsupported draft.");
+                        prefix=draft;
+                    }
+                    Require(split>0 && firstDraft>=firstAt && firstDraft<firstEnd && early>=secondAt && early<secondEnd &&
+                        early>=firstFinalVerified,"Expected a verified draft during each phrase.");
+                    expectedWrites=verifiedDrafts.Count+(verifiedDrafts[split-1]==oneText?0:1)+(prefix==joined?0:1);
+                    value=joined;
+                }
                 await GuideWait(()=>job==null,"Two-phrase grant not closed.",8500);
                 if(!spoken)elapsed=labTimer.ElapsedMilliseconds;
                 Require(!recording && !live && !voice.DictationOpen && !takeover.Armed && decision==null &&
@@ -314,14 +492,17 @@ namespace AirPilot
                 if(firstDraft>=0)firstVerifiedMark=firstDraft;
                 Console.WriteLine("Two-phrase result case={0} verified_finals={1} writes={2} external={3} approvals={4}",
                     id,verifiedFinals,expectedWrites,external,approvals);
-            } finally { Desktop.DictationProviderProbe=null;Stop(); }
+            } finally {
+                if(observed!=null)stateText.RemoveValueChanged(observed,observePrompt);
+                pairedReceipt=null;Desktop.DictationProviderProbe=null;Stop();
+            }
         }
 
         async Task DictationLab(Shot initial,int id)
         {
             Require(demo && Preferences.Isolated && shortcuts==null && SameFixture(initial) && mode=="background",
                 "Only the isolated Edge fixture can be used.");
-            if(id>=724 && id<=731) { await TwoPhraseLab(id);return; }
+            if(id>=724 && id<=732) { await TwoPhraseLab(id);return; }
             var label=L("备注","Notes");
             var request=L("听写到备注","Dictate into Notes");
             string permission=L("允许听写一句","Dictate one phrase");

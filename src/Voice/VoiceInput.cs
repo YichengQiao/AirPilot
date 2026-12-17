@@ -36,25 +36,34 @@ namespace AirPilot
         internal event Action<int> PhraseMissed;
         internal event Action<int,string> PhrasePartial;
         internal event Action<int,string> PhraseReady;
+        internal event Action<int> DictationSegmentClosed;
         internal event Action DictationCaptured;
         internal Action<Action> Post { get; set; }
         // Only detach an active lease under gate. Run its cancellation after
         // releasing the session lock, without waiting for a UI message.
         internal Func<int,Action> RevokeInput { get; set; }
+        internal Func<string,bool> DictationHalt { get; set; }
         int onsetVersion;
         internal int OnsetVersion { get { return Volatile.Read(ref onsetVersion); } }
         // The dispatcher may be delivering the preceding phrase after the
         // audio thread has already observed the user's next interruption.
         internal bool CommandSession(int phrase=0)
         {
-            lock(gate)return active!=null && active.Continuous && !active.OnePhrase &&
+            lock(gate)return active!=null && active.Continuous && active.DictationLimit==0 &&
                 active.Freeze==null && !active.Canceled && !active.Finishing &&
                 (phrase==0 || active.LatestPhrase==phrase);
         }
         internal bool CaptureReleased { get { return captureSlot.CurrentCount==1; } }
         internal bool DictationOpen
         {
-            get { lock(gate)return active!=null && active.OnePhrase && !active.Finishing && !active.Canceled; }
+            get { lock(gate)return active!=null && active.DictationLimit>0 && !active.Finishing && !active.Canceled; }
+        }
+        // The audio worker retires the previous draft before notifying the
+        // dispatcher. A slow final never reopens a retired segment.
+        internal bool DictationAccepting(int phrase)
+        {
+            lock(gate)return active!=null && !active.Finishing && !active.Canceled &&
+                phrase>0 && phrase<=active.DictationLimit && phrase==active.ClosedSegments+1;
         }
 
         readonly object gate = new object();
@@ -86,13 +95,18 @@ namespace AirPilot
         internal void StartDictation(CancellationToken stop)
         {
             stop.ThrowIfCancellationRequested();
-            Begin(true,null,true,stop);
+            Begin(true,null,1,stop);
+        }
+        internal void StartPairedDictation(CancellationToken stop)
+        {
+            stop.ThrowIfCancellationRequested();
+            Begin(true,null,2,stop);
         }
         internal void StartScrolling(CancellationToken stop,Action<int> freeze)
         {
             if(freeze==null)throw new ArgumentNullException("freeze");
             stop.ThrowIfCancellationRequested();
-            Begin(true,null,false,stop,freeze);
+            Begin(true,null,0,stop,freeze);
         }
         public void LoadWave(string path)
         {
@@ -100,7 +114,7 @@ namespace AirPilot
             Begin(false, path);
         }
 
-        void Begin(bool continuous,string file,bool onePhrase=false,CancellationToken lifetime=default(CancellationToken),
+        void Begin(bool continuous,string file,int dictationLimit=0,CancellationToken lifetime=default(CancellationToken),
             Action<int> freeze=null)
         {
             Silence();
@@ -108,9 +122,10 @@ namespace AirPilot
             lock (gate)
             {
                 if (disposed) throw new ObjectDisposedException("VoiceInput");
+                next = new Session(this,continuous,file,dictationLimit,lifetime,freeze);
                 previous = active;
                 ++generation;
-                active = next = new Session(this, continuous, file, onePhrase, lifetime,freeze);
+                active = next;
             }
             if (previous != null) previous.Abort();
             Task.Factory.StartNew(next.Run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -172,12 +187,12 @@ namespace AirPilot
                 if(source.Continuous) {
                     source.LatestPhrase=phrase;
                     Interlocked.Increment(ref onsetVersion);
-                    // Only the first onset of this exact, separately approved
-                    // recording can consume its field lease.
+                    // Only onsets within this recording's explicit phrase
+                    // budget can consume its field lease.
                     // A scrolling session must freeze the current motion before
                     // the recognizer or UI can interpret the new direction.
                     if(source.Freeze!=null)source.Freeze(phrase);
-                    else if(revoke!=null && !(source.OnePhrase && phrase==1))cancel=revoke(phrase);
+                    else if(revoke!=null && phrase>source.DictationLimit)cancel=revoke(phrase);
                 }
             }
             if(cancel!=null)cancel();
@@ -190,6 +205,27 @@ namespace AirPilot
             });
         }
 
+        // A stop can finish decoding just after the acoustic boundary. It can
+        // still revoke this lease, but cannot contradict a completed final.
+        void CheckDictationHalt(Session source,int phrase,string text,bool final)
+        {
+            if(phrase<=0 || phrase>source.DictationLimit || text.Length==0)return;
+            // Finals are serialized. Retire in-flight hints before matching
+            // the final itself, even if the dispatcher is still blocked.
+            if(final)source.FinalPhrase=phrase;
+            var halt=DictationHalt;
+            if(halt==null || RevokeInput==null || !halt(text))return;
+            Action cancel;
+            lock(gate) {
+                var revoke=RevokeInput;
+                if(disposed || active!=source || source.Canceled || revoke==null || source.Halted ||
+                    phrase>source.LatestPhrase || (!final && phrase<=source.FinalPhrase))return;
+                source.Halted=true;
+                cancel=revoke(phrase);
+            }
+            if(cancel!=null)cancel();
+        }
+
         // A hypothesis belongs to an open phrase, not just a recording. The
         // provider may have closed that phrase while the dispatcher was busy.
         void Preview(Session source,int phrase,string text,Func<bool> current)
@@ -200,10 +236,10 @@ namespace AirPilot
             var tagged=text.Length==0 && source.Freeze==null?null:PhrasePartial;
             if(phrase<=0 || (partial==null && tagged==null))return;
             Notify(source,value=>{
-                if(source.Finishing || !current())return;
+                if(source.Finishing || !current() || (source.Paired && !DictationAccepting(phrase)))return;
                 if(partial!=null)partial(value);
                 // An existing Partial handler can stop or replace the session.
-                if(tagged==null || source.Finishing || !current())return;
+                if(tagged==null || source.Finishing || !current() || (source.Paired && !DictationAccepting(phrase)))return;
                 lock(gate)if(disposed || active!=source)return;
                 tagged(phrase,value);
             },text);
@@ -211,6 +247,7 @@ namespace AirPilot
 
         void Transcript(Session source,int phrase,string text)
         {
+            CheckDictationHalt(source,phrase,text,true);
             var ready=PhraseReady;
             var final=Final;
             if(ready==null && final==null)return;
@@ -312,26 +349,37 @@ namespace AirPilot
             readonly bool continuous, whisperPartials, localDictationPreviews;
             internal bool Continuous { get { return continuous; } }
             internal int LatestPhrase;
-            internal readonly bool OnePhrase;
+            internal readonly int DictationLimit;
+            internal volatile int FinalPhrase;
+            internal bool Halted;
+            internal volatile int ClosedSegments;
+            internal bool Paired { get { return DictationLimit==2; } }
+            bool OnePhrase { get { return DictationLimit==1; } }
             internal readonly Action<int> Freeze;
             readonly string file, language, endpoint, key, model, hintEndpoint;
             readonly CancellationTokenSource cancel;
+            readonly CancellationToken lifetime;
             public volatile bool Finishing;
-            internal bool Canceled { get { return cancel.IsCancellationRequested; } }
+            internal bool Canceled { get { return cancel.IsCancellationRequested || (Paired && lifetime.IsCancellationRequested); } }
             bool chinese { get { return language.StartsWith("zh", StringComparison.OrdinalIgnoreCase); } }
             string NoSpeech { get { return chinese ? "没有听清，请重试或键入指令" : "Speech unclear. Try again or type the request."; } }
 
-            public Session(VoiceInput host,bool continuous,string file,bool onePhrase,CancellationToken lifetime,Action<int> freeze)
+            static bool LocalAudio(string address)
+            {
+                Uri uri;
+                return Uri.TryCreate(address,UriKind.Absolute,out uri) && uri.Scheme==Uri.UriSchemeHttp &&
+                    uri.Host=="127.0.0.1" && uri.UserInfo.Length==0 && uri.Query.Length==0 && uri.Fragment.Length==0;
+            }
+
+            public Session(VoiceInput host,bool continuous,string file,int dictationLimit,CancellationToken lifetime,Action<int> freeze)
             {
                 this.host = host;
                 this.continuous = continuous;
-                OnePhrase=onePhrase;
+                DictationLimit=dictationLimit;
                 Freeze=freeze;
-                cancel=lifetime.CanBeCanceled?CancellationTokenSource.CreateLinkedTokenSource(lifetime):
-                    new CancellationTokenSource();
                 whisperPartials = continuous && host.WhisperPartials && (host.Partial != null || host.PhrasePartial != null) &&
                     String.IsNullOrEmpty(host.Key);
-                localDictationPreviews = onePhrase && whisperPartials && host.LocalDictationPreviews;
+                localDictationPreviews = dictationLimit>0 && whisperPartials && host.LocalDictationPreviews;
                 this.file = file;
                 language = host.Language ?? "";
                 endpoint = (host.Endpoint ?? "").Trim();
@@ -340,6 +388,13 @@ namespace AirPilot
                 if (whisperPartials && language=="en-US" && model=="whisper-1" &&
                     String.IsNullOrEmpty(key) && !String.IsNullOrWhiteSpace(host.HintEndpoint) &&
                     host.HintEndpoint!=endpoint) hintEndpoint = host.HintEndpoint;
+                if(Paired && !(host.LocalDictationPreviews && host.WhisperPartials && String.IsNullOrEmpty(key) &&
+                    LocalAudio(endpoint) && (model=="sensevoice" || (language=="en-US" && model=="whisper-1" &&
+                    host.HintEndpoint!=endpoint && LocalAudio(host.HintEndpoint)))))
+                    throw new InvalidOperationException("Two phrases require the local speech launcher. · 请使用本机语音启动器听写两句。");
+                this.lifetime=lifetime;
+                cancel=lifetime.CanBeCanceled?CancellationTokenSource.CreateLinkedTokenSource(lifetime):
+                    new CancellationTokenSource();
             }
 
             public void Abort()
@@ -399,12 +454,12 @@ namespace AirPilot
                             lock(host.gate)
                                 if(host.disposed || host.active!=this || Finishing || cancel.IsCancellationRequested)return;
                             Action<byte[]> deliver=send;
-                            if(OnePhrase || Freeze!=null)deliver=data=>{
+                            if(DictationLimit>0 || Freeze!=null)deliver=data=>{
                                 if(!Finishing && !cancel.IsCancellationRequested)send(data);
                             };
                             host.record(deliver,()=>Finishing || cancel.IsCancellationRequested,continuous);
                         } finally { host.captureSlot.Release(); }
-                        if(OnePhrase) {
+                        if(DictationLimit>0) {
                             var captured=host.DictationCaptured;
                             if(captured!=null && !cancel.IsCancellationRequested)
                                 host.Notify(this,_=>captured(),"");
@@ -449,6 +504,7 @@ namespace AirPilot
                                 string partial = Normalize(e.Result.Text);
                                 if(continuous) {
                                     int id=Volatile.Read(ref speaking);
+                                    host.CheckDictationHalt(this,id,partial,false);
                                     host.Preview(this,id,partial,()=>Volatile.Read(ref speaking)==id);
                                 } else {
                                     if (result.Length > 0) partial = result + (chinese ? "" : " ") + partial;
@@ -627,12 +683,17 @@ namespace AirPilot
                 engine.LoadGrammar(new Grammar(outbound) { Priority=15 });
             }
 
+            // Exactly one worker consumes previews, shared or independent.
+            int failedHintSegment = -1;
             bool Hint(WhisperQueue segments, LoopbackWhisper recognizer, byte[] chunk, int id)
             {
-                if (Finishing || !segments.Current(id)) return true;
+                if (Finishing || id==failedHintSegment || !segments.Current(id)) return true;
                 string hint;
                 try { hint = Normalize(recognizer.Transcribe(chunk, cancel.Token, true)); }
                 catch (VoiceProblem) {
+                    // Skip all remaining snapshots of this phrase. Only new
+                    // speech in the next approved phrase can resume previews.
+                    if(Paired) { failedHintSegment=id;return true; }
                     // This decoder will stop producing hints. Do not leave an
                     // unclaimed pair live while the final decoder is working.
                     if(Freeze!=null && segments.Current(id))host.Preview(this,id+1,"",()=>segments.Current(id));
@@ -640,6 +701,7 @@ namespace AirPilot
                 }
                 // Queue IDs count closed segments. PhraseStarted and
                 // PhraseReady number utterances from one, even after a miss.
+                host.CheckDictationHalt(this,id+1,hint,false);
                 if (segments.Current(id)) host.Preview(this,id+1,hint,()=>segments.Current(id));
                 return true;
             }
@@ -660,15 +722,20 @@ namespace AirPilot
                 var segments = new WhisperQueue(hintEndpoint!=null);
                 int started=0,completed=0;
                 Action<byte[]> preview = whisperPartials ? (Action<byte[]>)segments.Preview : null;
-                // End capture at the first acoustic boundary. A slow final
-                // decoder must never keep this microphone open for another turn.
+                // Retire drafts on the capture thread. Post the acoustic
+                // boundary before the corresponding final can leave the queue.
                 Action<byte[]> closed=data=>{
-                    if(OnePhrase)Finishing=true;
+                    if(DictationLimit>0 && started>=DictationLimit)Finishing=true;
+                    if(Paired) {
+                        int number=ClosedSegments=started;
+                        var ended=host.DictationSegmentClosed;
+                        if(ended!=null)host.Notify(this,_=>ended(number),"");
+                    }
                     segments.Final(data);
                 };
                 using (var detector = new SpeechSegments(continuous, closed, preview, null,
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
-                    scrollControl:Freeze!=null,independentDictation:OnePhrase && hintEndpoint!=null,
+                    scrollControl:Freeze!=null,independentDictation:DictationLimit>0 && hintEndpoint!=null,
                     shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
@@ -686,12 +753,18 @@ namespace AirPilot
                                 if (!previewFailed) previewFailed = !Hint(segments,stt,chunk,previewId.Value);
                                 continue;
                             }
+                            // The final recording notification must precede
+                            // delivery of result 2, even with a fast recognizer.
+                            if(Paired && completed==1)input.GetAwaiter().GetResult();
                             string phrase = Normalize(stt.Transcribe(chunk, cancel.Token));
                             ++completed; // Empty responses also consume their onset.
                             if (phrase.Length > 0) host.Transcript(this,completed,phrase);
                             else host.Unclear(this,completed);
                         }
                         input.GetAwaiter().GetResult();
+                        // A source failure or manual finish is not a second
+                        // acoustic boundary. Never promote a partial tail.
+                        if(Paired)return;
                         byte[] tail = detector.Remaining();
                         if (tail != null)
                         {

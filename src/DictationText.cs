@@ -100,6 +100,15 @@ namespace AirPilot
             } catch(RegexMatchTimeoutException) { return true; }
         }
 
+        // A stop can withdraw permission while an earlier field write is
+        // pending. Invalid or incomplete text alone is not a stop request.
+        internal static bool IsHalt(string text)
+        {
+            if(string.IsNullOrWhiteSpace(text))return false;
+            try { return Is(text.Trim(),Halt); }
+            catch(RegexMatchTimeoutException) { return true; }
+        }
+
         internal static string Final(string transcript)
         {
             if(string.IsNullOrWhiteSpace(transcript))return null;
@@ -110,8 +119,7 @@ namespace AirPilot
             while(end>start && char.GetUnicodeCategory(transcript[end-1])==UnicodeCategory.SpaceSeparator)end--;
             if(end-start>512)return null;
             string line=transcript.Substring(start,end-start);
-            try { return DictationLine.VisibleLine(line,512) && !Is(line,Halt)?line:null; }
-            catch(RegexMatchTimeoutException) { return null; }
+            return DictationLine.VisibleLine(line,512) && !IsHalt(line)?line:null;
         }
 
         internal static string Join(string first,string second)

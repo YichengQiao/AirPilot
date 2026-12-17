@@ -9,17 +9,20 @@ namespace AirPilot
 {
     internal sealed partial class Cockpit
     {
-        // Each phrase owns a separate capture generation. An explicit two-
-        // phrase grant shares one field, writer and deadline across both.
+        // Each phrase has one replaceable transcript slot. Only the current
+        // phrase can write, even if the next one has finished recording.
         sealed class DictationSession
         {
             internal int Number=1,Total=1;
+            internal bool Continuous;
+            internal DictationSession Next;
             internal string Prefix;
             internal readonly DictationText Text=new DictationText();
             internal int Phrase;
             internal string Pending;
             internal volatile bool Captured,Final;
-            internal bool Attempted,Verified;
+            internal bool Attempted,Verified,Released;
+            internal readonly System.Diagnostics.Stopwatch DraftClock=new System.Diagnostics.Stopwatch();
             internal TextBlock State,Transcript,Progress;
             internal TaskCompletionSource<bool> Signal=new TaskCompletionSource<bool>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
@@ -40,44 +43,58 @@ namespace AirPilot
         DictationSession dictation;
         partial void OnDictationVerified(bool final,string text);
 
+        DictationSession SpokenPart(int phrase)
+        {
+            var d=dictation;
+            if(d==null || phrase<=0)return null;
+            if(!d.Continuous)return phrase==1?d:null;
+            if(phrase==d.Number)return d;
+            return phrase==2 && (d.Captured || d.Final)?d.Next:null;
+        }
+
         void DictationBegan(int phrase)
         {
-            if(dictation.Phrase!=0 || phrase!=1 || !takeover.Armed) { CancelTask();return; }
-            dictation.Phrase=phrase;
-            dictation.State.Text=L("正在听写","Listening to your phrase");
+            var d=SpokenPart(phrase);
+            if(d==null || d.Phrase!=0 || !takeover.Armed) { CancelTask();return; }
+            d.Phrase=phrase;
+            d.State.Text=d.Number==2?L("正在听写第 2 句","Listening to phrase 2"):L("正在听写","Listening to your phrase");
+        }
+
+        void DictationClosed(int phrase)
+        {
+            var d=SpokenPart(phrase);
+            if(d==null || !d.Continuous || d.Phrase!=phrase || d.Captured) { CancelTask();return; }
+            d.Captured=true;
+            if(d.Next!=null) {
+                d.State.Text=L("第 2 句 · 可以说话了","Phrase 2 · speak now");
+                d.Transcript.Text=L("请说第二句。","Say your second phrase.");
+            } else d.State.Text=L("正在结束收音","Finishing capture");
+            Refresh();
         }
 
         void DictationPartial(int phrase,string text)
         {
-            var d=dictation;
-            if(d==null || d.Final || !recording || !takeover.Armed || phrase<=0 || phrase!=d.Phrase)return;
-            if(Local.StopWord(text)) { Stop();return; }
+            var d=SpokenPart(phrase);
+            if(d==null || d.Captured || d.Final || !recording || !takeover.Armed || phrase!=d.Phrase)return;
+            if(DictationText.IsHalt(text)) { Stop();return; }
             d.Transcript.Text=Short(text,155);
             var next=d.Text.Preview(text);
-            if(next==null)return;
-            var draft=d.Prefix==null?next:DictationText.Join(d.Prefix,next);
-            if(draft!=null)d.Offer(draft);
+            if(next!=null)d.Offer(next);
         }
 
         void DictationFinal(int phrase,string text)
         {
-            var d=dictation;
-            if(d.Final || !takeover.Armed || phrase<=0 || phrase!=d.Phrase) { CancelTask();return; }
+            var d=SpokenPart(phrase);
+            if(d==null || d.Final || !takeover.Armed || phrase!=d.Phrase ||
+                (d!=dictation && !dictation.Final)) { CancelTask();return; }
             var value=DictationText.Final(text);
-            if(value==null || Local.StopWord(text)) { Stop();return; }
-            if(d.Prefix!=null) {
-                value=DictationText.Join(d.Prefix,value);
-                if(value==null) {
-                    Stop();
-                    Notice(L("两句合并后超长或包含无法写入的内容，请检查字段。",
-                        "The combined text is too long or contains unsupported characters. Check the field."),true);
-                    return;
-                }
-            }
+            if(value==null) { Stop();return; }
             d.Final=true;
-            CloseLiveAudio();
-            d.State.Text=L("正在核对整句","Checking the full phrase");
-            d.Transcript.Text=Short(value,155);
+            if(d.Next==null) {
+                CloseLiveAudio();
+                d.State.Text=L("正在核对整句","Checking the full phrase");
+                d.Transcript.Text=Short(value,155);
+            }
             d.Offer(value);
             Refresh();
         }
@@ -141,10 +158,14 @@ namespace AirPilot
                 .FirstOrDefault(s=>s!=null);
             string location=WindowId(scene.Target,origin);
             try {
-                string title=count==2?L("允许用麦克风在「"+field.Name+"」连续听写两句？",
+                string title=count==2 && route.CanPair?L("允许在「"+field.Name+"」听写两句？两句之间麦克风保持开启。",
+                    "Dictate two phrases into "+field.Name+"? The microphone stays on between phrases."):
+                    count==2?L("允许用麦克风在「"+field.Name+"」连续听写两句？",
                     "Allow two spoken phrases directly into "+field.Name+"?"):
                     L("允许用麦克风实时写入「"+field.Name+"」一句？","Allow one spoken phrase directly into "+field.Name+"?");
-                string note=count==2?L("第一句核对后自动重新收音，请等第二句提示。共 35 秒，合计最多 512 个 UTF-16 单元。页面可见草稿。移动鼠标或按键会停止，已写文字保留。",
+                string note=count==2 && route.CanPair?L("第一句后请停顿约 0.8 秒，再说第二句。共 35 秒，合计最多 512 个 UTF-16 单元。页面可见草稿。移动鼠标或按键会停止，已写文字保留。",
+                    "Pause about 0.8 seconds after phrase 1. Both phrases share 35 seconds and 512 UTF-16 units. The app sees drafts. Move or type to stop and keep edits."):
+                    count==2?L("第一句核对后自动重新收音，请等第二句提示。共 35 秒，合计最多 512 个 UTF-16 单元。页面可见草稿。移动鼠标或按键会停止，已写文字保留。",
                     "The microphone reopens after phrase 1 is verified. Wait for the next prompt. Both phrases share 35 seconds and 512 UTF-16 units. The app sees drafts. Move or type to stop and keep edits."):
                     L("稳定的片段会先写入，再按整句修正。页面能看到草稿。移动鼠标或按键会停止，已写文字保留。最长 35 秒。",
                     "Writes drafts, then corrects the full phrase. The app can see drafts. Move or type to stop and keep edits. Up to 35 seconds.");
@@ -170,10 +191,11 @@ namespace AirPilot
             CancellationTokenSource source,VoiceRoute route,int count)
         {
             var stop=source.Token;
-            var d=new DictationSession { Total=count };
+            var d=new DictationSession { Total=count,Continuous=count==2 && route.CanPair };
             var group=new StackPanel();
             d.State=Ui.Txt(count==2?L("第 1 句 · 可以说话了","Phrase 1 · speak now"):L("可以说话了","Speak now"),14,Ui.Mint,true);
-            d.Transcript=Ui.Wrap(count==2?L("请说第一句，停顿后等第二句提示。","Say the first phrase, then wait for the next prompt."):
+            d.Transcript=Ui.Wrap(d.Continuous?L("两句之间停顿约 0.8 秒。","Pause about 0.8 seconds between phrases."):
+                count==2?L("请说第一句，停顿后等第二句提示。","Say the first phrase, then wait for the next prompt."):
                 L("请说一句要写入的正文。","Say one phrase to enter."),15,Ui.Ink);
             d.Progress=Ui.Wrap(L("移动鼠标或按键会停止听写。","Move the mouse or type to stop."),12,Ui.Soft);
             group.Children.Add(Ui.LineUp(null,Ui.Btn(L("停止听写","Stop dictation"),Stop,Ui.Line,Ui.Ink,29,10),d.State));
@@ -183,28 +205,55 @@ namespace AirPilot
             var card=Ui.Box(group,Ui.Panel,12,"#385653");
             card.Padding=new Thickness(13,9,13,12);
             feed.Children.Add(card.Margin(0,5,0,2));
+            if(d.Continuous)d.Next=new DictationSession { Number=2,Total=count,Continuous=true,
+                State=d.State,Transcript=d.Transcript,Progress=d.Progress };
             dictation=d;
             try {
                 source.CancelAfter(35000);
                 StartVoice(true,null,route);
                 // This predicate is also checked by the native worker after
                 // its last UIA call. Only read thread-safe state here.
-                Func<bool> draftCurrent=()=>!d.Captured && !d.Final && !d.Text.Frozen && voice.DictationOpen;
                 Func<bool> authorized=()=>takeover.Owns(source) && !source.IsCancellationRequested;
                 Bottom();
                 var canceled=Task.Delay(Timeout.Infinite,stop);
                 while(true) {
                     await Task.WhenAny(canceled,d.Signal.Task);
                     stop.ThrowIfCancellationRequested();
+                    var fragment=d.Take();
+                    // Keep the first draft immediate. Coalesce later drafts so
+                    // autosaving pages receive fewer edits. A final, a newer
+                    // preview or a stop wakes the consumer without queuing.
+                    if(d.Continuous && !d.Final && d.DraftClock.IsRunning) {
+                        int remaining=700-(int)d.DraftClock.ElapsedMilliseconds;
+                        if(remaining>0) {
+                            await Task.WhenAny(d.Signal.Task,Task.Delay(remaining,stop));
+                            stop.ThrowIfCancellationRequested();
+                            if(d.Signal.Task.IsCompleted)continue;
+                        }
+                    }
                     if(!authorized() || target!=chosen ||
                         overlay==null || !overlay.InPlace || input.Text.Length!=0)throw new OperationCanceledException(stop);
                     bool final=d.Final;
-                    var text=d.Take();
+                    var writing=d;
+                    Func<bool> draftCurrent=()=>!writing.Captured && !writing.Final && !writing.Text.Frozen &&
+                        (writing.Continuous?voice.DictationAccepting(writing.Number):voice.DictationOpen);
                     // Once the source closes, skip any queued hypothesis.
                     // Only the full transcript should initiate a new write.
                     if(!final && !draftCurrent())continue;
+                    // A buffered second phrase only acquires its prefix here,
+                    // after the exact first value has been read back twice.
+                    if(d.Number==2 && string.IsNullOrEmpty(d.Prefix))throw new OperationCanceledException(stop);
+                    var text=d.Number==1?fragment:DictationText.Join(d.Prefix,fragment);
+                    if(text==null) {
+                        if(!final)continue;
+                        Stop();
+                        Notice(L("两句合并后超长或包含无法写入的内容，请检查字段。",
+                            "The combined text is too long or contains unsupported characters. Check the field."),true);
+                        return;
+                    }
                     bool attempted=d.Attempted;
                     d.Attempted=true;
+                    if(d.Continuous && !final)d.DraftClock.Restart();
                     var receipt=await LiveInputWork(token=>write(text,token,final?null:draftCurrent,authorized),stop);
                     if(!final && receipt==null) {
                         d.Attempted=attempted;
@@ -218,24 +267,25 @@ namespace AirPilot
                                 Notice(L("第一句已用完字段长度，请检查内容。","Phrase 1 reached the text limit. Check the field."),true);
                                 break;
                             }
-                            // The old final detached its capture before offering
-                            // text. Do not start a new one against stale UI or a
-                            // different value. Rechecking an equal value cannot
-                            // write or retry the first phrase.
-                            d.State.Text=L("正在核对第一句…","Checking phrase 1…");
+                            // An equal value is a read-only recheck. Never promote
+                            // queued speech if the user or app changed the field.
+                            if(!d.Continuous)d.State.Text=L("正在核对第一句…","Checking phrase 1…");
                             if(!authorized())throw new OperationCanceledException(stop);
                             var confirm=await LiveInputWork(token=>write(text,token,null,authorized),stop);
-                            if(!confirm.Verified || !voice.CaptureReleased || !authorized() || quitting || target!=chosen ||
+                            if(!confirm.Verified || (!d.Continuous && !voice.CaptureReleased) || !authorized() || quitting || target!=chosen ||
                                 overlay==null || !overlay.InPlace || !overlay.Painted || input.Text.Length!=0)
                                 throw new OperationCanceledException(stop);
                             d.Verified=true;
-                            d=new DictationSession { Number=2,Total=count,Prefix=text,State=d.State,
+                            d=d.Next??new DictationSession { Number=2,Total=count,State=d.State,
                                 Transcript=d.Transcript,Progress=d.Progress };
+                            d.Prefix=text;
                             dictation=d;
-                            d.State.Text=L("第 2 句 · 可以说话了","Phrase 2 · speak now");
-                            d.Transcript.Text=L("请说第二句。","Say your second phrase.");
+                            if(d.Phrase==0) {
+                                d.State.Text=L("第 2 句 · 可以说话了","Phrase 2 · speak now");
+                                d.Transcript.Text=L("请说第二句。","Say your second phrase.");
+                            }
                             d.Progress.Text=L("已核对第一句 · ","Phrase 1 verified · ")+Short(text,55);
-                            StartVoice(true,null,route);
+                            if(!d.Continuous)StartVoice(true,null,route);
                             Bottom();
                             continue;
                         }

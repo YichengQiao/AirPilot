@@ -592,6 +592,8 @@ namespace AirPilot
             if(id>=1110 && id<=1115) { await CountdownLab(initial,id);return; }
             if(id>=901 && id<=915) { await TrailLab(initial,id);return; }
             if(FixtureDesktop.IsScrollCase(id)) { await VoiceScrollLab(initial,id);return; }
+            if(id==739) { await SpokenPairStopLab();return; }
+            if(id>=733 && id<=740) { await PairedGuardLab(id);return; }
             if(FixtureDesktop.IsDictationCase(id)) { await DictationLab(initial,id);return; }
             string item=L("项目 24","Item 24");
             string listCommand=L("滚动列表，找到并点击项目 24","Scroll the list and click Item 24");

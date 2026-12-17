@@ -49,8 +49,9 @@ namespace AirPilot
         {
             voice.Post = UI;
             voice.RevokeInput=RevokeForSpeech;
+            voice.DictationHalt=DictationText.IsHalt;
             // Command speech interrupts an approved sequence. A separate,
-            // approved dictation consumes exactly one onset per capture.
+            // approved dictation consumes only the reviewed number of onsets.
             voice.PhraseStarted += id=>SpeechBegan(id,voice.DetectedAt);
             voice.PhraseMissed += SpeechMissed;
             voice.PhrasePartial += DictationPartial;
@@ -59,10 +60,13 @@ namespace AirPilot
                 if(recording && live && scrolling==null && dictation==null && PendingSpeech &&
                     spokenTurn.Phrase==id && !Local.StopWord(text))HearPartial(text);
             };
+            voice.DictationSegmentClosed+=DictationClosed;
             voice.DictationCaptured+=delegate {
-                if(dictation==null || dictation.Final)return;
-                dictation.State.Text=L("已收音，正在转写","Transcribing the phrase");
-                dictation.Captured=true;
+                if(dictation==null)return;
+                var last=dictation.Next??dictation;
+                last.Released=true;
+                last.Captured=true;
+                last.State.Text=L("已收音，正在转写","Transcribing the phrase");
                 Refresh();
             };
             voice.Partial += text => {
@@ -211,6 +215,8 @@ namespace AirPilot
                                         : settings.SingleSense && endpoint==Preferences.LocalVoiceUrl && model=="sensevoice");
             }
 
+            internal bool CanPair { get { return localDictation; } }
+
             internal string ReviewedRecognizer()
             {
                 if(windows)return "Windows · "+language;
@@ -251,6 +257,7 @@ namespace AirPilot
             commandRoute=continuous && dictation==null && scrolling==null?route:null;
             recording=true; live=continuous; input.Clear(); Refresh();
             if(scrolling!=null)voice.StartScrolling(job.Token,scrolling.Motion.Freeze);
+            else if(dictation!=null && dictation.Continuous)voice.StartPairedDictation(job.Token);
             else if(dictation!=null)voice.StartDictation(job.Token);
             else if(path==null) voice.Start(continuous); else voice.LoadWave(path);
         }
