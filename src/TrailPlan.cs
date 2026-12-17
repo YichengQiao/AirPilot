@@ -130,6 +130,13 @@ namespace AirPilot
             for(int i=0;i<Count;i++)matched[i]=expected[i]!=null && expected[i]==Hash(nodes[i].Value);
         }
         internal void Seek(int index) { SelectIndex(index,true); }
+        internal void Recheck()
+        {
+            // Never finish an utterance or count a matching edit across a gap
+            // in visibility. Keep the selected step and the original anchors.
+            Revision++;
+            seenOnce=false;
+        }
         void SelectIndex(int index,bool manual)
         {
             if(index<0 || index>=Count)return;

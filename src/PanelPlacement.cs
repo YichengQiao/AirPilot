@@ -16,6 +16,42 @@ namespace AirPilot
         [StructLayout(LayoutKind.Sequential)]
         struct PanelRect { public int Left,Top,Right,Bottom; }
 
+        const double ExpandedHeight=613;
+
+        // Keep the desktop origin in physical pixels. Only the requested
+        // height and the small work-area allowance are WPF dimensions.
+        internal static Rectangle ExpandedPanel(Rectangle work,Rectangle panel,double scale)
+        {
+            if(work.Width<=0 || work.Height<=0 || panel.Width<=0 || panel.Height<=0 ||
+                !(scale>0) || double.IsInfinity(scale))return panel;
+            int height=Math.Max(1,Math.Min((int)Math.Ceiling(ExpandedHeight*scale),
+                work.Height-(int)Math.Ceiling(4*scale)));
+            int x=panel.Left;
+            if(panel.Width<=work.Width)x=Math.Max(work.Left,Math.Min(x,work.Right-panel.Width));
+            int y=Math.Max(work.Top,Math.Min(panel.Top,work.Bottom-height));
+            return new Rectangle(x,y,panel.Width,height);
+        }
+
+        // Only on a compact-to-full transition. Move this HWND before it
+        // grows, so its new footprint cannot select a neighbouring monitor.
+        // There is no location listener to pull a manually dragged panel back.
+        void ExpandPanel()
+        {
+            var hwnd=new WindowInteropHelper(this).Handle;
+            PanelRect r;
+            if(hwnd==IntPtr.Zero || !IsVisible || WindowState!=System.Windows.WindowState.Normal ||
+                !PanelBounds(hwnd,out r)) {
+                Height=ExpandedHeight;
+                return;
+            }
+            var current=Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom);
+            var scale=VisualTreeHelper.GetDpi(this).DpiScaleY;
+            var next=ExpandedPanel(Screen.FromHandle(hwnd).WorkingArea,current,scale);
+            if(next.Location!=current.Location)
+                PlacePanel(hwnd,IntPtr.Zero,next.Left,next.Top,0,0,0x15); // no size, z-order or activation
+            Height=Math.Min(ExpandedHeight,next.Height/scale);
+        }
+
         // Use physical pixels on this panel's own monitor, preserving negative
         // desktop coordinates. A failed fit must not exempt it from occlusion.
         internal static Rectangle Beside(Rectangle work,Rectangle panel,Rectangle target,int gap)

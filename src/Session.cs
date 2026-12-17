@@ -268,6 +268,10 @@ namespace AirPilot
             overlay=layer;
             layer.Closed+=delegate { if(overlay==layer) {
                 overlay=null;
+                // The layer can notice a move and close between two UIA
+                // samples, even if the window returns to the exact same place.
+                // Explicit replacement clears overlay before closing the old one.
+                if(layer.IsTrail && trail!=null)SuspendTrail(trail);
                 if(dictation!=null || scrolling!=null)takeover.Interrupt();
                 if(layer.Picture)EndPicture();
                 Refresh();

@@ -111,6 +111,12 @@ namespace AirPilot
         }
         internal void InvalidateReplies() { valueChanged=true; }
 
+        internal bool Moved(Target window,int l,int t,int w,int h)
+        {
+            return window!=null && window.Handle==handle && window.Pid==pid && window.Born==born &&
+                w>0 && h>0 && (left!=l || top!=t || width!=w || height!=h);
+        }
+
         internal bool SamePlacement(Shot now,Node n)
         {
             return n!=null && Resolve(now)==n && left==now.Left && top==now.Top &&

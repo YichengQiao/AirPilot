@@ -173,6 +173,19 @@ namespace AirPilot
             session.Next.IsEnabled=session.Back.IsEnabled=false;
             status.Text=L("正在核对标注…","Checking the marks…");
         }
+        bool TrailWindowMoved(TrailSession session,Target window)
+        {
+            int l,t,w,h;
+            return !quitting && session==trail && target==window && session.Left>0 &&
+                Desktop.Bounds(window,out l,out t,out w,out h) && session.Plan.Current.Moved(window,l,t,w,h);
+        }
+        void SuspendTrail(TrailSession session)
+        {
+            CloseLayer();
+            session.Plan.Recheck();
+            session.Next.IsEnabled=session.Back.IsEnabled=false;
+            session.Hint.Text=L("正在重新定位标注…","Locating the marks again…");
+        }
         async void ObserveTrail(TrailSession session,Target window)
         {
             var token=session.Life.Token;
@@ -182,7 +195,16 @@ namespace AirPilot
                     await Task.Delay(270,token);
                     if(target!=window || quitting || session!=trail)return;
                     int revision=session.Plan.Revision;
-                    var shot=await Snapshot(window,false,token);
+                    Shot shot;
+                    try { shot=await Snapshot(window,false,token); }
+                    catch(InvalidOperationException) {
+                        // Guard rejects a walk straddling a move. Only retry
+                        // observation when the same HWND actually moved.
+                        if(!TrailWindowMoved(session,window) || moving++>=2)throw;
+                        SuspendTrail(session);
+                        OnTrailCheck(null,"Window moved during read");
+                        continue;
+                    }
                     if(target!=window || session!=trail || token.IsCancellationRequested)return;
                     var plan=session.Plan;
                     var members=plan.Resolve(shot);
@@ -190,8 +212,8 @@ namespace AirPilot
                     if(members==null || !await Task.Run(()=>Desktop.TrailVisible(shot,members.Select(n=>n.Id).ToArray(),token,
                         ()=>reflow=true),token)) {
                         if(token.IsCancellationRequested || session!=trail)return;
-                        if(reflow && moving++<2) {
-                            CloseLayer();
+                        if(members!=null && (reflow || TrailWindowMoved(session,window)) && moving++<2) {
+                            SuspendTrail(session);
                             OnTrailCheck(shot,"Reflow");
                             continue;
                         }
@@ -205,6 +227,7 @@ namespace AirPilot
                     // Baseline the chosen step after that request, never before.
                     if(plan.Revision!=revision)continue;
                     bool changed=plan.Place(shot,members);
+                    if(changed)plan.Recheck();
                     bool prior=plan.Matched;
                     bool active=CurrentTrail()==session;
                     plan.Observe(members,Desktop.TrailFocus(shot),active && input.Text.Length==0 && !PendingSpeech && !picker);

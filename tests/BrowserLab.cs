@@ -74,6 +74,7 @@ namespace AirPilot
             if(id==613)url+="&motion=1&practice=1";
             if(id==710)url+="&pictureSafety=1";
             if(id>=801 && id<=816)url+="&scrollVoice="+id;
+            if(id==914)url+="&trailFocus=1";
             if(id>=118 && id<=120) url+="&mutation="+new[]{"rename","duplicate","truncate"}[id-118];
             dir.Create();
             try {
@@ -147,11 +148,13 @@ namespace AirPilot
             host.labSpeech=audio;
             host.labManualTakeover=args.Length>8 && bool.Parse(args[8]) && (id==24 || id==25);
             host.labAttendedDrive=args.Length>9 && bool.Parse(args[9]) && (id==24 || id==25);
+            host.labMonitor=args.Length>10?args[10].ToLowerInvariant():"auto";
             host.visionPort=int.Parse(args[5]);
             host.Loaded+=async delegate {
                 try {
                     if(args.Length>7 && bool.Parse(args[7]))host.CheckLocalVoices(args[2]=="zh");
-                    if(id==22) await host.SheetLab();
+                    if(id==1007) await host.DisplayPanelLab();
+                    else if(id==22) await host.SheetLab();
                     else await Run(host,args[0],args[1],args[2],id);
                     result=0;
                 } catch(Exception ex) { Console.Error.WriteLine(ex); }
@@ -420,8 +423,12 @@ namespace AirPilot
                 foreach(var shape in Shapes(drawing).Where(d=>d.Pen!=null && d.Geometry is RectangleGeometry)) {
                     var r=shape.Geometry.Bounds;
                     var p=overlay.PointToScreen(new Point(r.Left+r.Width/2,r.Top+r.Height/2));
-                    if (Math.Abs(p.X-(s.Left+node.X+node.W/2.0))<=2 &&
-                        Math.Abs(p.Y-(s.Top+node.Y+node.H/2.0))<=2) return;
+                    double dx=Math.Abs(p.X-(s.Left+node.X+node.W/2.0));
+                    double dy=Math.Abs(p.Y-(s.Top+node.Y+node.H/2.0));
+                    if(dx<=2 && dy<=2) {
+                        if(measureDisplay)RecordDisplayMark(s,dx,dy);
+                        return;
+                    }
                 }
             }
             throw new Exception("Drawn highlight did not match the field center / "+LabNotices());
@@ -433,18 +440,19 @@ namespace AirPilot
             Select(fixture);
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
-            for(int i=0;i<24;i++) {
-                await Task.Delay(150);
-                var loading=await Snapshot(fixture,false,CancellationToken.None);
-                if(SameFixture(loading) && loading.Nodes.Any(n=>n.Role=="text" && n.Name=="Events"))break;
-                if(i==23)throw new Exception("Dedicated document did not finish loading.");
-            }
+            await WaitForFixture(fixture);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
             SelectMode(id==1 || id==11 || visionRun?"guide":"background");
             string title=L("标题","Title"),notes=L("备注","Notes");
             string expectedTitle="",expectedNotes="",log="";
             var initial=await InspectLab("","","");
-            if(id>=901 && id<=913) { await TrailLab(initial,id);return; }
+            if(id>=1001 && id<=1006) {
+                try { await DisplayLab(initial,id); }
+                finally { ReportDisplayLayer(); }
+                return;
+            }
+            if(labMonitor!="auto")initial=await MoveFixture(initial,labMonitor=="primary");
+            if(id>=901 && id<=915) { await TrailLab(initial,id);return; }
             if(id>=801 && id<=816) { await VoiceScrollLab(initial,id);return; }
             if(id>=701 && id<=714) { await DictationLab(initial,id);return; }
             string item=L("项目 24","Item 24");

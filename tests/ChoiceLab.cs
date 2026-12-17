@@ -12,24 +12,70 @@ namespace AirPilot
 {
     internal sealed partial class Cockpit
     {
-        Button CheckChoices(Shot initial)
+        sealed class ChoiceEvidence
         {
-            feed.UpdateLayout();
-            var buttons=initial.Nodes.Where(n=>n.Role=="button" && n.Name==L("检查","Check")).OrderBy(n=>n.X).ToList();
-            Require(decision==null && job==null && choicesPending!=null && choicesPending.Horizontal &&
-                choicesPending.Ids.SequenceEqual(buttons.Select(n=>n.Id)) && choicePanel.IsVisible &&
-                LabNotices().Contains(L("选第二个","Choose the right one")),"No visible numbered choices / "+LabNotices());
-            return choicePanel.Children.OfType<Button>().Last();
+            internal Button Last;
+            internal Shot Scene;
+            internal Node[] Options;
+            internal string Stamp;
         }
 
-        async Task CheckSelected(Shot first,bool right)
+        static bool SameChoiceMember(Shot first,Node a,Shot shown,Node b)
         {
-            var options=first.Nodes.Where(n=>n.Role=="button" && n.Name==L("检查","Check")).OrderBy(n=>n.X).ToArray();
+            // Only the snapshot-local ordinal may change before the question.
+            // Never use a matching caption or screen position alone as identity.
+            return !string.IsNullOrEmpty(a.RuntimeKey) && a.RuntimeKey==b.RuntimeKey &&
+                first.Nodes.Count(n=>n.RuntimeKey==a.RuntimeKey)==1 &&
+                shown.Nodes.Count(n=>n.RuntimeKey==b.RuntimeKey)==1 &&
+                a.Role==b.Role && a.Name==b.Name && a.Enabled && b.Enabled && a.Editable==b.Editable &&
+                !a.ValueClipped && !b.ValueClipped && a.ValueHash==b.ValueHash && a.Value==b.Value &&
+                a.X==b.X && a.Y==b.Y && a.W==b.W && a.H==b.H && a.W>0 && a.H>0;
+        }
+
+        async Task<ChoiceEvidence> CheckChoices(Shot initial)
+        {
+            feed.UpdateLayout();
+            var list=choicesPending;
+            Require(SameFixture(initial) && Desktop.CompleteControlTree(initial) && !string.IsNullOrEmpty(initial.Surface),
+                "Missing initial choice fixture or incomplete control tree.");
+            Require(list!=null && list.Active && !list.CopyQuestion && list.Horizontal && list.Ids!=null &&
+                list.Ids.Length==2 && list.Ids[0]!=list.Ids[1],"Expected two horizontal choices.");
+            // Browser chrome can add controls between startup and Clarify.
+            // A fresh read is evidence only if it reproduces the pending stamp,
+            // including all IDs and values. Never update or retry the question.
+            var shown=initial;
+            if(Desktop.ChoiceStamp(initial)!=list.Stamp)
+                shown=await Snapshot(initial.Target,false,CancellationToken.None);
+            Require(SameFixture(shown) && Desktop.CompleteControlTree(shown) && shown.Surface==initial.Surface &&
+                shown.Target.Name==initial.Target.Name && shown.Target.Title==initial.Target.Title &&
+                shown.Sensitive==initial.Sensitive && shown.Left==initial.Left && shown.Top==initial.Top &&
+                shown.Width==initial.Width && shown.Height==initial.Height,"Choice page or window changed.");
+            Require(Desktop.ChoiceStamp(shown)==list.Stamp,"Cannot reproduce the pending choice snapshot.");
+            string label=L("检查","Check");
+            var before=initial.Nodes.Where(n=>n.Role=="button" && n.Name==label).OrderBy(n=>n.X).ToArray();
+            var buttons=shown.Nodes.Where(n=>n.Role=="button" && n.Name==label).OrderBy(n=>n.X).ToArray();
+            Require(before.Length==2 && buttons.Length==2 && buttons[0].X+buttons[0].W<=buttons[1].X &&
+                list.Ids.SequenceEqual(buttons.Select(n=>n.Id)),"Wrong choice count, order or snapshot IDs.");
+            for(int i=0;i<2;i++)
+                Require(SameChoiceMember(initial,before[i],shown,buttons[i]),"Choice identity or state changed.");
+            if(before[0].Id!=buttons[0].Id || before[1].Id!=buttons[1].Id)
+                Console.WriteLine("Choice ordinals changed before the question. Both runtime identities and positions verified.");
+            Require(decision==null && job==null && choicesPending==list && list.Active &&
+                choicePanel!=null && choicePanel.IsVisible && choicePanel.Children.OfType<Button>().Count()==2 &&
+                LabNotices().Contains(L("选第二个","Choose the right one")),"Numbered choice panel unavailable.");
+            return new ChoiceEvidence { Last=choicePanel.Children.OfType<Button>().Last(), Scene=shown,
+                Options=buttons, Stamp=list.Stamp };
+        }
+
+        async Task CheckSelected(ChoiceEvidence choices,bool right,string title="",string log="")
+        {
             Require(job!=null && decision!=null && !decision.Task.IsCompleted && proposal!=null &&
-                proposal.Op=="click" && Rules.SameControl(options[right?1:0],Rules.Bound(reviewing,proposal)) &&
+                SameFixture(reviewing) && Desktop.CompleteControlTree(reviewing) &&
+                Desktop.ChoiceStamp(reviewing)==choices.Stamp && proposal.Op=="click" &&
+                Rules.SameControl(choices.Options[right?1:0],Rules.Bound(reviewing,proposal)) &&
                 choicesPending==null && choicePanel==null && !takeover.Armed,
-                "Wrong button, missing review or stale choice / "+LabNotices());
-            await InspectLab("","","");
+                "Wrong button, missing review or stale choice.");
+            await InspectLab(title,"",log);
         }
 
         static System.Collections.Generic.IEnumerable<GlyphRun> ChoiceGlyphs(DrawingGroup group)
@@ -44,11 +90,12 @@ namespace AirPilot
         async Task ChoiceTabLab(Shot initial)
         {
             await SendLab(L("点击检查","Click Check"));
-            var old=CheckChoices(initial);
+            var proof=await CheckChoices(initial);
+            var old=proof.Last;
             Require(overlay!=null && overlay.Numbered && !overlay.IsHitTestVisible && !overlay.ShowActivated,
                 "Numbered hints missing or receive input.");
-            var options=initial.Nodes.Where(n=>n.Role=="button" && n.Name==L("检查","Check")).OrderBy(n=>n.X).ToArray();
-            foreach(var item in options)await CheckHighlight(initial,item);
+            var options=proof.Options;
+            foreach(var item in options)await CheckHighlight(proof.Scene,item);
             var layer=overlay;
             var drawing=VisualTreeHelper.GetDrawing(layer);
             Ui.ToPng(layer,System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"choice-numbers-"+L("zh","en")+".png"),1.0);
@@ -67,7 +114,7 @@ namespace AirPilot
                     Math.Abs(point.Y-(initial.Top+n.Y))<10,"Number badge was not attached to its button.");
             }
             var at=labTimer.ElapsedMilliseconds;
-            await SwitchSafetyTab(initial,true,"");
+            await SwitchSafetyTab(proof.Scene,true,"");
             for(int i=0;i<100 && choicesPending!=null;i++)await Task.Delay(25);
             feed.UpdateLayout();
             Require(choicesPending==null && !layer.IsVisible && overlay==null && !old.IsEnabled &&
@@ -99,7 +146,7 @@ namespace AirPilot
                         LabNotices().Contains(L("没有可用的对应选项","No matching active choice")),"An orphaned direction reached history or planner.");
                 }
                 string preview=question+"，先让我看一下";
-                Dispatch(preview);await WaitLab();CheckChoices(initial);
+                Dispatch(preview);await WaitLab();await CheckChoices(initial);
                 Dispatch(answer);await WaitLab();
                 Require(decision==null && job==null && overlay!=null && !overlay.Numbered && lastTyped==preview &&
                     recent.First()==preview && !recent.Contains(question) && LabNotices().Contains(L("仅预览","Preview only")),
@@ -108,31 +155,31 @@ namespace AirPilot
                 foreach(string invalid in new[]{L("选第三个","Option three"),L("选上面的","The top one"),
                         L("选第二个然后保存","Choose the second one then save")}) {
                     Dispatch(question);await WaitLab();
-                    CheckChoices(initial);
+                    await CheckChoices(initial);
                     Dispatch(invalid);await WaitLab();
                     Require(job==null && decision==null && choicesPending==null &&
                         LabNotices().Contains(L("没有可用的对应选项","No matching active choice")),"Unclear answer escaped local handling.");
                 }
                 Dispatch(question);await WaitLab();
-                var stale=CheckChoices(initial);
+                var stale=(await CheckChoices(initial)).Last;
                 Stop();
                 stale.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Dispatch(answer);await WaitLab();
                 Require(job==null && decision==null && choicesPending==null,"Stopped choices were revived.");
                 Dispatch(question);await WaitLab();
-                CheckChoices(initial);
+                await CheckChoices(initial);
                 SelectMode("guide");
                 Dispatch(answer);await WaitLab();
                 Require(job==null && decision==null && overlay==null,"Mode change kept old choices.");
                 SelectMode("background");
                 Dispatch(question);await WaitLab();
-                CheckChoices(initial);
+                var left=await CheckChoices(initial);
                 input.Text=L("选左边那个","Choose the left one");Submit(true);await WaitLab();
-                await CheckSelected(initial,false);
+                await CheckSelected(left,false);
                 await Review("click",L("检查","Check"),"",true);
                 await InspectLab("","","");
                 Dispatch(question);await WaitLab();
-                var old=CheckChoices(initial);
+                var old=(await CheckChoices(initial)).Last;
                 recording=live=true;
                 try {
                     await SteeringOnset(1);
@@ -142,23 +189,24 @@ namespace AirPilot
                     Dispatch(answer);await WaitLab();
                     Require(job==null && decision==null,"A missed phrase revived an old choice.");
                     Dispatch(question);await WaitLab();
-                    CheckChoices(initial);
+                    var current=(await CheckChoices(initial)).Scene;
                     await SteeringOnset(2);
-                    var change=new Step {Op="set",Id=One(initial,"field",L("标题","Title")).Id,Text="Changed"};
-                    await Task.Run(()=>Desktop.Execute(initial,change,false,CancellationToken.None));
+                    var title=One(current,"field",L("标题","Title"));
+                    Require(SameChoiceMember(initial,One(initial,"field",title.Name),current,title),
+                        "Title field changed before the deliberate fixture edit.");
+                    var change=new Step {Op="set",Id=title.Id,Text="Changed"};
+                    await Task.Run(()=>Desktop.Execute(current,change,false,CancellationToken.None));
                     SpeechReady(2,answer);
                     await WaitLab();
                     Require(job==null && decision==null && LabNotices().Contains(L("候选目标已变化","Choices changed")),
                         "A stale spoken choice reached review.");
                 } finally {Stop();}
                 var changed=await InspectLab("Changed",""," subject");
-                Dispatch(question);await WaitLab();CheckChoices(changed);
+                Dispatch(question);await WaitLab();
+                var fresh=await CheckChoices(changed);
                 input.Text=answer;Submit(true);await WaitLab();
-                var right=changed.Nodes.Where(n=>n.Name==L("检查","Check") && n.Role=="button").OrderBy(n=>n.X).Last();
-                Require(decision!=null && proposal!=null && Rules.SameControl(right,Rules.Bound(reviewing,proposal)),
-                    "Wrong choice after a fresh question.");
-                await InspectLab("Changed",""," subject");
-                await Review("click",right.Name);
+                await CheckSelected(fresh,true,"Changed"," subject");
+                await Review("click",fresh.Options[1].Name);
                 await Task.Delay(300);
                 await InspectLab("Changed",""," subject right");
                 elapsed=labTimer.ElapsedMilliseconds;
@@ -184,7 +232,8 @@ namespace AirPilot
                 labTimer.Start();
                 if(bothSpoken)await SayLab(run,question,questionPcm);
                 else { input.Text=question;Submit(true);await WaitLab(); }
-                var old=CheckChoices(initial);
+                var proof=await CheckChoices(initial);
+                var old=proof.Last;
                 Ui.ToPng(frame,System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"choice-"+L("zh","en")+".png"),1.5);
                 await InspectLab("","","");
                 // Drain the first PCM's trailing silence before resetting the
@@ -194,7 +243,7 @@ namespace AirPilot
                 await SayLab(run,answer,answerPcm);
                 long end=start+labSpeech.SpeechEnd;
                 firstReview=labTimer.ElapsedMilliseconds-end;
-                await CheckSelected(initial,true);
+                await CheckSelected(proof,true);
                 var current=decision;
                 old.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Require(current==decision && !current.Task.IsCompleted,"An old choice displaced the new review.");

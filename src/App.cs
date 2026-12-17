@@ -12,6 +12,9 @@ using System.Diagnostics;
 [assembly: AssemblyDescription("A window-scoped voice and screen assistant for Windows")]
 [assembly: AssemblyVersion("0.1.0.0")]
 [assembly: AssemblyFileVersion("0.1.0.0")]
+// The build invokes csc directly. Without a target framework declaration WPF
+// can use primary-monitor layout metrics even for a per-monitor-aware HWND.
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace AirPilot
 {
     internal static class Program

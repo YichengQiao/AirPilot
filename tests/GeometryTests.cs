@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Windows;
+using PixelBox = System.Drawing.Rectangle;
 
 namespace AirPilot
 {
@@ -97,6 +98,40 @@ namespace AirPilot
             try { Absolute(pixel,offset,extent); }
             catch (InvalidOperationException) { return; }
             throw new Exception("Accepted an unreachable pixel");
+        }
+
+        static void PanelExpansion()
+        {
+            // Adjacent 3840x2160 and 3840x2400 screens at 150% and 250%.
+            // Reserve a 48-DIP taskbar and offset the left monitor vertically.
+            var primary=new PixelBox(0,0,3840,2160-72);
+            var left=new PixelBox(-3840,-240,3840,2400-120);
+            foreach(var work in new[]{primary,left}) {
+                double scale=work==primary?1.5:2.5;
+                int w=(int)(476*scale),h=(int)(320*scale);
+                var corner=new PixelBox(work.Right-w-6,work.Bottom-h-6,w,h);
+                var grown=Cockpit.ExpandedPanel(work,corner,scale);
+                Check(work.Contains(grown) && grown.Left==corner.Left && grown.Top<corner.Top &&
+                    grown.Width==w && grown.Height==(int)Math.Ceiling(613*scale) &&
+                    grown.Bottom==work.Bottom,"Expansion clipped the bottom controls or changed monitors");
+                Check(Cockpit.ExpandedPanel(work,grown,scale)==grown,"Second expansion moved the panel");
+                var placed=new PixelBox(work.Left+115,work.Top+70,w,h);
+                Check(Cockpit.ExpandedPanel(work,placed,scale).Location==placed.Location,
+                    "Expansion moved a panel that already fit");
+                var across=new PixelBox(work.Right-w+18,work.Top-8,w,h);
+                var fit=Cockpit.ExpandedPanel(work,across,scale);
+                Check(fit.Right==work.Right && fit.Top==work.Top && work.Contains(fit),
+                    "Expansion failed to respect the side or top work-area inset");
+            }
+            foreach(double scale in new[]{1,1.25,1.5,2,2.5}) {
+                var shortWork=new PixelBox(-2110,43,1800,(int)(510*scale));
+                var small=new PixelBox(-2084,shortWork.Bottom-(int)(320*scale),(int)(476*scale),(int)(320*scale));
+                var fit=Cockpit.ExpandedPanel(shortWork,small,scale);
+                Check(shortWork.Contains(fit) && fit.Height>small.Height &&
+                    fit.Height==shortWork.Height-(int)Math.Ceiling(4*scale) && fit.Left==small.Left,
+                    "Short work area did not constrain the expanded logical height");
+            }
+            Console.WriteLine("OK compact expansion on mixed-DPI monitors, taskbar clearance and same-position preference");
         }
 
         static void VirtualAxis(int origin, int extent)
@@ -341,6 +376,7 @@ namespace AirPilot
         static void Main()
         {
             foreach (double scale in new[] {1,1.25,1.5,2,2.5}) Projection(scale);
+            PanelExpansion();
             Refresh();
             Binding();
             SpeechViewBinding();

@@ -1,4 +1,4 @@
-# Each case gets an isolated WPF session and, except for 22, a private Edge profile.
+# Each case gets an isolated WPF session. 22 and 1007 don't need Edge.
 [CmdletBinding()]
 param(
     [ValidateSet('both','zh','en')][string]$Language='both',
@@ -7,7 +7,9 @@ param(
     [ValidateRange(601,613)][int[]]$PictureCase,
     [ValidateRange(701,714)][int[]]$DictationCase,
     [ValidateRange(801,816)][int[]]$VoiceScrollCase,
-    [ValidateRange(901,913)][int[]]$TrailCase,
+    [ValidateRange(901,915)][int[]]$TrailCase,
+    [ValidateRange(1001,1007)][int[]]$DisplayCase,
+    [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
     [switch]$ScrollSafetyOnly,
     [switch]$ChoiceSafetyOnly,
     [switch]$ChoiceReplyOnly,
@@ -36,6 +38,12 @@ param(
 )
 $ErrorActionPreference='Stop'
 if ($Sense -and $Bilingual) { throw 'Choose one speech profile.' }
+if ($DisplayCase -and ($ManualTakeover -or $AttendedDrive -or $DriveSignalCase -or $TakeoverCase -or $SheetCase)) {
+    throw 'Display checks require their own isolated Edge run.'
+}
+if (!$BuildOnly -and !$Bilingual -and ($DisplayCase -contains 1005 -or $DisplayCase -contains 1006)) {
+    throw 'Spoken display cases require -Bilingual with both local recognizers running.'
+}
 if ($ManualTakeover -and !$TakeoverCase) { throw 'Choose a -TakeoverCase for the manual test.' }
 if (($GuideCase -or $PictureCase -or $DictationCase -or $VoiceScrollCase -or $TrailCase) -and ($AttendedDrive -or $DriveSignalCase -or $ManualTakeover -or $TakeoverCase)) {
     throw 'Guide checks require a separate run.'
@@ -67,6 +75,8 @@ $labSources+="$PSScriptRoot\SteeringLab.cs"
 $labSources+="$PSScriptRoot\ChoiceLab.cs"
 $labSources+="$PSScriptRoot\GuideLab.cs"
 $labSources+="$PSScriptRoot\TrailLab.cs"
+$labSources+="$PSScriptRoot\LabReadiness.cs"
+$labSources+="$PSScriptRoot\DisplayLab.cs"
 $labSources+="$PSScriptRoot\LivePictureLab.cs"
 $labSources+="$PSScriptRoot\DictationLab.cs"
 $labSources+="$PSScriptRoot\VoiceScrollLab.cs"
@@ -79,16 +89,18 @@ $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[
     "$PSScriptRoot\InteractiveTests.cs" "$PSScriptRoot\SpokenDesktop.cs" "$PSScriptRoot\PictureLab.cs" "$PSScriptRoot\SpokenLab.cs" @labSources
 if ($LASTEXITCODE) { throw 'Browser lab failed to build.' }
 if ($BuildOnly) { return }
+$panelOnly=$DisplayCase -and $DisplayCase.Count -eq 1 -and $DisplayCase[0] -eq 1007
 $edge=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
     Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 if (!$edge) {
-    if ($SheetCase -and $SheetCase -notcontains 23) { $edge='unused' }
+    if (($SheetCase -and $SheetCase -notcontains 23) -or $panelOnly) { $edge='unused' }
     else { throw 'Microsoft Edge is required.' }
 }
 $languages=if ($Language -eq 'both') { 'zh','en' } else { $Language }
 $log=Join-Path $out ('results-'+[guid]::NewGuid().ToString('N')+'.tsv')
 "language`tcase`tstatus`tfirst_review_ms`tresult_ms`tapproved`tcancelled`tevents`tfirst_marker_ms" | Set-Content -LiteralPath $log -Encoding UTF8
-if ($edge -eq 'unused') { Write-Output "Calc - $log" }
+if ($panelOnly) { Write-Output "Panel - $log" }
+elseif ($edge -eq 'unused') { Write-Output "Calc - $log" }
 else { Write-Output "Edge $((Get-Item -LiteralPath $edge).VersionInfo.ProductVersion) - $log" }
 $failed=0
 $ids=if ($TrailCase) { $TrailCase } elseif ($VoiceScrollCase) { $VoiceScrollCase } elseif ($DictationCase) { $DictationCase } elseif ($PictureCase) { $PictureCase } elseif ($GuideCase) { $GuideCase } elseif ($DriveSignalCase) { $DriveSignalCase } elseif ($TakeoverCase) { $TakeoverCase } elseif ($SheetCase) { $SheetCase } elseif ($ScrollSafetyOnly) { 0 } elseif ($ChoiceSafetyOnly) { 109 } elseif ($ListMutationOnly) { 118..120 }
@@ -96,12 +108,13 @@ $ids=if ($TrailCase) { $TrailCase } elseif ($VoiceScrollCase) { $VoiceScrollCase
     elseif($WatchTypingOnly) { 318,319 } elseif($WatchCopyOnly) { 316,317 } elseif($SpokenWatchCopyOnly) { 416 }
     elseif($SpokenSteeringOnly) { 415 } elseif($SteeringOnly) { 215 } elseif($ListeningOnly) { 216 } elseif($SpokenWatchOnly) { 116 } elseif($RestartStressOnly) { 126 } elseif($SpokenCase) { $SpokenCase }
     elseif($PictureOnly) { 117 } elseif($PictureSafetyOnly) { 217 } else { $Case }
+if ($DisplayCase) { $ids=$DisplayCase }
 $savedHome=$env:AIRPILOT_CALC_HOME
 try {
     if ($SheetCase) { $env:AIRPILOT_CALC_HOME=Join-Path (& "$base\tools\Prepare-Calc.ps1") 'program' }
     foreach ($lang in $languages) {
         foreach ($id in $ids) {
-            & $exe $edge "$PSScriptRoot\fixtures\lab.html" $lang $id $log $VisionPort $Sense.IsPresent $Bilingual.IsPresent $ManualTakeover.IsPresent $AttendedDrive.IsPresent
+            & $exe $edge "$PSScriptRoot\fixtures\lab.html" $lang $id $log $VisionPort $Sense.IsPresent $Bilingual.IsPresent $ManualTakeover.IsPresent $AttendedDrive.IsPresent $LabMonitor
             if ($LASTEXITCODE) { $failed++ }
         }
     }

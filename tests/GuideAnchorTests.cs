@@ -32,6 +32,15 @@ namespace AirPilot
             Check(anchor!=null && anchor.SamePlacement(first,first.Nodes[0]) && anchor.Unchanged(first,first.Nodes[0]),
                 "A static label hid the named edit, or initial placement was lost");
             var next=Page();
+            Check(!anchor.Moved(first.Target,-1620,-110,1200,900),"Stationary window reported as moving");
+            Check(anchor.Moved(next.Target,15,15,1860,1200),"Cross-screen resize was lost");
+            Check(!anchor.Moved(null,15,15,1860,1200) && !anchor.Moved(next.Target,15,15,0,1),
+                "Invalid window accepted for relocation");
+            foreach(Action<Target> replace in new Action<Target>[] {t=>t.Handle++,t=>t.Pid++,t=>t.Born++}) {
+                var changed=Page().Target;
+                replace(changed);
+                Check(!anchor.Moved(changed,15,15,1860,1200),"Reused HWND or process accepted as relocation");
+            }
             var n=next.Nodes[0];
             n.Id=12;
             next.Nodes.Add(new Node {Id=3,RuntimeKey="new",Name="Date",Role="field",Enabled=true,Editable=true});

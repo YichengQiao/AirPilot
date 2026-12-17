@@ -95,15 +95,16 @@ namespace AirPilot
             }
         }
 
-        async Task SpokenGuide(Shot s)
+        async Task SpokenGuide(Shot s,int displayCase=0,bool destinationPrimary=false)
         {
             string first=L("高亮备注","Highlight Notes");
             string next=L("在这里填入周五","Type blue here");
             var a=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,first));
             var b=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,next));
             var run=new SpokenRun();
+            string finalText=null;
             voice.SpeechStarted+=delegate {run.Starts++;run.Onset=labTimer.ElapsedMilliseconds;};
-            voice.Final+=text=>{run.Finals++;run.Final=labTimer.ElapsedMilliseconds;Console.WriteLine("Raw transcript "+text);};
+            voice.Final+=text=>{finalText=text;run.Finals++;run.Final=labTimer.ElapsedMilliseconds;Console.WriteLine("Raw transcript "+text);};
             voice.PhraseMissed+=p=>{run.Error="Missed "+p;};
             voice.Error+=error=>run.Error=error;
             try {
@@ -114,8 +115,53 @@ namespace AirPilot
                 string name=L("备注","Notes");
                 await VerifyGuide(s,One(s,"field",name));
                 await Task.Delay(Math.Max(0,a.Length/32+100-(int)labSpeech.elapsed.ElapsedMilliseconds));
+                if(displayCase==1005) {
+                    // A new phrase can safely refer to a mark that has already
+                    // been revalidated and rendered on the other screen.
+                    var firstGuide=tracking;
+                    var oldLayer=overlay;
+                    long moveStart=labTimer.ElapsedMilliseconds;
+                    var after=await MoveFixture(s,destinationPrimary);
+                    var node=One(after,"field",name);
+                    await GuideWait(()=>CurrentGuide()==firstGuide && overlay!=oldLayer &&
+                        firstGuide.Anchor.SamePlacement(after,node),"The spoken mark was lost during the move.");
+                    Require(!oldLayer.IsVisible && node.RuntimeKey==One(s,"field",name).RuntimeKey,
+                        "Changed spoken target or stale layer.");
+                    await VerifyGuide(after,node);
+                    Console.WriteLine("Crossing 1 verified at {0} ms",labTimer.ElapsedMilliseconds-moveStart);
+                }
                 long start=labTimer.ElapsedMilliseconds;
-                await SayLab(run,next,b);
+                var second=SayLab(run,next,b);
+                if(displayCase==1006) {
+                    // A request already in progress must not travel with its
+                    // mark. Prove we moved after the onset read, before silence.
+                    await GuideWait(()=>run.Starts==2 && heardViews.Count==1 &&
+                        heardViews.Values.Single().Status==TaskStatus.RanToCompletion,
+                        "Missing onset for the second phrase.");
+                    var heard=await heardViews.Values.Single();
+                    Require(heard!=null && heard.SameWindow(s) && run.Finals==1,"Onset did not match the first display.");
+                    var moved=await MoveFixture(s,destinationPrimary);
+                    await second;
+                    long speechEnd=start+labSpeech.SpeechEnd;
+                    Console.WriteLine("Mid-phrase move onset={0} moved={1} speechEnd={2} final={3}",
+                        run.Onset,firstMoveAt,speechEnd,run.Final);
+                    Step intent;
+                    Require(run.Onset<=firstMoveAt && firstMoveAt<speechEnd && firstMoveAt<run.Final &&
+                        !heard.SameWindow(moved) && GuideReply.TryParse(finalText,out intent) && intent!=null &&
+                        intent.Op=="set" && string.Equals(intent.Text,L("周五","blue"),StringComparison.OrdinalIgnoreCase),
+                        "Did not exercise a recognized in-flight correction.");
+                    var notices=LabNotices();
+                    Require(run.Finals==2 && approvals==0 && live && voiceGeneration==generation &&
+                        decision==null && job==null && previous==null && heardViews.Count==0 &&
+                        (notices.Contains(L("说话期间窗口或标签页已改变","The window or tab changed during speech")) ||
+                            notices.Contains(L("请先高亮一个明确的控件","Highlight one control first"))),
+                        "Moved utterance did not receive a local refusal / "+notices);
+                    await Task.Delay(1000);
+                    await InspectLab("","","");
+                    elapsed=labTimer.ElapsedMilliseconds-speechEnd;
+                    return;
+                }
+                await second;
                 long end=start+labSpeech.SpeechEnd;
                 Require(decision!=null && proposal!=null && proposal.Op=="set" &&
                     string.Equals(proposal.Text,L("周五","blue"),StringComparison.OrdinalIgnoreCase),
@@ -273,9 +319,11 @@ namespace AirPilot
                     Require(decision!=null && proposalAnchor==tracked.Anchor,"Missing original guide approval.");
                     var draft=decision;
                     Dispatch(L("改成 Gold","Change to Gold"));
-                    await WaitLab(draft);
+                    // Cancellation can finish before Dispatch has created the
+                    // replacement job. Wait for the new decision itself.
+                    await GuideWait(()=>decision!=null && decision!=draft,"No revised approval.");
                     Require(decision!=null && decision!=draft && !draft.Task.Result && proposal.Text=="Gold" &&
-                        proposalAnchor==tracked.Anchor,"Typed revision dropped guide protection.");
+                        proposalAnchor==tracked.Anchor,"Typed revision dropped guide protection / "+LabNotices());
                     await InspectLab("","","");
                 }
                 var cover=new Window { Width=200,Height=100,WindowStyle=WindowStyle.None,ShowActivated=false,

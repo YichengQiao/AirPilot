@@ -44,7 +44,6 @@
   const practice = location.search === '' || q.get('practice') === '1'
   const L = (cn, en) => (practice ? q.get('lang') !== 'en' : q.get('lang') === 'zh') ? cn : en
   document.documentElement.lang = L('zh-CN','en')
-  if (/^[a-f0-9]{32}$/.test(q.get('run'))) document.title += ' ' + q.get('run')
   el('page').textContent = q.get('id') === 'B' ? 'B' : 'A'
   el('count').setAttribute('aria-label', L('保存次数','Save count'))
   el('choice').setAttribute('aria-label', L('选择结果','Selected side'))
@@ -156,6 +155,15 @@
     log.style.cssText = 'position:fixed;bottom:0;right:0;font-size:12px'
     log.value = 'Events'
     document.body.append(log)
+    if (q.has('trailFocus')) {
+      for (const id of ['notes', 'subject']) {
+        const button = document.createElement('button')
+        button.textContent = 'Focus ' + id
+        button.style.cssText = 'position:fixed;left:4px;top:' + (id === 'notes' ? 4 : 60) + 'px'
+        button.onclick = () => el(id).focus({ preventScroll: true })
+        document.body.append(button)
+      }
+    }
     if (q.has('guide')) {
       const move = document.createElement('button')
       move.textContent = 'Reflow form'
@@ -289,5 +297,7 @@
       const event = name === 'subject' || name === 'notes' ? 'input' : name === 'pin' ? 'change' : 'click'
       el(name).addEventListener(event, () => log.value += ' ' + name)
     }
+    // Signal this isolated run only after all fixture listeners are installed.
+    document.title = 'AirPilot Lab ' + q.get('run')
   }
 </script>

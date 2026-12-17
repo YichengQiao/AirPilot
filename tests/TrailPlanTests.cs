@@ -151,6 +151,15 @@ namespace AirPilot
             now.Left-=30;now.Width+=40;members[1].Y+=3;
             Check(plan.Place(now,members) && !plan.Place(now,members),"Failed to remember new placement");
             Check(plan.Index==0 && plan.Revision==0,"A layout change navigated the trail");
+            plan=Plan(Form(),Goals());
+            Observe(plan,Form(Goal));
+            var anchor=plan.Current;
+            plan.Recheck();
+            Observe(plan,Form(Goal));
+            Check(plan.Index==0 && plan.Revision==1 && plan.Current==anchor,
+                "An old utterance or match survived an interrupted observation");
+            Observe(plan,Form(Goal));
+            Check(plan.Index==1 && plan.Revision==2,"Fresh matches after relocation did not advance");
         }
 
         static void Matches()

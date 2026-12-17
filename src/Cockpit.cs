@@ -53,7 +53,7 @@ namespace AirPilot
             demo = demonstration; prefs = settings;
             if (prefs.KeepHistory) recent.AddRange(prefs.History);
             Ui.Style(this,476,"AirPilot"); Topmost = true;
-            Height = Math.Min(613,SystemParameters.WorkArea.Height-4); Ui.Place(this,true);
+            Height = Math.Min(ExpandedHeight,SystemParameters.WorkArea.Height-4); Ui.Place(this,true);
             Build();
             SourceInitialized += delegate {
                 if (!demo) {
@@ -394,13 +394,12 @@ namespace AirPilot
             if(on && (decision!=null||job!=null))return;
             if(on && (watchingPicture!=null || trail!=null))Unmark();
             if(on) HidePicker();
+            bool expanding=compact && !on;
             compact=on;
             page.Visibility=on?Visibility.Collapsed:Visibility.Visible;
             input.MaxHeight=on?26:70;
-            Height=on?320:Math.Min(613,SystemParameters.WorkArea.Height-4);
-            if(Top+Height>SystemParameters.WorkArea.Bottom && Top >= SystemParameters.WorkArea.Top &&
-                Left >= SystemParameters.WorkArea.Left && Left<SystemParameters.WorkArea.Right)
-                Top=Math.Max(SystemParameters.WorkArea.Top,SystemParameters.WorkArea.Bottom-Height);
+            if(on)Height=320;
+            else if(expanding)ExpandPanel();
             mini.Content=Ui.Icon(on?"\uE740":"\uE73F",15,Ui.Soft);
         }
         void Reveal() { Show(); Activate(); input.Focus(); }

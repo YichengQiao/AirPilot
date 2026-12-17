@@ -85,12 +85,29 @@ namespace AirPilot
                 Desktop.GuideOverlay(registered=h,true);
                 SetWindowPos(h,new IntPtr(-1),s.Left,s.Top,s.Width,s.Height,0x10);
             };
-            ContentRendered += delegate {
-                SetWindowPos(new WindowInteropHelper(this).Handle,new IntPtr(-1),s.Left,s.Top,s.Width,s.Height,0x10);
-                InvalidateVisual();
-            };
+            DpiChanged += delegate { Painted=false; QueuePlacement(); };
+            ContentRendered += delegate { QueuePlacement(); };
             timer.Tick += delegate { if (DateTime.UtcNow > end || !TargetInPlace()) Close(); };
             timer.Start(); Closed += delegate { timer.Stop(); Desktop.GuideOverlay(registered,false); };
+        }
+
+        // WPF applies the suggested WM_DPICHANGED rectangle after the event.
+        // Its logical size came from the old monitor. Restore the exact UIA
+        // pixel rectangle after layout, and only while this window is current.
+        bool placementQueued;
+        void QueuePlacement()
+        {
+            if(placementQueued)return;
+            placementQueued=true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(delegate {
+                placementQueued=false;
+                if(!IsVisible || !TargetInPlace())return;
+                var h=new WindowInteropHelper(this).Handle;
+                if(h==IntPtr.Zero || !SetWindowPos(h,IntPtr.Zero,shot.Left,shot.Top,shot.Width,shot.Height,0x14)) {
+                    Close();return;
+                }
+                InvalidateVisual();
+            }));
         }
 
         bool TargetInPlace()
@@ -132,6 +149,7 @@ namespace AirPilot
             }
             if(Numbered) {
                 DrawChoices(dc,dpi,sx,sy);
+                Painted=true;
                 return;
             }
             Node n = Rules.Bound(shot,step);

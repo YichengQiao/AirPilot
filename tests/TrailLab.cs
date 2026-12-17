@@ -18,7 +18,7 @@ namespace AirPilot
     {
         partial void OnTrailCheck(Shot scene,string stage)
         {
-            Console.WriteLine("Trail ended at "+stage);
+            Console.WriteLine("Trail observation: "+stage);
             if(scene==null || !SameFixture(scene))return;
             foreach(var n in scene.Nodes.Where(n=>n.Name==L("标题","Title") || n.Name==L("备注","Notes") ||
                 n.Name==L("保存","Save")))Console.WriteLine("Trail {0} {1} {2} [{3},{4}] eligible={5}",
@@ -107,7 +107,54 @@ namespace AirPilot
                 await InspectLab("","","");
                 elapsed=labTimer.ElapsedMilliseconds;return;
             }
-            if(id==901) {
+            if(id==915) {
+                // A layer can close between UIA reads and return at exactly
+                // the original coordinates. Simulate its Closed event while
+                // the final for an earlier utterance is still pending.
+                await SendLab(named);
+                await CheckTrail(s,0,labels);
+                var session=trail;
+                var layer=overlay;
+                recording=live=true;
+                try {
+                    await SteeringOnset(1);
+                    Require(spokenTurn.Trail==session,"Missing walkthrough at speech onset.");
+                    var revision=spokenTurn.TrailRevision;
+                    layer.Close();
+                    Require(!layer.IsVisible && CurrentTrail()==null,"Closed guide remained actionable.");
+                    await GuideWait(()=>CurrentTrail()==session && overlay!=layer,"Missing fresh layer.");
+                    await CheckTrail(s,0,labels);
+                    SpeechReady(1,next);
+                    await Task.Delay(950);
+                    Console.WriteLine("Gap observation step={0} newRevision={1} refused={2}",session.Plan.Index+1,
+                        session.Plan.Revision!=revision,status.Text==L("指引已变化，请重新指定。","The guide changed. Ask again."));
+                    Require(session.Plan.Index==0 && session.Plan.Revision!=revision && heardViews.Count==0 &&
+                        status.Text==L("指引已变化，请重新指定。","The guide changed. Ask again.") &&
+                        job==null && decision==null,"Old speech crossed a gap in the visible marks.");
+                    await SteeringOnset(2);
+                    SpeechReady(2,next);
+                    await CheckTrail(s,1,labels);
+                } finally { Stop(); }
+            } else if(id==914) {
+                await SendLab(form);
+                await CheckTrail(s,0,automatic);
+                var guide=trail;
+                foreach(string dest in new[]{"notes","subject"}) {
+                    var page=await InspectLab("","","");
+                    Require(SameFixture(page) && labUrl.EndsWith("&trailFocus=1") && trail==guide,
+                        "Expected the dedicated focus fixture.");
+                    // Invoke only an isolated page handler. Never move the
+                    // real mouse or inject a keystroke or global focus change.
+                    var button=One(page,"button","Focus "+dest);
+                    await Task.Run(()=>Desktop.Execute(page,new Step { Op="click",Id=button.Id },false,CancellationToken.None));
+                    var now=await InspectLab("","","");
+                    var current=One(now,"field",dest=="notes"?notes:title);
+                    Require(Desktop.TrailFocus(now)==current.Id,"Provider did not report the requested field focus.");
+                    await CheckTrail(now,dest=="notes"?1:0,automatic);
+                    Require(trail==guide,"Focus change replaced the active walkthrough.");
+                }
+                Stop();
+            } else if(id==901) {
                 foreach(var f in s.Nodes.Where(v=>v.Role=="field" || v.Role=="checkbox").Where(v=>automatic.Contains(v.Name)))
                     Console.WriteLine("Form element {0} available {1}",f.Id,Desktop.TrailCandidate(s,f.Id));
                 await SendLab(form);
