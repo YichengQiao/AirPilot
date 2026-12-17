@@ -54,6 +54,8 @@ jobs:
           .\tests\SheetRequestTests.ps1
           python -I -S -B .\tests\SenseTests.py
           if ($LASTEXITCODE) { throw 'Sense audio tests failed.' }
+          python -I -S -B .\tests\SenseCpuTests.py
+          if ($LASTEXITCODE) { throw 'Sense CPU scheduling tests failed.' }
           python -I -S -B .\tests\CalcWorkerTests.py
           if ($LASTEXITCODE) { throw 'Calc worker tests failed.' }
           .\tests\EdgeSurface.ps1

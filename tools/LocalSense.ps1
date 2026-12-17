@@ -1,6 +1,8 @@
 <#
 .SYNOPSIS
 Runs a verified local SenseVoiceSmall int8 service for AirPilot. Windows x64, CPython 3.13 and uv.
+.PARAMETER SystemScheduling
+Keep Windows CPU scheduling unchanged even on supported hybrid processors.
 .EXAMPLE
 .\tools\LocalSense.ps1 -Download -Test
 .EXAMPLE
@@ -18,7 +20,8 @@ param(
     [Parameter(ParameterSetName='OnReady',Mandatory=$true)][scriptblock]$OnReady,
     [ValidateRange(1024,65535)][int]$Port=18244,
     [ValidateRange(1,32)][int]$Threads=[Math]::Max(1,[Math]::Min(4,[int]([Environment]::ProcessorCount/2))),
-    [switch]$NoItn
+    [switch]$NoItn,
+    [switch]$SystemScheduling
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -100,6 +103,7 @@ try {
     }
     $itn=if ($NoItn) { 0 } else { 1 }
     $argsText="-I -S -B `"$PSScriptRoot\SenseServer.py`" $Port $Threads $itn"
+    if (!$SystemScheduling) { $argsText+=' --performance-cores' }
     $start=New-Object Diagnostics.ProcessStartInfo($python,$argsText)
     $start.UseShellExecute=$false
     $start.CreateNoWindow=$true

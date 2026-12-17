@@ -1,10 +1,12 @@
 """LocalSense.ps1 launches this worker with -I -S -B and freshly verified wheels."""
 
+import ctypes
 import io
 import json
 import os
 import re
 import socket
+import struct
 import sys
 import threading
 import wave
@@ -191,10 +193,118 @@ def follow_launcher():
         os._exit(0)
 
 
-def main():
-    port, threads, itn = map(int, sys.argv[1:])
+def _performance_mask(records, system, threads):
+    # SYSTEM_CPU_SET_INFORMATION has a variable stride. CoreIndex is shared
+    # by SMT siblings, while LogicalProcessorIndex supplies the affinity bit.
+    cores, ids, seen, offset = {}, set(), 0, 0
+    while offset < len(records):
+        if len(records) - offset < 32:
+            return 0
+        size, kind, uid, group, logical, core, rank, flags = struct.unpack_from(
+            "<IIIHBB2xBB", records, offset)
+        if size < 32 or size > len(records) - offset or kind or group or logical >= 64:
+            return 0
+        # Parking is transient. Reject allocated, real-time or unknown flags.
+        bit = 1 << logical
+        if flags & ~1 or uid in ids or seen & bit or core >= 64:
+            return 0
+        if core in cores and cores[core][0] != rank:
+            return 0
+        cores[core] = (rank, cores.get(core, (0, 0))[1] | bit)
+        ids.add(uid)
+        seen |= bit
+        offset += size
+    ranks = {rank for rank, _ in cores.values()}
+    if seen != system or len(ranks) < 2:
+        return 0
+    fastest = max(ranks)
+    masks = [mask for rank, mask in cores.values() if rank == fastest]
+    return sum(masks) if len(masks) >= threads else 0
+
+
+def _cpu_api():
+    k = ctypes.WinDLL("kernel32")
+    ptr, word, dword = ctypes.c_void_p, ctypes.c_uint16, ctypes.c_uint32
+
+    def declare(name, result, *args):
+        fn = getattr(k, name)
+        fn.restype, fn.argtypes = result, args
+
+    declare("GetCurrentProcess", ptr)
+    declare("GetCurrentThread", ptr)
+    declare("OpenProcess", ptr, dword, dword, dword)
+    declare("CloseHandle", dword, ptr)
+    declare("IsWow64Process2", dword, ptr, ptr, ptr)
+    declare("GetActiveProcessorGroupCount", word)
+    declare("GetActiveProcessorCount", dword, word)
+    declare("GetSystemCpuSetInformation", dword, ptr, dword, ptr, ptr, dword)
+    declare("GetProcessDefaultCpuSets", dword, ptr, ptr, dword, ptr)
+    declare("GetThreadSelectedCpuSets", dword, ptr, ptr, dword, ptr)
+    declare("GetThreadGroupAffinity", dword, ptr, ptr)
+    declare("GetProcessAffinityMask", dword, ptr, ptr, ptr)
+    declare("SetProcessAffinityMask", dword, ptr, ctypes.c_size_t)
+    return k
+
+
+def _worker_mask(k, threads):
+    ref = ctypes.byref
+    worker, thread = k.GetCurrentProcess(), k.GetCurrentThread()
+    guest, native = ctypes.c_uint16(), ctypes.c_uint16()
+    if (not k.IsWow64Process2(worker, ref(guest), ref(native)) or guest.value
+            or native.value != 0x8664 or k.GetActiveProcessorGroupCount() != 1):
+        return 0
+    # A single group has at most 64 logical processors. Fail closed if this
+    # bounded buffer cannot hold the full set of records.
+    data, length = ctypes.create_string_buffer(65536), ctypes.c_uint32()
+    if (not k.GetSystemCpuSetInformation(data, len(data), ref(length), worker, 0)
+            or not 0 < length.value <= len(data)):
+        return 0
+    # Check the launcher's policy too, even if a CPU set was not inherited.
+    parent = k.OpenProcess(0x1000, False, os.getppid())  # QUERY_LIMITED_INFORMATION
+    if not parent:
+        return 0
+    try:
+        count, allowed, system = ctypes.c_uint32(), ctypes.c_size_t(), ctypes.c_size_t()
+        for process in (parent, worker):
+            if (not k.GetProcessDefaultCpuSets(process, None, 0, ref(count)) or count.value
+                    or not k.GetProcessAffinityMask(process, ref(allowed), ref(system))
+                    or not system.value or allowed.value != system.value):
+                return 0
+    finally:
+        k.CloseHandle(parent)
+    affinity = (ctypes.c_uint64 * 2)()  # x64 GROUP_AFFINITY: mask, group + reserved
+    if (not k.GetThreadSelectedCpuSets(thread, None, 0, ref(count)) or count.value
+            or not k.GetThreadGroupAffinity(thread, affinity) or affinity[1] & 0xFFFF
+            or affinity[0] != system.value or system.value.bit_count() != k.GetActiveProcessorCount(0)):
+        return 0
+    return _performance_mask(data[:length.value], system.value, threads)
+
+
+def _prefer_performance_cores(threads):
+    if sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8:
+        return
+    try:
+        k = _cpu_api()
+        mask = _worker_mask(k, threads)
+        if mask:
+            k.SetProcessAffinityMask(k.GetCurrentProcess(), mask)
+    except (AttributeError, OSError, ValueError, ctypes.ArgumentError):
+        pass  # Optional optimization. Never retry or change the thread count.
+
+
+def _worker_args(args):
+    port, threads, itn = map(int, args[:3])
     if not 1024 <= port <= 65535 or not 1 <= threads <= 32 or itn not in (0, 1):
         raise ValueError
+    if args[3:] == ["--performance-cores"]:
+        _prefer_performance_cores(threads)
+    elif args[3:]:
+        raise ValueError
+    return port, threads, itn
+
+
+def main():
+    port, threads, itn = _worker_args(sys.argv[1:])
     root = Path.cwd()
     sys.path.insert(0, str(root / "packages"))
     import numpy as np
