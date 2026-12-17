@@ -35,7 +35,9 @@ This replaces one uniquely named field. Each field must be readable in full and 
 2. Select that window in **Background**. Enter “Voice toggle Pin” or choose **Voice toggle** in the voice menu and select **Pin**. In Preview or Guide, select **Review in Background** to continue.
 3. Check the outline, window, recognizer and proposed direction. If Pin is unchecked, choose **Allow voice check**. Wait for **Ready to listen** and say “Check this box for me, please”. For the reverse direction, start again, approve **Allow voice uncheck** and say “Uncheck this box”.
 
-**Use only a checkbox you are comfortable changing immediately.** The app listens for one new phrase for up to 20 seconds. With the bilingual launcher, two matching complete commands on successive hypotheses with new voiced audio can trigger the change. A matching final can also authorize it. Windows speech recognition waits for the final. Short phrases can finish before the page responds. See [measured response times](parity.md#语音开关的点击与核实).
+**If you might change your mind mid-sentence, select “Wait for the full phrase before clicking” before you approve.** The choice applies to this request only. AirPilot waits for a complete match and leaves the box alone if it hears “Check this box and save”. It can still stop early on a cancellation or a command in the opposite direction. Windows speech recognition always waits for the final transcript.
+
+By default, the bilingual launcher can act while you speak. Only approve a change you are comfortable making immediately. A longer phrase may start with a valid command and a recognizer can mishear a similar word. AirPilot listens for one phrase for up to 20 seconds. It requires a matching final or successive complete matches with new voiced audio. For “box” or “checkbox”, the matching previews must span at least 125 ms of audio progress. This reduced a “bot” / “box” error in the [local trials](parity.md#语音开关的点击与核实). Short phrases can finish before verification.
 
 Move the pointer, type or press **Stop** to interrupt. If the check state, page or target no longer matches at the last check, AirPilot stops. A click already sent cannot be recalled. If the final differs or the result is uncertain, check the page yourself. AirPilot will neither undo the click nor try it again.
 
@@ -199,7 +201,9 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 2. 选中该窗口，切到「后台」。输入「语音开关 置顶」，也可以在语音菜单选「语音开关」，再从列表选「置顶」。在「预览」或「指引」模式下，先点「切换到后台并核对」。
 3. 核对边框、窗口、识别器和勾选方向。如果「置顶」尚未勾选，点「允许语音勾选」，等「可以说话了」再说「勾选这个选项，谢谢」。要反向操作，重新发起并点「允许语音取消勾选」，然后说「取消勾选这个选项」。
 
-**只批准可以立即生效的选项。** 每次只听新的一句，最长 20 秒。双语启动器连续两次听清同一条完整口令，而且第二次有新的有声片段时，可以在说完前点击。整句转写匹配也可以执行。Windows 系统识别器会等到整句转写完成。短口令可能说完才看到变化。[查看实测时机](parity.md#语音开关的点击与核实)。
+**如果可能说到一半改口，请在批准前勾选「等整句听清后再点击」。** 这个选择只对本次生效。整句匹配才会点击，听到「勾选这个选项并保存」就保持原状。听到停止或反向口令仍可提前中止。Windows 系统识别器始终等到整句转写完成。
+
+双语启动器默认可以边说边点。请只批准可以立即生效的操作。「勾选这个选项卡」的前半句已经是有效口令，识别器也可能听错近音词。每次只听一句，最长 20 秒。整句匹配，或连续两次识别出完整口令且有新的有声片段时，可以执行。英文口令含 “box” 或 “checkbox” 时，首次匹配后还要听到至少 125 毫秒之后的新声音，且期间不能出现冲突。[本机实测](parity.md#语音开关的点击与核实)中，这项检查拦住了把 “bot” 听成 “box” 的误操作。短口令有时会在状态核实前说完。
 
 移动鼠标、按键或点「停止」可以中断。点击前复核发现状态、页面或目标发生变化时会停止。已发出的点击无法撤回。整句与操作不符或结果无法核实时，请自行查看页面，程序不会自动反向操作或重试。
 
