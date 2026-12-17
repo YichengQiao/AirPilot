@@ -35,6 +35,8 @@ The default bilingual launcher uses SenseVoice previews and Whisper Base.en for 
 
 Ask “Where is the Title field?” or say “Highlight Notes”. Wait until the outline and **Following** appear. In hands-free mode, pause between the two phrases. You can also type either one. Try “What is in it?”, “Type Friday here” or “Highlight it again”. For a visible button, try “Highlight Save”, then “Click it”. For a checkbox, try “Toggle it”.
 
+For a single field edit, you can start “Type Friday here” or “Append Friday here” once the listening outline is visible on Notes. AirPilot must recognize two separate phrases. The first must name the field exactly, and both checks must find the same visible field in the same place with the same value. Review the field and text before approving. If the outline appeared after you started talking, name the field again. For reading, toggling or clicking, wait for **Following**.
+
 Following checks the selected window's accessible controls locally for up to 20 seconds per mark. Keep the control visible. Choosing **Stop following** clears the mark. The pointer can follow a layout change. A pending approval stays tied to its original position. A detected value change invalidates the reply even if the old value comes back. Ask again by name if the mark disappears or the value needs checking.
 
 Replies referring to the mark use local rules. They do not go to the planner or command history. Reading a supported short field shows the value in the panel. Playback is suppressed while listening. Edits, button presses and toggles each require approval. In Guide and Preview, **Review in Background** opens a new review. It does not approve the action.
@@ -139,6 +141,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 ## 跟着标注继续说
 
 先说「高亮备注」或「标题输入框在哪里」。等标注和「正在跟随」出现，再说「这里的内容是什么」「在这里填入周五」或「再标一下」。按钮可以说「点击它」，复选框可以说「切换它」。两句之间留出停顿，也可以随时改用键盘。持续聆听期间不会朗读结果。
+
+如果只想填写或追加一个字段，看到「聆听中」的框已圈住备注，就可以接着说「在这里填入周五」或「在这里追加周五」。识别器要能分出两句话，第一句必须准确说出字段名。程序会核实字段仍然可见、位置和值都没变，再请你单独确认内容。若开口时还没画出框，请重新说出字段名。读取、点击和切换仍要等到「正在跟随」出现。
 
 每次标注最多跟随 20 秒。点「结束跟随」可提前撤下。标注会跟随同一控件移动，确认卡仍只对核对时的位置有效。切换页面或遮住目标可能结束跟随。检测到字段改值后，即使恢复原值，也要重新标注。抽查间隔内发生并恢复的变化可能漏检。
 

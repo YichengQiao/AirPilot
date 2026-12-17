@@ -176,6 +176,10 @@ namespace AirPilot
         static int Main(string[] args)
         {
             Preferences.Isolated=true;
+            if(args.Length==2 && args[0]=="--handoff-audio") {
+                try { Cockpit.CheckHandoffAudio(args[1]=="zh");return 0; }
+                catch(Exception error) { Console.Error.WriteLine(error);return 1; }
+            }
             int id=int.Parse(args[3]), result=1;
             string testTemp=null, root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
             if(id==22 || id==23) {

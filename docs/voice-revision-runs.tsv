@@ -1,0 +1,312 @@
+run	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	dpi	onset_1_ms	onset_2_ms	final_1_ms	final_2_ms	reason
+turn-rev-smoke	zh	1101	FAIL	3204	NA	1	0	Events subject	NA	NA	NA	NA	NA	NA	visibility
+turn-rev-smoke	zh	1102	PASS	3963	4940	2	0	Events subject notes notes	NA	NA	NA	NA	NA	NA	-
+turn-rev-smoke	zh	1110	PASS	385	6577	1	0	Events subject save	2055	240	NA	NA	NA	NA	-
+turn-rev-smoke	zh	1113	PASS	2215	3146	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+turn-rev-smoke	zh	1114	PASS	6855	7909	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	zh	1101	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	zh	1102	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	zh	1103	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	zh	1104	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	zh	1105	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	zh	1106	PASS	NA	2825	1	0	Events subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	zh	1107	PASS	NA	2724	1	0	Events subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	zh	1108	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	zh	1110	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	zh	1111	FAIL	439	NA	1	0	Events	NA	NA	NA	NA	NA	NA	check
+rev-all-a	zh	1112	PASS	336	2076	1	0	Events subject	1778	240	NA	NA	NA	NA	-
+rev-all-a	zh	1113	PASS	2178	3151	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	zh	1114	PASS	6320	7211	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	zh	1115	PASS	367	2678	1	0	Events subject subject	1908	240	NA	NA	NA	NA	-
+rev-all-a	en	1101	PASS	2930	3804	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	en	1102	PASS	3775	4676	2	0	Events subject notes notes	NA	NA	NA	NA	NA	NA	-
+rev-all-a	en	1103	FAIL	391	NA	1	0	Events	NA	NA	NA	NA	NA	NA	visibility
+rev-all-a	en	1104	FAIL	381	NA	1	0	Events	NA	NA	NA	NA	NA	NA	check
+rev-all-a	en	1105	FAIL	357	NA	1	0	Events	NA	NA	NA	NA	NA	NA	check
+rev-all-a	en	1106	PASS	NA	2379	1	0	Events subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	en	1107	PASS	NA	2463	1	0	Events subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	en	1108	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	en	1110	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	en	1111	PASS	344	5769	2	0	Events subject subject	1847	240	NA	NA	NA	NA	-
+rev-all-a	en	1112	PASS	398	2101	1	0	Events subject	1835	240	NA	NA	NA	NA	-
+rev-all-a	en	1113	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-a	en	1114	PASS	6597	7501	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-a	en	1115	PASS	368	2623	1	0	Events subject subject	1889	240	NA	NA	NA	NA	-
+rev-only-b	zh	1101	PASS	3028	4041	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-only-b	zh	1102	PASS	3715	4734	2	0	Events subject notes notes	NA	NA	NA	NA	NA	NA	-
+rev-only-b	zh	1103	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-only-b	zh	1104	PASS	2460	3121	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-only-b	zh	1105	FAIL	363	NA	1	0	Events	NA	NA	NA	NA	NA	NA	check
+rev-only-b	zh	1108	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-only-b	zh	1110	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-only-b	zh	1111	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-audio-a	zh	1211	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-audio-a	en	1211	FAIL	2079	NA	1	0	Events	NA	NA	203	1851	2521	4095	visibility
+join-audio-b	zh	1211	PASS	1247	2358	1	0	Events notes	NA	NA	252	1700	1697	3802	-
+join-audio-b	en	1211	PASS	1866	3001	1	0	Events notes	NA	NA	202	1852	2510	3963	-
+join-audio-b	zh	1109	PASS	1121	2243	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+join-audio-b	en	1109	PASS	1903	3159	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+join-audio-b	zh	507	PASS	1235	2366	1	0	Events notes	2424	NA	NA	NA	NA	NA	-
+join-audio-b	en	507	PASS	2104	3570	1	0	Events notes	3250	NA	NA	NA	NA	NA	-
+join-audio-b	zh	415	PASS	1091	1791	1	0	Events subject	NA	NA	NA	NA	NA	NA	-
+join-audio-b	en	415	PASS	1677	2515	1	0	Events subject	NA	NA	NA	NA	NA	NA	-
+join-signals-a	zh	1201	FAIL	1691	NA	1	0	Events	802	NA	NA	NA	NA	NA	visibility
+join-signals-a	zh	1202	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	zh	1203	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	zh	1204	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	zh	1205	PASS	NA	882	0	0	Events	604	NA	NA	NA	NA	NA	-
+join-signals-a	zh	1206	PASS	NA	2187	0	0	Events notes notes	555	NA	NA	NA	NA	NA	-
+join-signals-a	zh	1207	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	zh	1208	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	zh	1209	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	zh	1210	PASS	NA	722	0	0	Events	562	NA	NA	NA	NA	NA	-
+join-signals-a	en	1201	PASS	1478	2731	1	0	Events notes	587	NA	NA	NA	NA	NA	-
+join-signals-a	en	1202	PASS	1582	3087	1	0	Events notes	580	NA	NA	NA	NA	NA	-
+join-signals-a	en	1203	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	en	1204	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	en	1205	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	en	1206	FAIL	NA	NA	0	0	Events	3718	NA	NA	NA	NA	NA	check
+join-signals-a	en	1207	FAIL	NA	3511	0	0	Events	1897	NA	NA	NA	NA	NA	cleanup
+join-signals-a	en	1208	FAIL	NA	5753	0	0	Events	3791	NA	NA	NA	NA	NA	cleanup
+join-signals-a	en	1209	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-signals-a	en	1210	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-control-a	zh	215	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+join-control-a	en	215	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	zh	1101	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	zh	1102	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	zh	1103	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	zh	1104	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	zh	1105	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	zh	1106	FAIL	3792	NA	1	0	Events	NA	NA	NA	NA	NA	NA	cleanup
+rev-all-c	zh	1107	FAIL	1974	NA	1	0	Events	NA	NA	NA	NA	NA	NA	cleanup
+rev-all-c	zh	1108	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	zh	1110	PASS	410	11387	1	0	Events subject save	5177	144	NA	NA	NA	NA	-
+rev-all-c	zh	1111	PASS	295	6666	2	0	Events subject subject	1785	144	NA	NA	NA	NA	-
+rev-all-c	zh	1112	PASS	477	2523	1	0	Events subject	2299	144	NA	NA	NA	NA	-
+rev-all-c	zh	1113	PASS	1496	2262	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-c	zh	1114	PASS	6055	7377	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-c	zh	1115	PASS	310	2119	1	0	Events subject subject	1407	144	NA	NA	NA	NA	-
+rev-all-c	en	1101	PASS	2554	3385	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-c	en	1102	PASS	3560	4568	2	0	Events subject notes notes	NA	NA	NA	NA	NA	NA	-
+rev-all-c	en	1103	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	en	1104	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	en	1105	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	en	1106	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	en	1107	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	en	1108	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	fixture
+rev-all-c	en	1110	FAIL	292	NA	1	0	Events	1709	144	NA	NA	NA	NA	countdown
+rev-all-c	en	1111	PASS	277	5680	2	0	Events subject subject	1448	144	NA	NA	NA	NA	-
+rev-all-c	en	1112	PASS	289	1856	1	0	Events subject	1623	144	NA	NA	NA	NA	-
+rev-all-c	en	1113	PASS	1639	2649	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-c	en	1114	PASS	5938	6689	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-all-c	en	1115	PASS	272	2219	1	0	Events subject subject	1505	144	NA	NA	NA	NA	-
+join-steer-c	zh	215	PASS	433	1685	1	1	Events subject	NA	NA	NA	NA	NA	NA	-
+join-steer-c	en	215	PASS	417	1903	1	1	Events subject	NA	NA	NA	NA	NA	NA	-
+join-listen-c	zh	216	PASS	NA	331	0	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+join-listen-c	en	216	PASS	NA	312	0	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+join-guard-c	zh	24-signal	PASS	289	4480	1	0	simulated-signal / Events subject	NA	NA	NA	NA	NA	NA	-
+join-guard-c	zh	25-signal	PASS	274	1313	1	0	simulated-signal / Events subject	NA	NA	NA	NA	NA	NA	-
+join-guard-c	en	24-signal	PASS	267	4319	1	0	simulated-signal / Events subject	NA	NA	NA	NA	NA	NA	-
+join-guard-c	en	25-signal	PASS	250	1435	1	0	simulated-signal / Events subject	NA	NA	NA	NA	NA	NA	-
+join-signals-d	zh	1201	PASS	1844	2955	1	0	Events notes	757	NA	NA	NA	NA	NA	-
+join-signals-d	zh	1202	PASS	1565	2758	1	0	Events notes	788	NA	NA	NA	NA	NA	-
+join-signals-d	zh	1212	PASS	NA	1144	0	0	Events	759	NA	NA	NA	NA	NA	-
+join-signals-d	zh	1213	FAIL	1947	NA	0	0	Events	715	NA	NA	NA	NA	NA	review-role
+join-signals-d	zh	1203	PASS	NA	1502	0	0	Events	788	NA	NA	NA	NA	NA	-
+join-signals-d	zh	1204	PASS	NA	1400	0	0	Events	742	NA	NA	NA	NA	NA	-
+join-signals-d	zh	1205	PASS	NA	1432	0	0	Events	717	NA	NA	NA	NA	NA	-
+join-signals-d	zh	1206	FAIL	NA	2521	0	0	Events notes	674	NA	NA	NA	NA	NA	events
+join-signals-d	zh	1207	PASS	NA	1632	0	0	Events	747	NA	NA	NA	NA	NA	-
+join-signals-d	zh	1208	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	zh	1209	FAIL	NA	1678	0	0	Events rows rows	919	144	NA	NA	NA	NA	events
+join-signals-d	zh	1210	PASS	NA	1505	0	0	Events	953	NA	NA	NA	NA	NA	-
+join-signals-d	en	1201	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1202	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1212	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1213	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1203	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1204	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1205	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1206	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1207	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-signals-d	en	1208	PASS	NA	1739	0	0	Events	922	NA	NA	NA	NA	NA	-
+join-signals-d	en	1209	PASS	NA	1512	0	0	Events	893	NA	NA	NA	NA	NA	-
+join-signals-d	en	1210	PASS	NA	1430	0	0	Events	902	NA	NA	NA	NA	NA	-
+join-append-e	zh	1213	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-append-e	en	1213	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+rev-zh-e	zh	1103	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+rev-zh-e	zh	1105	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+rev-zh-e	zh	1108	FAIL	376	NA	1	0	Events subject	NA	144	NA	NA	NA	NA	check
+rev-en-e	en	1103	FAIL	284	NA	1	0	Events subject subject	NA	NA	NA	NA	NA	NA	events
+rev-en-e	en	1104	PASS	2110	2704	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	-
+rev-en-e	en	1105	FAIL	NA	1850	1	0	Events subject subject subject	NA	NA	NA	NA	NA	NA	events
+rev-en-e	en	1108	PASS	NA	2004	1	0	Events subject	NA	NA	NA	NA	NA	NA	-
+rev-en-e	en	1110	PASS	252	5987	1	0	Events subject save	1525	144	NA	NA	NA	NA	-
+join-audio-e	zh	1211	PASS	1239	2161	1	0	Events notes	NA	NA	152	1602	1710	3808	-
+join-audio-e	en	1211	FAIL	NA	NA	0	0	NA	NA	144	NA	NA	NA	NA	fixture
+join-secondary-f	zh	1213	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-f	zh	1206	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-f	zh	1209	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-f	en	1213	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-f	en	1206	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-f	en	1209	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+rev-secondary-f	zh	1103	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+rev-secondary-f	zh	1105	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+rev-secondary-f	zh	1108	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+rev-secondary-f	en	1103	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+rev-secondary-f	en	1105	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+rev-secondary-f	en	1108	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1201	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1202	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1203	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1204	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1205	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1206	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1207	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1208	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1209	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1210	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1212	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	zh	1213	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1201	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1202	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1203	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1204	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1205	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1206	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1207	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1208	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1209	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1210	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1212	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-secondary-g	en	1213	FAIL	NA	NA	0	0	NA	NA	240	NA	NA	NA	NA	fixture
+join-audio-g	zh	1211	PASS	1334	2544	1	0	Events notes	NA	240	151	1601	1736	3815	-
+join-audio-g	en	1211	FAIL	NA	NA	0	0	Events	NA	240	101	1751	2281	3817	no-review
+join-secondary-h	zh	1213	PASS	1963	3114	1	0	Events notes	878	240	NA	NA	NA	NA	-
+join-secondary-h	zh	1212	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	visibility
+join-secondary-h	zh	1206	PASS	NA	3224	0	0	Events notes notes	1081	240	NA	NA	NA	NA	-
+join-secondary-h	zh	1209	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	visibility
+join-secondary-h	zh	1201	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	visibility
+join-secondary-h	zh	1202	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	visibility
+join-secondary-h	en	1213	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	visibility
+join-secondary-h	en	1212	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	check
+join-secondary-h	en	1206	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	check
+join-secondary-h	en	1209	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	visibility
+join-secondary-h	en	1201	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	visibility
+join-secondary-h	en	1202	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-h	zh	1103	FAIL	423	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-h	zh	1105	FAIL	468	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-h	zh	1108	FAIL	336	NA	1	0	Events subject	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-h	zh	1110	FAIL	467	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-h	zh	1111	FAIL	510	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-h	zh	1112	FAIL	546	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-h	en	1103	FAIL	513	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-h	en	1105	PASS	NA	2447	1	0	Events subject	NA	240	NA	NA	NA	NA	-
+rev-secondary-h	en	1108	PASS	NA	2567	1	0	Events subject	NA	240	NA	NA	NA	NA	-
+rev-secondary-h	en	1110	PASS	349	6410	1	0	Events subject save	2126	240	NA	NA	NA	NA	-
+rev-secondary-h	en	1111	FAIL	532	NA	1	0	Events	NA	240	NA	NA	NA	NA	check
+rev-secondary-h	en	1112	PASS	482	2478	1	0	Events subject	2218	240	NA	NA	NA	NA	-
+join-primary-i	zh	1213	PASS	1759	2832	1	0	Events notes	679	144	NA	NA	NA	NA	-
+join-primary-i	zh	1212	PASS	NA	1293	0	0	Events	848	144	NA	NA	NA	NA	-
+join-primary-i	zh	1206	PASS	NA	2659	0	0	Events notes notes	797	144	NA	NA	NA	NA	-
+join-primary-i	zh	1209	PASS	NA	1423	0	0	Events	994	144	NA	NA	NA	NA	-
+join-primary-i	zh	1201	PASS	1953	3622	1	0	Events notes	798	144	NA	NA	NA	NA	-
+join-primary-i	zh	1202	PASS	1921	3337	1	0	Events notes	846	144	NA	NA	NA	NA	-
+join-primary-i	zh	1203	PASS	NA	2136	0	0	Events	895	144	NA	NA	NA	NA	-
+join-primary-i	zh	1204	PASS	NA	1596	0	0	Events	758	144	NA	NA	NA	NA	-
+join-primary-i	zh	1205	PASS	NA	1437	0	0	Events	1003	144	NA	NA	NA	NA	-
+join-primary-i	zh	1207	PASS	NA	1975	0	0	Events	945	144	NA	NA	NA	NA	-
+join-primary-i	zh	1208	PASS	NA	1541	0	0	Events	878	144	NA	NA	NA	NA	-
+join-primary-i	zh	1210	PASS	NA	1279	0	0	Events	740	144	NA	NA	NA	NA	-
+join-primary-i	en	1213	PASS	2039	2936	1	0	Events notes	825	144	NA	NA	NA	NA	-
+join-primary-i	en	1212	PASS	NA	1206	0	0	Events	793	144	NA	NA	NA	NA	-
+join-primary-i	en	1206	PASS	NA	2552	0	0	Events notes notes	880	144	NA	NA	NA	NA	-
+join-primary-i	en	1209	PASS	NA	1547	0	0	Events	715	144	NA	NA	NA	NA	-
+join-primary-i	en	1201	PASS	2008	3632	1	0	Events notes	803	144	NA	NA	NA	NA	-
+join-primary-i	en	1202	PASS	1821	3106	1	0	Events notes	734	144	NA	NA	NA	NA	-
+join-primary-i	en	1203	PASS	NA	1579	0	0	Events	837	144	NA	NA	NA	NA	-
+join-primary-i	en	1204	PASS	NA	1483	0	0	Events	757	144	NA	NA	NA	NA	-
+join-primary-i	en	1205	PASS	NA	1685	0	0	Events	821	144	NA	NA	NA	NA	-
+join-primary-i	en	1207	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-primary-i	en	1208	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-primary-i	en	1210	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	zh	1103	FAIL	395	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	zh	1105	FAIL	402	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	zh	1108	FAIL	416	NA	1	0	Events subject	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	zh	1110	FAIL	394	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	zh	1111	FAIL	445	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	zh	1112	FAIL	430	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	en	1103	FAIL	401	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	en	1105	FAIL	410	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	en	1108	FAIL	445	NA	1	0	Events subject	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	en	1110	FAIL	394	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	en	1111	FAIL	404	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-primary-i	en	1112	FAIL	467	NA	1	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-audio-i	zh	1211	FAIL	NA	NA	0	0	Events	NA	144	152	1601	1744	3787	visibility
+join-audio-i	en	1211	FAIL	NA	NA	0	0	Events	NA	144	102	1752	2255	3850	visibility
+join-late-j	zh	1214	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-late-j	zh	1215	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-late-j	en	1214	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-late-j	en	1215	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+rev-secondary-j	zh	1110	FAIL	529	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-j	zh	1111	FAIL	571	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-j	zh	1112	FAIL	565	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-j	en	1110	FAIL	540	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-j	en	1111	FAIL	546	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+rev-secondary-j	en	1112	FAIL	546	NA	1	0	Events	NA	240	NA	NA	NA	NA	visibility
+join-late-k	zh	1214	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-late-k	zh	1215	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-late-k	zh	1207	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-late-k	zh	1208	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-late-k	zh	1210	PASS	NA	1841	0	0	Events	1595	144	NA	NA	NA	NA	-
+join-late-k	en	1214	PASS	3790	6241	1	0	Events notes	1164	144	NA	NA	NA	NA	-
+join-late-k	en	1215	PASS	NA	2493	0	0	Events	1086	144	NA	NA	NA	NA	-
+join-late-k	en	1207	PASS	NA	2074	0	0	Events	938	144	NA	NA	NA	NA	-
+join-late-k	en	1208	PASS	NA	1764	0	0	Events	1186	144	NA	NA	NA	NA	-
+join-late-k	en	1210	PASS	NA	1369	0	0	Events	1149	144	NA	NA	NA	NA	-
+rev-primary-k	zh	1103	PASS	NA	4796	1	0	Events subject subject subject	NA	144	NA	NA	NA	NA	-
+rev-primary-k	zh	1105	PASS	NA	2060	1	0	Events subject	NA	144	NA	NA	NA	NA	-
+rev-primary-k	zh	1108	PASS	NA	1724	1	0	Events subject	NA	144	NA	NA	NA	NA	-
+rev-primary-k	zh	1110	PASS	266	6202	1	0	Events subject save	1572	144	NA	NA	NA	NA	-
+rev-primary-k	zh	1111	PASS	256	5205	2	0	Events subject subject	1269	144	NA	NA	NA	NA	-
+rev-primary-k	zh	1112	PASS	306	2019	1	0	Events subject	1728	144	NA	NA	NA	NA	-
+rev-primary-k	en	1103	PASS	NA	3125	1	0	Events subject subject subject	NA	144	NA	NA	NA	NA	-
+rev-primary-k	en	1105	PASS	NA	1958	1	0	Events subject	NA	144	NA	NA	NA	NA	-
+rev-primary-k	en	1108	PASS	NA	1892	1	0	Events subject	NA	144	NA	NA	NA	NA	-
+rev-primary-k	en	1110	PASS	303	6128	1	0	Events subject save	1661	144	NA	NA	NA	NA	-
+rev-primary-k	en	1111	PASS	272	5696	2	0	Events subject subject	1567	144	NA	NA	NA	NA	-
+rev-primary-k	en	1112	PASS	278	1690	1	0	Events subject	1471	144	NA	NA	NA	NA	-
+join-audio-k	zh	1211	FAIL	NA	NA	0	0	Events	NA	144	152	1601	1702	3818	visibility
+join-audio-k	en	1211	FAIL	NA	NA	0	0	Events	NA	144	102	1751	2333	3990	visibility
+join-late-l	zh	1214	FAIL	NA	NA	0	0	Events	NA	144	NA	NA	NA	NA	visibility
+join-late-l	zh	1215	PASS	NA	2330	0	0	Events	1260	144	NA	NA	NA	NA	-
+rev-secondary-l	zh	1110	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	preflight
+rev-secondary-l	zh	1111	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	preflight
+rev-secondary-l	zh	1112	PASS	407	2260	1	0	Events subject	1995	240	NA	NA	NA	NA	-
+rev-secondary-l	en	1110	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	preflight
+rev-secondary-l	en	1111	PASS	481	6414	2	0	Events subject subject	2008	240	NA	NA	NA	NA	-
+rev-secondary-l	en	1112	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	preflight
+join-audio-m	zh	1211	PASS	1241	2454	1	0	Events notes	NA	144	150	1601	1713	3824	-
+join-audio-m	en	1211	PASS	1722	2923	1	0	Events notes	NA	144	101	1751	2416	3887	-
+join-audio-m	zh	1109	PASS	1183	2496	2	0	Events subject subject	NA	144	NA	NA	NA	NA	-
+join-audio-m	en	1109	PASS	1524	2629	2	0	Events subject subject	NA	144	NA	NA	NA	NA	-
+join-audio-m	zh	507	PASS	1218	2348	1	0	Events notes	2372	144	NA	NA	NA	NA	-
+join-audio-m	en	507	PASS	1971	3563	1	0	Events notes	3146	144	NA	NA	NA	NA	-
+join-audio-m	zh	415	PASS	1237	2477	1	0	Events subject	NA	144	NA	NA	NA	NA	-
+join-audio-m	en	415	PASS	1740	3267	1	0	Events subject	NA	144	NA	NA	NA	NA	-
+join-late-m	zh	1214	FAIL	NA	NA	0	0	Events	2662	144	NA	NA	NA	NA	promotion
+join-late-m	zh	1215	PASS	NA	2691	0	0	Events	1163	144	NA	NA	NA	NA	-
+rev-secondary-n	zh	1110	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	display
+rev-secondary-n	zh	1111	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	display
+rev-secondary-n	zh	1112	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	display
+rev-secondary-n	en	1110	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	display
+rev-secondary-n	en	1111	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	display
+rev-secondary-n	en	1112	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	display
+join-late-o	zh	1214	PASS	2200	3361	1	0	Events notes	802	240	NA	NA	NA	NA	-
+join-late-o	zh	1215	PASS	NA	1783	0	0	Events	739	240	NA	NA	NA	NA	-
+join-late-o	en	1214	PASS	2272	3426	1	0	Events notes	762	240	NA	NA	NA	NA	-
+join-late-o	en	1215	PASS	NA	1889	0	0	Events	813	240	NA	NA	NA	NA	-
+join-audio-o	zh	1211	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	preflight
+join-audio-o	en	1211	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	preflight
+join-audio-p	zh	1211	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	preflight
+join-audio-p	en	1211	FAIL	NA	NA	0	0	Events	NA	240	NA	NA	NA	NA	preflight

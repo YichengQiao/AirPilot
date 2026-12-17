@@ -11,6 +11,7 @@ param(
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
+    [switch]$HandoffAudioOnly,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
     [switch]$ScrollSafetyOnly,
     [switch]$ChoiceSafetyOnly,
@@ -108,6 +109,19 @@ $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[
     "$PSScriptRoot\InteractiveTests.cs" "$PSScriptRoot\SpokenDesktop.cs" "$PSScriptRoot\PictureLab.cs" "$PSScriptRoot\SpokenLab.cs" @labSources
 if ($LASTEXITCODE) { throw 'Browser lab failed to build.' }
 if ($BuildOnly) { return }
+if ($HandoffAudioOnly) {
+    if (!$Bilingual -or $HandoffCase -or $RevisionCase -or $ManualTakeover -or $AttendedDrive) {
+        throw 'Use -HandoffAudioOnly with -Bilingual as a separate check.'
+    }
+    $failed=0
+    foreach ($lang in 'zh','en') {
+        if ($Language -ne 'both' -and $Language -ne $lang) { continue }
+        & $exe --handoff-audio $lang
+        if ($LASTEXITCODE) { $failed++ }
+    }
+    if ($failed) { throw "$failed audio-only checks failed." }
+    return
+}
 $panelOnly=$DisplayCase -and $DisplayCase.Count -eq 1 -and $DisplayCase[0] -eq 1007
 $edge=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
     Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1

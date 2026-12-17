@@ -1,6 +1,7 @@
 // #1211. Play both commands through one continuous synthetic source, without
 // waiting for a transcript, a UIA read or a marker between the two phrases.
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Tasks;
 
@@ -34,6 +35,55 @@ namespace AirPilot
             return pcm;
         }
 
+        static byte[] HandoffSample(bool chinese)
+        {
+            return HandoffAudio(SpokenDesktop.Synthesize(chinese,chinese?"高亮备注":"Highlight Notes"),
+                SpokenDesktop.Synthesize(chinese,chinese?"在这里填入周五":"Type blue here"));
+        }
+
+        // A separate acoustic check for a busy or unavailable desktop.
+        // No WPF host, Edge, input hooks, selection, document or microphone.
+        internal static void CheckHandoffAudio(bool chinese)
+        {
+            var audio=new SpokenDesktop { KeepAlive=true };
+            var pcm=HandoffSample(chinese);
+            using(var fifo=new BlockingCollection<Action>())
+            using(var input=new VoiceInput(audio.Capture) {
+                Language=chinese?"zh-CN":"en-US",Model=chinese?"sensevoice":"whisper-1",
+                Endpoint=chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl,
+                HintEndpoint=chinese?null:Preferences.MixedVoiceUrl,WhisperPartials=true,Post=fifo.Add }) {
+                int starts=0,finals=0;
+                long first=0;
+                string label=SpokenField.Stamp(chinese?"备注":"Notes");
+                string expected=chinese?"周五":"blue";
+                input.PhraseStarted+=id=>{
+                    Require(id==++starts && id<=2 && input.DetectedAt>first,"Missing or reordered onsets.");
+                    first=input.DetectedAt;
+                };
+                input.PhrasePartial+=(id,text)=>{ if(id==1 && SpokenField.Names(text,label))
+                    Console.WriteLine("Exact field preview at {0} ms",audio.elapsed.ElapsedMilliseconds); };
+                input.PhraseMissed+=id=>{ throw new Exception("Unrecognized phrase "+id); };
+                input.Error+=s=>{ throw new Exception(s); };
+                input.PhraseReady+=(id,text)=>{
+                    Require(id==++finals && id<=starts && id<=2,"Missing or reordered final.");
+                    var value=SpokenCommand.Review(text);
+                    Step reply;
+                    if(id==1)Require(SpokenField.Names(value,label),"Wrong field name.");
+                    else Require(GuideReply.TryParse(value,out reply) && reply!=null && reply.Op=="set" &&
+                        string.Equals(reply.Text,expected,StringComparison.OrdinalIgnoreCase),"Wrong field edit.");
+                    Console.WriteLine("Verified phrase {0} at {1} ms",id,audio.elapsed.ElapsedMilliseconds);
+                };
+                input.Start(true);
+                audio.Say(pcm);
+                while(finals<2 && audio.elapsed.ElapsedMilliseconds<30000) {
+                    Action next;
+                    if(fifo.TryTake(out next,100))next();
+                }
+                Require(starts==2 && finals==2 && input.OnsetVersion==2,"Expected two complete phrases.");
+                Console.WriteLine("PASS {0} acoustic handoff only, no desktop action",input.Language);
+            }
+        }
+
         internal async Task SpokenHandoffLab(Shot initial)
         {
             Require(Preferences.Isolated && demo && shortcuts==null && SameFixture(initial) &&
@@ -42,12 +92,10 @@ namespace AirPilot
                 prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1") && mode=="background" &&
                 labSpeech!=null && labSpeech.KeepAlive && !labTimer.IsRunning && tracking==null && overlay==null,
                 "Expected a fresh isolated background fixture with -Bilingual.");
-            string first=L("高亮备注","Highlight Notes"),second=L("在这里填入周五","Type blue here");
             string name=L("备注","Notes"),expected=L("周五","blue");
             var notes=One(initial,"field",name);
             bool chinese=Ui.Chinese;
-            var pcm=await Task.Run(()=>HandoffAudio(SpokenDesktop.Synthesize(chinese,first),
-                SpokenDesktop.Synthesize(chinese,second)));
+            var pcm=await Task.Run(()=>HandoffSample(chinese));
             int starts=0,finals=0;
             long epoch=0,firstFinalAt=0;
             long[] began={-1,-1},finished={-1,-1};
