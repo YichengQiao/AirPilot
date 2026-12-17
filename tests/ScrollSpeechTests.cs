@@ -31,6 +31,13 @@ namespace AirPilot
             Route("语音滚动待办列表 3","待办列表 3");
             Route("Voice scroll Café orders","Café orders");
             Route("Voice scroll 项目列表","项目列表");
+            Route("语音滚动页面","页面");
+            Route("Voice scroll the page","page");
+            Route("Start voice scrolling on the whole page","whole page");
+            foreach(var name in new[]{"页面","网页","整页","整个网页","Page","WHOLE PAGE","Web page","Entire page"})
+                Check(ScrollSpeech.WholePage(name),"page command "+name);
+            foreach(var name in new[]{null,"","网页列表","Page 2","Page settings","Item list","The page button"})
+                Check(!ScrollSpeech.WholePage(name),"ambiguous page command "+name);
             foreach(string s in new[]{
                 "停止语音滚动","不要开始语音滚动","先别开启语音滚动","开始语音滚动吗","开始语音滚动？",
                 "语音滚动这个列表","语音滚动到第二项","语音滚动列表和页面","语音滚动列表或页面","语音滚动向下",
@@ -89,6 +96,8 @@ namespace AirPilot
         }
         static void OtherControls()
         {
+            Expect("stop",true,false,"停，停！","停止停止","停下，停下，停下。","Stop stop","Stop, stop!","Stop. Stop. Stop!");
+            Expect(null,false,false,"不要停，停","Stop, stop then click","Don't stop stop","Scroll down then stop");
             Expect("stop",true,false,"停","停止","停下","停下来","别动","取消","停止滚动","停止语音滚动！",
                 "退出语音滚动模式。","Stop.","Please stop!","Stop scrolling","Cancel","End voice scrolling");
             Expect("pause",true,false,"暂停","暂停一下","暂停滚动。","停一下","Pause","Pause scrolling, please.");

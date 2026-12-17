@@ -45,6 +45,17 @@ namespace AirPilot
         static string workerDesktop,workerEdge,switchId;
 
         internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1311; }
+        internal static bool IsScrollCase(int test) { return test>=801 && test<=826; }
+        internal static bool IsReadingPage(int test) { return test==815 || test==817; }
+        internal static bool IsDocumentCase(int test) { return test>=818 && test<=824; }
+        internal static bool RequiresPrivateDesktop(int test) { return IsSwitchCase(test) || (IsScrollCase(test) && test>=817); }
+
+        internal static string ScrollPage(string page,int test)
+        {
+            if(IsReadingPage(test))return Path.Combine(Path.GetDirectoryName(page),"voice-scroll.html");
+            if(IsDocumentCase(test))return Path.Combine(Path.GetDirectoryName(page),"page-scroll.html");
+            return page;
+        }
 
         static bool Named(IntPtr handle,string expected)
         {
@@ -66,15 +77,17 @@ namespace AirPilot
             if(!int.TryParse(args[3],out test) || !int.TryParse(args[5],out port) || port<1024 || port>65535 ||
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
-                ((test==1109 || test==1211 || test==1301) && !bilingual) || args[8]!="False" || args[9]!="False" ||
+                ((test==802 || test==817 || test==820 || test==1109 || test==1211 || test==1301) && !bilingual) ||
+                args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
-                !(test>=501 && test<=515 || test>=701 && test<=718 ||
+                !(test>=501 && test<=515 || test>=701 && test<=718 || IsScrollCase(test) ||
                   test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test)))
                 throw new InvalidOperationException("Expected an isolated guidance, speech or window switch case.");
             var edge=new[]{Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.ProgramFiles}
                 .Select(f=>Path.Combine(Environment.GetFolderPath(f),@"Microsoft\Edge\Application\msedge.exe"));
             var root=AppDomain.CurrentDomain.BaseDirectory;
             var page=Path.GetFullPath(Path.Combine(root,@"..\..\tests\fixtures\lab.html"));
+            var fixture=ScrollPage(page,test);
             string log=Path.GetFileName(args[4]);
             Guid result;
             if(!Named(GetProcessWindowStation(),"WinSta0") || !edge.Contains(args[0],StringComparer.OrdinalIgnoreCase) ||
@@ -82,6 +95,7 @@ namespace AirPilot
                 log.Length!=44 || !Guid.TryParseExact(log.Substring(8,32),"N",out result) ||
                 !string.Equals(args[4],Path.Combine(root,"results-"+result.ToString("N")+".tsv"),StringComparison.OrdinalIgnoreCase) ||
                 !File.Exists(page) || !File.Exists(args[4]) ||
+                !File.Exists(fixture) || (File.GetAttributes(fixture)&FileAttributes.ReparsePoint)!=0 ||
                 ((File.GetAttributes(page)|File.GetAttributes(args[4]))&FileAttributes.ReparsePoint)!=0 ||
                 args.Any(a=>a.Contains("\"") || a.EndsWith("\\",StringComparison.Ordinal)))
                 throw new InvalidOperationException("Invalid private browser arguments.");

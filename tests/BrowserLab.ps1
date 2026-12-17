@@ -6,7 +6,7 @@ param(
     [ValidateRange(501,515)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
     [ValidateRange(701,718)][int[]]$DictationCase,
-    [ValidateRange(801,816)][int[]]$VoiceScrollCase,
+    [ValidateRange(801,826)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
@@ -48,13 +48,19 @@ if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$Sw
 if (($SwitchCase -contains 1301) -and !$Bilingual) {
     throw 'Spoken window switching requires -Bilingual with both local recognizers running.'
 }
+if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
+    throw 'Voice scroll cases 817 through 826 require -PrivateDesktop.'
+}
 if ($PrivateDesktop) {
     # Resolve conflicting selectors before any optional fixture preparation.
     $selectors=@($PSBoundParameters.Keys | Where-Object { $_ -ne 'BuildOnly' -and $_ -match '(Case|Only)$' })
     if ($ManualTakeover -or $AttendedDrive -or $selectors.Count -ne 1 -or
-        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase' -or
-        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase)) {
-        throw 'Choose exactly one guide, dictation, handoff, revision or window switch group for the separate desktop.'
+        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase','VoiceScrollCase' -or
+        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase)) {
+        throw 'Choose exactly one guide, dictation, handoff, revision, window switch or voice scroll group for the separate desktop.'
+    }
+    if (!$Bilingual -and (($VoiceScrollCase -contains 802) -or ($VoiceScrollCase -contains 817) -or ($VoiceScrollCase -contains 820))) {
+        throw 'Spoken scrolling requires -Bilingual with both local recognizers running.'
     }
 }
 if ($Sense -and $Bilingual) { throw 'Choose one speech profile.' }

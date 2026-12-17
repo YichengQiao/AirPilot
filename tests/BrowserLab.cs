@@ -117,7 +117,7 @@ namespace AirPilot
             var dir=new DirectoryInfo(Path.Combine(root.FullName,RunId));
             if (dir.Exists || dir.Name!=RunId || dir.Parent.FullName!=root.FullName.TrimEnd(Path.DirectorySeparatorChar))
                 throw new Exception("Unsafe or existing Edge profile.");
-            if(id==815)page=Path.Combine(Path.GetDirectoryName(page),"voice-scroll.html");
+            page=FixtureDesktop.ScrollPage(page,id);
             string url=new Uri(page).AbsoluteUri+"?lang="+language+"&id=A&run="+RunId;
             if(id==0) url+="&watchScroll=1";
             if(id==332 || id==333 || id==336)url+="&driveMutation="+id;
@@ -127,7 +127,7 @@ namespace AirPilot
             if(id>=601 && id<=612)url+="&motion=1&pictureSafety=1";
             if(id==613)url+="&motion=1&practice=1";
             if(id==710)url+="&pictureSafety=1";
-            if(id>=801 && id<=816)url+="&scrollVoice="+id;
+            if(FixtureDesktop.IsScrollCase(id))url+="&scrollVoice="+id;
             if(id==914)url+="&trailFocus=1";
             if(id>=118 && id<=120) url+="&mutation="+new[]{"rename","duplicate","truncate"}[id-118];
             var failures=new List<Exception>();
@@ -139,6 +139,10 @@ namespace AirPilot
                 using (var proxy=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp)) {
                     proxy.ExclusiveAddressUse=true;
                     proxy.Bind(new IPEndPoint(IPAddress.Loopback,0));
+                    // A full-document target needs room for the approval panel beside Edge.
+                    bool document=FixtureDesktop.IsDocumentCase(id);
+                    string position=document && host.labMonitor=="auto"?" --window-position=24,24":host.FixturePosition();
+                    string size=document?"900,760":"1240,800";
                     var start=new ProcessStartInfo(exe,"--user-data-dir=\""+dir.FullName+"\" "+
                         "--no-first-run --no-default-browser-check --disable-sync --disable-background-mode "+
                         "--disable-background-networking --disable-component-update --disable-extensions "+
@@ -148,7 +152,7 @@ namespace AirPilot
                         // occlusion and the actual UIA tree on every request.
                         "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding "+
                         ((id>=601 || id==502 || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 || (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
-                        "--proxy-server=http://"+proxy.LocalEndPoint+host.FixturePosition()+" --window-size=1240,800 --new-window \""+url+"\""+
+                        "--proxy-server=http://"+proxy.LocalEndPoint+position+" --window-size="+size+" --new-window \""+url+"\""+
                         (id==28 || id==30 || id==210 || id==502 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
                         { UseShellExecute=false };
                     host.labSafetyStart=start;
@@ -196,7 +200,7 @@ namespace AirPilot
                 if(args.Length==12 && args[11]=="--private")return FixtureDesktop.Run(args);
                 if(args.Length==13 && args[11]=="--worker")FixtureDesktop.CheckWorker(args);
                 else if(args.Length<7 || args.Length>11 || args.Any(a=>a.StartsWith("--",StringComparison.Ordinal)) ||
-                    FixtureDesktop.IsSwitchCase(int.Parse(args[3])))
+                    FixtureDesktop.RequiresPrivateDesktop(int.Parse(args[3])))
                     throw new InvalidOperationException("Invalid BrowserLab route or arguments.");
             } catch(Exception error) { Console.Error.WriteLine(error);return 1; }
             int id=int.Parse(args[3]), result=1;
@@ -309,7 +313,7 @@ namespace AirPilot
             Require(entries.Length==1,"Missing fixture event log.");
             events=entries[0].Name;
             Require(events=="Events"+log,"Unexpected event sequence: "+events);
-            if(labUrl.Contains("&scrollVoice=815")) {
+            if(ReadingFixture) {
                 Require(title=="" && notes=="" && !s.Nodes.Any(n=>n.Editable && n.Role=="field" &&
                     n.Name==L("备注","Notes")),"Wrong practice page.");
                 return s;
@@ -513,6 +517,7 @@ namespace AirPilot
         internal async Task LabCase(Target fixture,string url,string run,int id)
         {
             labUrl=url; labRun=run;
+            ReadingFixture=FixtureDesktop.IsReadingPage(id) || FixtureDesktop.IsDocumentCase(id);
             Select(fixture);
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
@@ -527,7 +532,16 @@ namespace AirPilot
                 finally { ReportDisplayLayer(); }
                 return;
             }
-            if(labMonitor!="auto")initial=id>=1101 || id==415 || id==507 ?
+            if(labMonitor!="auto" && FixtureDesktop.IsDocumentCase(id)) {
+                // FixturePosition already selected this monitor. MoveFixture's
+                // larger form layout would cover the document with the panel.
+                var screen=LabScreen(labMonitor=="primary");
+                var hwnd=new IntPtr(initial.Target.Handle);
+                Require(Desktop.Current(initial.Target) && LabWindowDpi(hwnd)==LabDpi(screen) &&
+                    System.Windows.Forms.Screen.FromHandle(hwnd).DeviceName==screen.DeviceName &&
+                    screen.WorkingArea.Contains(new System.Drawing.Rectangle(initial.Left,initial.Top,initial.Width,initial.Height)),
+                    "Document fixture is outside the chosen display.");
+            } else if(labMonitor!="auto")initial=id>=1101 || id==415 || id==507 ?
                 await PlaceSpeechFixture(initial,labMonitor=="primary",id) :
                 await MoveFixture(initial,labMonitor=="primary");
             if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
@@ -538,7 +552,7 @@ namespace AirPilot
             if(id==1113 || id==1114) { await RevisionBoundaryLab(initial,id);return; }
             if(id>=1110 && id<=1115) { await CountdownLab(initial,id);return; }
             if(id>=901 && id<=915) { await TrailLab(initial,id);return; }
-            if(id>=801 && id<=816) { await VoiceScrollLab(initial,id);return; }
+            if(FixtureDesktop.IsScrollCase(id)) { await VoiceScrollLab(initial,id);return; }
             if(id>=701 && id<=718) { await DictationLab(initial,id);return; }
             string item=L("项目 24","Item 24");
             string listCommand=L("滚动列表，找到并点击项目 24","Scroll the list and click Item 24");

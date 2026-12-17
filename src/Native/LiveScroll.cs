@@ -55,11 +55,13 @@ namespace AirPilot
             readonly List<Item> controls=new List<Item>();
             internal readonly List<Item> Areas=new List<Item>();
             internal int Visible;
+            internal bool Dialog;
 
             internal void Visit(AutomationElement e,int depth,bool inDocument,string role)
             {
                 var node=path[depth]=new Item { Element=e,Parent=depth==0?null:path[depth-1],InDocument=inDocument };
                 if(depth==0 || e.Cached.IsOffscreen)return;
+                if(inDocument && e.Cached.ControlType==ControlType.Window)Dialog=true;
                 if(object.Equals(e.GetCachedPropertyValue(AutomationElement.IsScrollPatternAvailableProperty,true),true))
                     Areas.Add(node);
                 switch(role) {
@@ -88,6 +90,7 @@ namespace AirPilot
         {
             internal Shot Scene { get; private set; }
             internal string Name { get; private set; }
+            internal bool WholePage { get; private set; }
             internal double Position { get; private set; }
             internal Node Box { get { return new Node { Name=Name,Role="region",Enabled=true,
                 X=rect.Left-Scene.Left,Y=rect.Top-Scene.Top,W=rect.Right-rect.Left,H=rect.Bottom-rect.Top }; } }
@@ -104,6 +107,8 @@ namespace AirPilot
                 Scene=scene;Name=name;element=e;rect=box;
                 kind=e.Cached.ControlType;
                 key=Identity(e);
+                WholePage=scene.Target.Name=="msedge" && kind==ControlType.Document &&
+                    scene.Nodes.Single(n=>n.Role=="document").RuntimeKey==key;
                 parent=owner;
                 automationId=e.Current.AutomationId;
                 var c=pattern.Current;
@@ -198,7 +203,7 @@ namespace AirPilot
                 var f=Scope(scene);
                 if(!SameSurface(origin,scene) || origin.Left!=scene.Left || origin.Top!=scene.Top ||
                     origin.Width!=scene.Width || origin.Height!=scene.Height || origin.Sensitive!=scene.Sensitive ||
-                    !before.Panes.SequenceEqual(f.Panes) || f.Scroll==null)throw ScrollChanged();
+                    !before.Panes.SequenceEqual(f.Panes) || f.Scroll==null || f.Scroll.Dialog)throw ScrollChanged();
                 var doc=scene.Target.Name=="msedge"?scene.Nodes.Single(n=>n.Role=="document"):null;
                 if(scene.Sensitive && !BrowserCompositor(scene.Target,f.Panes))throw ScrollChanged();
                 var list=new List<ScrollRegion>();
@@ -287,7 +292,7 @@ namespace AirPilot
             {
                 if(Interlocked.Exchange(ref consumed,1)!=0 || direction< -1 || direction>1)throw ScrollChanged();
                 var now=Find(Scene,stop).Single(x=>x.key==key);
-                if(now.Name!=Name || now.kind!=kind || now.parent!=parent || now.automationId!=automationId ||
+                if(now.Name!=Name || now.kind!=kind || now.WholePage!=WholePage || now.parent!=parent || now.automationId!=automationId ||
                     now.Position!=Position || now.view!=view || now.horizontal!=horizontal ||
                     now.rect.Left!=rect.Left || now.rect.Top!=rect.Top || now.rect.Right!=rect.Right ||
                     now.rect.Bottom!=rect.Bottom)throw ScrollChanged();
@@ -296,12 +301,18 @@ namespace AirPilot
                 // whereas VerticalViewSize is a fraction of the full extent.
                 double span=100.0*view/(100.0-view);
                 double goal=Math.Min(100,Math.Max(0,Position+direction*span/2));
+                // Percentages round to device pixels. A half-view down and
+                // back can otherwise strand the reader one pixel from the
+                // edge and issue an entire second action for that pixel.
+                double tolerance=Math.Max(.001,span*2/(rect.Bottom-rect.Top));
+                double edge=Math.Min(tolerance,span/40);
+                if(direction<0 && goal<=edge)goal=0;
+                if(direction>0 && 100-goal<=edge)goal=100;
                 if(direction==0 || goal==Position)return now;
                 if(canSend!=null && !canSend()) { stop.ThrowIfCancellationRequested();return now; }
                 stop.ThrowIfCancellationRequested();
                 pattern.SetScrollPercent(ScrollPattern.NoScroll,goal);
                 // Read only. Never replay an uncertain or delayed dispatch.
-                double tolerance=Math.Max(.001,span*2/(rect.Bottom-rect.Top));
                 for(int i=0;i<7;i++) {
                     if(i!=0)Pause(25,stop);
                     stop.ThrowIfCancellationRequested();

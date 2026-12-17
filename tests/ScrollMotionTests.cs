@@ -67,9 +67,9 @@ namespace AirPilot
             Check(m.Listen(4,"up",true) && m.Direction==-1,"stale stop killed the new utterance");
             int latest=Plan(m,-1);
             Check(!m.Claim(int.MinValue) && !m.Claim(int.MaxValue),"unknown version was claimable");
-            m.Boundary(first);
+            Check(!m.Boundary(first),"reported the previous direction's edge");
             Check(!m.Claim(first) && m.Claim(latest),"old boundary or ticket impacted the active direction");
-            m.Boundary(latest);
+            Check(m.Boundary(latest) && !m.Boundary(latest),"missing or duplicate boundary report");
             Idle(m,"current boundary did not stop motion");
             Check(!m.Claim(latest) && !m.Listen(4,"down",true),"old motion resumed at boundary");
             Final(m,5,"down");
@@ -83,6 +83,26 @@ namespace AirPilot
         }
         static void DelayedBoundary()
         {
+            // The first confirmed direction points away from the new edge.
+            // An intervening trial that reaches it must retire that direction,
+            // whichever arrives first, the readback or the transcript.
+            foreach(string word in new[]{"up","down"})foreach(bool early in new[]{false,true}) {
+                var m=new ScrollMotion();
+                string previous=word=="up"?"down":"up";
+                Final(m,1,previous);
+                Check(m.Claim(Plan(m,previous=="down"?1:-1)),"initial step not issued");
+                m.Freeze(2);
+                m.Listen(2,word,false);m.Listen(2,word,false);
+                int ticket=Plan(m,word=="down"?1:-1);
+                Check(m.Claim(ticket),"reverse trial not issued");
+                if(early)m.Listen(2,word,true);
+                Check(m.Boundary(ticket),"edge lost during reversal");
+                if(!early)m.Listen(2,word,true);
+                Final(m,3,"resume");
+                Idle(m,"resume moved after reaching the edge");
+                Final(m,4,previous);
+                Check(m.Claim(Plan(m,previous=="down"?1:-1)),"explicit direction failed after edge");
+            }
             // The native worker may finish an already claimed partial after
             // the dispatcher has processed another token from the same utterance.
             foreach(string word in new[]{"up","down"})foreach(bool interim in new[]{false,true}) {
@@ -91,21 +111,34 @@ namespace AirPilot
                 Check(m.Claim(ticket),"missing step before delayed boundary");
                 if(interim)m.Listen(1,null,false);
                 else m.Listen(1,word,true);
-                m.Boundary(ticket);
+                Check(m.Boundary(ticket) && !m.Boundary(ticket),"delayed trial boundary was lost or repeated");
                 if(interim)m.Listen(1,word,true);
                 Idle(m,"delayed boundary lost to "+(interim?"intermediate hypothesis":"final")+" "+word);
                 Final(m,2,word);
                 int next=Plan(m,word=="down"?1:-1);
-                m.Boundary(ticket);
+                Check(!m.Boundary(ticket),"obsolete boundary replaced the new state");
                 Check(m.Claim(next),"old boundary canceled a new utterance with the same direction");
             }
             var state=Pair();
             int v=Plan(state,1);
             state.Claim(v);
             state.Freeze(2);
-            state.Boundary(v);
+            Check(!state.Boundary(v),"old boundary reported after a new onset");
+            Check(!state.Listen(1,null,true),"late rejection changed the current utterance");
             Check(state.Hearing(2) && state.Listen(2,"up",true) && state.Direction==-1,
                 "previous phrase boundary closed the new speech window");
+            foreach(bool final in new[]{false,true}) {
+                state=Pair();
+                v=Plan(state,1);
+                Check(state.Claim(v),"missing step before pause");
+                state.Listen(1,"pause",final);
+                Check(!state.Boundary(v),"late edge replaced a more recent pause");
+            }
+            state=Pair();
+            v=Plan(state,1);
+            Check(state.Claim(v),"missing step near the bottom");
+            state.Listen(1,"down",true,true);
+            Check(state.Boundary(v) && !state.Boundary(v),"single-step edge was lost or repeated");
         }
         static void Partials()
         {
@@ -119,12 +152,16 @@ namespace AirPilot
             m.Listen(1,"up",false);
             int provisional=Plan(m,-1);
             Check(m.Claim(provisional) && !m.Claim(provisional),"provisional ticket has more than one use");
+            Check(!m.ContinuingTrial,"provisional step allowed another without a final");
+            Check(m.PausedAt(provisional),"missing pending confirmation");
             for(int i=0;i<12;i++) {
                 m.Listen(1,"up",false);
                 Idle(m,"repeated hypothesis issued another step");
             }
             m.Listen(1,"up",true);
             Check(m.Direction==-1 && !m.Claim(provisional),"continuous final reused its provisional ticket");
+            Check(m.ContinuingTrial,"final lost an already issued provisional step");
+            Check(!m.PausedAt(provisional),"late provisional reply could replace a newer status");
             int final=Plan(m,-1);
             m.Freeze(2);
             Check(!m.Claim(final),"queued continuous step survived new speech");
@@ -133,11 +170,67 @@ namespace AirPilot
             m.Listen(3,"down",false);
             Idle(m,"two different utterances supplied one partial each");
             m.Listen(3,"down",false);
+            Idle(m,"a delayed final did not block the second direction");
+            Check(!m.Listen(2,"up",true),"superseded direction changed the new utterance");
+            m.Listen(3,"down",false);
+            Idle(m,"a vote from before an older final was retained");
+            m.Listen(3,"down",false);
             int tentative=Plan(m,1);
             m.Freeze(4);
             Check(!m.Claim(tentative) && !m.Listen(3,"down",true),"superseded provisional motion survived");
             m.Listen(4,"faster",true);
             Idle(m,"overlap inherited an unconfirmed direction");
+        }
+        static void PendingFinals()
+        {
+            // While Whisper is decoding a possible Stop, an independent
+            // recognizer can already have heard the next complete direction.
+            foreach(string early in new[]{"open","pause","edge"})foreach(bool stop in new[]{false,true}) {
+                var m=new ScrollMotion();
+                m.Freeze(9); // no assumed earlier onsets
+                if(early=="pause")m.Listen(9,"pause",false);
+                if(early=="edge") {
+                    m.Listen(9,"up",false);m.Listen(9,"up",false);
+                    Check(m.Boundary(Plan(m,-1)),"could not close tentative motion at top");
+                }
+                m.Freeze(10);
+                for(int i=0;i<3;i++) {
+                    m.Listen(10,"down",false);
+                    Idle(m,"new hint passed pending "+early+" final");
+                }
+                Check(!m.TryStop(9,false),"an old hypothesis ended listening");
+                if(stop) {
+                    Check(m.TryStop(9,true) && !m.TryStop(9,true),"delayed Stop did not end exactly once");
+                    Check(!m.Listen(10,"down",true),"new final revived a stopped recording");
+                    Idle(m,"motion survived a late Stop");
+                } else {
+                    Check(!m.Listen(9,null,true),"a late miss changed the latest command");
+                    m.Listen(10,"down",false);
+                    Idle(m,"one fresh fragment was sufficient after a late miss");
+                    m.Listen(10,"down",false);
+                    Check(m.Claim(Plan(m,1)),"two fresh fragments did not move after a late miss");
+                    m.Listen(10,"down",true,true);
+                    Idle(m,"a one-shot repeated after a late miss");
+                }
+            }
+            var chain=new ScrollMotion();
+            chain.Freeze(1);chain.Freeze(2);chain.Freeze(3);
+            chain.Listen(2,"up",true);chain.Listen(2,"up",true);
+            chain.Listen(4,null,true);
+            chain.Listen(3,"down",false);chain.Listen(3,"down",false);
+            Idle(chain,"duplicate or future results consumed an older open phrase");
+            chain.Listen(3,"down",true);
+            Idle(chain,"an out-of-order final ran before an older phrase");
+            chain.Listen(1,"up",true);
+            Idle(chain,"settling an old phrase replayed a discarded command");
+            Final(chain,4,"resume");
+            Idle(chain,"a discarded final became the resume direction");
+            Final(chain,5,"up");
+            Check(chain.Claim(Plan(chain,-1)),"a fresh final stayed blocked");
+            chain.Freeze(6);chain.Freeze(7);
+            chain.Listen(7,"faster",true);
+            Check(chain.Speed==1 && chain.TryStop(6,true),"an early speed final bypassed a pending Stop");
+            Idle(chain,"a speed adjustment crossed a delayed Stop");
         }
         static void Revisions()
         {
@@ -222,10 +315,12 @@ namespace AirPilot
             Idle(m,"pace turned an unissued single step into continuous motion");
             m=Pair();
             m.Listen(1,"pause",false);
+            m.Listen(1,"pause",true);
             Final(m,2,"resume");
             Idle(m,"resume invented a direction from an unconfirmed partial");
             Final(m,3,"up");m.Freeze(4);
             m.Listen(4,"down",false);m.Listen(4,"down",false);m.Listen(4,"pause",false);
+            m.Listen(4,null,true);
             Final(m,5,"resume");
             Check(m.Direction==-1,"resume used the provisional direction instead of the confirmed one");
         }
@@ -270,7 +365,7 @@ namespace AirPilot
                 int v=Plan(m,1);
                 if(mode==0)m.End();
                 else Check(m.Listen(1,"stop",mode==1),"stop not accepted");
-                m.End();m.Boundary(v);m.Freeze(99);
+                m.End();Check(!m.Boundary(v),"ended motion accepted an edge");m.Freeze(99);
                 Check(!m.Hearing(1) && !m.Hearing(99) && !m.Claim(v) &&
                     !m.Listen(1,"down",true) && !m.Listen(99,"resume",true),"ended session was revived");
                 Idle(m,"ended session moved");
@@ -305,8 +400,21 @@ namespace AirPilot
             m=new ScrollMotion();
             Race(8,i=>m.Freeze(i+1));
             Check(m.Hearing(8) && !m.Hearing(7),"concurrent older onset won");
-            Race(8,i=>{if(i==7)m.Listen(8,"up",true);else m.Listen(i+1,"stop",true);});
-            Check(m.Direction==-1,"a late stop from an older phrase won");
+            Race(7,i=>m.Listen(i+1,"down",true));
+            Check(m.Listen(8,"up",true) && m.Direction==-1,"an older direction won");
+            m=new ScrollMotion();
+            m.Freeze(1);m.Freeze(2);
+            m.Listen(2,"down",false);
+            count=0;
+            Race(4,i=>{
+                if(i==0)m.TryStop(1,true);
+                else {
+                    m.Listen(2,"down",i==3);
+                    int d;
+                    if(m.Claim(m.Plan(out d)))Interlocked.Increment(ref count);
+                }
+            });
+            Check(count==0 && !m.Current(2),"a fragment or final raced past an earlier Stop");
             for(int round=0;round<12;round++) {
                 m=Pair();
                 ticket=Plan(m,1);count=0;
@@ -337,7 +445,7 @@ namespace AirPilot
         }
         static int Main()
         {
-            Epochs();Partials();Revisions();DelayedBoundary();PauseAndSpeed();SingleSteps();Termination();Concurrency();
+            Epochs();Partials();PendingFinals();Revisions();DelayedBoundary();PauseAndSpeed();SingleSteps();Termination();Concurrency();
             var motion=new ScrollMotion();
             motion.Freeze(1);
             Check(motion.Listen(1,"up",true,false,-1) && motion.Speed==0 && motion.Direction==-1,
@@ -351,6 +459,7 @@ namespace AirPilot
             motion.End();
             Check(!motion.Current(3),"An ended session was still current.");
             motion=Pair();
+            motion.Listen(1,"down",true);
             motion.Freeze(2);
             motion.Listen(2,"down",true);
             int pending=Plan(motion,1);

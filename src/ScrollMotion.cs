@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AirPilot
 {
@@ -7,6 +8,10 @@ namespace AirPilot
     internal sealed class ScrollMotion
     {
         readonly object gate=new object();
+        // The hint decoder can outrun a previous final (including Stop).
+        // Track actual onsets only. Pausing or reaching an edge closes motion,
+        // but neither settles what the user said. Never retain transcripts.
+        readonly HashSet<int> pending=new HashSet<int>();
         int phrase,revision,running,last,interrupted,candidate,provisional,trialVersion=-1,rate=1;
         bool open,issued,frozen,once,ended;
 
@@ -16,6 +21,7 @@ namespace AirPilot
             lock(gate) {
                 if(ended || id<=phrase)return;
                 phrase=id;
+                pending.Add(id);
                 interrupted=open || once?0:running;
                 running=candidate=provisional=0;
                 trialVersion=-1;
@@ -26,7 +32,7 @@ namespace AirPilot
         }
         internal void End()
         {
-            lock(gate) { ended=true;open=false;running=0;revision++; }
+            lock(gate) { ended=true;open=false;running=0;pending.Clear();revision++; }
         }
         // VoiceInput checks the recording generation before delivery. A final
         // Stop within this recording can arrive after a new speech onset.
@@ -42,6 +48,8 @@ namespace AirPilot
         internal bool Hearing(int id) { lock(gate)return open && phrase==id; }
         internal bool Current(int id) { lock(gate)return !ended && id>0 && phrase==id; }
         internal int Direction { get { lock(gate)return running; } }
+        internal bool ContinuingTrial { get { lock(gate)return !ended && !open && issued && running!=0; } }
+        internal bool PausedAt(int version) { lock(gate)return !ended && revision==version && running==0; }
         internal int Speed { get { lock(gate)return rate; } }
         internal int Interval { get { lock(gate)return rate==0?1400:rate==1?760:360; } }
 
@@ -50,11 +58,20 @@ namespace AirPilot
         internal bool Listen(int id,string word,bool final,bool single=false,int pace=0)
         {
             lock(gate) {
-                if(!open || id!=phrase || ended)return false;
+                if(ended)return false;
+                if(word=="stop")return pending.Contains(id) && TryStop(id,final);
+                // A stale final or rejection settles its own ID without
+                // changing the current direction or replaying a command.
+                if(final)pending.Remove(id);
+                if(!open || id!=phrase)return false;
                 int dir=word=="down"?1:word=="up"?-1:0;
-                if(word=="stop") { End();return true; }
                 if(!final) {
-                    if(word=="pause") { open=false;running=0;revision++;return true; }
+                    if(word=="pause") {
+                        open=issued=false;running=0;trialVersion=-1;revision++;return true;
+                    }
+                    // Do not bank even one tentative vote across a pending
+                    // predecessor. Two fresh matches are needed after it settles.
+                    if(pending.Count>1)return true;
                     if(provisional!=0 && dir!=provisional) {
                         frozen=true;running=0;revision++;
                     }
@@ -70,7 +87,14 @@ namespace AirPilot
                 running=0;
                 revision++;
                 once=false;
-                if((issued && dir!=provisional) || (frozen && dir!=0 && dir!=provisional))return true;
+                // Finals normally arrive in order. If they do not, stay
+                // paused and discard this one instead of deferring it.
+                if(pending.Count!=0)return true;
+                if(dir==0 || dir!=provisional)trialVersion=-1;
+                if((issued && dir!=provisional) || (frozen && dir!=0 && dir!=provisional)) {
+                    issued=false;
+                    return true;
+                }
                 if(dir!=0) {
                     if(pace!=0)rate=pace<0?0:2;
                     last=dir;
@@ -100,14 +124,18 @@ namespace AirPilot
                 return true;
             }
         }
-        internal void Boundary(int version)
+        internal bool Boundary(int version)
         {
             lock(gate) {
                 // Reaching an edge can race the final of this same utterance.
                 // A new onset has already discarded the previous trialVersion.
+                if(ended || (running==0 && !issued))return false;
                 if(version!=revision && !(trialVersion>=0 && version==trialVersion &&
-                    (issued || running==provisional)))return;
-                open=false;running=0;revision++;
+                    (issued || running==provisional)))return false;
+                // A reverse trial can hit the edge before its final. Do not
+                // let Resume revive the older direction away from that edge.
+                open=issued=once=false;running=last=0;trialVersion=-1;revision++;
+                return true;
             }
         }
     }

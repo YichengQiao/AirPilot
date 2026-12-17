@@ -76,6 +76,17 @@ namespace AirPilot
             } catch(RegexMatchTimeoutException) { return true; }
         }
 
+        // These names identify the browser's actual document. A descendant
+        // labelled "Page" is still a list and cannot answer this request.
+        internal static bool WholePage(string name)
+        {
+            switch((name??"").Trim().ToLowerInvariant()) {
+                case "页面":case "网页":case "整页":case "整个页面":case "整个网页":
+                case "page":case "whole page":case "web page":case "webpage":case "entire page":return true;
+                default:return false;
+            }
+        }
+
         const string LittleZh=@"(?<once>一点(?:点|儿)?|一些|一小段|一下|点儿?)";
         const string LittleEn=@"(?<once>a +(?:little(?: +bit)?|bit)(?: +(?:more|further|farther))?|slightly)";
         const string ChineseDirection=@"(?:向|往)(?<dir>上|下)(?:滚动?|翻页?)"+
@@ -137,7 +148,7 @@ namespace AirPilot
             try {
                 string s=Clean(text);
                 if(s==null)return null;
-                if(Exact(s,Stop))return "stop";
+                if(Exact(s,Stop) || Exact(s,@"(?<halt>停止|停下|停)(?:[，,。！!]?\k<halt>){1,2}|stop(?:(?: *[,!.] *| +)stop){1,2}"))return "stop";
                 if(Exact(s,Pause))return "pause";
                 var direction=MatchDirection(s,partial);
                 if(direction.Success) {

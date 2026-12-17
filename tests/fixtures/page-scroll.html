@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="zh-CN" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>潮水退去时 · AirPilot 整页语音滚动练习</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f6f3e9;
+    --ink: #173b40;
+    --rust: #a54326;
+    --rule: #bdc7bc;
+    --edge: clamp(20px, 5vw, 96px);
+    --serif: Georgia, "Songti SC", STSong, SimSun, serif;
+    scroll-behavior: auto;
+    overflow-anchor: none;
+    scrollbar-color: #587f7d #e4e6db;
+  }
+  * { box-sizing: border-box }
+  body,h1,h2,p { margin: 0 }
+  body {
+    color: var(--ink); background: var(--paper);
+    font: 16px/1.6 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { width: min(1170px, 100% - 2 * var(--edge)); margin-inline: auto }
+  .cover {
+    height: 100vh; display: grid; grid-template-rows: auto minmax(0,1fr);
+    padding-bottom: clamp(22px,6vh,80px);
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--ink);
+    height: clamp(60px,11vh,95px); margin-bottom: clamp(22px,5vh,64px);
+    font-size: 13px; font-weight: 650; letter-spacing: .15em;
+  }
+  header svg { width: 39px; height: 39px; flex: none }
+  #edition { margin-left: auto; font: italic 16px Georgia,serif; letter-spacing: .03em }
+  .has-change #edition { visibility: hidden }
+  .spread {
+    display: grid; align-items: center; gap: clamp(26px,5.4vw,90px);
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+  }
+  .cover .spread { grid-template-rows: minmax(0,1fr); min-height: 0 }
+  .art { width: 100%; height: 100%; display: block }
+  .intro { min-width: 0 }
+  .kicker { font-size: 12px; color: var(--rust); font-weight: 650; letter-spacing: .17em }
+  h1,h2 { font-family: var(--serif); text-wrap: balance }
+  h1 { margin: .3em 0; font-size: clamp(38px,5.4vw,78px); line-height: 1.18; letter-spacing: .03em }
+  :lang(en) h1,:lang(en) h2 { letter-spacing: -.035em; font-weight: normal }
+  :lang(en) h1 { line-height: 1.02 }
+  #deck { font-size: clamp(16px,1.42vw,21px); max-width: 37ch; line-height: 1.8 }
+  .practice {
+    border-top: 1px solid var(--rule); padding-top: clamp(12px,2.7vh,26px);
+    margin-top: clamp(19px,4vh,42px); max-width: 46ch;
+    font-size: 14px; line-height: 1.75; color: #435d5b;
+  }
+  .practice strong { display: block; color: var(--rust); font-size: 18px; margin-block: 4px }
+  .entry {
+    min-height: 100vh; padding-block: clamp(36px,8vh,106px);
+    border-top: 1px solid var(--rule);
+  }
+  .entry:nth-child(odd) { grid-template-columns: minmax(0,1fr) minmax(0,1.15fr) }
+  .entry:nth-child(odd) .art { order: 1 }
+  .entry .art { height: clamp(300px,70vh,820px) }
+  .entry h2 { margin: .45em 0 .65em; font-size: clamp(32px,3.5vw,52px); line-height: 1.2 }
+  .entry p:not(.kicker) { font-size: clamp(16px,1.34vw,20px); line-height: 1.95; color: #2b494b }
+  .entry p+p { margin-top: 1em }
+  :lang(en) .entry p:not(.kicker),:lang(en) #deck { line-height: 1.62 }
+  #items {
+    height: 100%; min-height: 0; width: 100%;
+    overflow-y: scroll; overflow-x: hidden; scroll-behavior: auto;
+    overscroll-behavior: contain; scrollbar-gutter: stable;
+    scrollbar-color: #426d70 #dce2da;
+    border: 1px solid #a8bcb5; background: #fffdf6;
+  }
+  #items:focus-visible { outline: 3px solid var(--rust); outline-offset: 3px }
+  .note { height: 100%; min-height: 204px; display: flex; flex-direction: column }
+  .note .art { flex: 1 1 0; min-height: 0 }
+  .note p { padding: 12px 20px 16px; font-size: 15px; line-height: 1.6 }
+  .note strong { display: block; font: bold 21px/1.5 var(--serif); margin-bottom: 3px }
+  .note strong::before { content: attr(data-index); margin-right: 13px; color: var(--rust); font: italic 19px Georgia,serif }
+  .list-only,.list-only body { height: 100%; overflow: clip }
+  #change {
+    position: fixed; right: var(--edge); top: clamp(9px,2vh,22px);
+    background: #173b40; color: white; border: 0; border-radius: 5px;
+    padding: 9px 16px; font: 600 14px/1.45 "Segoe UI",sans-serif; cursor: pointer;
+  }
+  dialog {
+    position: fixed; inset: 0; margin: auto; width: min(80vw,380px);
+    border: 1px solid var(--ink); background: var(--paper); color: var(--ink);
+    padding: 26px; text-align: center; font: 21px/1.6 var(--serif);
+  }
+  dialog::backdrop { background: #102e39a3 }
+  output {
+    position: fixed; right: 0; bottom: 0; pointer-events: none;
+    font: 10px/10px Consolas,monospace; white-space: nowrap; max-width: 100vw; overflow: clip;
+  }
+  @media (max-width: 1080px) {
+    .has-list .cover { padding-bottom: 16px }
+    .has-list header { margin-bottom: 14px }
+    .has-list .cover .spread {
+      gap: 12px;
+      grid-template-columns: minmax(0,1fr);
+      grid-template-rows: minmax(0,1fr) min(44vh,max(21vh,100vh - 378px));
+    }
+    #items { grid-row: 2 }
+    .has-list h1 { font-size: clamp(26px,4.6vw,43px) }
+    .has-list #deck { max-width: none; font-size: 15px }
+    .has-list .practice { padding: 0; border: 0; margin-top: 10px; max-width: none }
+    .has-list .practice strong { display: inline; margin-inline: 10px; font-size: 16px }
+  }
+  @media (max-width: 800px) {
+    .entry,.entry:nth-child(odd),.cover .spread { grid-template-columns: minmax(0,1fr); gap: 24px }
+    .entry:nth-child(odd) .art { order: 0 }
+    .entry .art { height: clamp(210px,40vh,400px) }
+    .cover .spread { grid-template-rows: minmax(0,1fr) auto }
+    .cover { padding-bottom: 24px }
+    header { margin-bottom: 20px; height: 64px }
+    h1 { font-size: clamp(32px,7vw,48px) }
+    #deck { font-size: 16px; max-width: none }
+    .practice { margin-top: 16px; padding-top: 12px; max-width: none }
+    .practice strong { display: inline; margin-inline: 8px; font-size: 16px }
+  }
+  @media (max-height: 550px), (max-width: 550px) {
+    header { height: 54px; margin-bottom: 14px; font-size: 11px }
+    header svg { width: 30px }
+    .cover { padding-bottom: 16px }
+    #edition,.intro .kicker,.has-list #deck { display: none }
+    #change { top: 9px; padding: 7px 10px }
+    .intro h1 { font-size: 30px }
+    .intro .practice { margin-top: 8px; padding-top: 4px; font-size: 13px; line-height: 1.5 }
+    .note p { padding: 9px 14px 12px; font-size: 14px }
+  }
+  @media (max-height: 395px) {
+    .intro #deck,#words { display: none }
+    .has-list .cover .spread { grid-template-rows: minmax(0,1fr) 37vh }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="cover">
+    <header>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="19.2" fill="none" stroke="#173b40" stroke-width="1.5"/>
+        <path d="M11 20a9 9 0 0 1 18 0" fill="#c45b37"/>
+        <path d="M4 22h32M7 26h26M13 30h14" fill="none" stroke="#173b40" stroke-width="1.8"/>
+      </svg>
+      <span id="brand">沿岸手记</span><span id="edition">Vol. 03　/　06:10 – 18:10</span>
+    </header>
+    <div class="spread" id="front">
+      <div class="intro">
+        <p class="kicker" id="series">冬季特辑　 /　海湾的一天</p>
+        <h1 id="title">潮水退去时</h1>
+        <p id="deck">早班渡船离开后，我沿旧堤走到一座白色的小屋。接下来的十二个小时，我坐在同一扇窗前，记下海湾的八次变化。</p>
+        <p class="practice"><span id="guide">在 AirPilot 里选中这个窗口，切到「后台」，输入</span>
+          <strong id="example">语音滚动页面</strong>
+          <span id="words">核对边框并批准后，试着说「向下滚动」「暂停」「继续」「向上滚动一点」「停止」。</span>
+        </p>
+      </div>
+    </div>
+  </div>
+  <div id="journal"></div>
+</main>
+<script>
+  'use strict';
+  const query = new URLSearchParams(location.search);
+  const en = query.get('lang') === 'en';
+  const run = query.get('run');
+  const lab = /^[a-f0-9]{32}$/i.test(run);
+  const scenario = query.get('scrollVoice');
+  const withList = ['819','821','822','823','824'].includes(scenario);
+  const listOnly = scenario === '822';
+  const id = key => document.getElementById(key);
+  if (en) {
+    document.documentElement.lang = 'en';
+    document.title = 'As the tide goes out · AirPilot page scrolling';
+    id('brand').textContent = 'COASTAL NOTES';
+    id('series').textContent = 'WINTER  /  A DAY ON THE BAY';
+    id('title').textContent = 'As the tide goes out';
+    id('deck').textContent = 'After the first ferry left, I walked along the old sea wall to a white hut. I spent twelve hours at the same window, recording eight changes in the bay.';
+    id('guide').textContent = 'Select this window in AirPilot. In Background, enter';
+    id('example').textContent = 'Voice scroll the page';
+    id('words').textContent = 'Check the outline and approve. Try “Scroll down”, “Pause”, “Resume”, “Scroll up a little” and “Stop”.';
+  }
+  if (lab) document.title = 'AirPilot Lab '+run;
+
+  // One viewpoint over the tidal flats. Every print uses a different waterline,
+  // light and sky. The illustrations have no interactive or accessible children.
+  const light = [
+    ['#9ab3c2','#ffd9b2','#ffd575','#9c8e85','#365e67','#709697','#283e49',155,214,0],
+    ['#9ec7d2','#fff3c9','#ffeead','#8ba4a0','#49716e','#6eabad','#26454c',204,146,31],
+    ['#8cc5d6','#e4eee0','#fff4cc','#87aaa4','#367978','#6cb7bb','#224c50',270,108,76],
+    ['#d5d9ce','#f3e5c6','#fff4d3','#acb4a2','#66857d','#8baea9','#305459',338,83,108],
+    ['#97c1c0','#f6dbac','#fff0ae','#a4a684','#657b62','#75abaa','#314e4d',404,76,127],
+    ['#c4cdaf','#fbe2a2','#ffd27b','#ad956c','#54766d','#88b1a0','#203e46',467,115,94],
+    ['#c28a74','#ffca87','#ffe4a2','#a17268','#5d6268','#9f8e82','#3a404c',536,184,54],
+    ['#3e546e','#d99584','#ffcf96','#746376','#415368','#526e82','#1d3347',559,232,13]
+  ];
+  function illustration(i) {
+    const [sky,haze,sun,far,land,sea,ink,x,y,ebb] = light[i];
+    const tide = 274+ebb;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','art');
+    svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('focusable','false');
+    svg.setAttribute('viewBox','0 0 720 560');
+    svg.setAttribute('preserveAspectRatio','xMidYMid slice');
+    const gradient = 'sky'+i+'-'+(++serial);
+    let s = '<defs><linearGradient id="'+gradient+'" x2="0" y2="1"><stop stop-color="'+sky+'"/>'+
+      '<stop offset="1" stop-color="'+haze+'"/></linearGradient></defs>';
+    const path = (d,fill) => { s+='<path fill="'+fill+'" d="'+d+'"/>'; };
+    const stroke = (d,color,width) => { s+='<path fill="none" stroke="'+color+'" stroke-linecap="round" stroke-width="'+width+'" d="'+d+'"/>'; };
+    path('M0 0H720V274H0Z','url(#'+gradient+')');
+    s+='<circle cx="'+x+'" cy="'+y+'" r="49" fill="'+sun+'"/>';
+    path('M59 164q83 -12 105 -7l100 7Zm314 -43 67 -6q19 -3 99 6Zm109 70 67 -6 120 6Z',haze);
+    path('M0 188Q80 185 155 225L250 238 329 221Q390 205 472 234L562 239 661 192 720 172V281H0Z',far);
+    path('M0 222 76 221 143 243 213 248 283 270H0ZM720 223 605 243 532 250 471 268H720Z',land);
+    path('M495 256l3 -47h12l3 47Z','#fff5d8');
+    path('M496 212v-6l8 -6 8 6v6Zm1 11h14v8h-14Z','#aa4b36');
+    stroke('M501 207h6',i===7?sun:ink,3);
+    path('M0 265H720V560H0Z',sea);
+    path('M0 '+tide+'Q276 '+(tide+20)+' 352 471L470 560H0Z M720 '+(tide+14)+
+      'Q293 '+(tide+25)+' 579 560H720Z',ink);
+    if (ebb>0) {
+      path('M0 283Q299 283 358 '+(298+ebb/2)+'Q221 '+(296+ebb/3)+' 0 '+(315+ebb)+
+        'Z M720 293Q607 284 423 '+(300+ebb/3)+'Q587 '+(300+ebb/3)+' 720 '+(309+ebb)+'Z',far);
+    }
+    let wake = '';
+    for (let j=0;j<11;j++) wake+='M'+(x-20+(j*37)%65)+' '+(272+j*5)+'h'+(14+(j*11)%40);
+    stroke(wake,haze,2);
+    const boat = 288+((i*53)%174);
+    path('M'+boat+' 283h48l-9 7h-31Z',ink);
+    path('M'+(boat+22)+' 279v-49l-20 49Z M'+(boat+25)+' 279v-38l16 38Z','#fff4d7');
+    let birds = '';
+    for(let j=0;j<4;j++) birds+='M'+(235+(j*39+i*41)%187)+' '+(122+(i*27+j*41)%80)+'q11 0 15 8q6 -8 16 -8';
+    stroke(birds,ink,2.8);
+    stroke('M251 440l-6 80m24 -85 8 71m-32 14 -14 2m46 -16 -13 3',ink,4);
+    path('M187 430Q222 418 251 407Q284 389 293 362Q269 325 310 310L328 314Q289 332 309 355Q329 386 294 421Q278 467 187 430Z','#fff9e8');
+    path('M187 430Q224 421 252 410Q272 409 281 421Q250 445 187 430Z','#c6d7cf');
+    path('M321 312l48 11 -49 -3Z','#e49448');
+    stroke('M313 316h1',ink,4);
+    path('M0 429Q155 485 222 560H0ZM720 410Q570 453 521 560H720Z',land);
+    stroke('M195 530h57m8 -4h25m28 -35h54m-30 -43h42m25 -87h55m-105 -10h31m40 67h36',haze,2);
+    svg.innerHTML=s;
+    return svg;
+  }
+  let serial = 0;
+  const chapters = [
+    ['06:10','开往对岸的船',
+     '售票亭的小灯还亮着，第一班船已经开走了。它转过堤头，船尾拉出两条银线。等我走到白屋，银线才碰到岸边的青石，响了几声，很轻。',
+     '窗台上有一把旧木尺。我把它横放在玻璃下沿，记下灯塔、浮标和渡船在窗框里的位置。这样，下午再看同一片水，就能分清是船走远了，还是潮水落了。',
+     'The first crossing',
+     'The ticket booth was still lit when the first ferry rounded the sea wall. Two silver lines trailed from its stern. By the time I reached the hut, they had touched the stones at my feet with a soft, uneven clatter.',
+     'I found an old wooden ruler on the sill. Laying it against the glass, I marked the positions of the lighthouse, the buoy and the boat. This afternoon I would have something to measure the water against.'],
+    ['07:35','一行小脚印',
+     '水边露出一条窄窄的浅滩。几只小鸟沿着水线跑，细腿快得看不清，直到它们一起停下来，才发现每只鸟的嘴都探进了泥里。',
+     '太阳从云缝中照过来，湿泥亮得像一张铺开的锡纸。脚印的边缘各有一小道阴影。往回数到第十七个，印子就消失在水中。',
+     'Seventeen footprints',
+     'A strip of mud appeared at the edge of the bay. A handful of small birds ran along it so quickly that I could hardly see their legs. They all stopped at once and dipped their bills into the mud.',
+     'Sunlight slipped through the clouds. The wet ground shone like a sheet of foil, each footprint edged by a narrow shadow. I counted seventeen prints before the trail vanished into the water.'],
+    ['09:20','缆绳松了',
+     '靠近浮标的那条小船总在转圈。早晨它的船头朝着渡口，这时却对准了远处的灯塔。一段原来绷得笔直的缆绳，松松垂进水面。',
+     '我把船头的方向画进本子。画完再抬头，船又偏了些。纸上三根铅笔线像一把刚打开的折扇，扇柄落在同一个黑点上。',
+     'A slack line',
+     'The little boat by the buoy kept turning. At first its bow pointed toward the ferry landing. Now it faced the lighthouse, and the mooring line that had been taut all morning dipped into the water.',
+     'I drew the direction of the bow in my notebook. By the time I looked up, it had shifted again. Three pencil strokes opened like a folding fan, all hinged on the same black dot.'],
+    ['10:50','水洼里的天空',
+     '对岸的山被一层薄雾遮住，近处的石头却越来越清楚。石头间留下大小不一的水洼，每一洼都映着一块完整的天空。',
+     '一只白鹭走了过来。它在最长的水洼旁站定，低头看了好久。忽然，水面上的白鸟先碎成几片，岸上的那只才慢慢直起脖子。',
+     'Pieces of sky',
+     'Mist softened the hills across the bay while the stones on this side came sharply into view. The tide had left pools of every size between them. Each held a little sky of its own.',
+     'An egret stepped up to the longest pool and stood looking down. Suddenly the white bird in the water broke into pieces. Only then did the bird on the bank slowly straighten its neck.'],
+    ['12:15','一条临时的小路',
+     '午饭时，灯塔脚下多出一条深色的线。隔着望远镜看，才辨出那是一排平整的旧石块，一直通向堤外的礁石。',
+     '我在早晨画的图上添了一条虚线。经过这里的人大概很熟悉这条路。对我来说，它只在吃完一个苹果的工夫里，完整地出现过一次。',
+     'A temporary path',
+     'At lunchtime a dark line appeared at the foot of the lighthouse. Through binoculars I could make out a row of flat stones leading to the rocks beyond the breakwater.',
+     'I added a dotted line to my morning sketch. Someone who lives here might know every stone in that path. I saw it whole just once, in the time it took to eat an apple.'],
+    ['14:40','倒着走的浮沫',
+     '靠窗的这一边，有几团白色的浮沫贴着石阶慢慢漂移。上午它们经过缺了一角的台阶，向着海湾外面去。现在它们从相反的方向回来。',
+     '再看小船，船头已经绕到铅笔线的另一侧。我没有翻到新的一页，只换了一支蓝色的笔，接着画下去。',
+     'The foam returns',
+     'Small patches of foam drifted past the steps below my window. This morning I had watched them pass the chipped corner of one step on their way out to sea. Now they approached it from the other side.',
+     'The bow of the little boat had swung past the last pencil line. I stayed on the same page of my notebook, picked up a blue pen and kept drawing.'],
+    ['16:55','堤上的影子',
+     '有个人推着自行车从堤上走过。太阳落得很低，车轮的影子贴着堤脚拉得很长，像两只细长的眼睛。车铃响过一声，白鹭飞起来了。',
+     '它的翅膀几乎碰到水面。经过浮标时，翅尖在倒影里轻轻合拢，又分开。我放下笔，一直看到它落在对岸的芦苇丛里。',
+     'Shadows on the wall',
+     'Someone wheeled a bicycle along the sea wall. The low sun stretched the shadows of its wheels into two long, narrow ovals. A bell sounded once and the egret took flight.',
+     'Its wings nearly brushed the water. At the buoy, the tips of the wings met their reflections for an instant, then parted. I put down my pen and watched until the bird settled in the reeds on the far shore.'],
+    ['18:10','最后一班渡船',
+     '灯塔亮起来的时候，水又漫到了早晨那级台阶。旧石路早已看不见了。渡船从对岸回来，舱里一排橙色的灯，随着波浪轻轻起伏。',
+     '我把木尺放回窗台，合上本子。走到堤头，身后传来几声轻响。和早晨一样，是船过了好一会儿，波纹才追上岸。',
+     'The last ferry',
+     'When the lighthouse came on, the water had reached the same step as it had that morning. The stone path was gone. The ferry came back across the bay, a row of orange cabin lights rising and falling on the swell.',
+     'I put the ruler back and closed my notebook. At the end of the wall I heard a familiar soft clatter behind me. Once again, long after the boat had passed, its wake had caught up with the shore.']
+  ];
+  const notes = [
+    ['渡船','看船尾分开的两条水线，等它们一路靠岸。','Ferry','Follow the two lines of the wake until they reach the shore.'],
+    ['脚印','泥地上浅浅的凹痕，趁光线低时最清楚。','Footprints','Look for shallow marks in the mud while the light is low.'],
+    ['浮标','用这颗固定的小点，记下船头转过的角度。','Buoy','Use the buoy as a fixed point to plot the turn of the bow.'],
+    ['白鹭','水面平静时，白色的羽毛在水里也清晰可见。','Egret','In still water even the white feathers are clear in reflection.'],
+    ['石路','退潮时，灯塔前的一排石块才会露出来。','Causeway','A row of stones appears by the lighthouse at low tide.'],
+    ['浮沫','在台阶上选一处缺口，留意浮沫经过的方向。','Foam','Pick a gap in the steps and watch which way the foam travels.'],
+    ['灯塔','傍晚，在远处的岬角上寻找第一点灯光。','Lighthouse','At dusk, look for the first light on the distant headland.']
+  ];
+  function text(tag,value,style) {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    if (style) node.className = style;
+    return node;
+  }
+  const number = i => String(i+1).padStart(2,'0');
+  let items;
+  if (withList) {
+    document.documentElement.classList.add('has-list');
+    if (listOnly) document.documentElement.classList.add('list-only');
+    items = document.createElement('div');
+    items.id = 'items';
+    items.tabIndex = 0;
+    items.setAttribute('role','region');
+    items.setAttribute('aria-label',scenario==='821' ? (en?'Item list':'项目列表') : (en?'Page':'页面'));
+    notes.forEach((row,i)=>{
+      const card = document.createElement('div');
+      card.className = 'note';
+      const caption = document.createElement('p');
+      const title = text('strong',row[en?2:0]);
+      title.dataset.index = number(i);
+      caption.append(title,row[en?3:1]);
+      card.append(illustration(i===6?7:i),caption);
+      items.append(card);
+    });
+    id('front').prepend(items);
+    if (listOnly) {
+      id('deck').textContent = en?'Seven things to look for from the window of the hut on the sea wall.':'坐在堤上小屋的窗前，看看这七样东西。';
+      id('edition').textContent = 'Vol. 03　/　01 – 07';
+    }
+  } else id('front').prepend(illustration(6));
+  if (!listOnly) chapters.forEach((row,i)=>{
+    const section = document.createElement('div');
+    section.className = 'entry spread';
+    const copy = document.createElement('div');
+    const k = en?4:1;
+    copy.append(text('p',number(i)+'  /  08　　 '+row[0],'kicker'),text('h2',row[k]),
+      text('p',row[k+1]),text('p',row[k+2]));
+    section.append(illustration(i),copy);
+    id('journal').append(section);
+  });
+
+  // Read actual scroll offsets. A document scroll and a nested list scroll
+  // have distinct receipts, including when the two share a spoken label.
+  const log = lab ? document.createElement('output') : null;
+  if (lab) {
+    log.value = 'Events';
+    document.body.append(log);
+    function observe(source,area,prefix) {
+      let previous = area.scrollTop;
+      source.addEventListener('scroll',()=>{
+        const current = area.scrollTop;
+        if (current!==previous) log.value+=' '+prefix+(current>previous?'down':'up');
+        previous = current;
+      },{passive:true});
+    }
+    observe(document,document.scrollingElement,'');
+    if (items) observe(items,items,'list');
+  }
+  if (scenario==='823' || scenario==='824') {
+    document.documentElement.classList.add('has-change');
+    const button = text('button','Change page');
+    button.id = 'change';
+    button.type = 'button';
+    document.body.append(button);
+    let modal;
+    if (scenario==='824') {
+      modal = document.createElement('dialog');
+      modal.setAttribute('aria-label',en?'Reading paused':'阅读已暂停');
+      modal.append(text('p',en?'Reading paused. Press Esc to return.':'阅读已暂停。按 Esc 返回。'));
+      document.body.append(modal);
+      modal.addEventListener('close',()=>{ if (log) document.body.append(log); });
+    }
+    button.addEventListener('click',()=>{
+      if (log) log.value+=' changed';
+      if (modal) {
+        // Outside nodes become inert while a native modal is open.
+        if (log) modal.append(log);
+        modal.showModal();
+      } else {
+        // No element has this ID or name, so the fragment has no scroll target.
+        location.hash='changed';
+      }
+    });
+  }
+</script>
+</body>
+</html>

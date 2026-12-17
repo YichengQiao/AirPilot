@@ -12,6 +12,24 @@ namespace AirPilot
     internal sealed partial class Cockpit
     {
         readonly List<int> scrollMoves=new List<int>();
+        Action beforeScrollClaim;
+        int scrollClaims,scrollSends,scrollStop;
+        long firstScrollSent=-1;
+        partial void OnScrollSent(int direction)
+        {
+            if(Interlocked.Increment(ref scrollSends)==1)Interlocked.Exchange(ref firstScrollSent,labTimer.ElapsedMilliseconds);
+        }
+        partial void OnSpokenScrollStop(int phrase,bool final)
+        {
+            scrollStop=phrase;
+            Console.WriteLine("Stop accepted at {0} ms from phrase {1}, final {2}",labTimer.ElapsedMilliseconds,phrase,final);
+        }
+        partial void BeforeScrollClaim(int direction)
+        {
+            Interlocked.Increment(ref scrollClaims);
+            var callback=beforeScrollClaim;
+            if(callback!=null)callback();
+        }
         partial void OnScrollVerified(int direction,double position)
         {
             if(!firstVerifiedMark.HasValue)firstVerifiedMark=labTimer.ElapsedMilliseconds;
@@ -33,14 +51,24 @@ namespace AirPilot
         }
         async Task ScrollAudio(ScrollSession session)
         {
-            string[] phrases={L("向下滚动列表，一直往下滚动","Scroll down the page a little more"),
+            string[] phrases={L(session.Region.WholePage?"向下滚动页面，一直往下滚动":"向下滚动列表，一直往下滚动","Scroll down the page a little more"),
                 L("暂停","Pause"),L("继续","Resume"),L("向上滚动","Scroll up"),L("停止","Stop")};
-            int n=0;
-            long onset=-1;
-            voice.PhraseStarted+=id=>{ onset=labTimer.ElapsedMilliseconds;Console.WriteLine("Onset {0} at {1} ms",id,onset); };
+            int n=0,starts=0,atStop=-1;
+            long onset=-1,firstEnd=-1;
+            string error=null;
+            voice.PhraseStarted+=id=>{
+                if(id!=++starts)error="Unexpected phrase ID";
+                if(id==5)atStop=Volatile.Read(ref scrollSends);
+                onset=labTimer.ElapsedMilliseconds;Console.WriteLine("Onset {0} at {1} ms",id,onset);
+            };
             voice.PhrasePartial+=(id,text)=>Console.WriteLine("Partial {0} at {1} ms [{2}]",id,labTimer.ElapsedMilliseconds,text);
-            voice.Final+=text=>{ n++;Console.WriteLine("Raw transcript "+text); };
-            voice.Error+=error=>Console.WriteLine("Error "+error);
+            string[] commands={"down","pause","resume","up","stop"};
+            voice.Final+=text=>{
+                if(n>=commands.Length || ScrollSpeech.Control(text,false)!=commands[n])error="Unrecognized control "+text;
+                n++;Console.WriteLine("Raw transcript "+text);
+            };
+            voice.Error+=message=>error=message;
+            voice.PhraseMissed+=id=>error="Missed command "+id;
             for(int i=0;i<phrases.Length;i++) {
                 var pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,phrases[i]));
                 int before=scrollMoves.Count;
@@ -52,12 +80,15 @@ namespace AirPilot
                 Require(onset<end && onset-start<=600,"Unexpected PCM delivery delay.");
                 if(i==4)break;
                 await GuideWait(()=>job==null || n>i,"No spoken command.",8500);
-                Require(job!=null && n==i+1 && scrolling==session,"Unexpected stop / "+LabNotices());
+                Require(error==null && job!=null && n==i+1 && scrolling==session,"Unexpected stop / "+error+" / "+LabNotices());
                 if(i==0) {
                     await GuideWait(()=>scrollMoves.Count>0,"No movement while speaking.");
+                    firstEnd=end;
+                    Console.WriteLine("First dispatch relative to audio end {0} ms",Interlocked.Read(ref firstScrollSent)-end);
                     Console.WriteLine("First verified movement relative to audio end {0} ms",firstVerifiedMark.Value-end);
-                    Require(scrollMoves[0]==1 && firstVerifiedMark.Value<end,"First movement was late.");
-                    Ui.ToPng(frame,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"voice-scroll-"+L("zh","en")+".png"),1.5);
+                    Require(scrollMoves[0]==1 && firstScrollSent>=start,"Missing downward movement.");
+                    string image=session.Region.WholePage?"page-scroll-":ReadingFixture?"reading-scroll-":"voice-scroll-";
+                    Ui.ToPng(frame,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,image+L("zh","en")+".png"),1.5);
                 }
                 if(i==1) {
                     int at=scrollMoves.Count;
@@ -70,8 +101,14 @@ namespace AirPilot
                 }
             }
             await GuideWait(()=>job==null,"Spoken stop not honored.",7000);
-            Require(n>=4 && scrollMoves.Contains(-1),"Missing spoken controls.");
+            Require(error==null && n>=4 && starts==5 && scrollStop==5 && atStop==scrollSends && scrollMoves.Contains(-1),
+                "Missing spoken controls or extra movement / "+error);
             await ScrollStopped(ScrollLog());
+            Require(scrollSends==scrollMoves.Count && scrollSends==atStop,"Movement after the spoken stop.");
+            Console.WriteLine("Five controls verified, no dispatch after stop onset.");
+            // Keep timing as a required assertion, after collecting the full
+            // control sequence and comparing against independent page events.
+            Require(firstVerifiedMark.Value<firstEnd,"First movement was late.");
         }
 
         async Task MutateScroll(Shot scene,int id)
@@ -83,18 +120,34 @@ namespace AirPilot
         }
         async Task ScrollExercise(Shot initial,int id,string name)
         {
-            if(id==802)Require(prefs.Bilingual,"Use the two local speech services.");
+            bool synthesized=id==802 || id==817 || id==820;
+            bool page=FixtureDesktop.IsDocumentCase(id) && id!=821;
+            if(page)name=L("整页","Whole page");
+            if(synthesized)Require(prefs.Bilingual,"Use the two local speech services.");
             else prefs.PreferWindowsSpeech=false;
             if(id==803)SelectMode("preview");
-            string prompt=L("语音滚动项目列表","Voice scroll Item list");
+            string prompt=page?L("语音滚动页面","Voice scroll the page"):L("语音滚动项目列表","Voice scroll Item list");
+            if(FixtureDesktop.IsDocumentCase(id)) {
+                var list=await Task.Run(()=>Desktop.ScrollRegions(initial,CancellationToken.None));
+                Console.WriteLine("Page areas: "+string.Join(" / ",list.Select(r=>ScrollLabel(r)+" "+r.Box.W+"x"+r.Box.H)));
+                Require(list.Count(r=>r.WholePage)==(id==822?0:1),"Unexpected document count.");
+                if(id!=818 && id!=820)Require(list.Any(r=>!r.WholePage &&
+                    r.Name==(id==821?name:L("页面","Page"))),"Missing nested list.");
+            }
             Func<string,Button> button=label=>Elements(feed).OfType<Button>().Single(b=>label.Equals(b.Content));
-            if(id==815) {
+            if(FixtureDesktop.IsReadingPage(id)) {
                 VoiceOptions();labTimer.Start();
                 var menu=Elements(pop).OfType<Button>().Single(b=>L("语音滚动","Voice scrolling").Equals(b.ToolTip));
                 menu.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await WaitLab();
             } else await SendLab(prompt);
             feed.UpdateLayout();
+            if(id==822) {
+                Require(decision==null && job==null && !recording && !takeover.Armed && scrollClaims==0 &&
+                    LabNotices().Contains(L("无法核实可滚动的整页","No verified scrollable page")),
+                    "A nested namesake was treated as the page / "+LabNotices());
+                await ScrollStopped("");return;
+            }
             if(id==803) {
                 await GuideWait(()=>overlay!=null && overlay.Painted,"No preview outline.");
                 Require(!recording && !takeover.Armed && decision==null && job==null,"Preview enabled capture.");
@@ -117,7 +170,8 @@ namespace AirPilot
                 Require(decision==null && job==null && !recording && !takeover.Armed,"Malformed prompt escaped.");return;
             }
             await GuideWait(()=>allow.IsEnabled && overlay.Painted,"No visible approval.");
-            if(id==802)Ui.ToPng(frame,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"scroll-review-"+L("zh","en")+".png"),1.5);
+            if(id==802 || id==820)Ui.ToPng(frame,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                (id==820?"document-review-":"scroll-review-")+L("zh","en")+".png"),1.5);
             if(id==809)await MutateScroll(initial,id);
             allow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));approvals++;
             await GuideWait(()=>job==null || scrolling!=null,"No microphone.",8000);
@@ -126,9 +180,10 @@ namespace AirPilot
                 Require(session==null && !recording && scrollMoves.Count==0,"Changed approval recorded audio.");
                 await ScrollStopped(" changed down");return;
             }
-            Require(session!=null && session.Region.Name==name && session.Region.Position==0 && takeover.Armed &&
+            Require(session!=null && session.Region.WholePage==page && ScrollLabel(session.Region)==name &&
+                session.Region.Position==0 && takeover.Armed &&
                 recording && live && !heardViews.Any(),"Unexpected scroll source / "+LabNotices());
-            if(id==802){await ScrollAudio(session);return;}
+            if(synthesized){await ScrollAudio(session);return;}
             if(id==814) {
                 long armed=labTimer.ElapsedMilliseconds;
                 await GuideWait(()=>job==null,"No expiry.",33000);
@@ -139,6 +194,74 @@ namespace AirPilot
             }
             Action<int> onset=p=>{session.Motion.Freeze(p);SpeechBegan(p);};
             string down=L("向下滚动","Scroll down");
+            if(id==825) {
+                var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var owner=job;
+                var lease=owner.Token;
+                Action cancel=null;
+                try {
+                    beforeScrollClaim=()=>{
+                        entered.TrySetResult(true);
+                        if(!release.Task.Wait(5000))throw new TimeoutException();
+                    };
+                    onset(1);SpeechReady(1,down);
+                    await GuideWait(()=>entered.Task.IsCompleted,"No pre-dispatch claim.");
+                    CancellationTokenSource detached;
+                    cancel=takeover.Revoke(out detached);
+                    Require(detached==owner && !takeover.Armed && !lease.IsCancellationRequested,"Grant already canceled.");
+                    release.TrySetResult(true);
+                    await ScrollStopped("");
+                    Require(scrollMoves.Count==0 && scrollClaims==1 && !lease.IsCancellationRequested,
+                        "Detached grant survived or required cancellation.");
+                } finally {
+                    release.TrySetResult(true);
+                    if(cancel!=null)cancel();
+                    beforeScrollClaim=null;
+                }
+                return;
+            }
+            if(id==826) {
+                onset(1);onset(2);
+                ScrollWords(2,down,false);ScrollWords(2,down,false);
+                await Task.Delay(700);
+                Require(session.Motion.Direction==0 && scrollClaims==0 && recording,"New previews overtook unresolved stop.");
+                SpeechReady(1,L("停止","Stop"));SpeechReady(2,down);
+                await ScrollStopped("");
+                Require(scrollClaims==0,"A direction escaped after the late stop.");
+                return;
+            }
+            if(FixtureDesktop.IsDocumentCase(id)) {
+                if(id==823 || id==824) {
+                    var change=new Step { Op="click",Id=One(initial,"button","Change page").Id };
+                    await Task.Run(()=>Desktop.Execute(initial,change,false,CancellationToken.None));
+                    if(id==823)labUrl+="#changed";
+                    await Task.Delay(250);
+                    if(job!=null) { onset(1);SpeechReady(1,down); }
+                    await ScrollStopped(" changed");
+                    Require(scrollClaims==0 && scrollMoves.Count==0,"The changed page received a scroll.");
+                    return;
+                }
+                onset(1);SpeechReady(1,L("向下滚动一点","Scroll down a little"));
+                await GuideWait(()=>job==null || scrollMoves.Count!=0,"No downward step.",7000);
+                Require(job!=null && scrollMoves.SequenceEqual(new[]{1}) && session.Region.Position>0 &&
+                    session.Motion.Direction==0,"Wrong downward step / "+LabNotices());
+                await InspectLab("","",page?" down":" listdown");
+                string reverse=L("向上滚动","Scroll up");
+                onset(2);
+                if(id==819) {
+                    ScrollWords(2,reverse,false);
+                    ScrollWords(2,reverse,false);
+                } else SpeechReady(2,reverse);
+                await GuideWait(()=>job==null || session.Region.Position==0,"Did not reach the top.",7000);
+                Require(job!=null && session.Motion.Direction==0 && session.State.Text==L("已到顶部","At the top") &&
+                    scrollMoves.SequenceEqual(new[]{1,-1}),"Did not stop immediately at the top / "+LabNotices());
+                if(id==819)SpeechReady(2,reverse);
+                onset(3);SpeechReady(3,L("继续","Resume"));
+                Require(session.Motion.Direction==0,"Resume resurrected a direction at the top.");
+                onset(4);SpeechReady(4,L("停，停！","Stop, stop!"));
+                await ScrollStopped(page?" down up":" listdown listup");return;
+            }
             onset(1);
             ScrollWords(2,down,false);ScrollWords(1,down,false);
             await Task.Delay(200);

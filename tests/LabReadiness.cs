@@ -32,10 +32,14 @@ namespace AirPilot
                 after.W>0 && after.H>0;
         }
 
+        // Selected by the case, even if the URL changes in a mutation test.
+        // The exact URL and document identity are checked by SameFixture.
+        bool ReadingFixture { get; set; }
+
         bool LabFormReady(Shot shot)
         {
             // The picture and reading practice pages intentionally omit the form.
-            if(labUrl.Contains("&practice=1") || labUrl.Contains("&scrollVoice=815"))return true;
+            if(labUrl.Contains("&practice=1") || ReadingFixture)return true;
             return shot.Nodes.Count(n=>n.Role=="field" && n.Name==L("标题","Title"))==1 &&
                 shot.Nodes.Count(n=>n.Role=="field" && n.Name==L("备注","Notes"))==1 &&
                 shot.Nodes.Count(n=>n.Role=="field" && n.Name==L("代号","Code"))==1 &&

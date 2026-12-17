@@ -97,6 +97,14 @@ namespace AirPilot
 
         // A wide scroll region may leave room only above or below it.
         // Keep the brand, active task, review controls and stop status visible.
+        bool PanelCoversScrollArea(Shot scene,Node item)
+        {
+            PanelRect r;
+            return IsVisible && PanelBounds(new WindowInteropHelper(this).Handle,out r) &&
+                Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom).IntersectsWith(
+                    new Rectangle(scene.Left+item.X,scene.Top+item.Y,item.W,item.H));
+        }
+
         Action PlaceScrollPanel(Shot scene,Node item)
         {
             double height=Height,top=Top,left=Left;
