@@ -23,6 +23,16 @@ namespace AirPilot
         internal bool Following { get; private set; }
         internal bool Picture { get; private set; }
         internal bool Painted { get; private set; }
+        int clickSeconds;
+        internal int PaintedSeconds { get; private set; }
+        internal bool CountingDown { get { return clickSeconds>0; } }
+        internal void CountBeforeClick(int seconds)
+        {
+            if(step.Op!="click" || seconds<0 || seconds>3)throw new InvalidOperationException();
+            clickSeconds=seconds;
+            PaintedSeconds=0;
+            InvalidateVisual();
+        }
         internal bool InPlace { get { return IsVisible && TargetInPlace(); } }
         static Shot Outline(Shot scene)
         {
@@ -137,6 +147,7 @@ namespace AirPilot
         protected override void OnRender(DrawingContext dc)
         {
             Painted=false;
+            PaintedSeconds=0;
             base.OnRender(dc);
             if (ActualWidth < 20 || ActualHeight < 20 || !IsVisible || !TargetInPlace()) return;
             double sx, sy;
@@ -175,7 +186,9 @@ namespace AirPilot
                 dc.DrawRoundedRectangle(null,new Pen(Brushes.White,5),r,9,9);
                 dc.DrawRoundedRectangle(Ui.B("#206754FF"),pen,r,9,9);
             }
-            var text = new FormattedText(label,System.Globalization.CultureInfo.CurrentUICulture,
+            string caption=CountingDown ? (Ui.Chinese ? clickSeconds+" 秒 · 开口可停   " :
+                clickSeconds+"s · Speak to stop   ")+label : label;
+            var text = new FormattedText(caption,System.Globalization.CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,new Typeface(Ui.Font,FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),
                 13,Brushes.White,dpi.PixelsPerDip);
             text.MaxTextWidth = Math.Max(20, Math.Min(335,ActualWidth-40)); text.MaxLineCount = 2;
@@ -184,6 +197,12 @@ namespace AirPilot
                 text.Width+24,text.Height+14);
             dc.DrawRoundedRectangle(accent,null,box,9,9);
             dc.DrawText(text,new Point(box.Left+12,box.Top+7));
+            if(CountingDown) {
+                double width=box.Width-24;
+                dc.DrawRoundedRectangle(Ui.B("#55FFFFFF"),null,new Rect(box.Left+12,box.Bottom-5,width,2),1,1);
+                dc.DrawRoundedRectangle(Brushes.White,null,new Rect(box.Left+12,box.Bottom-5,width*clickSeconds/3,2),1,1);
+                PaintedSeconds=clickSeconds;
+            }
             Painted=true;
         }
 

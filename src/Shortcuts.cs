@@ -14,6 +14,7 @@ namespace AirPilot
     {
         CancellationTokenSource active;
         public bool Armed { get { return Volatile.Read(ref active)!=null; } }
+        internal bool Owns(CancellationTokenSource source) { return source!=null && Volatile.Read(ref active)==source; }
         public void Arm(CancellationTokenSource source) { Interlocked.Exchange(ref active,source); }
         public void Disarm() { Interlocked.Exchange(ref active,null); }
         internal Action Revoke()

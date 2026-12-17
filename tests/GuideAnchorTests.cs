@@ -137,6 +137,35 @@ namespace AirPilot
             field.ValueHash=null;
             Check(!GuideAnchor.Create(clipped,3).Unchanged(clipped,field),"Unverifiable clipped value accepted");
         }
+        static void ExpectedWrite()
+        {
+            string hash;
+            var before=Page();
+            string value="周五 · Friday";
+            var anchor=GuideAnchor.ExpectedEdit(before,before.Nodes[0],value,out hash);
+            string independent;
+            using(var sha=System.Security.Cryptography.SHA256.Create())
+                independent=Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.Unicode.GetBytes(value)));
+            Check(anchor!=null && hash==independent && before.Nodes[0].Value=="private-test-sample" &&
+                before.Nodes[0].ValueHash=="original-digest","The proposed write changed its approved snapshot");
+            var after=Page();
+            var n=after.Nodes[0];
+            n.Value=value;n.ValueHash=independent;
+            Check(anchor.SamePlacement(after,n) && anchor.Unchanged(after,n),"Did not recognize a verified write");
+            n.ValueHash="other";
+            Check(!anchor.Unchanged(after,n),"Accepted a value with a different digest");
+            n.ValueHash=independent;
+            Check(!anchor.Unchanged(after,n),"Restoring a stale field revived the correction");
+            Check(GuideAnchor.ExpectedEdit(before,after.Nodes[0],value,out hash)==null && hash==null &&
+                GuideAnchor.ExpectedEdit(before,before.Nodes[2],value,out hash)==null &&
+                GuideAnchor.ExpectedEdit(before,before.Nodes[0],"",out hash)==null,
+                "An unrelated, non-editable or blank value produced a correction");
+            foreach(var f in typeof(GuideAnchor).GetFields(BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance)) {
+                var text=f.GetValue(anchor) as string;
+                Check(text==null || (!text.Contains(value) && !text.Contains(independent)),
+                    "Retained the replacement text or its plain value hash");
+            }
+        }
         static void Privacy()
         {
             var page=Page();var anchor=GuideAnchor.Create(page,3);
@@ -149,7 +178,7 @@ namespace AirPilot
         }
         static void Main()
         {
-            Layout();Identity();Invalid();Values();Privacy();
+            Layout();Identity();Invalid();Values();ExpectedWrite();Privacy();
             Console.WriteLine("PASS {0} synthetic guide binding, layout, value and retention checks",checks);
         }
     }

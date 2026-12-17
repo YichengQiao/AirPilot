@@ -9,7 +9,7 @@ param(
     [ValidateRange(801,816)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
-    [ValidateRange(1101,1109)][int[]]$RevisionCase,
+    [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
     [switch]$ScrollSafetyOnly,
     [switch]$ChoiceSafetyOnly,
@@ -80,6 +80,7 @@ if ($DriveSignalCase) { $labSources+=@('/define:AIRPILOT_DRIVE_LAB',"$PSScriptRo
 $labSources+="$PSScriptRoot\ListeningLab.cs"
 $labSources+="$PSScriptRoot\SteeringLab.cs"
 $labSources+="$PSScriptRoot\RevisionLab.cs"
+$labSources+="$PSScriptRoot\CountdownLab.cs"
 $labSources+="$PSScriptRoot\SpokenRevisionLab.cs"
 $labSources+="$PSScriptRoot\ChoiceLab.cs"
 $labSources+="$PSScriptRoot\GuideLab.cs"

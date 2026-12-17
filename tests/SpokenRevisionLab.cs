@@ -69,8 +69,12 @@ namespace AirPilot
                     previous!=null && previous.Text=="Old" && previous.RuntimeKey==key && voice.OnsetVersion==version,
                     "Did not reach the gap after the verified title write.");
 
-                // Keep UIA reads out of the 650 ms gap. The capture loop already
-                // supplies silence. No synthetic onset, pause or transcript injection.
+                // Start well after the old 650 ms window, with no UIA reads
+                // in the gap. Silence comes from the real capture loop.
+                await GuideWait(()=>overlay!=null && overlay.PaintedSeconds==2 && overlay.InPlace,
+                    "The second countdown tick did not appear.");
+                Require(takeover.Armed && job!=null && !token.IsCancellationRequested && voice.OnsetVersion==version,
+                    "The task changed before the late spoken interruption.");
                 using(token.Register(()=>Interlocked.Exchange(ref revoked,labTimer.ElapsedMilliseconds))) {
                     labTimer.Start();
                     labSpeech.Say(pcm);

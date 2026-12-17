@@ -11,6 +11,72 @@ namespace AirPilot
 {
     internal sealed partial class Cockpit
     {
+        Action<RunProgress,bool> boundaryProbe;
+        partial void OnBackgroundBoundary(RunProgress progress,bool afterReadback)
+        {
+            var probe=boundaryProbe;
+            if(probe!=null)probe(progress,afterReadback);
+        }
+
+        // #1113 interrupts immediately after verified native read-back, before
+        // the dispatcher resumes. #1114 interrupts after every Save check,
+        // just before sending, and deliberately delays token cancellation.
+        async Task RevisionBoundaryLab(Shot initial,int id)
+        {
+            Require(demo && Preferences.Isolated && SameFixture(initial) && shortcuts==null &&
+                mode=="background" && job==null && !recording && prefs.Provider=="local","Unexpected test session.");
+            recording=live=true;
+            Refresh();
+            string title=L("标题","Title");
+            Action cancel=null;
+            int hits=0;
+            try {
+                labTimer.Start();
+                input.Text=L("在标题填入 Old，然后点击保存","Fill Title with Old, then click Save");
+                Submit(true);
+                await WaitLab();
+                await CheckLabReview(title,"Old","","","");
+                var token=job.Token;
+                feed.UpdateLayout();
+                var all=GroupButton();
+                Require(all!=null,"The two-step approval was not shown.");
+                boundaryProbe=(run,after)=>{
+                    if(run.Verified!=1 || run.Uncertain || after!=(id==1113))return;
+                    if(Interlocked.Increment(ref hits)!=1)throw new Exception("Repeated dispatch boundary.");
+                    cancel=RevokeForSpeech(1);
+                    if(id==1113 && cancel!=null)cancel();
+                };
+                var accepted=decision;
+                all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                approvals++;
+                var progress=sequenceProgress;
+                await GuideWait(()=>job==null,"Old job did not finish.",15000);
+                boundaryProbe=null;
+                Require(accepted.Task.IsCompleted && accepted.Task.Result && progress!=null &&
+                    hits==1 && cancel!=null && token.IsCancellationRequested==(id==1113) &&
+                    !takeover.Armed && progress.Verified==1 && !progress.Uncertain,
+                    "Speech did not win the native dispatch race.");
+                if(id==1114)cancel();
+                await InspectLab("Old",""," subject");
+                await SteeringOnset(1);
+                Require(spokenTurn!=null && spokenTurn.RevisingWrite && spokenTurn.Draft.Text==null,
+                    "The verified write did not survive the dispatch boundary.");
+                SpeechReady(1,L("改成 New","Change to New"));
+                await WaitLab();
+                firstReview=labTimer.ElapsedMilliseconds;
+                await CheckLabReview(title,"New","Old",""," subject");
+                Require(proposalAnchor!=null && GroupButton()==null && decision!=accepted,
+                    "The correction was not an independent approval.");
+                await Review("set",title,"New");
+                elapsed=labTimer.ElapsedMilliseconds;
+                await Task.Delay(800);
+                await InspectLab("New",""," subject subject");
+                Require(approvals==2 && job==null && decision==null && !takeover.Armed &&
+                    offeredRevision==null && heardRevision==null && !progress.Uncertain && progress.Verified==1,
+                    "An expired approval or field survived the new edit.");
+            } finally { boundaryProbe=null;Stop(); }
+        }
+
         async Task RevisionFixtureEdit(Shot page,string value)
         {
             Require(demo && Preferences.Isolated && shortcuts==null && SameFixture(page),

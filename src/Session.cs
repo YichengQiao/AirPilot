@@ -272,7 +272,7 @@ namespace AirPilot
                 // samples, even if the window returns to the exact same place.
                 // Explicit replacement clears overlay before closing the old one.
                 if(layer.IsTrail && trail!=null)SuspendTrail(trail);
-                if(dictation!=null || scrolling!=null)takeover.Interrupt();
+                if(dictation!=null || scrolling!=null || layer.CountingDown)takeover.Interrupt();
                 if(layer.Picture)EndPicture();
                 Refresh();
             } };
@@ -402,8 +402,12 @@ namespace AirPilot
                 } else {
                     var all=Ui.Btn(L("执行全部 "+group.Count+" 步","Run all "+group.Count),()=>approve(true),"#48467C",Ui.Ink,33,13);
                     buttons.Children.Insert(1,all.Margin(7,0,0,0));
-                    row.Children.Add(Ui.Wrap(L("默认只执行当前一步。连续执行时，移动鼠标或按键可中断。",
-                        "Run once approves step 1 only. Move the mouse or type to stop a sequence."),12,Ui.Soft).Margin(0,0,0,8));
+                    string tip=live && recording && group.EndsInButton
+                        ? L("默认只执行当前一步。执行全部时，最后一次点击前会倒计时 3 秒。开口、移动鼠标或按键可中断。",
+                            "Run once approves step 1 only. Run all counts down 3 seconds before the final click. Speak, move or type to stop.")
+                        : L("默认只执行当前一步。连续执行时，移动鼠标或按键可中断。",
+                            "Run once approves step 1 only. Move the mouse or type to stop a sequence.");
+                    row.Children.Add(Ui.Wrap(tip,12,Ui.Soft).Margin(0,0,0,8));
                 }
             }
             row.Children.Add(buttons);
@@ -589,6 +593,7 @@ namespace AirPilot
             catch(Exception e){ previous=null; Notice(Short(e.Message,380),true); }
             finally {
                 takeover.Disarm();
+                EndRevisionOffer(source);
                 if(sequenceProgress!=null) {
                     if(sequenceProgress.Verified!=sequenceLength) {
                         previous=null;
@@ -635,7 +640,7 @@ namespace AirPilot
             Shot planStart=null;
             Step[] plan=null;
             LocalSequence group=null;
-            bool lastSent=false;
+            int approvalSound=0;
             TextBlock[] progressRows=null;
             Border progressPanel=null;
             for(int turn=0;turn<12;turn++) {
@@ -748,7 +753,9 @@ namespace AirPilot
                     step=plan[turn];
                     progressRows[turn].Foreground=Ui.B(Ui.Violet);
                     progressRows[turn].FontWeight=FontWeights.SemiBold;
-                    if (!Rules.StillBound(planStart,scene,step)) {
+                    if (!Rules.StillBound(planStart,scene,step) ||
+                        (group!=null && group.Approved && !group.Foreground && !group.Matches(scene,turn))) {
+                        EndRevisionOffer(job);
                         Notice(L("后续目标已变化，已停止。","A later target changed. Stopped."),true);return;
                     }
                     requireReview=true;
@@ -919,6 +926,7 @@ namespace AirPilot
                     }
                     if(!accept) {previous=null;Notice(L("已取消本步。","Step canceled."));return;}
                     if(group!=null && !group.Approved)group=null;
+                    if(group!=null)approvalSound=reviewSound;
                 }
                 stop.ThrowIfCancellationRequested();
                 if((driving || group!=null) && !takeover.Armed)throw new OperationCanceledException(stop);
@@ -928,13 +936,20 @@ namespace AirPilot
                     Func<Shot,bool> guard=null;
                     if(guided!=null)guard=s=>GuideStillValid(s,guided,step,stop);
                     var progress=sequenceProgress;
+                    bool countdown=group!=null && CountFinalClick(group,index);
                     if(group!=null) {
                         progress.Begin(index);
-                        guard=s=>group.Matches(s,index);
-                        Mark(scene,step,action,5000);
+                        guard=s=>group.Matches(s,index) && (!countdown || Desktop.GuideVisible(s,step.Id,stop));
+                        if(countdown) {
+                            MakeRoom(scene,node);
+                            if(!await Task.Run(()=>guard(scene),stop))throw CountdownLost();
+                            stop.ThrowIfCancellationRequested();
+                        }
+                        Mark(scene,step,action,countdown?9000:5000);
                         status.Text=(turn+1)+" / "+group.Count+L("   移动鼠标或按键可中断","   Move or type to stop");
                         if(turn>0) {
-                            await BetweenSteps(scene,group,turn,plan[turn-1],lastSent,stop);
+                            if(countdown)await BeforeFinalClick(chosen,group.Count,guard,stop);
+                            else await Task.Delay(650,stop);
                             // Speech detaches the lease before it cancels the token.
                             if(!takeover.Armed)throw new OperationCanceledException(stop);
                             stop.ThrowIfCancellationRequested();
@@ -946,21 +961,28 @@ namespace AirPilot
                         receipt=await Task.Run(()=>Desktop.ExecuteFocused(scene,step,index==0?0:plan[index-1].Id,stop,
                             (s,prefix)=>group.MatchesStep(step,index) && (prefix==null?group.Matches(s,index):
                                 group.MatchesPartial(s,index,prefix)),progress.Sending),stop);
+                        progress.Finish(receipt.Verified);
                     } else {
                         var current=await Snapshot(chosen,false,stop);
                         if (!Rules.StillBound(scene,current,step) ||
-                            (guard!=null && !(guided==null?guard(current):await Task.Run(()=>guard(current),stop)))) {
+                            (guard!=null && !(guided==null && !countdown?guard(current):await Task.Run(()=>guard(current),stop)))) {
+                            EndRevisionOffer(job);
                             Notice(L("窗口或控件已变化，请重新预览。","Target changed. Preview again."),true);return;
                         }
-                        if(group==null)status.Text=L("正在执行…","Working…");
-                        Action signal=progress==null?null:new Action(progress.Sending);
-                        // A fresh onset may still be queued on the UI thread.
-                        // Check again immediately before sending a revised edit.
-                        if(guided!=null && correction!=null && onset!=null)
-                            signal=()=>{ if(voice.OnsetVersion!=reviewSound)throw new OperationCanceledException(stop); };
-                        receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving && guided==null,stop,guard,listItem,signal),stop);
+                        if(group!=null) {
+                            var owner=job;
+                            var next=PrepareRevision(scene,group,index,step);
+                            receipt=await Task.Run(()=>BackgroundStep(scene,step,guard,owner,progress,next,approvalSound),stop);
+                        } else {
+                            status.Text=L("正在执行…","Working…");
+                            // A fresh onset may still be queued on the UI thread.
+                            // Check again immediately before sending a revised edit.
+                            Action signal=null;
+                            if(guided!=null && correction!=null && onset!=null)
+                                signal=()=>{ if(voice.OnsetVersion!=reviewSound)throw new OperationCanceledException(stop); };
+                            receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving && guided==null,stop,guard,listItem,signal),stop);
+                        }
                     }
-                    if(progress!=null)lastSent=progress.Finish(receipt.Verified);
                 } finally {
                     if(driving && !model && group==null)takeover.Disarm();
                     if(group!=null)Unmark();

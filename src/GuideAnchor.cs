@@ -81,11 +81,11 @@ namespace AirPilot
             return found;
         }
 
-        GuideAnchor(Shot scene,Node n)
+        GuideAnchor(Shot scene,Node n,string expected=null)
         {
             handle=scene.Target.Handle; born=scene.Target.Born; pid=scene.Target.Pid;
             sensitive=scene.Sensitive; editable=n.Editable; runtime=n.RuntimeKey;
-            identity=Identity(scene,n); originalValue=Value(n);
+            identity=Identity(scene,n); originalValue=expected??Value(n);
             Remember(scene,n);
         }
         internal static GuideAnchor Create(Shot scene,int id)
@@ -93,6 +93,19 @@ namespace AirPilot
             if(id<=0 || !Valid(scene))return null;
             var n=Unique(scene,id,null);
             return n==null?null:new GuideAnchor(scene,n);
+        }
+
+        // Build the expected post-write identity without modifying the approved
+        // snapshot. It is usable only after a real dispatch and matching read-back.
+        internal static GuideAnchor ExpectedEdit(Shot scene,Node field,string value,out string hash)
+        {
+            hash=null;
+            if(!Valid(scene) || field==null || field.Role!="field" || !field.Editable ||
+                field.ValueClipped || string.IsNullOrEmpty(field.ValueHash) || string.IsNullOrWhiteSpace(value) ||
+                value.Length>512 || Unique(scene,field.Id,null)!=field)return null;
+            using(var sha=SHA256.Create())
+                hash=Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.Unicode.GetBytes(value)));
+            return new GuideAnchor(scene,field,Digest(hash,value,"full"));
         }
 
         internal Node Resolve(Shot now)

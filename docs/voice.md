@@ -59,9 +59,9 @@ During a [foreground form plan](native-tests.md#foreground-form-plans), a new sp
 
 ### Revise a field between background steps
 
-In a hands-free Background run, say “Change to Friday” if AirPilot just filled Title and has yet to click Save. The app can use the field name from the previous step only if it verified a write and detected speech during the short pause before the next step. Check the new value and approve it separately. The original Save is canceled. Declining leaves the first value in place.
+In Background with hands-free listening on, choose **Run all** for “Fill Title with Monday, then click Save”. A three-second countdown appears beside Save and in the panel. Say “Change to Friday” before the click. Once AirPilot verifies the first write, it can identify the field even while it checks the next step. Check the new title and approve it separately. The original Save is canceled. Declining leaves Monday in place.
 
-The pause is about 650 ms. A late interruption cannot undo a click. For work that needs a reliable review before saving, choose **Run once**. If the field changed, name it again and check the current value.
+The countdown applies to the final button in a hands-free Background sequence. It stops if the marker disappears or a check detects a change to the approved form. Other steps retain the shorter pause of about 650 ms. Speech detection takes time and cannot undo a click. If saving must wait for your review, choose **Run once** instead. If the field changed, name it again and check the current value.
 
 ### Answer a question
 
@@ -158,9 +158,9 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 ## 后台连续执行时改口
 
-开启持续聆听并批准整组操作。如果标题刚填好，还没点保存，可以说「改成周五」。只有在上一步确实写入、读回核验通过，且在下一步之前的短暂停顿中检测到开口时，才可以省略字段名。请单独核对并确认新的标题。原来的保存步骤会取消，拒绝修改则保留第一次写入的值。
+在「后台」开启持续聆听，输入「在标题填入周一，然后点击保存」，选择「执行全部 2 步」。保存按钮旁和面板上会出现 3 秒倒计时。想改标题时，可以在点击前说「改成周五」。只要已核实上一步写入，读取下一步窗口信息期间也能接上改口。原来的保存步骤会取消。单独核对新标题后再确认，拒绝修改则保留「周一」。
 
-两步间只停顿约 650 毫秒，已经发出的点击无法撤回。如果需要在保存前留足核对时间，请先选「确认执行」，只批准第一步。字段发生过变化时，请重新说出字段名并检查当前值。
+倒计时只用于持续聆听下后台整组任务的最后一次按钮点击。标注消失或复查发现表单变化时，会停止点击。其他步骤之间仍停顿约 650 毫秒。检测开口需要时间，已经发出的点击无法撤回。如果保存前必须由你核对，请选「确认执行」，只批准第一步。字段发生过变化时，请重新说出字段名并检查当前值。
 
 ## 回答澄清问题
 

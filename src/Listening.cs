@@ -60,10 +60,10 @@ namespace AirPilot
             }
             static string Value(Node n) { return n.ValueHash ?? Hash(n.Value); }
             // The interrupted run needs only the one field it just wrote.
-            internal SpeechView(Shot shot,Node field)
+            internal SpeechView(Shot shot,Node field,string expectedHash)
             {
                 surface=SurfaceStamp(shot);
-                fields[Key(field)]=Value(field);
+                fields[Key(field)]=expectedHash;
             }
             internal SpeechView(Shot shot)
             {
