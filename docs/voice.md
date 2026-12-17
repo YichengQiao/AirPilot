@@ -9,6 +9,7 @@ Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”
 | Hold to talk | Records while held, up to 60 seconds. Check or edit the transcript in the prompt field before submitting it. |
 | Voice menu → Hands-free listening | With a window selected, submits each recognized phrase until stopped. Keep Preview enabled while trying it out. Say “stop” or “停止” to cancel. Use the stop button if recognition fails. |
 | Voice menu → Dictate into an empty field | Choose a field and approve one phrase in Background. The destination sees drafts before the final transcript. |
+| Voice menu → Dictate two phrases | Approve both phrases for the same empty field. Wait for the second prompt before continuing. |
 | Voice menu → Voice scrolling | Approve one visible scroll area for up to 30 seconds. Pause keeps the microphone open. Stop ends the session. |
 | Voice menu → Transcribe a WAV file | Transcribes one file for review. Use 16-bit PCM, mono or stereo, 8–96 kHz, up to 60 seconds. |
 | Settings → Speak replies | Uses an installed Windows voice. Beginning a new recording interrupts playback. Listening suppresses playback so the assistant does not hear its own answer. |
@@ -44,6 +45,8 @@ Two matching interim directions can move the area by half a view before you fini
 
 Short commands can finish before the page moves. In [local Edge tests](parity.md#从页面中间向上滚动), the 750 ms synthesized “Scroll up” consistently finished before AirPilot verified the first movement. “Please scroll up a bit” gave the recognizer more time and moved the page just once. Your voice, the page and CPU load can change the timing. If the result is unclear, say “Pause” or “Stop” before trying again.
 
+Hearing just “Scroll” can start a read-only check of the approved page. It never counts as a direction. An empty or failed preview breaks a pair of tentative directions and cancels any pending step from it. Very short commands can still finish before the first movement is verified.
+
 ### Dictate one phrase
 
 The local bilingual launcher and single-language SenseVoice can keep drafting beyond six seconds. They send complete prefixes for up to 12 seconds, then wait for the full phrase. If the recognizer changes a comma between words, updates pause until three fresh transcripts agree with the exact text already released and a longer prefix. A changed word in released text stops further drafts until the final transcript. [See the measured results](parity.md#长句听写).
@@ -59,6 +62,16 @@ Only use ordinary fields where temporary text is acceptable. A website or app ca
 The microphone and editing permission expire after 35 seconds. With the local services, roughly 650 ms of silence or 25 seconds of speech closes the phrase. A long pause can therefore finish a sentence early. Keep the window and field visible. Moving the pointer, typing or pressing **Stop dictation** cancels subsequent work. AirPilot does not undo text already sent. Review any partial or unverified result before continuing.
 
 The default bilingual launcher uses SenseVoice previews and Whisper Base.en for the final English transcript. Chinese uses SenseVoice. Supported installed Windows recognizers can also work. This feature requires a unique, named, empty text field with a verifiable accessibility provider. It accepts one visible line of up to 512 UTF-16 units. It does not open the planner, capture a window image or add the transcript to command history. The last verified phrase remains in session for a possible correction. A later separately approved model request can include the current field value.
+
+### Dictate two phrases
+
+In Background, select a window with an empty Notes field. Type “Dictate two sentences into Notes” or say it while listening hands-free. You can also choose **Dictate two phrases** from the voice menu and pick a field. Check the field name and recognizer before approving **Dictate two phrases**. A one-phrase approval cannot reopen the microphone.
+
+1. Wait for **Phrase 1 · speak now**. Say the first phrase and pause. With the local speech services, about 650 ms of silence ends a phrase.
+2. AirPilot stops recording, verifies the first phrase and checks that the same field still contains it. Recording restarts automatically. **Wait for Phrase 2 · speak now** before speaking again. Words spoken between recordings may be lost.
+3. AirPilot keeps the verified first phrase at the start of every second draft. It checks the combined text and closes the microphone. An English phrase normally starts after a space. Adjacent Chinese text needs no space. AirPilot does not add a period.
+
+Both phrases share 35 seconds and a combined limit of 512 UTF-16 code units. The destination can react to or save each draft. One two-phrase trial triggered 19 edits in Edge. Move the pointer, type or choose **Stop dictation** to end the session. Previously sent edits stay in place. Check the field after a stop, outside edit or unverified result. [Windows measurements](parity.md#两句听写)
 
 ### Follow a highlight
 
@@ -182,6 +195,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 短句可能说完才滚动。[本机 Edge 合成语音实测](parity.md#从页面中间向上滚动)中，「向上滚动」在并行运行其他检查时出现过延迟。「请往上滚一点」给识别器留出了更多时间，且只移动一次。口音、页面和电脑负载都会影响速度。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
 
+只听到英文 “Scroll” 时，程序可提前核对已批准的整页，不能据此移动。临时转写为空或识别失败会打断方向判断，撤销尚未派发的试滚。很短的口令仍可能在说完后才完成首次滚动核验。
+
 ## 实时听写一句
 
 本机双语和单语 SenseVoice 模式可在第 6 秒后继续听写草稿。最长预览前 12 秒，之后等整句转写。若识别器仅增删已写文字中间的逗号，草稿会暂停。后续连续三次逐字匹配原文并且有共同的新内容，才会继续写入。已写文字中的词发生变化时，直接等终稿。[查看长句实测](parity.md#长句听写)。
@@ -196,6 +211,16 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 对带独立图形进程的 Edge 页面，AirPilot 会在开始录音前和每次写入前核实浏览器的辅助功能接口。无法核实时会停止。移动鼠标、按键或点「停止听写」也会停止后续写入，已写文字保留。已发出的系统调用可能在停止后才完成。写入结果不明时不会自动重试，请先检查字段。
 
 只支持可见且有唯一名称的空白字段，正文限一行、最多 512 个 UTF-16 单元。授权最长 35 秒。本机模型通常在约 650 毫秒静音或连续说话达 25 秒时结束一句。停顿较长会提前结束。中文使用 SenseVoice，英文由 SenseVoice 提供片段，Whisper Base.en 核对整句。可用的系统识别器也可选择。听写不调用规划模型，不截屏，不把正文加入指令历史。会话内保留上次核实的正文供改口，后续另行批准的模型请求仍可能包含目标字段当前值。[测试记录与计时](parity.md#实时听写与中途接管)。
+
+## 分两句听写
+
+在「后台」选中带空白备注框的窗口。键入「听写两句到备注」，或在持续聆听中说出这句指令。也可以从语音菜单选择「分两句听写到空白字段」并选字段。核对字段名和识别器，点「允许听写两句」。原来的单句授权只收一次音。
+
+1. 看到「第 1 句 · 可以说话了」再说第一句，然后停顿。本机语音服务收到约 650 毫秒静音后结束本句。
+2. 程序会关麦，读回第一句，再核对原字段。随后自动重新收音。**等「第 2 句 · 可以说话了」再说第二句**，两次收音之间说的话可能丢失。
+3. 第二句的每版草稿都保留已核对的第一句。程序核对两句全文后关麦。中文连续书写，英文通常用一个空格连接，不自动补句号。
+
+两句共用 35 秒，合并后最多 512 个 UTF-16 码元。目标应用可能响应或保存每版草稿。本机一次两句听写在 Edge 中触发了 19 次编辑。移动鼠标、按键或点「停止听写」可中止，已发出的编辑会保留。如果中断、字段被手动改动或核对失败，请检查字段内容。[查看 Windows 实测](parity.md#两句听写)
 
 ## 跟着标注继续说
 

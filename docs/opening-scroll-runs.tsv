@@ -1,0 +1,65 @@
+phase	batch	language	case	status	source	audio_duration_ms	first_vote_ms	second_vote_ms	claim_vs_end_ms	verified_vs_end_ms	final_vs_end_ms	five_controls_verified	failure	events	stages_vs_end_ms
+baseline	dash-before	en	835	FAIL	audio	750	-75	13	79	114	1289	yes	late	Events up up up down down	begin=-73 request=-70 cached=-37 tree=-27 surface=-11 found=-3 bound=46 ready=77 sent=80 echo=94 verified=113
+baseline	dash-before	en	831	PASS	audio	1000	-229	-131	-63	-8	1285	yes	NA	Events down down down up up	begin=-227 request=-223 cached=-196 tree=-187 surface=-166 found=-154 bound=-100 ready=-65 sent=-62 echo=-35 verified=-9
+baseline	dash-before	en	802	PASS	audio	1900	-1134	-1029	-919	-861	1361	yes	NA	Events down down down up up	begin=-1132 request=-1127 cached=-1098 tree=-1080 surface=-1061 found=-1048 bound=-948 ready=-921 sent=-918 echo=-894 verified=-862
+binding	dash-edge	zh	802	PASS	audio	3250	-2394	-2268	-2225	-2184	911	yes	NA	Events down down down up up	begin=-2391 request=-2388 cached=-2368 tree=-2356 surface=-2345 found=-2332 bound=-2258 ready=-2227 sent=-2223 echo=-2209 verified=-2185
+binding	dash-edge	zh	817	PASS	audio	3250	-2396	-2272	-2228	-2190	936	yes	NA	Events down down down up up	begin=-2393 request=-2390 cached=-2356 tree=-2347 surface=-2336 found=-2323 bound=-2243 ready=-2229 sent=-2227 echo=-2214 verified=-2191
+binding	dash-edge	en	802	PASS	audio	1900	-1136	-1026	-957	-914	1297	yes	NA	Events down down down up up	begin=-1132 request=-1127 cached=-1103 tree=-1089 surface=-1076 found=-1064 bound=-985 ready=-959 sent=-957 echo=-941 verified=-916
+binding	dash-edge	en	817	PASS	audio	1900	-1143	-1026	-966	-903	1296	yes	NA	Events down down down up up	begin=-1141 request=-1137 cached=-1106 tree=-1095 surface=-1083 found=-1069 bound=-995 ready=-968 sent=-965 echo=-939 verified=-905
+opening	dash-first	en	835	FAIL	audio	750	-94	-25	89	131	1279	yes	late	Events up up up down down	begin=-173 request=-170 cached=-142 tree=-133 surface=-116 found=-103 bound=-61 ready=-34 begin=-32 request=-30 cached=3 tree=14 surface=27 found=39 bound=53 ready=87 sent=89 echo=102 verified=130
+opening	dash-first	en	831	PASS	audio	1000	-214	-160	-101	-57	1262	yes	NA	Events down down down up up	begin=-411 request=-407 cached=-375 tree=-364 surface=-350 found=-330 bound=-290 ready=-264 begin=-212 request=-210 cached=-179 tree=-173 surface=-154 found=-141 bound=-123 ready=-103 sent=-100 echo=-86 verified=-57
+opening	dash-first	en	834	PASS	audio	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+opening	dash-first	en	836	PASS	audio	1300	-375	-301	-230	-174	1299	yes	NA	Events up up up down down	begin=-372 request=-368 cached=-334 tree=-325 surface=-308 found=-292 bound=-259 ready=-232 sent=-229 echo=-201 verified=-175
+opening	dash-first	en	820	PASS	audio	1900	-1191	-1122	-1076	-1014	1320	yes	NA	Events down down down up up	begin=-1349 request=-1345 cached=-1313 tree=-1304 surface=-1293 found=-1283 bound=-1264 ready=-1246 begin=-1190 request=-1186 cached=-1159 tree=-1154 surface=-1144 found=-1131 bound=-1109 ready=-1078 sent=-1075 echo=-1044 verified=-1015
+alignment	dash-pair	en	835	FAIL	audio	750	-65	0	32	85	1289	yes	late	Events up up up down down	begin=-127 request=-124 cached=-87 tree=-73 surface=-57 found=-42 bound=7 ready=30 sent=33 echo=59 verified=84
+alignment	dash-pair	en	831	PASS	audio	1000	-198	-128	-73	-19	1273	yes	NA	Events down down down up up	begin=-395 request=-390 cached=-357 tree=-349 surface=-333 found=-321 bound=-257 ready=-229 begin=-196 request=-192 cached=-161 tree=-144 surface=-127 found=-113 bound=-102 ready=-75 sent=-73 echo=-51 verified=-20
+six_threads	dash-6core	en	835	FAIL	audio	750	-83	-28	16	66	1378	yes	late	Events up up up down down	begin=-155 request=-152 cached=-122 tree=-113 surface=-99 found=-87 bound=-7 ready=13 sent=16 echo=39 verified=65
+six_threads	dash-6core	en	831	PASS	audio	1000	-223	-164	-101	-55	1310	yes	NA	Events down down down up up	begin=-421 request=-418 cached=-383 tree=-375 surface=-357 found=-343 bound=-274 ready=-243 begin=-221 request=-218 cached=-184 tree=-173 surface=-159 found=-144 bound=-130 ready=-102 sent=-100 echo=-86 verified=-56
+six_threads	dash-6core	en	832	PASS	audio	1500	-535	-438	-385	-344	1325	yes	NA	Events down down down up up	begin=-533 request=-530 cached=-491 tree=-482 surface=-468 found=-456 bound=-408 ready=-387 sent=-385 echo=-367 verified=-345
+six_threads	dash-6core	en	834	PASS	audio	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+guards	dash-guard	zh	833	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+guards	dash-guard	zh	830	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events down	NA
+guards	dash-guard	zh	825	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+guards	dash-guard	zh	828	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events down	NA
+guards	dash-guard	zh	829	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+guards	dash-guard	zh	823	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+guards	dash-guard	zh	824	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+guards	dash-guard	en	833	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+guards	dash-guard	en	830	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events down	NA
+guards	dash-guard	en	825	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+guards	dash-guard	en	828	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events down	NA
+guards	dash-guard	en	829	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+guards	dash-guard	en	823	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+guards	dash-guard	en	824	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+opening_gap	dash-full	zh	835	PASS	audio	1000	-221	-140	-85	-32	882	yes	NA	Events up up up down down	begin=-219 request=-217 cached=-193 tree=-186 surface=-172 found=-161 bound=-111 ready=-87 sent=-84 echo=-64 verified=-33
+opening_gap	dash-full	zh	831	PASS	audio	1000	-237	-137	-82	-20	870	yes	NA	Events down down down up up	begin=-235 request=-230 cached=-200 tree=-188 surface=-172 found=-158 bound=-108 ready=-84 sent=-81 echo=-55 verified=-21
+opening_gap	dash-full	zh	834	PASS	audio	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+opening_gap	dash-full	zh	802	PASS	audio	3250	-2389	-2272	-2227	-2166	959	yes	NA	Events down down down up up	begin=-2387 request=-2385 cached=-2357 tree=-2341 surface=-2325 found=-2311 bound=-2266 ready=-2229 sent=-2226 echo=-2211 verified=-2168
+opening_gap	dash-full	zh	836	PASS	audio	1500	-368	-271	-220	-173	872	yes	NA	Events up up up down down	begin=-366 request=-363 cached=-331 tree=-322 surface=-302 found=-283 bound=-240 ready=-222 sent=-220 echo=-200 verified=-175
+opening_gap	dash-full	en	835	FAIL	audio	750	-81	-19	78	135	1280	yes	late	Events up up up down down	begin=-184 request=-181 cached=-162 tree=-156 surface=-141 found=-130 bound=-48 ready=-27 begin=-26 request=-24 cached=8 tree=16 surface=31 found=44 bound=55 ready=76 sent=79 echo=105 verified=134
+opening_gap	dash-full	en	831	PASS	audio	1000	-204	-144	-76	-23	1297	yes	NA	Events down down down up up	begin=-433 request=-431 cached=-405 tree=-396 surface=-379 found=-365 bound=-281 ready=-247 begin=-202 request=-199 cached=-164 tree=-155 surface=-135 found=-121 bound=-107 ready=-79 sent=-76 echo=-52 verified=-24
+opening_gap	dash-full	en	834	PASS	audio	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+opening_gap	dash-full	en	802	PASS	audio	1900	-1175	-1108	-989	-929	1612	yes	NA	Events down down down up up	begin=-1173 request=-1170 cached=-1132 tree=-1118 surface=-1100 found=-1080 bound=-1020 ready=-992 sent=-989 echo=-969 verified=-931
+opening_gap	dash-full	en	836	PASS	audio	1300	-371	-294	-201	-160	1332	yes	NA	Events up up up down down	begin=-368 request=-365 cached=-324 tree=-311 surface=-293 found=-264 bound=-227 ready=-202 sent=-200 echo=-185 verified=-161
+fixture	dash-prefix	zh	837	FAIL	controlled	NA	NA	NA	NA	NA	NA	NA	missing_fixture_button	Events	NA
+fixture	dash-prefix	zh	838	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+fixture	dash-prefix	zh	839	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+fixture	dash-prefix	zh	833	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+fixture	dash-prefix	en	837	FAIL	controlled	NA	NA	NA	NA	NA	NA	NA	missing_fixture_button	Events	NA
+fixture	dash-prefix	en	838	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+fixture	dash-prefix	en	839	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+fixture	dash-prefix	en	833	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+final	dash-prefix2	zh	837	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+final	dash-prefix2	zh	838	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+final	dash-prefix2	zh	839	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+final	dash-prefix2	zh	833	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+final	dash-prefix2	en	837	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+final	dash-prefix2	en	838	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+final	dash-prefix2	en	839	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+final	dash-prefix2	en	833	PASS	controlled	NA	NA	NA	NA	NA	NA	NA	NA	Events changed	NA
+final	dash-ready	en	835	FAIL	audio	750	-86	-21	1	40	1277	yes	late	Events up up up down down	begin=-168 request=-166 cached=-137 tree=-129 surface=-114 found=-104 bound=-54 recheck=-27 ready=0 sent=2 echo=12 verified=39
+final	dash-ready	en	831	PASS	audio	1000	-212	-146	-90	-29	1298	yes	NA	Events down down down up up	begin=-405 request=-401 cached=-368 tree=-359 surface=-344 found=-333 bound=-299 ready=-272 begin=-210 request=-207 cached=-179 tree=-165 surface=-148 found=-135 bound=-121 ready=-92 sent=-89 echo=-65 verified=-30
+final	dash-ready	en	834	PASS	audio	NA	NA	NA	NA	NA	NA	NA	NA	Events	NA
+final	dash-ready	en	802	PASS	audio	1900	-1174	-1106	-1005	-935	1339	yes	NA	Events down down down up up	begin=-1172 request=-1170 cached=-1131 tree=-1115 surface=-1099 found=-1084 bound=-1037 ready=-1006 sent=-1004 echo=-979 verified=-936
+final	dash-repeat1	en	835	FAIL	audio	750	-76	-13	15	62	1279	yes	late	Events up up up down down	begin=-164 request=-160 cached=-125 tree=-115 surface=-101 found=-89 bound=-47 recheck=-20 ready=13 sent=15 echo=27 verified=59
+final	dash-repeat2	en	835	FAIL	audio	750	-71	-7	9	55	1302	yes	late	Events up up up down down	begin=-130 request=-127 cached=-92 tree=-85 surface=-71 found=-55 bound=-23 ready=8 sent=10 echo=26 verified=54
