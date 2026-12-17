@@ -89,7 +89,7 @@ namespace AirPilot
         {
             var clock=Stopwatch.StartNew();
             while(!condition() && clock.ElapsedMilliseconds<timeout)await Task.Delay(25);
-            Require(condition(),failure+" / "+LabNotices());
+            Require(condition(),dictationMetricsOnly?failure:failure+" / "+LabNotices());
         }
 
         async Task VerifyGuide(Shot s,Node n)

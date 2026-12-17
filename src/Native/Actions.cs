@@ -82,6 +82,8 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
         }
 
+        static partial void OnDictationProvider(bool direct);
+
         static Receipt Edit(Shot shot, Anchor anchor, Step step, CancellationToken stop,Action sending,
             bool requireValuePattern=false)
         {
@@ -99,9 +101,13 @@ namespace AirPilot
             if (value == before) return Result(true, "Already matches");
             GuardElement(shot, e, stop);
             if (value.IndexOf('\0') >= 0) throw new InvalidOperationException("Invalid text.");
+            var direct=requireValuePattern?EdgeProvider.BindDictation(shot,step.Id,e,before,stop):null;
+            if (direct!=null) OnDictationBoundary("bound");
             BeforeMutation(sending,stop);
-            if (pattern == null) SetClassicValue(e, shot, before, step, stop);
+            if (direct != null) direct(value);
+            else if (pattern == null) SetClassicValue(e, shot, before, step, stop);
             else pattern.SetValue(value);
+            if (requireValuePattern) OnDictationProvider(direct!=null);
             // Single write, bounded read-back. A stale or delayed echo is never
             // an excuse to replay a mutating operation.
             for (int i = 0; i < 4; i++)
@@ -239,8 +245,16 @@ namespace AirPilot
         }
 
         internal static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
-            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null,bool requireValuePattern=false)
+            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null)
         {
+            return Execute(shot,step,drive,token,stillApproved,listItem,sending,false);
+        }
+
+        static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
+            Func<Shot,bool> stillApproved,ListItem listItem,Action sending,bool requireValuePattern)
+        {
+            if(requireValuePattern && (drive || step.Op!="set" || stillApproved==null || listItem!=null || sending==null))
+                throw DictationStopped();
             using (new PhysicalPixels())
             {
                 Guard(shot, token);

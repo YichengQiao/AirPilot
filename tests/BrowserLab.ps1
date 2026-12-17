@@ -5,7 +5,7 @@ param(
     [ValidateScript({($_ -ge 1 -and $_ -le 10) -or $_ -in 15,16,18,27,28,29,30})][int[]]$Case=((1..10)+15+16+18),
     [ValidateRange(501,515)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
-    [ValidateRange(701,718)][int[]]$DictationCase,
+    [ValidateRange(701,722)][int[]]$DictationCase,
     [ValidateRange(801,832)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
@@ -50,6 +50,12 @@ if (($SwitchCase -contains 1301) -and !$Bilingual) {
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
     throw 'Voice scroll cases 817 through 832 require -PrivateDesktop.'
+}
+if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
+    throw 'Dictation cases 719 through 722 require -PrivateDesktop.'
+}
+if (!$Bilingual -and ($DictationCase -contains 720 -or $DictationCase -contains 721)) {
+    throw 'Dictation cases 720 and 721 require -Bilingual with both local recognizers running.'
 }
 if ($PrivateDesktop) {
     # Resolve conflicting selectors before any optional fixture preparation.

@@ -17,22 +17,22 @@ namespace AirPilot
         internal static bool FragmentRegression()
         {
             int[] host={42,92,4,0,0,765}, expected={42,92,4,5,1,18}, relative={3,5,1,18};
-            if(!EdgeScrollProvider.Matches(92,host,expected,relative) ||
-                EdgeScrollProvider.Matches(93,host,expected,relative) ||
-                EdgeScrollProvider.Matches(92,null,expected,relative) ||
-                EdgeScrollProvider.Matches(92,host,null,relative) ||
-                EdgeScrollProvider.Matches(92,host,expected,null))return false;
+            if(!EdgeProvider.Matches(92,host,expected,relative) ||
+                EdgeProvider.Matches(93,host,expected,relative) ||
+                EdgeProvider.Matches(92,null,expected,relative) ||
+                EdgeProvider.Matches(92,host,null,relative) ||
+                EdgeProvider.Matches(92,host,expected,null))return false;
             for(int i=0;i<expected.Length;i++) {
                 var other=(int[])expected.Clone();
                 other[i]++;
-                if(EdgeScrollProvider.Matches(92,host,other,relative) ||
-                    EdgeScrollProvider.Matches(92,host,expected.Take(i).ToArray(),relative))return false;
+                if(EdgeProvider.Matches(92,host,other,relative) ||
+                    EdgeProvider.Matches(92,host,expected.Take(i).ToArray(),relative))return false;
             }
             for(int i=0;i<relative.Length;i++) {
                 var other=(int[])relative.Clone();
                 other[i]++;
-                if(EdgeScrollProvider.Matches(92,host,expected,other) ||
-                    EdgeScrollProvider.Matches(92,host,expected,relative.Take(i).ToArray()))return false;
+                if(EdgeProvider.Matches(92,host,expected,other) ||
+                    EdgeProvider.Matches(92,host,expected,relative.Take(i).ToArray()))return false;
             }
             return true;
         }

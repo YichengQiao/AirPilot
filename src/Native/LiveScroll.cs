@@ -310,7 +310,7 @@ namespace AirPilot
                 if(direction<0 && goal<=edge)goal=0;
                 if(direction>0 && 100-goal<=edge)goal=100;
                 bool moving=direction!=0 && goal!=Position;
-                var direct=moving?EdgeScrollProvider.Bind(now.Scene,now.element,Position,horizontal,view,stop):null;
+                var direct=moving?EdgeProvider.BindScroll(now.Scene,now.element,Position,horizontal,view,stop):null;
                 var pattern=now.Verify(stop);
                 if(!moving)return now;
                 if(canSend!=null && !canSend()) { stop.ThrowIfCancellationRequested();return now; }

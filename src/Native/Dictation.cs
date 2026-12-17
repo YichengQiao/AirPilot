@@ -184,13 +184,20 @@ namespace AirPilot
                 stop.ThrowIfCancellationRequested();
             }
 
-            void Verify(string expected,CancellationToken stop)
+            void Verify(string expected,CancellationToken stop,bool opening=false)
             {
                 var now=ReadTree(target,stop,null,true);
-                Confirm(now,Bound(now,expected),expected,stop);
+                var field=Bound(now,expected);
+                Confirm(now,field,expected,stop);
+                // Refuse an unsupported renderer before starting audio. Do
+                // not keep this provider or share it across worker threads.
+                if(opening && now.Target.Name=="msedge" && now.Sensitive) {
+                    EdgeProvider.BindDictation(now,field.Id,Reference(now,field.Id).Element,expected,stop);
+                    stop.ThrowIfCancellationRequested();
+                }
             }
 
-            internal void VerifyEmpty(CancellationToken stop) { Verify("",stop); }
+            internal void VerifyEmpty(CancellationToken stop) { Verify("",stop,true); }
 
             sealed class SupersededDraft : Exception {}
 

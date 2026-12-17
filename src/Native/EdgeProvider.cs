@@ -9,11 +9,10 @@ namespace AirPilot
 {
     public static partial class Desktop
     {
-        // UIA can try to foreground the renderer before SetScrollPercent.
-        // On a non-input desktop that alone can take two seconds. Edge exposes
-        // the same scroll provider on its accessible document. Bind it afresh
-        // for one step, then verify the original UIA element again as usual.
-        static class EdgeScrollProvider
+        // UIA can spend two seconds trying to foreground the renderer on a
+        // non-input desktop. Bind Edge's own provider for one approved step.
+        // Keep all UIA checks before dispatch and independent read-back after.
+        static class EdgeProvider
         {
             const uint ObjectClient=0xfffffffc;
             const int AppendRuntimeId=3, Parent=0, NextSibling=1, FirstChild=3;
@@ -69,6 +68,19 @@ namespace AirPilot
                 int VerticallyScrollable();
             }
 
+            [ComImport,Guid("c7935180-6fb3-4201-b174-7df73adbf64a"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+            interface TextValue
+            {
+                void SetValue([MarshalAs(UnmanagedType.LPWStr)] string value);
+                [return:MarshalAs(UnmanagedType.BStr)] string Value();
+                int IsReadOnly();
+            }
+
+            static InvalidOperationException Changed()
+            {
+                return new InvalidOperationException("Edge accessibility provider changed.");
+            }
+
             // Only recognize the current Chromium layout. The prefix comes
             // from the verified renderer, the relative ID from the fragment.
             // Neither the trailing node number nor the frame ID is sufficient.
@@ -95,13 +107,12 @@ namespace AirPilot
                     !object.Equals(provider.GetPropertyValue(AutomationElement.ControlTypeProperty.Id),original.Current.ControlType.Id) ||
                     !object.Equals(provider.GetPropertyValue(AutomationElement.IsPasswordProperty.Id),false) ||
                     !object.Equals(provider.GetPropertyValue(AutomationElement.IsEnabledProperty.Id),true) ||
-                    !object.Equals(provider.GetPropertyValue(AutomationElement.IsOffscreenProperty.Id),false))throw ScrollChanged();
+                    !object.Equals(provider.GetPropertyValue(AutomationElement.IsOffscreenProperty.Id),false))throw Changed();
             }
 
             // Null means the optional binding is unavailable. No action has
             // been sent. Any identity or state disagreement stops the step.
-            internal static Action<double> Bind(Shot scene,AutomationElement element,double position,
-                double horizontal,double view,CancellationToken stop)
+            static Fragment Resolve(Shot scene,AutomationElement element,CancellationToken stop)
             {
                 if(scene.Target.Name!="msedge")return null;
                 var branch=new Stack<AutomationElement>();
@@ -109,20 +120,20 @@ namespace AirPilot
                 while(current!=null && current.Current.NativeWindowHandle==0) {
                     stop.ThrowIfCancellationRequested();
                     if(branch.Count>=60)return null;
-                    if(current.Current.ProcessId!=scene.Target.Pid)throw ScrollChanged();
+                    if(current.Current.ProcessId!=scene.Target.Pid)throw Changed();
                     branch.Push(current);
                     current=TreeWalker.RawViewWalker.GetParent(current);
                 }
                 if(current==null || branch.Count==0 || branch.Peek().Current.ControlType!=ControlType.Document)return null;
                 if(string.Join(",",branch.Peek().GetRuntimeId())!=scene.Nodes.Single(n=>n.Role=="document").RuntimeKey)
-                    throw ScrollChanged();
+                    throw Changed();
                 int hwnd=current.Current.NativeWindowHandle;
                 var renderer=new IntPtr(hwnd);
-                if(!Owned(renderer,scene.Target))throw ScrollChanged();
+                if(!Owned(renderer,scene.Target))throw Changed();
                 if(WindowClass(renderer)!=Renderer)return null;
                 var host=current.GetRuntimeId();
                 if(host==null || host.Length!=6)return null;
-                if(host[1]!=hwnd)throw ScrollChanged();
+                if(host[1]!=hwnd)throw Changed();
                 stop.ThrowIfCancellationRequested();
                 Guid service=typeof(Accessible).GUID,fragment=typeof(Fragment).GUID;
                 Accessible client;
@@ -146,7 +157,7 @@ namespace AirPilot
                             if(--budget==0)return null;
                             item=item.Navigate(NextSibling);
                         }
-                        if(item==null)throw ScrollChanged();
+                        if(item==null)throw Changed();
                     }
                     Check(original,item,renderer,host,parent);
                     parent=id;
@@ -157,13 +168,42 @@ namespace AirPilot
                 var source=(Provider)item;
                 if(box.Left!=rect.Left || box.Top!=rect.Top || box.Width!=rect.Width || box.Height!=rect.Height ||
                     !object.Equals(source.GetPropertyValue(AutomationElement.NameProperty.Id),element.Current.Name) ||
-                    !Owned(renderer,scene.Target))throw ScrollChanged();
-                var pattern=source.GetPatternProvider(ScrollPattern.Pattern.Id) as Scroll;
+                    !Owned(renderer,scene.Target))throw Changed();
+                return item;
+            }
+
+            internal static Action<string> BindDictation(Shot scene,int id,AutomationElement element,
+                string expected,CancellationToken stop)
+            {
+                // Require the same direct route from initial consent through
+                // every write on a verified Edge compositor. Never fall back
+                // to a client call that may wait for focus after revocation.
+                if(scene.Target.Name!="msedge" || !scene.Sensitive)return null;
+                if(!DriveScope(scene,id) || expected==null || element.Current.ControlType!=ControlType.Edit ||
+                    element.Current.IsPassword || !element.Current.IsEnabled || element.Current.IsOffscreen)throw Changed();
+                var item=Resolve(scene,element,stop);
+                if(item==null)throw Changed();
+                var source=(Provider)item;
+                var pattern=source.GetPatternProvider(ValuePattern.Pattern.Id) as TextValue;
+                if(pattern==null)throw Changed();
+                stop.ThrowIfCancellationRequested();
+                if(!object.ReferenceEquals(item,pattern) || pattern.IsReadOnly()!=0 || element.Current.IsPassword ||
+                    !object.Equals(source.GetPropertyValue(AutomationElement.IsPasswordProperty.Id),false) ||
+                    pattern.Value()!=expected)throw Changed();
+                return pattern.SetValue;
+            }
+
+            internal static Action<double> BindScroll(Shot scene,AutomationElement element,double position,
+                double horizontal,double view,CancellationToken stop)
+            {
+                var item=Resolve(scene,element,stop);
+                if(item==null)return null;
+                var pattern=((Provider)item).GetPatternProvider(ScrollPattern.Pattern.Id) as Scroll;
                 if(pattern==null)return null;
                 // Chromium returns a pattern on this very node. A distinct
                 // COM object with matching percentages is not proof of identity.
                 if(!object.ReferenceEquals(item,pattern) || pattern.VerticallyScrollable()==0 || pattern.VerticalPercent()!=position ||
-                    pattern.VerticalViewSize()!=view || pattern.HorizontalPercent()!=horizontal)throw ScrollChanged();
+                    pattern.VerticalViewSize()!=view || pattern.HorizontalPercent()!=horizontal)throw Changed();
                 // Chromium converts both percentages to pixel positions.
                 // Preserve an existing horizontal offset on wide documents.
                 return goal=>pattern.SetScrollPercent(horizontal,goal);

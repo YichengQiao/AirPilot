@@ -99,6 +99,15 @@ namespace AirPilot
         static bool visible,clear,scope,sameBounds,verified;
         static Action beforeApproval,beforeSend,afterSend;
         static readonly CancellationToken active=CancellationToken.None;
+        static class EdgeProvider
+        {
+            public static Action<string> BindDictation(Shot s,int id,FakeElement element,string expected,CancellationToken stop)
+            {
+                Check(s==scene && id==field.Id && element==live && expected=="" && stop==active,
+                    "Preflight did not inspect the approved empty field");
+                throw new InvalidOperationException("Unsupported renderer");
+            }
+        }
 
         static Shot ReadTree(Target target,CancellationToken stop,string findButton,bool copySource)
         {
@@ -213,6 +222,8 @@ namespace AirPilot
             scene.Sensitive=true;
             frame.Panes.Add(Tuple.Create(19,100L));
             Check(DictationCandidate(scene,field),"Single GPU pane in shortlist");
+            Refuse<InvalidOperationException>(()=>Dictation(scene,field,active),"Unverified Edge renderer");
+            Check(reads==1 && writes==0,"Unchecked provider accepted before recording");
             frame.Panes.Add(Tuple.Create(19,101L));
             Check(!DictationCandidate(scene,field),"Secondary browser popup");
         }

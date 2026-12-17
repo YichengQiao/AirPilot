@@ -121,6 +121,7 @@ namespace AirPilot
             string url=new Uri(page).AbsoluteUri+"?lang="+language+"&id=A&run="+RunId;
             if(id==0) url+="&watchScroll=1";
             if(id==332 || id==333 || id==336)url+="&driveMutation="+id;
+            if(id==722)url+="&driveMutation=333";
             if(id==501 || id==509 || id==510 || id==906)url+="&guide=1";
             if(id==318) url+="&typing=1";
             if(id==217) url+="&pictureSafety=1";
@@ -553,7 +554,7 @@ namespace AirPilot
             if(id>=1110 && id<=1115) { await CountdownLab(initial,id);return; }
             if(id>=901 && id<=915) { await TrailLab(initial,id);return; }
             if(FixtureDesktop.IsScrollCase(id)) { await VoiceScrollLab(initial,id);return; }
-            if(id>=701 && id<=718) { await DictationLab(initial,id);return; }
+            if(FixtureDesktop.IsDictationCase(id)) { await DictationLab(initial,id);return; }
             string item=L("项目 24","Item 24");
             string listCommand=L("滚动列表，找到并点击项目 24","Scroll the list and click Item 24");
             switch(id) {
