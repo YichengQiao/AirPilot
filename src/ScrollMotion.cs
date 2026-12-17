@@ -12,7 +12,7 @@ namespace AirPilot
         // Track actual onsets only. Pausing or reaching an edge closes motion,
         // but neither settles what the user said. Never retain transcripts.
         readonly HashSet<int> pending=new HashSet<int>();
-        int phrase,revision,running,last,interrupted,candidate,provisional,trialVersion=-1,rate=1;
+        int phrase,revision,running,last,interrupted,candidate,provisional,trialVersion=-1,rate=1,lastVoiced;
         bool open,issued,frozen,once,ended,preparing;
 
         // Called directly from the audio worker, ahead of any posted callbacks.
@@ -24,6 +24,7 @@ namespace AirPilot
                 pending.Add(id);
                 interrupted=open || once?0:running;
                 running=candidate=provisional=0;
+                lastVoiced=0;
                 trialVersion=-1;
                 open=true;
                 issued=frozen=once=preparing=false;
@@ -55,7 +56,7 @@ namespace AirPilot
 
         // A pair of matching hypotheses authorizes at most one viewport
         // increment. A correction never automatically undoes an earlier step.
-        internal bool Listen(int id,string word,bool final,bool single=false,int pace=0)
+        internal bool Listen(int id,string word,bool final,bool single=false,int pace=0,int voiced=0)
         {
             lock(gate) {
                 if(ended)return false;
@@ -68,6 +69,15 @@ namespace AirPilot
                 if(!final) {
                     if(word=="pause") {
                         open=issued=false;running=0;trialVersion=-1;revision++;return true;
+                    }
+                    // More trailing silence can change the recognizer's text,
+                    // but cannot add a vote. Contrary or empty results still
+                    // revoke a candidate. SAPI has no PCM position.
+                    if(voiced>0) {
+                        if(voiced<=lastVoiced) {
+                            if(dir!=0 && dir==candidate)return false;
+                            dir=0;
+                        } else lastVoiced=voiced;
                     }
                     // Do not bank even one tentative vote across a pending
                     // predecessor. Two fresh matches are needed after it settles.

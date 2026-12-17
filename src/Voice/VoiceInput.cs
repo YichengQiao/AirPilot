@@ -35,6 +35,9 @@ namespace AirPilot
         internal long DetectedAt { get; private set; }
         internal event Action<int> PhraseMissed;
         internal event Action<int,string> PhrasePartial;
+        // Only valid inside PhrasePartial. Zero means no measured PCM offset
+        // (for example, Windows speech recognition).
+        internal int ScrollVoiced { get; private set; }
         internal event Action<int,string> PhraseReady;
         internal event Action<int> DictationSegmentClosed;
         internal event Action DictationCaptured;
@@ -70,16 +73,18 @@ namespace AirPilot
         // Cancellation retires callbacks immediately, but the device worker
         // still owns its handle until record returns. Only workers wait here.
         readonly SemaphoreSlim captureSlot = new SemaphoreSlim(1,1);
-        readonly Action<Action<byte[]>, Func<bool>, bool> record;
+        readonly Action<Action<byte[]>, Func<bool>, bool> record,shortFrames;
         Session active;
         SpeechSynthesizer speaker;
         int playback, generation;
         bool disposed;
 
-        public VoiceInput() : this(Microphone.Read) { }
-        internal VoiceInput(Action<Action<byte[]>, Func<bool>, bool> capture)
+        public VoiceInput() : this(Microphone.Read,Microphone.ReadShortFrames) { }
+        internal VoiceInput(Action<Action<byte[]>, Func<bool>, bool> capture,
+            Action<Action<byte[]>, Func<bool>, bool> shortCapture=null)
         {
             record = capture;
+            shortFrames=shortCapture;
             Language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "zh-CN" : "en-US";
             Model = "whisper-1";
             Endpoint = Key = "";
@@ -228,7 +233,7 @@ namespace AirPilot
 
         // A hypothesis belongs to an open phrase, not just a recording. The
         // provider may have closed that phrase while the dispatcher was busy.
-        void Preview(Session source,int phrase,string text,Func<bool> current)
+        void Preview(Session source,int phrase,string text,Func<bool> current,int voiced=0)
         {
             // An empty recognition breaks a pair of direction votes and
             // revokes a tentative scroll. It is never a draft or command.
@@ -241,7 +246,10 @@ namespace AirPilot
                 // An existing Partial handler can stop or replace the session.
                 if(tagged==null || source.Finishing || !current() || (source.Paired && !DictationAccepting(phrase)))return;
                 lock(gate)if(disposed || active!=source)return;
-                tagged(phrase,value);
+                int previous=ScrollVoiced;
+                ScrollVoiced=voiced;
+                try { tagged(phrase,value); }
+                finally { ScrollVoiced=previous; }
             },text);
         }
 
@@ -441,6 +449,7 @@ namespace AirPilot
 
             // Capture on a separate worker so SAPI startup and local HTTP inference
             // do not drop the beginning of the next phrase.
+            bool QuickScroll { get { return Freeze!=null && hintEndpoint!=null && host.shortFrames!=null; } }
             Task Produce(Action<byte[]> send, Action end)
             {
                 return Task.Factory.StartNew(() =>
@@ -457,7 +466,8 @@ namespace AirPilot
                             if(DictationLimit>0 || Freeze!=null)deliver=data=>{
                                 if(!Finishing && !cancel.IsCancellationRequested)send(data);
                             };
-                            host.record(deliver,()=>Finishing || cancel.IsCancellationRequested,continuous);
+                            var capture=QuickScroll?host.shortFrames:host.record;
+                            capture(deliver,()=>Finishing || cancel.IsCancellationRequested,continuous);
                         } finally { host.captureSlot.Release(); }
                         if(DictationLimit>0) {
                             var captured=host.DictationCaptured;
@@ -685,7 +695,7 @@ namespace AirPilot
 
             // Exactly one worker consumes previews, shared or independent.
             int failedHintSegment = -1;
-            bool Hint(WhisperQueue segments, LoopbackWhisper recognizer, byte[] chunk, int id)
+            bool Hint(WhisperQueue segments, LoopbackWhisper recognizer, byte[] chunk, int id,int voiced)
             {
                 if (Finishing || id==failedHintSegment || !segments.Current(id)) return true;
                 string hint;
@@ -696,13 +706,13 @@ namespace AirPilot
                     if(Paired) { failedHintSegment=id;return true; }
                     // This decoder will stop producing hints. Do not leave an
                     // unclaimed pair live while the final decoder is working.
-                    if(Freeze!=null && segments.Current(id))host.Preview(this,id+1,"",()=>segments.Current(id));
+                    if(Freeze!=null && segments.Current(id))host.Preview(this,id+1,"",()=>segments.Current(id),voiced);
                     return false;
                 }
                 // Queue IDs count closed segments. PhraseStarted and
                 // PhraseReady number utterances from one, even after a miss.
                 host.CheckDictationHalt(this,id+1,hint,false);
-                if (segments.Current(id)) host.Preview(this,id+1,hint,()=>segments.Current(id));
+                if (segments.Current(id)) host.Preview(this,id+1,hint,()=>segments.Current(id),voiced);
                 return true;
             }
 
@@ -710,10 +720,10 @@ namespace AirPilot
             {
                 // No saved settings, tokens or final callbacks reach this client.
                 var preview = new LoopbackWhisper(hintEndpoint, "", "sensevoice", language);
-                int id;
+                int id,voiced;
                 byte[] chunk;
-                while ((chunk = segments.TakePreview(cancel.Token, out id)) != null)
-                    if (!Hint(segments,preview,chunk,id)) return;
+                while ((chunk = segments.TakePreview(cancel.Token, out id,out voiced)) != null)
+                    if (!Hint(segments,preview,chunk,id,voiced)) return;
             }
 
             void Whisper()
@@ -721,7 +731,10 @@ namespace AirPilot
                 var stt = new LoopbackWhisper(endpoint, key, model, language);
                 var segments = new WhisperQueue(hintEndpoint!=null);
                 int started=0,completed=0;
+                SpeechSegments detector=null;
                 Action<byte[]> preview = whisperPartials ? (Action<byte[]>)segments.Preview : null;
+                if(whisperPartials && Freeze!=null)
+                    preview=data=>segments.Preview(data,detector.LastVoiced);
                 // Retire drafts on the capture thread. Post the acoustic
                 // boundary before the corresponding final can leave the queue.
                 Action<byte[]> closed=data=>{
@@ -733,10 +746,10 @@ namespace AirPilot
                     }
                     segments.Final(data);
                 };
-                using (var detector = new SpeechSegments(continuous, closed, preview, null,
+                using (detector = new SpeechSegments(continuous, closed, preview, null,
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
                     scrollControl:Freeze!=null,independentDictation:DictationLimit>0 && hintEndpoint!=null,
-                    shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews))
+                    shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews,shortFrames:QuickScroll))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     Task input = Produce(detector.Add, segments.End);
@@ -745,12 +758,13 @@ namespace AirPilot
                     {
                         bool previewFailed = false;
                         int? previewId;
+                        int voiced;
                         byte[] chunk;
-                        while ((chunk = segments.Take(cancel.Token, out previewId)) != null)
+                        while ((chunk = segments.Take(cancel.Token, out previewId,out voiced)) != null)
                         {
                             if (previewId.HasValue)
                             {
-                                if (!previewFailed) previewFailed = !Hint(segments,stt,chunk,previewId.Value);
+                                if (!previewFailed) previewFailed = !Hint(segments,stt,chunk,previewId.Value,voiced);
                                 continue;
                             }
                             // The final recording notification must precede

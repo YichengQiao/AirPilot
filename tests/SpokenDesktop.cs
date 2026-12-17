@@ -18,39 +18,56 @@ namespace AirPilot
     {
         readonly BlockingCollection<byte[]> queue=new BlockingCollection<byte[]>();
         internal readonly Stopwatch elapsed=new Stopwatch();
-        internal long SpeechEnd;
+        internal long SpeechEnd,ShortFrameEnd;
         internal int Starts, Finals, Hints;
         internal bool KeepAlive { get; set; }
         internal long StartTime, FirstHint;
         internal void Capture(Action<byte[]> send, Func<bool> stop, bool continuous)
         {
+            CaptureBlocks(send,stop,continuous,1600);
+        }
+        internal void CaptureShortFrames(Action<byte[]> send, Func<bool> stop, bool continuous)
+        {
+            CaptureBlocks(send,stop,continuous,800);
+        }
+        void CaptureBlocks(Action<byte[]> send, Func<bool> stop, bool continuous,int bytes)
+        {
             if(!continuous)throw new Exception("Test requires continuous listening.");
             while(!stop()) {
                 byte[] pcm;
-                if(!queue.TryTake(out pcm,50)) {
-                    if(KeepAlive && !stop())send(new byte[1600]);
+                if(!queue.TryTake(out pcm,bytes/32)) {
+                    if(KeepAlive && !stop())send(new byte[bytes]);
                     continue;
                 }
-                for(int pos=0;pos<pcm.Length && !stop();pos+=1600) {
-                    int delay=(pos+1600)/32-(int)elapsed.ElapsedMilliseconds;
+                for(int pos=0;pos<pcm.Length && !stop();pos+=bytes) {
+                    int delay=(pos+bytes)/32-(int)elapsed.ElapsedMilliseconds;
                     if(delay>0)Thread.Sleep(delay);
-                    var block=new byte[1600];
+                    var block=new byte[bytes];
                     Buffer.BlockCopy(pcm,pos,block,0,Math.Min(block.Length,pcm.Length-pos));
                     if(!stop())send(block);
                 }
             }
         }
-        internal void Say(byte[] pcm,bool liveTiming=false)
+        static int LastLoudBlock(byte[] pcm,int bytes)
         {
-            Starts=Finals=Hints=0; StartTime=FirstHint=-1; SpeechEnd=0;
-            for(int i=0;i+1600<=pcm.Length;i+=1600) {
+            int end=0;
+            for(int i=0;i+bytes<=pcm.Length;i+=bytes) {
                 long energy=0;
-                for(int j=i;j<i+1600;j+=2) {
+                for(int j=i;j<i+bytes;j+=2) {
                     int sample=BitConverter.ToInt16(pcm,j);
                     energy+=sample*sample;
                 }
-                if(energy/800>=180*180)SpeechEnd=(i+1600)/32;
+                if(energy/(bytes/2)>=180*180)end=(i+bytes)/32;
             }
+            return end;
+        }
+        internal void Say(byte[] pcm,bool liveTiming=false)
+        {
+            Starts=Finals=Hints=0; StartTime=FirstHint=-1;
+            // Preserve the published 50 ms deadline. Report finer acoustic
+            // timing separately, without changing playback or the assertion.
+            SpeechEnd=LastLoudBlock(pcm,1600);
+            ShortFrameEnd=LastLoudBlock(pcm,800);
             if(SpeechEnd==0)throw new Exception("Silent fixture.");
             // Between live commands the capture loop supplies silence. Do not
             // let the next Say reset the clock of a preceding second of padding.

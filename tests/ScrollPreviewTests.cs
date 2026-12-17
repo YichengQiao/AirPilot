@@ -25,15 +25,58 @@ namespace AirPilot
             if(!ok)throw new Exception(message);
         }
 
-        static void Run(string mode,bool shared=false,bool failed=false,bool defer=false)
+        static void Progress(bool shared)
+        {
+            using(var detector=new SpeechSegments(true,a=>{})) {
+                var sound=Enumerable.Repeat((byte)60,800).ToArray();
+                for(int i=0;i<8;i++)detector.Add(sound);
+                detector.Add(new byte[1600]);
+                Check(detector.LastVoiced==6400,"A quiet frame advanced voiced progress.");
+                detector.Add(sound);
+                Check(detector.LastVoiced==8800,"Lost a fresh 25 ms frame.");
+                for(int i=0;i<13;i++)detector.Add(new byte[1600]);
+                Check(detector.LastVoiced==0,"Voiced progress crossed a phrase boundary.");
+            }
+            var queue=new WhisperQueue(!shared);
+            var current=new byte[]{2};
+            queue.Preview(new byte[]{1},1600);
+            queue.Preview(current,2400);
+            int voiced,id;
+            int? preview;
+            var data=shared?queue.Take(CancellationToken.None,out preview,out voiced):
+                queue.TakePreview(CancellationToken.None,out id,out voiced);
+            Check(data==current && voiced==2400,"Preview replacement mismatched audio and progress.");
+        }
+
+        // VoiceTests checks the sampling cadence. Here, synchronize each fake
+        // reply to a real preview without assuming where the opening burst falls.
+        static int[] ScrollSamples(bool shared,bool tail,int count)
+        {
+            var at=new List<int>();
+            var sound=Enumerable.Repeat((byte)60,1600).ToArray();
+            var quiet=new byte[sound.Length];
+            int frame=0;
+            using(var detector=new SpeechSegments(true,a=>{},a=>at.Add(frame),
+                fastPreview:true,scrollControl:true,shareDecoder:shared)) {
+                while(at.Count<count && frame<80) {
+                    frame++;
+                    detector.Add(tail && at.Count%2!=0?quiet:sound);
+                }
+            }
+            Check(at.Count==count,"Missing opening scroll previews.");
+            return at.ToArray();
+        }
+
+        static void Run(string mode,bool shared=false,bool failed=false,bool defer=false,string tail=null)
         {
             bool scroll=mode=="scroll";
             var motion=new ScrollMotion();
-            var answers=failed?new[]{"Scroll up","Scroll up",null}:
+            var answers=tail!=null?new[]{"Scroll up","Scroll up","Scroll up",tail}:
+                failed?new[]{"Scroll up","Scroll up",null}:
                 new[]{"Scroll","Scroll up","","Scroll up","Scroll up"," \t ","Scroll up"};
             // Wait for each simulated response before emitting the next
             // preview. The normal latest-only queue must not skip the blank.
-            int[] at=scroll?(shared?new[]{10,12,14,16,18,20,23}:new[]{10,12,14,15,16,17,18}):
+            int[] at=scroll?ScrollSamples(shared,tail!=null,answers.Length):
                 mode=="dictation"?new[]{8,12,18,24,30,36,42}:new[]{10,16,22,28,34,40,46};
             int calls=0,finals=0,misses=0,trial=-1,opening=-1;
             string error=null;
@@ -46,9 +89,10 @@ namespace AirPilot
             using(var stopped=new ManualResetEvent(false))
             using(var input=new VoiceInput((send,stop,live)=>{
                 var frame=Enumerable.Repeat((byte)60,1600).ToArray();
+                var quiet=new byte[frame.Length];
                 int count=0;
                 for(int i=0;i<answers.Length;i++) {
-                    while(count<at[i]) { send(frame);count++; }
+                    while(count<at[i]) { send(tail!=null && i%2!=0?quiet:frame);count++; }
                     Check(decoded.WaitOne(3000),"Decoder did not receive a preview.");
                 }
                 Check(delivered.WaitOne(3000),"Missing final hint callback.");
@@ -73,9 +117,12 @@ namespace AirPilot
                 input.Partial+=text=>shown.Add(text);
                 input.PhrasePartial+=(id,text)=>{
                     Check(id==1,"Preview lost its phrase ID.");
+                    int slot=tagged.Count;
+                    if(tail!=null && slot%2!=0)slot--; // Only silence since the preceding loud frame.
+                    Check(input.ScrollVoiced==(scroll?at[slot]*1600:0),"Wrong voiced offset for preview.");
                     tagged.Add(text);
                     if(scroll) {
-                        motion.Listen(id,ScrollSpeech.Control(text,true),false);
+                        motion.Listen(id,ScrollSpeech.Control(text,true),false,voiced:input.ScrollVoiced);
                         int dir,version=motion.Plan(out dir);
                         directions.Add(dir);
                         if(text=="Scroll")opening=version;
@@ -96,16 +143,17 @@ namespace AirPilot
                 var nonempty=answers.Where(a=>!string.IsNullOrWhiteSpace(a)).ToArray();
                 Check(calls==answers.Length && input.OnsetVersion==1 && finals==1 && misses==0,
                     "A preview affected the onset or final transcript.");
+                Check(input.ScrollVoiced==0,"Voiced offset escaped its callback.");
                 Check(shown.SequenceEqual(nonempty),"An empty preview appeared in the public draft event.");
                 if(!scroll || defer) {
                     Check(tagged.SequenceEqual(nonempty),"An empty preview escaped its live scrolling phrase.");
                     return;
                 }
                 Check(tagged.SequenceEqual(answers.Select(a=>(a??"").Trim())),"Lost or reordered empty scroll hint.");
-                Check(directions.SequenceEqual(failed?new[]{0,-1,0}:new[]{0,0,0,0,-1,0,0}),
+                Check(directions.SequenceEqual(tail!=null?new[]{0,0,-1,0}:failed?new[]{0,-1,0}:new[]{0,0,0,0,-1,0,0}),
                     "Nonadjacent votes moved the page or a blank failed to revoke a pair.");
                 Check(trial>=0 && !motion.Claim(trial),"An invalidated pair remained dispatchable.");
-                if(!failed)Check(motion.InspectedPair(ref opening)==0,"Old opening inspection survived a blank.");
+                if(!failed && tail==null)Check(motion.InspectedPair(ref opening)==0,"Old opening inspection survived a blank.");
             }
         }
 
@@ -113,13 +161,15 @@ namespace AirPilot
         {
             try {
                 foreach(bool shared in new[]{false,true}) {
+                    Progress(shared);
+                    foreach(string tail in new[]{"","Scroll down","Stop","Pause"})Run("scroll",shared,tail:tail);
                     Run("scroll",shared);
                     Run("scroll",shared,true);
                     Run("scroll",shared,true,true);
                 }
                 Run("command");
                 Run("dictation");
-                Console.WriteLine("OK scroll preview gaps, revoked pairs, decoder failures, late callbacks, command and dictation isolation.");
+                Console.WriteLine("OK voiced scroll progress, quiet tails, revoked pairs, decoder failures, late callbacks, command and dictation isolation.");
                 return 0;
             } catch(Exception error) { Console.Error.WriteLine(error.Message);return 1; }
         }

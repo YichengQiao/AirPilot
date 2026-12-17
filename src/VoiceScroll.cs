@@ -18,7 +18,8 @@ namespace AirPilot
             internal Desktop.ScrollRegion Region;
             internal TextBlock State,Words,Progress,Remaining;
             internal int Count;
-            internal bool OpeningVerb,Inspected;
+            internal bool OpeningPrefix,Inspected;
+            internal readonly TaskCompletionSource<bool> BindHint=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             internal long ContinueAfter;
             internal TaskCompletionSource<bool> Wake=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             internal void Signal()
@@ -65,9 +66,15 @@ namespace AirPilot
                 return;
             }
             if(!s.Motion.Listen(phrase,word,final,final && ScrollSpeech.SingleStep(text),
-                final?ScrollSpeech.Pace(text):0))return;
-            s.OpeningVerb=phrase==1 && !final && word==null && !s.Inspected && s.Region.WholePage &&
-                string.Equals((text??"").Trim().TrimEnd('.'),"scroll",StringComparison.OrdinalIgnoreCase);
+                final?ScrollSpeech.Pace(text):0,voice.ScrollVoiced))return;
+            s.OpeningPrefix=phrase==1 && !final && word==null && !s.Inspected && s.Region.WholePage &&
+                ScrollSpeech.Opening(text);
+            // With a shared decoder the next voiced sample can be a full
+            // 100 ms away. Let it wake the inspection when the pair is ready.
+            // A separate preview decoder can overlap binding with that sample.
+            bool sharedCandidate=voice.ScrollVoiced>0 && string.IsNullOrEmpty(voice.HintEndpoint) &&
+                (word=="up" || word=="down") && s.Motion.Direction==0;
+            if(phrase!=1 || final || (word!=null && !sharedCandidate))s.BindHint.TrySetResult(true);
             s.Words.Text=word==null && final ? L("没听清滚动口令，请重说。","Unclear scroll command. Please repeat.") :
                 Short(text,75);
             int dir=s.Motion.Direction;
@@ -216,24 +223,24 @@ namespace AirPilot
                     long time=s.Clock.ElapsedMilliseconds;
                     long moveAfter=Math.Max(next,s.ContinueAfter);
                     bool preparing=direction==0 && time>=moveAfter && s.Motion.Prepare(version,ref direction);
-                    bool inspecting=direction==0 && s.OpeningVerb && !s.Inspected && s.Motion.CanInspect(version);
+                    bool inspecting=direction==0 && s.OpeningPrefix && !s.Inspected && s.Motion.CanInspect(version);
                     long due=direction==0 && !inspecting?check:moveAfter;
                     if(time<due) {
                         await Task.WhenAny(s.Wake.Task,Task.Delay((int)(due-time),token));
                         continue;
                     }
                     var region=s.Region;
-                    // A whole-page inspection started on a verb can run ahead
+                    // A whole-page inspection started on a prefix can run ahead
                     // of both directions. Bound the head start before binding,
                     // never waiting with a verified provider. Neither a timer
                     // nor a signal is authority to move.
                     Action<CancellationToken> align=null;
                     if(preparing || inspecting) {
-                        var signal=s.Wake.Task;
+                        var signal=inspecting?s.BindHint.Task:s.Wake.Task;
                         align=stop=>{
-                            long remaining=90-(s.Clock.ElapsedMilliseconds-time);
+                            long remaining=(inspecting?300:90)-(s.Clock.ElapsedMilliseconds-time);
                             if(remaining>0) {
-                                if(!signal.IsCompleted)signal.Wait((int)Math.Min(inspecting?40:25,remaining),stop);
+                                if(!signal.IsCompleted)signal.Wait((int)Math.Min(inspecting?225:25,remaining),stop);
                             }
                             stop.ThrowIfCancellationRequested();
                         };
@@ -242,7 +249,7 @@ namespace AirPilot
                     if(inspecting) {
                         s.Inspected=true;
                         // Finish all read-only provider checks without trusting
-                        // the verb. Even a single direction is insufficient.
+                        // the prefix. Even a single direction is insufficient.
                         pair=()=>{
                             int? result=s.Motion.InspectedPair(ref version);
                             direction=result.GetValueOrDefault();

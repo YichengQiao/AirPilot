@@ -361,7 +361,7 @@
   if (lab) {
     log.value = 'Events';
     document.body.append(log);
-    if (scenario==='835' || scenario==='836') {
+    if (['835','836','840','841','842'].includes(scenario)) {
       // Start above and below enough content for both directions. observe()
       // uses the new offset as its baseline, including for a queued event.
       const page = document.scrollingElement;
@@ -395,7 +395,7 @@
     observe(document,document.scrollingElement,'');
     if (items) observe(items,items,'list');
   }
-  if (scenario==='823' || scenario==='824' || (lab && (scenario==='833' || scenario==='837'))) {
+  if (scenario==='823' || scenario==='824' || (lab && ['833','837','843'].includes(scenario))) {
     document.documentElement.classList.add('has-change');
     const button = text('button','Change page');
     button.id = 'change';

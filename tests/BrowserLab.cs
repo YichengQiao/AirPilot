@@ -257,7 +257,7 @@ namespace AirPilot
             var host=new Cockpit(new Preferences { Chinese=args[2]=="zh", Review=true,
                 PreferWindowsSpeech=!sense, SpeechModel=sense?"sensevoice":"whisper-1",
                 SpeechEndpoint="http://127.0.0.1:18237/v1/audio/transcriptions" },
-                true,new VoiceInput(audio.Capture))
+                true,new VoiceInput(audio.Capture,audio.CaptureShortFrames))
                 { ShowActivated=false, Topmost=false };
             host.labSpeech=audio;
             host.labManualTakeover=args.Length>8 && bool.Parse(args[8]) && (id==24 || id==25);

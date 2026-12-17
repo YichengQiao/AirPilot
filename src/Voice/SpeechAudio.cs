@@ -155,6 +155,9 @@ namespace AirPilot
         readonly bool live;
         readonly Action<byte[]> emit, preview;
         internal event Action<long> Started;
+        // Byte offset within this phrase, before any decoder padding. A
+        // quiet-tail preview carries the same offset as its last loud frame.
+        internal int LastVoiced { get; private set; }
         long firstLoudAt, lastFrameAt=Stopwatch.GetTimestamp();
         readonly MemoryStream speech = new MemoryStream();
         readonly Queue<byte[]> lead = new Queue<byte[]>();
@@ -162,23 +165,25 @@ namespace AirPilot
         bool speaking, openingScroll;
         const int RollingBytes=6*SpeechAudio.BytesPerSecond, DictationBytes=12*SpeechAudio.BytesPerSecond;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst, fullPreviewInterval;
-        readonly bool fastPreview;
+        readonly bool fastPreview,shortFrames;
         int nextPreview, quietPreview, pairedHints;
 
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
               bool fastPreview = false, bool scrollControl = false, bool independentDictation = false,
-              bool shareDecoder = false, bool fullDictation = false)
+              bool shareDecoder = false, bool fullDictation = false, bool shortFrames = false)
         {
             this.live = live;
             this.emit = emit;
             this.preview = preview;
             if(started!=null)Started+=delegate { started(); };
             this.fastPreview = fastPreview;
+            this.shortFrames=shortFrames && fastPreview && scrollControl && !shareDecoder;
             // The separate local hint decoder can overlap the first two
             // dictation hypotheses with the start of the phrase. Return to
             // normal cadence afterwards. Shared final decoders keep priority.
             bool early=fastPreview && independentDictation && !scrollControl;
-            firstPreview = nextPreview = SpeechAudio.BytesPerSecond * (early ? 4 : fastPreview ? 5 : 7) / 10;
+            firstPreview = SpeechAudio.BytesPerSecond * (early ? 4 : fastPreview ? 5 : 7) / 10;
+            nextPreview = this.shortFrames ? SpeechAudio.BytesPerSecond*4/10 : firstPreview;
             // Look for two matching directions early. Back off sooner when
             // the same local decoder also has to handle the final audio.
             scrollBurst = fastPreview && scrollControl ? SpeechAudio.BytesPerSecond * (shareDecoder ? 1 : 2) : 0;
@@ -192,6 +197,26 @@ namespace AirPilot
             if(live && fastPreview && fullDictation && !scrollControl)
                 fullPreviewInterval=SpeechAudio.BytesPerSecond*(shareDecoder?10:6)/10;
             quietPreview=firstPreview;
+        }
+        // A separate local recognizer can consume a quick pair per 200 ms
+        // cycle. Space out the intermediate preview and use the next real
+        // capture block for the pair. Don't replay missed deadlines.
+        static int NextScrollSample(int length)
+        {
+            const int frame=SpeechAudio.BytesPerSecond/40, cycle=8*frame;
+            int phase=(length+cycle/2)%cycle;
+            int next=phase<3*frame?3*frame:phase<7*frame?7*frame:cycle;
+            return next-phase;
+        }
+        static int QuietLead(byte[] data)
+        {
+            // Drop 100 ms only if the first 150 ms are near silence.
+            const int block=SpeechAudio.BytesPerSecond/20;
+            for(int i=0;i<3*block;i+=2) {
+                int sample=(short)(data[i] | data[i+1]<<8);
+                if(sample>10 || sample< -10)return 0;
+            }
+            return 2*block;
         }
         internal void Add(byte[] pcm)
         {
@@ -217,14 +242,14 @@ namespace AirPilot
             if (!speaking)
             {
                 lead.Enqueue(pcm);
-                if (lead.Count > 6) lead.Dequeue();
+                if (lead.Count > (shortFrames?12:6)) lead.Dequeue();
                 voiced = loud ? voiced + 1 : 0;
-                // Confirm speech on the second loud frame, but date it from
+                // Confirm after 100 ms of voiced frames, but date it from
                 // the first. A burst of buffered PCM must not backdate a
                 // frame past the preceding delivery or the capture session.
                 if(voiced==1)firstLoudAt=Math.Max(prior,
                     receivedAt-(long)pcm.Length*Stopwatch.Frequency/SpeechAudio.BytesPerSecond);
-                if (voiced < 2) return;
+                if (voiced < (shortFrames?4:2)) return;
                 speaking = true;
                 var started=Started;
                 if(started!=null)started(firstLoudAt);
@@ -235,11 +260,13 @@ namespace AirPilot
                 }
             }
             else speech.Write(pcm, 0, pcm.Length);
+            if(loud)LastVoiced=(int)speech.Length;
             silence = loud ? 0 : silence + pcm.Length;
             if (silence >= 20800 || speech.Length >= SpeechAudio.BytesPerSecond * 25)
             {
                 emit(speech.ToArray());
                 speech.SetLength(0);
+                LastVoiced=0;
                 speaking = false;
                 openingScroll=false;
                 voiced = silence = 0;
@@ -258,12 +285,12 @@ namespace AirPilot
                 if(extended && (!loud || length>DictationBytes))return;
                 // After a one-second burst, ease the shared decoder back to
                 // its 300 ms interval with two pairs of fresh samples. A
-                // 150 ms gap between pairs also offsets them by one 50 ms
-                // frame so a short direction needn't land on the same grid.
+                // 150 ms gap between pairs leaves the decoder time to drain.
                 bool opening=openingScroll && (length<SpeechAudio.BytesPerSecond ||
                     (length==SpeechAudio.BytesPerSecond && pairedHints==0));
                 int interval;
                 if(extended)interval=fullPreviewInterval;
+                else if(shortFrames && opening)interval=length<firstPreview?firstPreview-length:NextScrollSample(length);
                 else if(opening) {
                     // The independent decoder can check the next fresh
                     // 50 ms frame during the brief opening direction. Keep
@@ -274,7 +301,7 @@ namespace AirPilot
                 }
                 else if(openingScroll && pairedHints>0) {
                     opening=true;
-                    interval=SpeechAudio.BytesPerSecond*(pairedHints%2==0?3:2)/20;
+                    interval=SpeechAudio.BytesPerSecond*(pairedHints%2==0?3:1)/20;
                     pairedHints--;
                 } else interval=length<scrollBurst?SpeechAudio.BytesPerSecond*3/20:
                     nextPreview==firstPreview?secondInterval:previewInterval;
@@ -283,7 +310,8 @@ namespace AirPilot
                 if(opening)quietPreview=Math.Max(quietPreview,length+SpeechAudio.BytesPerSecond/10);
                 // Padding never changes the original PCM queued for Final.
                 int count = extended?length:Math.Min(length,RollingBytes);
-                var snapshot = new byte[count + SpeechAudio.BytesPerSecond * 3 / 10];
+                if(shortFrames && opening)count-=QuietLead(speech.GetBuffer());
+                var snapshot = new byte[count + SpeechAudio.BytesPerSecond * (shortFrames && opening?7:6) / 20];
                 Buffer.BlockCopy(speech.GetBuffer(), length - count, snapshot, 0, count);
                 preview(snapshot);
             }
@@ -328,10 +356,17 @@ namespace AirPilot
 
         internal static void Read(Action<byte[]> sink, Func<bool> stopped, bool continuous)
         {
-            const int bytes = SpeechAudio.BytesPerSecond / 20;
+            ReadFrames(sink,stopped,continuous,SpeechAudio.BytesPerSecond/20);
+        }
+        internal static void ReadShortFrames(Action<byte[]> sink, Func<bool> stopped, bool continuous)
+        {
+            ReadFrames(sink,stopped,continuous,SpeechAudio.BytesPerSecond/40);
+        }
+        static void ReadFrames(Action<byte[]> sink,Func<bool> stopped,bool continuous,int bytes)
+        {
             const uint callbackEvent = 0x50000, done = 1;
             int size = Marshal.SizeOf(typeof(Header)), prepared = 0;
-            var headers = new IntPtr[12];
+            var headers = new IntPtr[SpeechAudio.BytesPerSecond*3/5/bytes];
             var format = new Format { Tag = 1, Channels = 1, Rate = 16000, BytesPerSecond = 32000, Align = 2, Bits = 16 };
             if (stopped()) return;
             using (var signal = new AutoResetEvent(false))
@@ -344,7 +379,7 @@ namespace AirPilot
                     for (int n = 0; n < headers.Length; n++)
                     {
                         IntPtr ptr = headers[n] = Marshal.AllocHGlobal(size + bytes);
-                        Marshal.StructureToPtr(new Header { Data = IntPtr.Add(ptr, size), Length = bytes }, ptr, false);
+                        Marshal.StructureToPtr(new Header { Data = IntPtr.Add(ptr, size), Length = (uint)bytes }, ptr, false);
                         Check(waveInPrepareHeader(device, ptr, size));
                         prepared++;
                         Check(waveInAddBuffer(device, ptr, size));

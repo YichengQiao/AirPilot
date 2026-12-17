@@ -6,7 +6,7 @@ param(
     [ValidateRange(501,515)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
     [ValidateRange(701,740)][int[]]$DictationCase,
-    [ValidateRange(801,839)][int[]]$VoiceScrollCase,
+    [ValidateRange(801,843)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
@@ -49,7 +49,7 @@ if (($SwitchCase -contains 1301 -or $SwitchCase -contains 1312 -or $SwitchCase -
     throw 'Spoken window switching and copying require -Bilingual with both local recognizers running.'
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
-    throw 'Voice scroll cases 817 through 839 require -PrivateDesktop.'
+    throw 'Voice scroll cases 817 through 843 require -PrivateDesktop.'
 }
 if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
     throw 'Dictation cases 719 through 740 require -PrivateDesktop.'
@@ -65,7 +65,7 @@ if ($PrivateDesktop) {
         !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase)) {
         throw 'Choose exactly one guide, dictation, handoff, revision, window switch or voice scroll group for the separate desktop.'
     }
-    if (!$Bilingual -and ($VoiceScrollCase | Where-Object { $_ -in 802,817,820,831,832,834,835,836 })) {
+    if (!$Bilingual -and ($VoiceScrollCase | Where-Object { $_ -in 802,817,820,831,832,834,835,836,840,841,842 })) {
         throw 'Spoken scrolling requires -Bilingual with both local recognizers running.'
     }
 }
@@ -136,6 +136,7 @@ $labSources+="$PSScriptRoot\PairedGuardLab.cs"
 $labSources+="$PSScriptRoot\SpokenPairStopLab.cs"
 $labSources+="$PSScriptRoot\FixtureDesktop.cs"
 $labSources+="$PSScriptRoot\VoiceScrollLab.cs"
+$labSources+="$PSScriptRoot\ScrollTraceLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"
 $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[IO.File]::ReadAllText("$PSScriptRoot\CalcFixture.py")
 [IO.File]::WriteAllText($worker,$code,[Text.UTF8Encoding]::new($false))

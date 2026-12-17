@@ -701,9 +701,9 @@ internal static class VoiceTests
                         "A preview reused old audio or changed its quiet tail");
                     snapshots.Add(count);
                 }
-            },null,true,true,shareDecoder:shared)) {
+            },null,true,true,shareDecoder:shared,shortFrames:shared)) {
                 for(int i=1;i<=52;i++) { sound[0]=(byte)i; detector.Add(sound); }
-                Check(snapshots.SequenceEqual(shared?new[]{10,12,14,16,18,20,23,25,28,30,36,42,48}:
+                Check(snapshots.SequenceEqual(shared?new[]{10,12,14,16,18,20,23,24,27,28,34,40,46,52}:
                     new[]{10,12,14,15,16,17,18,20,22,25,28,31,34,37,40,44,48,52}),"Scroll preview timing changed");
                 for(int i=0;i<13;i++)detector.Add(new byte[frame]);
                 Check(final!=null && final.Length==65*frame && final[51*frame]==52 &&
@@ -721,18 +721,80 @@ internal static class VoiceTests
                 Check(snapshots.SequenceEqual(new[]{10}),"One quiet frame duplicated a scroll hint");
                 detector.Add(new byte[frame]);
                 Check(snapshots.SequenceEqual(new[]{10,12}),"Missing a fresh quiet scroll sample");
-                    detector.Add(sound);
-                    detector.Add(sound);
-                    detector.Add(new byte[frame]);
-                    Check(snapshots.SequenceEqual(new[]{10,12,14}),"Silence repeated a dense opening vote");
-                    detector.Add(new byte[frame]);
-                    Check(snapshots.Last()==16,"Two fresh quiet frames failed to close the opening sample");
+                detector.Add(sound);
+                detector.Add(sound);
+                detector.Add(new byte[frame]);
+                Check(snapshots.SequenceEqual(new[]{10,12,14}),"Silence repeated a dense opening vote");
+                detector.Add(new byte[frame]);
+                Check(snapshots.Last()==16,"Two fresh quiet frames failed to close the opening sample");
             }
             snapshots.Clear();
             using(var detector=new SpeechSegments(true,a=>{},a=>snapshots.Add((a.Length-padding)/frame),
-                null,false,true,shareDecoder:shared)) {
+                null,false,true,shareDecoder:shared,shortFrames:true)) {
                 for(int i=0;i<46;i++)detector.Add(sound);
                 Check(snapshots.SequenceEqual(new[]{14,30,46}),"Extra opening samples on a non-local decoder");
+            }
+        }
+        ShortScrollCadenceCheck();
+    }
+
+    static void ShortScrollCadenceCheck()
+    {
+        const int frame=800, voicedEnd=93, quietFrames=26;
+        var opening=new[]{400,500,575,675,700,775,875,900,975,1075,1225,1375,1525,1675,1825,1975,2125,2325};
+        var later=new[]{500,650,800,950,1100,1250,1400,1550,1700,1850,2000,2200};
+        foreach(short edge in new short[]{10,-10,11,-11}) {
+            // Eight quiet blocks plus four loud blocks fill the 300 ms
+            // onset buffer. A soft consonant at the very end of the first
+            // 150 ms must protect the whole lead, even at negative polarity.
+            var blocks=Enumerable.Range(0,voicedEnd+quietFrames).Select(i=>
+                i<8 || i>=voicedEnd?new byte[frame]:Enumerable.Repeat((byte)(i+1),frame).ToArray()).ToArray();
+            BitConverter.GetBytes(edge).CopyTo(blocks[5],frame-2);
+            BitConverter.GetBytes((short)120).CopyTo(blocks[6],0);
+            var raw=blocks.SelectMany(a=>a).ToArray();
+            int position=0,starts=0,phrase=0,finals=0;
+            var samples=new List<int>();
+            var progress=new List<int>();
+            SpeechSegments detector=null;
+            using(detector=new SpeechSegments(true,a=>{
+                Check(position==blocks.Length && a.SequenceEqual(raw),"Short scroll changed the final PCM or cutoff");
+                finals++;
+            },a=>{
+                bool burst=phrase==0 && position<=40;
+                int skip=burst && Math.Abs((int)edge)<=10?4*frame:0;
+                int size=position*frame-skip;
+                Check(a.Length==size+(burst?14:12)*frame && a.Take(size).SequenceEqual(raw.Skip(skip).Take(size)) &&
+                    a.Skip(size).All(b=>b==0),"Short scroll clipped a consonant or changed the preview padding");
+                Check(detector.LastVoiced==Math.Min(position,voicedEnd)*frame,
+                    "Voiced progress included trimming, padding or trailing silence");
+                progress.Add(detector.LastVoiced);
+                if(position<=voicedEnd)samples.Add(position*25);
+            },()=>starts++,fastPreview:true,scrollControl:true,shortFrames:true)) {
+                for(phrase=0;phrase<2;phrase++) {
+                    samples.Clear();progress.Clear();
+                    // This 75 ms spike must neither start a phrase nor survive
+                    // in the fixed-size onset buffer of the actual utterance.
+                    for(int i=0;i<3;i++)detector.Add(blocks[8]);
+                    Check(starts==phrase,"Short scroll accepted a noise spike");
+                    for(position=1;position<=blocks.Length;position++) {
+                        detector.Add(blocks[position-1]);
+                        Check(starts==phrase+(position>=12?1:0),"Expected 100 ms of speech before onset");
+                        Check(finals==phrase+(position==blocks.Length?1:0),"Expected 650 ms of silence before final");
+                    }
+                    Check(samples.SequenceEqual(phrase==0?opening:later),"Short scroll cadence or reset changed");
+                    Check(detector.LastVoiced==0,"Voiced progress survived a completed phrase");
+                    if(phrase==0)Check(progress.Count==opening.Length+1 && progress.Last()==progress[opening.Length-1],
+                        "A quiet-tail preview supplied a new direction vote");
+                }
+            }
+        }
+        // A non-scrolling client must keep its ordinary 50 ms source and padding.
+        int started=0,bytes=0;
+        using(var regular=new SpeechSegments(true,a=>{},a=>bytes=a.Length,()=>started++,
+            fastPreview:true,shortFrames:true)) {
+            for(int i=1;i<=10;i++) {
+                regular.Add(Enumerable.Repeat((byte)60,1600).ToArray());
+                Check(started==(i<2?0:1) && bytes==(i<10?0:16*1600),"Short frames escaped the scrolling route");
             }
         }
     }

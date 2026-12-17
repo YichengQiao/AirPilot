@@ -10,6 +10,7 @@ namespace AirPilot
     {
         readonly Queue<byte[]> finals = new Queue<byte[]>();
         byte[] latest;
+        int latestVoiced;
         int phrase;
         bool done;
         readonly bool separate;
@@ -18,9 +19,15 @@ namespace AirPilot
 
         internal void Preview(byte[] data)
         {
+            Preview(data,0);
+        }
+
+        internal void Preview(byte[] data,int voiced)
+        {
             lock (finals)
             {
                 latest = data;
+                latestVoiced = voiced;
                 Monitor.PulseAll(finals);
             }
         }
@@ -53,12 +60,19 @@ namespace AirPilot
 
         internal byte[] TakePreview(CancellationToken stop, out int id)
         {
+            int voiced;
+            return TakePreview(stop,out id,out voiced);
+        }
+
+        internal byte[] TakePreview(CancellationToken stop, out int id,out int voiced)
+        {
             lock (finals)
             {
                 if (!separate) throw new System.InvalidOperationException("No separate preview reader.");
                 while (!done && latest == null) Monitor.Wait(finals);
                 stop.ThrowIfCancellationRequested();
                 id = phrase;
+                voiced = latest==null?0:latestVoiced;
                 var snapshot = latest;
                 latest = null;
                 return snapshot;
@@ -67,15 +81,23 @@ namespace AirPilot
 
         internal byte[] Take(CancellationToken stop, out int? previewId)
         {
+            int voiced;
+            return Take(stop,out previewId,out voiced);
+        }
+
+        internal byte[] Take(CancellationToken stop, out int? previewId,out int voiced)
+        {
             lock (finals)
             {
                 // Produce always signals End, including on cancellation and errors.
                 while (!done && finals.Count == 0 && (separate || latest == null)) Monitor.Wait(finals);
                 stop.ThrowIfCancellationRequested();
                 previewId = null;
+                voiced = 0;
                 if (finals.Count > 0) return finals.Dequeue();
                 if (done) return null;
                 previewId = phrase;
+                voiced = latestVoiced;
                 var snapshot = latest;
                 latest = null;
                 return snapshot;

@@ -487,6 +487,10 @@ namespace AirPilot
         }
         static void OpeningChecks()
         {
+            foreach(var text in new[]{"Scroll.","Please, scroll.","Please scroll","请向上。","往下","请 帮 我 向 下！"})
+                Check(ScrollSpeech.Opening(text) && ScrollSpeech.Control(text,true)==null,"A prefix counted as a vote: "+text);
+            foreach(var text in new[]{"No, scroll","Don't scroll","向上滚","不要向下","please","up","Scroll down","Scroll\n",""})
+                Check(!ScrollSpeech.Opening(text),"Unexpected opening fragment: "+text);
             foreach(var name in new[]{"up","down"}) {
                 int expected=name=="up"?-1:1;
                 var motion=new ScrollMotion();
@@ -534,8 +538,34 @@ namespace AirPilot
                     "An onset overtook the final authorization check.");
             }
         }
+        static void VoicedEvidence()
+        {
+            var m=new ScrollMotion();
+            m.Freeze(1);
+            m.Listen(1,"up",false,voiced:16000);
+            m.Listen(1,"up",false,voiced:16000);
+            m.Listen(1,"up",false,voiced:14400);
+            Idle(m,"A quiet or stale snapshot confirmed a direction");
+            m.Listen(1,"up",false,voiced:16800);
+            int prior=Plan(m,-1);
+            m.Listen(1,"down",false,voiced:16800);
+            Check(!m.Claim(prior),"A conflict on the same voiced frame failed to revoke a pair");
+            m.Freeze(2);
+            m.Listen(1,null,true);
+            m.Listen(2,"up",false,voiced:8000);
+            m.Listen(2,null,false,voiced:8000);
+            m.Listen(2,"up",false,voiced:8000);
+            m.Listen(2,"up",false,voiced:8800);
+            Idle(m,"Same audio restarted voting after a gap");
+            m.Listen(2,"up",false,voiced:9600);
+            prior=Plan(m,-1);
+            m.Listen(2,"pause",false,voiced:9600);
+            Check(!m.Claim(prior),"Pause on unchanged audio failed to revoke motion");
+        }
+
         static int Main()
         {
+            VoicedEvidence();
             OpeningChecks();
             Epochs();Partials();PendingFinals();Revisions();DelayedBoundary();PauseAndSpeed();EarlyChecks();SingleSteps();Termination();Concurrency();
             var motion=new ScrollMotion();

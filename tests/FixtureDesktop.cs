@@ -56,16 +56,17 @@ namespace AirPilot
 
         internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1332; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=740; }
-        internal static bool IsScrollCase(int test) { return test>=801 && test<=839; }
+        internal static bool IsScrollCase(int test) { return test>=801 && test<=843; }
         internal static bool IsSpokenScroll(int test)
         {
-            return test==802 || test==817 || test==820 || test==831 || test==832 || test==834 || StartsUp(test);
+            return test==802 || test==817 || test==820 || test==831 || test==832 || test==834 || StartsAtMiddle(test);
         }
-        internal static bool StartsUp(int test) { return test==835 || test==836; }
+        internal static bool StartsUp(int test) { return test==835 || test==836 || test==842; }
+        internal static bool StartsAtMiddle(int test) { return StartsUp(test) || test==840 || test==841; }
         internal static bool IsReadingPage(int test) { return test==815 || test==817; }
         internal static bool IsDocumentCase(int test)
         {
-            return (test>=818 && test<=824) || test==827 || (test>=831 && test<=839);
+            return (test>=818 && test<=824) || test==827 || (test>=831 && test<=843);
         }
         internal static bool RequiresPrivateDesktop(int test)
         {

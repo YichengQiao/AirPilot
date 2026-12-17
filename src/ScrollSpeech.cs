@@ -119,6 +119,15 @@ namespace AirPilot
             s=Regex.Replace(s,@"(?<=[\u3400-\u9fff]) *[，,] *(?=[\u3400-\u9fff])","，",Options,Timeout);
             return Regex.Replace(s,@"(?:(?: *[,，] *| +)please|吧)? *[。.！!]?\z","",Options,Timeout);
         }
+        // Only a read-only head start in an approved whole-page session.
+        // A fragment never supplies either direction vote.
+        internal static bool Opening(string text)
+        {
+            try {
+                string s=Clean(text);
+                return s!=null && Exact(s,@"scroll|(?:向|往)[上下]");
+            } catch(RegexMatchTimeoutException) { return false; }
+        }
         static Match MatchDirection(string s,bool partial)
         {
             var m=Regex.Match(s,Direction,Options,Timeout);

@@ -11,6 +11,7 @@ namespace AirPilot
     {
         static partial void OnScrollProvider(bool direct);
         static partial void OnScrollStage(string stage);
+        static partial void OnScrollDetail(string stage);
 
         static InvalidOperationException ScrollChanged([System.Runtime.CompilerServices.CallerLineNumber] int line=0)
         {
@@ -252,56 +253,124 @@ namespace AirPilot
 
             // The same branch walk proves the native root, direct parent and
             // active document. Never look up a target through a screen point.
-            void CheckPage(Frame frame,CancellationToken stop)
+            bool CheckPage(Frame frame,CancellationToken stop,Func<bool> observe)
             {
                 var doc=Scene.Target.Name=="msedge"?Scene.Nodes.Single(n=>n.Role=="document"):null;
                 AutomationElement page,unused;
                 if(Branch(Scene,frame,element,doc==null?null:doc.RuntimeKey,stop,out page)!=parent)throw ScrollChanged();
-                if(doc==null)return;
+                OnScrollDetail("area-branch");
+                if(doc==null)return observe==null;
                 var tab=Reference(Scene,frame.SelectedBrowserTab);
                 Branch(Scene,frame,tab.Element,null,stop,out unused);
+                OnScrollDetail("tab-branch");
+                // Chromium can render while we prove both ancestries after a
+                // write. No waiting inside this check. Read the selected tab,
+                // URL, geometry and final position *after* observing the echo.
+                bool reached=observe==null || observe();
+                if(observe!=null)Guard(Scene,stop);
                 if(!tab.Element.GetRuntimeId().SequenceEqual(tab.RuntimeId) || page.Current.IsPassword)throw ScrollChanged();
                 var selected=Pattern<SelectionItemPattern>(tab.Element,SelectionItemPattern.Pattern);
                 var url=Pattern<ValuePattern>(page,ValuePattern.Pattern);
                 if(selected==null || !selected.Current.IsSelected || url==null || !url.Current.IsReadOnly ||
                     url.Current.Value!=doc.Value)throw ScrollChanged();
+                OnScrollDetail("page");
+                return reached;
             }
 
-            ScrollPattern Verify(CancellationToken stop)
+            // Only the already identified Edge document gets this single-node
+            // request. No text, URL, descendant or previous cache is included.
+            AutomationElement FreshDocument()
+            {
+                var fields=new CacheRequest { TreeScope=TreeScope.Element };
+                fields.Add(AutomationElement.IsPasswordProperty);
+                fields.Add(AutomationElement.IsEnabledProperty);
+                fields.Add(AutomationElement.IsOffscreenProperty);
+                fields.Add(AutomationElement.ControlTypeProperty);
+                fields.Add(AutomationElement.AutomationIdProperty);
+                var fresh=element.GetUpdatedCache(fields);
+                if(Identity(fresh)!=key)throw ScrollChanged();
+                return fresh;
+            }
+
+            ScrollPattern CheckPattern()
+            {
+                ScrollPattern pattern;
+                if(WholePage) {
+                    // Full references keep the final vertical position read,
+                    // dispatch and echo live. Never cache the position itself.
+                    var fields=new CacheRequest { TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full };
+                    fields.Add(ScrollPattern.Pattern);
+                    fields.Add(ScrollPattern.VerticallyScrollableProperty);
+                    fields.Add(ScrollPattern.VerticalViewSizeProperty);
+                    fields.Add(ScrollPattern.HorizontalScrollPercentProperty);
+                    var fresh=element.GetUpdatedCache(fields);
+                    object value;
+                    if(Identity(fresh)!=key || !fresh.TryGetCachedPattern(ScrollPattern.Pattern,out value))throw ScrollChanged();
+                    pattern=value as ScrollPattern;
+                } else pattern=Pattern<ScrollPattern>(element,ScrollPattern.Pattern);
+                if(pattern==null)throw ScrollChanged();
+                var state=WholePage?pattern.Cached:pattern.Current;
+                if(!state.VerticallyScrollable || state.VerticalViewSize!=view ||
+                    state.HorizontalScrollPercent!=horizontal)throw ScrollChanged();
+                return pattern;
+            }
+
+            ScrollPattern Verify(CancellationToken stop,Func<bool> observe=null)
             {
                 stop.ThrowIfCancellationRequested();
                 var frame=Scope(Scene);
                 Guard(Scene,stop);
-                CheckPage(frame,stop);
-                var c=element.Current;
+                OnScrollDetail("guard");
+                if(!CheckPage(frame,stop,observe))return null;
+                var c=WholePage?FreshDocument().Cached:element.Current;
                 if(c.IsPassword || !c.IsEnabled || c.IsOffscreen || c.ControlType!=kind ||
-                    Identity(element)!=key || c.AutomationId!=automationId || (c.Name??"").Trim()!=Name ||
-                    !GuideBox(element,rect))throw ScrollChanged();
+                    Identity(element)!=key || c.AutomationId!=automationId)throw ScrollChanged();
+                OnScrollDetail("metadata");
+                if((element.Current.Name??"").Trim()!=Name || !GuideBox(element,rect))throw ScrollChanged();
+                OnScrollDetail("name-box");
                 var monitor=MonitorFromPoint(new PointPx(rect.Left,rect.Top),0);
                 var center=new PointPx(rect.Left+(rect.Right-rect.Left)/2,rect.Top+(rect.Bottom-rect.Top)/2);
                 var pane=frame.Panes.Count==0?IntPtr.Zero:new IntPtr(frame.Panes[0].Item2);
                 if(monitor==IntPtr.Zero || MonitorFromPoint(new PointPx(rect.Right-1,rect.Bottom-1),0)!=monitor ||
                     !GuideClear(Scene,rect,center,pane,stop))throw ScrollChanged();
+                OnScrollDetail("visibility");
                 System.Windows.Point point;
                 if(!element.TryGetClickablePoint(out point) || !(point.X>=rect.Left && point.X<rect.Right &&
                     point.Y>=rect.Top && point.Y<rect.Bottom))throw ScrollChanged();
-                var pattern=Pattern<ScrollPattern>(element,ScrollPattern.Pattern);
-                if(pattern==null || !pattern.Current.VerticallyScrollable || pattern.Current.VerticalViewSize!=view ||
-                    pattern.Current.HorizontalScrollPercent!=horizontal)throw ScrollChanged();
+                OnScrollDetail("point");
+                var pattern=CheckPattern();
+                OnScrollDetail("pattern");
                 CheckCopySource(Scene.Target);
                 Guard(Scene,stop);
-                if(!GuideClear(Scene,rect,center,pane,stop) || pattern.Current.VerticalScrollPercent!=Position)
-                    throw ScrollChanged();
+                if(!GuideClear(Scene,rect,center,pane,stop))throw ScrollChanged();
+                OnScrollDetail("window");
+                if(pattern.Current.VerticalScrollPercent!=Position)throw ScrollChanged();
+                OnScrollDetail("position");
                 stop.ThrowIfCancellationRequested();
                 return pattern;
+            }
+
+            bool Observe(ScrollPattern pattern,int direction,double goal,double tolerance,CancellationToken stop)
+            {
+                stop.ThrowIfCancellationRequested();
+                double result=pattern.Current.VerticalScrollPercent;
+                OnScrollDetail("read");
+                if(!(result>=0 && result<=100) || (result-Position)*direction<0)throw ScrollChanged();
+                if(result==Position || Math.Abs(result-goal)>tolerance)return false;
+                Position=result;
+                OnScrollDetail("echo");
+                OnScrollStage("echo");
+                return true;
             }
 
             internal ScrollRegion Next(int direction,CancellationToken stop,Func<bool> canSend,bool checkProvider,
                 Action<CancellationToken> beforeBind,Func<int?> inspectedPair)
             {
                 if(Interlocked.Exchange(ref consumed,1)!=0 || direction< -1 || direction>1)throw ScrollChanged();
+                OnScrollDetail("begin");
                 OnScrollStage(direction==0 && inspectedPair==null?"idle":"begin");
                 var now=Find(Scene,stop).Single(x=>x.key==key);
+                OnScrollDetail("find");
                 OnScrollStage("found");
                 if(now.Name!=Name || now.kind!=kind || now.WholePage!=WholePage || now.parent!=parent || now.automationId!=automationId ||
                     now.Position!=Position || now.view!=view || now.horizontal!=horizontal ||
@@ -309,10 +378,12 @@ namespace AirPilot
                     now.rect.Bottom!=rect.Bottom)throw ScrollChanged();
                 bool moving=direction<0?Position!=0:direction>0 && Position!=100;
                 if((moving || inspectedPair!=null) && beforeBind!=null)beforeBind(stop);
+                OnScrollDetail("align");
                 // A prefix can overlap only the read-only work. No provider
                 // is retained across a wait, a speech callback or a retry.
                 var direct=moving || checkProvider || inspectedPair!=null?
                     EdgeProvider.BindScroll(now.Scene,now.element,Position,horizontal,view,stop):null;
+                OnScrollDetail("bind");
                 OnScrollStage("bound");
                 var pattern=now.Verify(stop);
                 if(inspectedPair!=null) {
@@ -322,6 +393,7 @@ namespace AirPilot
                         // Recheck immediately, at most once, without sleeping
                         // or sending anything. A second live vote is required.
                         OnScrollStage("recheck");
+                        OnScrollDetail("recheck");
                         pattern=now.Verify(stop);
                         observed=inspectedPair();
                     }
@@ -346,20 +418,20 @@ namespace AirPilot
                 stop.ThrowIfCancellationRequested();
                 if(direct!=null)direct(goal);
                 else pattern.SetScrollPercent(Scene.Target.Name=="msedge"?horizontal:ScrollPattern.NoScroll,goal);
+                OnScrollDetail("send");
                 OnScrollStage("sent");
                 OnScrollProvider(direct!=null);
+                OnScrollDetail("callback");
                 // Read only. Never replay an uncertain or delayed dispatch.
-                // Poll sooner on a direct write. Keep the same six waits
-                // and 150 ms total budget for a slower renderer.
+                // After a direct whole-page write, overlap one fresh proof of
+                // ownership with rendering. On a miss, discard that proof and
+                // use the normal bounded poll and a full fresh verification.
                 for(int i=0;i<7;i++) {
                     if(i!=0)Pause(direct==null?25:EdgePollDelays[i-1],stop);
-                    stop.ThrowIfCancellationRequested();
-                    double result=pattern.Current.VerticalScrollPercent;
-                    if(!(result>=0 && result<=100) || (result-Position)*direction<0)throw ScrollChanged();
-                    if(result==Position || Math.Abs(result-goal)>tolerance)continue;
-                    now.Position=result;
-                    OnScrollStage("echo");
-                    now.Verify(stop);
+                    if(i!=0)OnScrollDetail("wait");
+                    if(now.Observe(pattern,direction,goal,tolerance,stop))now.Verify(stop);
+                    else if(i!=0 || direct==null || !WholePage ||
+                        now.Verify(stop,()=>now.Observe(pattern,direction,goal,tolerance,stop))==null)continue;
                     OnScrollStage("verified");
                     return now;
                 }
