@@ -122,38 +122,80 @@ namespace AirPilot
             return "。,，!！?？;；.:：".IndexOf(s[i])>=0 && (i+1==s.Length || char.IsWhiteSpace(s[i+1]));
         }
 
-        string previous,published;
-        volatile bool frozen;
-        internal bool Frozen { get { return frozen; } }
+        // A recognizer can briefly insert or drop a comma as more words
+        // arrive. Only a comma between letters qualifies, never a decimal
+        // separator, a mark at the end of a word fragment or a word change.
+        static bool InterwordComma(string s,int i)
+        {
+            if(i<=0 || i>=s.Length || (s[i]!=',' && s[i]!='，') || !char.IsLetter(s[i-1]))return false;
+            int after=i+1;
+            if(after<s.Length && s[after]==' ')after++;
+            return after<s.Length && char.IsLetter(s[after]);
+        }
+
+        static bool CommaOnlyChange(string sent,string now)
+        {
+            int i=0,j=0;
+            bool changed=false;
+            while(i<sent.Length && j<now.Length) {
+                if(sent[i]==now[j]) { i++;j++;continue; }
+                if(InterwordComma(sent,i))i++;
+                else if(InterwordComma(now,j))j++;
+                else return false;
+                changed=true;
+            }
+            return changed && i==sent.Length && WordBoundary(now,j);
+        }
+
+        string previous,older,published;
+        bool unstablePunctuation;
+        volatile bool frozen,paused;
+        internal bool Frozen { get { return frozen || paused; } }
 
         // Return the whole stable prefix, never an operation on an old draft.
-        // A revision to an already released prefix freezes previews until the
-        // caller reviews the independent final transcript.
+        // A word revision freezes drafts until the independent final. A
+        // comma change pauses them. Require three matching hypotheses for
+        // subsequent extensions to avoid racing the recognizer's punctuation.
+        // The entire published text must match exactly. Never normalize it.
         internal string Preview(string hypothesis)
         {
             if(frozen)return null;
             string now=Final(hypothesis);
-            string prior=previous;
+            string prior=previous,third=older;
+            older=previous;
             previous=now;
             if(now==null)return null;
             var cuts=Boundaries(now);
             int sent=published==null?0:published.Length;
             if(sent>0 && (!now.StartsWith(published,StringComparison.Ordinal) ||
                 !cuts[sent] || !WordBoundary(now,sent))) {
+                if(CommaOnlyChange(published,now)) {
+                    paused=unstablePunctuation=true; previous=older=null;
+                    return null;
+                }
                 frozen=true; published=previous=null;
                 return null;
             }
-            if(prior==null)return null;
+            if(prior==null || (unstablePunctuation && third==null))return null;
             int common=0;
             while(common<Math.Min(prior.Length,now.Length) && prior[common]==now[common])common++;
             var earlier=Boundaries(prior);
+            bool[] oldest=null;
+            if(unstablePunctuation) {
+                int n=0;
+                while(n<common && n<third.Length && third[n]==now[n])n++;
+                common=n;
+                oldest=Boundaries(third);
+            }
             // Two identical partials provide no evidence that the final word
             // is complete. Leave the open tail to a later partial or Final.
-            if(common==now.Length && common==prior.Length)common--;
+            if(now==prior && common==now.Length)common--;
             for(int i=common;i>sent;i--) {
                 if(!cuts[i] || !earlier[i] || !WordBoundary(now,i) || !WordBoundary(prior,i))continue;
+                if(oldest!=null && (!oldest[i] || !WordBoundary(third,i)))continue;
                 string draft=now.Substring(0,i).TrimEnd();
                 if(draft.Length<=sent || Final(draft)==null)return null;
+                paused=false;
                 return published=draft;
             }
             return null;

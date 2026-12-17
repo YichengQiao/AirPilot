@@ -32,6 +32,7 @@ namespace AirPilot
     internal sealed partial class Cockpit
     {
         readonly List<string> verifiedDrafts=new List<string>();
+        readonly List<long> verifiedDraftTimes=new List<long>();
         string verifiedPhrase;
         bool dictationMetricsOnly;
         long firstDraft=-1;
@@ -41,6 +42,7 @@ namespace AirPilot
             else {
                 if(firstDraft<0)firstDraft=labTimer.ElapsedMilliseconds;
                 verifiedDrafts.Add(text);
+                verifiedDraftTimes.Add(labTimer.ElapsedMilliseconds);
             }
             if(!dictationMetricsOnly)
                 Console.WriteLine("Dictation "+(final?"final":"draft")+" verified at "+labTimer.ElapsedMilliseconds+" ms ["+text+"]");
@@ -70,11 +72,13 @@ namespace AirPilot
             string permission=L("允许听写一句","Dictate one phrase");
             var expected=L("明天上午我们一起讨论新的项目计划和下周的工作安排",
                 "Tomorrow morning we will review the new project plan and prepare the meeting notes");
-            bool measured=id==720 || id==721;
+            bool measured=id==720 || id==721 || id==723;
             dictationMetricsOnly=id>=719;
             if(id==720)expected=L("今天下午我们一起去公园散步","We can take a walk in the park this afternoon");
             if(id==721)expected=L("星期五下午我们一起整理会议记录然后准备下周的活动计划",
                 "On Friday afternoon we will review the meeting notes and make a plan for next week");
+            if(id==723)expected=L("明天上午我们一起讨论新的项目计划和下周的工作安排然后整理会议记录并准备下午的讨论材料",
+                "Tomorrow morning we will review the new project plan and prepare the meeting notes and then we will discuss the next steps with the rest of the team before lunch and send a summary to everyone later in the day");
             bool audioCase=id==701 || id==713 || measured;
             var data=audioCase?await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,expected)):null;
             if(audioCase)Require(prefs.Bilingual,"Use the local bilingual services for spoken dictation.");
@@ -87,6 +91,8 @@ namespace AirPilot
             int starts=0,finals=0,hints=0,providerWrites=0,directWrites=0;
             string priorPartial=null;
             var offered=new HashSet<string>(StringComparer.Ordinal);
+            var lateOffers=new HashSet<string>(StringComparer.Ordinal);
+            long audio=-1,priorPartialAt=-1;
             long captureEnd=-1,asrEnd=-1,firstPartial=-1,stable=-1;
             var stages=new ConcurrentQueue<Tuple<string,long>>();
             bool detach=id==717 || id==718;
@@ -110,8 +116,14 @@ namespace AirPilot
                         var draft=dictation.Pending;
                         if(!string.IsNullOrEmpty(draft) && priorPartial!=null && current!=null &&
                             priorPartial.StartsWith(draft,StringComparison.Ordinal) &&
-                            current.StartsWith(draft,StringComparison.Ordinal))offered.Add(draft);
+                            current.StartsWith(draft,StringComparison.Ordinal)) {
+                            // Count only a new prefix supported by two updates
+                            // after six seconds, never a delayed earlier write.
+                            if(offered.Add(draft) && id==723 && priorPartialAt>=audio+6000)
+                                lateOffers.Add(draft);
+                        }
                         priorPartial=current;
+                        priorPartialAt=now;
                     }
                 }
                 hints++;
@@ -207,7 +219,7 @@ namespace AirPilot
                         }
                     };
                 }
-                long audio=labTimer.ElapsedMilliseconds;
+                audio=labTimer.ElapsedMilliseconds;
                 if(id==719 || id==722) {
                     string final=L("周五一起核对计划","Review the plan on Friday");
                     var original=One(initial,"field",label);
@@ -288,6 +300,17 @@ namespace AirPilot
                         }
                     }
                     bool early=firstDraft>=audio && firstDraft<end;
+                    if(id==723) {
+                        long late=-1;
+                        for(int i=0;i<verifiedDrafts.Count;i++)
+                            if(lateOffers.Contains(verifiedDrafts[i])) { late=verifiedDraftTimes[i];break; }
+                        Console.WriteLine("Long dictation audio_ms={0} first_ms={1} late_verified_ms={2} late_offers={3}",
+                            end-audio,DictationOffset(firstDraft,audio),DictationOffset(late,audio),lateOffers.Count);
+                        preview&=end-audio>8000 && firstDraft<audio+6000 && late>=audio+6000 && late<end;
+                        // Let a delayed callback surface before counting the
+                        // fixture's actual edits and checking the final value.
+                        await Task.Delay(350);
+                    }
                     int writes=verifiedDrafts.Count+(verifiedDrafts.Count>0 && verifiedDrafts.Last()==transcript?0:1);
                     bool readback=false;
                     try {

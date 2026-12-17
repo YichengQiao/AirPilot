@@ -186,7 +186,7 @@ namespace AirPilot
         sealed class VoiceRoute
         {
             readonly string language,endpoint,model,key,hint;
-            readonly bool partials,windows;
+            readonly bool partials,windows,localDictation;
 
             internal VoiceRoute(Preferences settings,bool continuous)
             {
@@ -201,6 +201,9 @@ namespace AirPilot
                 if(continuous && partials && settings.Bilingual && language=="en-US" &&
                     model=="whisper-1" && endpoint==Preferences.LocalVoiceUrl && string.IsNullOrEmpty(key))
                     hint=Preferences.MixedVoiceUrl;
+                localDictation=continuous && partials && string.IsNullOrEmpty(key) &&
+                    (settings.Bilingual ? hint!=null || (endpoint==Preferences.MixedVoiceUrl && model=="sensevoice")
+                                        : settings.SingleSense && endpoint==Preferences.LocalVoiceUrl && model=="sensevoice");
             }
 
             internal string ReviewedRecognizer()
@@ -222,6 +225,7 @@ namespace AirPilot
                 input.Model=model;
                 input.WhisperPartials=partials;
                 input.HintEndpoint=hint;
+                input.LocalDictationPreviews=localDictation;
             }
         }
 

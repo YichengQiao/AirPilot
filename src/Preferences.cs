@@ -23,7 +23,14 @@ namespace AirPilot
         internal static bool Isolated = false;
         internal const string LocalVoiceUrl="http://127.0.0.1:18237/v1/audio/transcriptions";
         internal const string MixedVoiceUrl="http://127.0.0.1:18244/v1/audio/transcriptions";
-        internal bool Bilingual;
+        // Launcher-only flags. Editing the recognizer cannot grant them back.
+        internal bool Bilingual, SingleSense;
+        internal void SetSpeechService(string endpoint,string model,string key,bool preferWindows)
+        {
+            if(endpoint!=SpeechEndpoint || model!=SpeechModel || !string.IsNullOrEmpty(key) || preferWindows)
+                Bilingual=SingleSense=false;
+            SpeechEndpoint=endpoint; SpeechModel=model; SpeechKey=key; PreferWindowsSpeech=preferWindows;
+        }
         internal void SelectLocalVoice(bool chinese)
         {
             if(!Isolated || !Bilingual || !string.IsNullOrEmpty(SpeechKey))
@@ -195,12 +202,9 @@ namespace AirPilot
                     !uri.IsLoopback || (uri.Scheme != "http" && uri.Scheme != "https") || uri.UserInfo.Length > 0))
                     throw new ArgumentException(L("语音只允许本机回环地址。","Speech requires a loopback URL."));
                 prefs.Provider = cfg.Provider; prefs.Profiles[cfg.Provider] = cfg;
-                if(endpoint!=prefs.SpeechEndpoint || asrModel.Text.Trim()!=prefs.SpeechModel ||
-                    asrKey.Password.Length>0 || preferWindows.IsChecked==true) prefs.Bilingual=false;
+                prefs.SetSpeechService(endpoint,asrModel.Text.Trim(),asrKey.Password,preferWindows.IsChecked==true);
                 prefs.Locale = speech.SelectedIndex == 0 ? "zh-CN" : "en-US";
                 prefs.Chinese = language.SelectedIndex == 0; prefs.Speak = speak.IsChecked == true;
-                prefs.SpeechEndpoint = endpoint; prefs.SpeechModel = asrModel.Text.Trim(); prefs.SpeechKey = asrKey.Password;
-                prefs.PreferWindowsSpeech = preferWindows.IsChecked == true;
                 if(prefs.Bilingual)prefs.SelectLocalVoice(speech.SelectedIndex==0);
                 prefs.Review = review.IsChecked == true; prefs.KeepHistory = history.IsChecked == true;
                 prefs.AllowBridge = bridge.IsChecked == true;

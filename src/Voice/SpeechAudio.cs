@@ -160,13 +160,14 @@ namespace AirPilot
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
         bool speaking, openingScroll;
-        readonly int firstPreview, previewInterval, secondInterval, scrollBurst;
+        const int RollingBytes=6*SpeechAudio.BytesPerSecond, DictationBytes=12*SpeechAudio.BytesPerSecond;
+        readonly int firstPreview, previewInterval, secondInterval, scrollBurst, fullPreviewInterval;
         readonly bool fastPreview;
         int nextPreview, quietPreview, pairedHints;
 
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
               bool fastPreview = false, bool scrollControl = false, bool independentDictation = false,
-              bool shareDecoder = false)
+              bool shareDecoder = false, bool fullDictation = false)
         {
             this.live = live;
             this.emit = emit;
@@ -185,6 +186,11 @@ namespace AirPilot
             pairedHints=openingScroll && shareDecoder?4:0;
             previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl && !shareDecoder ? 2 : 3) : 8) / 10;
             secondInterval=early?SpeechAudio.BytesPerSecond/5:previewInterval;
+            // A stable dictation draft must still start at the beginning of
+            // the phrase. Slow down as the prefix grows, especially when
+            // previews and the final utterance share one decoder.
+            if(live && fastPreview && fullDictation && !scrollControl)
+                fullPreviewInterval=SpeechAudio.BytesPerSecond*(shareDecoder?10:6)/10;
             quietPreview=firstPreview;
         }
         internal void Add(byte[] pcm)
@@ -245,9 +251,11 @@ namespace AirPilot
                 (fastPreview && (silence == SpeechAudio.BytesPerSecond / 20 || silence == SpeechAudio.BytesPerSecond / 10) &&
                  speech.Length >= quietPreview)))
             {
-                // Bound rolling work to the last six seconds. Add a short silent
-                // tail for the decoder without modifying the final utterance.
                 int length = (int)speech.Length;
+                bool extended=fullPreviewInterval>0 && length>RollingBytes;
+                // Never send a clipped suffix as a new dictation prefix.
+                // Leave quiet and over-budget audio for the full final.
+                if(extended && (!loud || length>DictationBytes))return;
                 // After a one-second burst, ease the shared decoder back to
                 // its 300 ms interval with two pairs of fresh samples. A
                 // 150 ms gap between pairs also offsets them by one 50 ms
@@ -255,7 +263,8 @@ namespace AirPilot
                 bool opening=openingScroll && (length<SpeechAudio.BytesPerSecond ||
                     (length==SpeechAudio.BytesPerSecond && pairedHints==0));
                 int interval;
-                if(opening)interval=SpeechAudio.BytesPerSecond/10;
+                if(extended)interval=fullPreviewInterval;
+                else if(opening)interval=SpeechAudio.BytesPerSecond/10;
                 else if(openingScroll && pairedHints>0) {
                     opening=true;
                     interval=SpeechAudio.BytesPerSecond*(pairedHints%2==0?3:2)/20;
@@ -263,8 +272,9 @@ namespace AirPilot
                 } else interval=length<scrollBurst?SpeechAudio.BytesPerSecond*3/20:
                     nextPreview==firstPreview?secondInterval:previewInterval;
                 nextPreview=length+interval;
-                quietPreview=opening?nextPreview:length+interval/2;
-                int count = Math.Min(length, 6 * SpeechAudio.BytesPerSecond);
+                quietPreview=opening || extended?nextPreview:length+interval/2;
+                // Padding never changes the original PCM queued for Final.
+                int count = extended?length:Math.Min(length,RollingBytes);
                 var snapshot = new byte[count + SpeechAudio.BytesPerSecond * 3 / 10];
                 Buffer.BlockCopy(speech.GetBuffer(), length - count, snapshot, 0, count);
                 preview(snapshot);

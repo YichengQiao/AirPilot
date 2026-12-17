@@ -22,6 +22,8 @@ namespace AirPilot
         public bool WhisperPartials { get; set; }
         // Only the isolated bilingual launcher owns a second recognizer.
         internal string HintEndpoint { get; set; }
+        // Set by the approved built-in route, never inferred from a model name.
+        internal bool LocalDictationPreviews { get; set; }
         public event Action<string> Partial, Final, Error;
         public event Action Stopped;
         public event Action SpeechStarted;
@@ -305,7 +307,7 @@ namespace AirPilot
         sealed class Session
         {
             readonly VoiceInput host;
-            readonly bool continuous, whisperPartials;
+            readonly bool continuous, whisperPartials, localDictationPreviews;
             internal bool Continuous { get { return continuous; } }
             internal int LatestPhrase;
             internal readonly bool OnePhrase;
@@ -327,6 +329,7 @@ namespace AirPilot
                     new CancellationTokenSource();
                 whisperPartials = continuous && host.WhisperPartials && (host.Partial != null || host.PhrasePartial != null) &&
                     String.IsNullOrEmpty(host.Key);
+                localDictationPreviews = onePhrase && whisperPartials && host.LocalDictationPreviews;
                 this.file = file;
                 language = host.Language ?? "";
                 endpoint = (host.Endpoint ?? "").Trim();
@@ -659,7 +662,7 @@ namespace AirPilot
                 using (var detector = new SpeechSegments(continuous, closed, preview, null,
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
                     scrollControl:Freeze!=null,independentDictation:OnePhrase && hintEndpoint!=null,
-                    shareDecoder:hintEndpoint==null))
+                    shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     Task input = Produce(detector.Add, segments.End);

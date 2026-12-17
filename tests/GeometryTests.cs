@@ -7,6 +7,15 @@ using PixelBox = System.Drawing.Rectangle;
 
 namespace AirPilot
 {
+    internal sealed partial class Cockpit
+    {
+        internal static bool DictationPreviewFor(Preferences p,VoiceInput voice,bool continuous=true)
+        {
+            new VoiceRoute(p,continuous).Apply(voice);
+            return voice.LocalDictationPreviews;
+        }
+    }
+
     public static partial class Desktop
     {
         static void Check(bool ok, string description)
@@ -373,6 +382,36 @@ namespace AirPilot
             Console.WriteLine("OK bilingual ranks, position, orphaned answers, multiple actions and transient choice changes");
         }
 
+        static void DictationRoutes()
+        {
+            bool isolated=Preferences.Isolated;
+            try {
+                using(var voice=new VoiceInput(delegate { throw new Exception("Unexpected capture"); })) {
+                    var single=Program.StartupPreferences(new[]{"--offline","--sense","--zh"});
+                    Check(Cockpit.DictationPreviewFor(single,voice) && voice.HintEndpoint==null &&
+                        voice.Endpoint==Preferences.LocalVoiceUrl && voice.Model=="sensevoice","Single SenseVoice launcher");
+                    var edited=single.SettingsDraft();
+                    edited.SetSpeechService(Preferences.LocalVoiceUrl,"whisper-1","",false);
+                    edited.SetSpeechService(Preferences.LocalVoiceUrl,"sensevoice","",false);
+                    Check(!Cockpit.DictationPreviewFor(edited,voice) && voice.WhisperPartials && single.SingleSense,
+                        "Changing the model granted a launcher route or changed the original settings");
+                    var both=Program.StartupPreferences(new[]{"--speech-only","--bilingual","--zh"});
+                    Check(Cockpit.DictationPreviewFor(both,voice) && voice.Endpoint==Preferences.MixedVoiceUrl &&
+                        voice.HintEndpoint==null,"Bilingual Chinese previews");
+                    both.SelectLocalVoice(false);
+                    Check(Cockpit.DictationPreviewFor(both,voice) && voice.HintEndpoint==Preferences.MixedVoiceUrl &&
+                        !Cockpit.DictationPreviewFor(both,voice,false) && voice.HintEndpoint==null,"Bilingual English hint lifetime");
+                    both.SetSpeechService("http://127.0.0.1:7777","sensevoice","",false);
+                    Check(!Cockpit.DictationPreviewFor(both,voice) && !voice.WhisperPartials,"Custom recognizer inherited previews");
+                    both.SetSpeechService(Preferences.MixedVoiceUrl,"sensevoice","",false);
+                    Check(!Cockpit.DictationPreviewFor(both,voice),"Restoring an address restored a launch grant");
+                    Preferences.Isolated=false;
+                    Check(!Cockpit.DictationPreviewFor(single,voice) && !voice.WhisperPartials,"Non-isolated launcher route");
+                }
+            } finally { Preferences.Isolated=isolated; }
+            Console.WriteLine("OK isolated dictation launchers and recognizer changes");
+        }
+
         static void Main()
         {
             foreach (double scale in new[] {1,1.25,1.5,2,2.5}) Projection(scale);
@@ -381,6 +420,7 @@ namespace AirPilot
             Binding();
             SpeechViewBinding();
             SpeechSampleHistory();
+            DictationRoutes();
             CheckChoiceAnswers();
             FieldWake.VerifyWait();
             DelayedAnnotation();

@@ -31,8 +31,9 @@ namespace AirPilot
             var prefs=Preferences.Read();
             if(offline) {
                 prefs.SpeechEndpoint=Preferences.LocalVoiceUrl;
-                prefs.PreferWindowsSpeech=Array.IndexOf(args,"--sense")<0;
-                if(!prefs.PreferWindowsSpeech)prefs.SpeechModel="sensevoice";
+                prefs.SingleSense=Array.IndexOf(args,"--sense")>=0;
+                prefs.PreferWindowsSpeech=!prefs.SingleSense;
+                if(prefs.SingleSense)prefs.SpeechModel="sensevoice";
                 if(!speechOnly) {
                     prefs.Provider="compatible";
                     prefs.Profiles[prefs.Provider]=new ModelConfig {
@@ -44,6 +45,7 @@ namespace AirPilot
             if(Array.IndexOf(args,"--zh")>=0)prefs.Chinese=true;
             if(Array.IndexOf(args,"--en")>=0)prefs.Chinese=false;
             if(offline && Array.IndexOf(args,"--bilingual")>=0) {
+                prefs.SingleSense=false;
                 prefs.Bilingual=true;
                 prefs.SelectLocalVoice(prefs.Chinese);
             }

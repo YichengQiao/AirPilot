@@ -110,6 +110,36 @@ namespace AirPilot
             Step(zh,"明天开会，下午三点","明天开会，下午");
             Step(zh,"今天改期",null);
             Step(zh,"今天改期到周五",null);
+            var comma=new DictationText();
+            Step(comma,"Tomorrow, meet at",null);
+            Step(comma,"Tomorrow, meet with","Tomorrow, meet");
+            Step(comma,"Tomorrow meet with Alice",null);
+            Check(comma.Frozen,"comma dropout must prevent an in-flight draft");
+            Step(comma,"Tomorrow, meet with Alice",null);
+            Step(comma,"Tomorrow, meet with Alice at",null);
+            Step(comma,"Tomorrow, meet with Alice at noon","Tomorrow, meet with Alice");
+            Check(!comma.Frozen,"exact prefix never resumed after a transient comma");
+            Step(comma,"Tomorrow meet with Bob instead",null);
+            for(int i=0;i<4;i++)Step(comma,"Tomorrow, meet with Alice at noon for lunch",null);
+            Check(comma.Frozen,"word correction resumed drafts");
+            var insert=new DictationText();
+            Step(insert,"周六上午开会",null);
+            Step(insert,"周六上午讨论","周六上午");
+            Step(insert,"周六，上午讨论计划",null);
+            for(int i=0;i<3;i++)Step(insert,"周六，上午讨论计划安排",null);
+            Check(insert.Frozen,"changed punctuation alone authorized a changed prefix");
+            Step(insert,"周六上午讨论下周",null);
+            Step(insert,"周六上午讨论下周的",null);
+            Step(insert,"周六上午讨论下周的安排","周六上午讨论下周");
+            foreach(var pair in new[]{new[]{"Pay 1200","Pay 1,200 today"},new[]{"Pay 1,200","Pay 1200 today"},
+                new[]{"abc name","a,bd name here"},new[]{"Hello there","Hello. there now"}}) {
+                var strict=new DictationText();
+                Step(strict,pair[0]+" now",null);
+                Step(strict,pair[0]+" here",pair[0]);
+                Step(strict,pair[1],null);
+                for(int i=0;i<4;i++)Step(strict,pair[0]+" here and now",null);
+                Check(strict.Frozen,"a non-comma change was treated as punctuation");
+            }
             var retry=new DictationText();
             Step(retry,"Frid",null);
             Step(retry,"Friday",null);

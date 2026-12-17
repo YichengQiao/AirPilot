@@ -731,6 +731,58 @@ internal static class VoiceTests
         }
     }
 
+    static void DictationPrefixCheck()
+    {
+        const int frame=1600, padding=6*frame;
+        var frames=Enumerable.Range(1,260).Select(i=>Enumerable.Repeat((byte)(1+i%100),frame).ToArray()).ToArray();
+        var quiet=new byte[frame];
+        foreach(bool shared in new[]{true,false}) {
+            var lengths=new List<int>();
+            var queue=new WhisperQueue(!shared);
+            byte[] final=null;
+            using(var detector=new SpeechSegments(true,a=>{final=a;queue.Final(a);},a=>{
+                int count=(a.Length-padding)/frame;
+                Check(count>0 && count<=240 && a.Length==count*frame+padding &&
+                    a[0]==frames[0][0] && a[count*frame-1]==frames[count-1][0] &&
+                    a.Skip(count*frame).All(b=>b==0),"Truncated or unbounded dictation preview");
+                lengths.Add(count);
+                queue.Preview(a);
+            },null,true,independentDictation:!shared,shareDecoder:shared,fullDictation:true)) {
+                foreach(var pcm in frames)detector.Add(pcm);
+                Check(lengths.Where(n=>n>120).SequenceEqual(shared?new[]{124,144,164,184,204,224}:
+                    new[]{126,138,150,162,174,186,198,210,222,234}),"Extended dictation exceeded its decoder budget");
+                for(int i=0;i<13;i++)detector.Add(quiet);
+                queue.End();
+                int? preview;
+                Check(final!=null && final.Length==273*frame && final.Take(260*frame).SequenceEqual(frames.SelectMany(a=>a)) &&
+                    final.Skip(260*frame).All(b=>b==0),"The preview cap changed or shortened final dictation");
+                Check(queue.Take(CancellationToken.None,out preview)==final && !preview.HasValue &&
+                    queue.Take(CancellationToken.None,out preview)==null,"A pending draft displaced final dictation");
+            }
+            // If the phrase goes quiet just before the first long preview,
+            // leave the decoder available for the full recording.
+            int longest=0;
+            using(var detector=new SpeechSegments(true,a=>{},a=>longest=Math.Max(longest,a.Length),
+                null,true,independentDictation:!shared,shareDecoder:shared,fullDictation:true)) {
+                foreach(var pcm in frames.Take(shared?123:125))detector.Add(pcm);
+                for(int i=0;i<13;i++)detector.Add(quiet);
+                Check(longest>0 && longest<=120*frame+padding,"Silence started a long preview");
+            }
+        }
+        foreach(int mode in new[]{0,1,2}) {
+            // Default fast decoder, non-local decoder, and scrolling must
+            // keep their rolling six-second window even on very long input.
+            int hints=0;
+            using(var detector=new SpeechSegments(true,a=>{},a=>{
+                Check(a.Length<=120*frame+padding,"A rolling preview exposed extra audio");
+                if(a.Length==120*frame+padding && a[0]!=frames[0][0])hints++;
+            },null,mode!=1,scrollControl:mode==2,fullDictation:mode!=0)) {
+                foreach(var pcm in frames)detector.Add(pcm);
+                Check(hints>0,"A normal rolling preview stopped following new audio");
+            }
+        }
+    }
+
     static void WhisperQueueCheck()
     {
         var queue = new WhisperQueue();
@@ -1150,7 +1202,8 @@ internal static class VoiceTests
             if(args.Length==1 && args[0]=="--segments-only") {
                 WhisperQueueCheck();
                 ScrollCadenceCheck();
-                Console.WriteLine("PASS in-memory speech segmentation, preview queue and scroll cadence");
+                DictationPrefixCheck();
+                Console.WriteLine("PASS in-memory speech segmentation, preview queue, scroll cadence and long dictation");
                 return 0;
             }
             if (args.Length == 1)
@@ -1175,6 +1228,7 @@ internal static class VoiceTests
             RestartCheck();
             WhisperQueueCheck();
             ScrollCadenceCheck();
+            DictationPrefixCheck();
             TaggedPreviewCheck();
             TaggedRestartCheck();
             WhisperPreviewCheck(false, false);
