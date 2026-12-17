@@ -1,0 +1,101 @@
+batch	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	audio_ms	first_ms	first_vs_end_ms	final_vs_end_ms	capture_vs_end_ms	asr_vs_end_ms	recognition_ms	queue_ms	preflight_ms	write_echo_ms	verification_ms	dispatch_ms	edge_writes	client_writes	drafts	silence_ms	failure
+word-base	zh	701	PASS	437	10514	1	0	Events notes notes notes	5097	5400	3579	-1821	3596	653	928	866	5	379	2085	242	2	NA	NA	2	NA	NA
+word-base	zh	713	PASS	2455	12461	1	0	Events notes notes notes	7001	5400	3556	-1844	3616	654	912	869	5	376	2026	279	1	NA	NA	2	NA	NA
+word-base	en	701	PASS	490	9637	1	0	Events notes notes	4991	4150	3436	-714	3932	654	1290	681	6	422	2029	297	1	NA	NA	1	NA	NA
+word-base	en	713	PASS	3232	12465	1	0	Events notes notes	7513	4150	3349	-801	4151	653	1387	671	5	307	2087	278	1	NA	NA	1	NA	NA
+word-smoke	zh	703	PASS	426	3321	1	0	Events notes notes	2309	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-smoke	zh	719	PASS	476	2172	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-smoke	zh	722	PASS	436	4288	1	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-smoke	zh	715	PASS	473	3007	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-smoke	zh	716	PASS	566	3602	1	0	Events notes notes	2710	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-smoke	zh	717	PASS	485	2051	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-smoke	zh	718	PASS	434	2108	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-a	zh	701	PASS	786	9612	1	0	Events notes notes notes notes notes notes	4048	5400	1986	-3414	2150	655	1081	920	9	604	74	378	1	6	0	5	NA	NA
+word-a	zh	713	PASS	2558	10897	1	0	Events notes notes notes notes notes notes	5594	5400	1928	-3472	1831	652	970	879	6	621	26	396	0	6	0	5	NA	NA
+word-a	zh	720	PASS	663	6343	1	0	Events notes notes notes	3677	2900	1992	-908	1758	655	852	900	7	652	25	406	2	3	0	2	NA	NA
+word-a	zh	721	PASS	657	9197	1	0	Events notes notes	3784	5500	1991	-3509	1904	655	962	908	5	692	24	361	1	2	0	1	NA	NA
+word-a	en	701	PASS	684	8411	1	0	Events notes notes notes	3658	4150	1758	-2392	2361	655	1421	721	8	684	20	324	1	3	0	2	NA	NA
+word-a	en	713	PASS	3587	11403	1	0	Events notes notes notes	6392	4150	1872	-2278	2733	655	1681	691	11	755	26	388	1	3	0	2	NA	NA
+word-a	en	720	PASS	800	6619	1	0	Events notes notes notes	3630	2350	1761	-589	2400	657	1508	714	7	687	20	332	1	3	0	2	NA	NA
+word-a	en	721	PASS	777	8923	1	0	Events notes notes notes notes notes	3695	4250	1706	-2544	2684	655	1615	737	4	568	37	359	1	5	0	4	NA	NA
+word-end-zh	zh	702	PASS	1758	1813	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-zh	zh	703	PASS	1220	4674	1	0	Events notes notes	3478	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-end-zh	zh	704	PASS	966	5948	1	0	Events notes notes	3364	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	705	PASS	873	3507	1	0	Events notes	3311	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	706	PASS	766	3081	1	0	Events notes	2910	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	707	PASS	714	3071	1	0	Events notes	2936	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	708	PASS	672	3271	1	0	Events notes	3131	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	709	PASS	559	1720	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-zh	zh	710	PASS	758	5522	1	0	Events notes	3132	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	711	PASS	677	3169	1	0	Events notes	3018	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	712	PASS	847	3958	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-zh	zh	714	PASS	676	37027	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	34894	NA
+word-end-zh	zh	715	PASS	818	3662	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	716	PASS	841	4929	1	0	Events notes notes	3594	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-end-zh	zh	717	PASS	1320	3594	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-zh	zh	718	PASS	945	3240	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-zh	zh	719	PASS	802	3373	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-zh	zh	722	PASS	769	5147	1	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-en	en	702	PASS	1711	1749	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-en	en	703	PASS	1289	4765	1	0	Events notes notes	3580	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-end-en	en	704	PASS	944	5888	1	0	Events notes notes	3381	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-en	en	705	PASS	1007	3624	1	0	Events notes	3420	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-en	en	706	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	window_startup
+word-end-en	en	707	PASS	717	2996	1	0	Events notes	2797	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-en	en	708	PASS	690	3302	1	0	Events notes	3112	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-en	en	709	PASS	660	1857	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-en	en	710	PASS	618	5372	1	0	Events notes	2862	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-en	en	711	PASS	676	3164	1	0	Events notes	2924	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-en	en	712	PASS	626	3869	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-en	en	714	PASS	605	36750	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	35028	NA
+word-end-en	en	715	PASS	785	3949	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-en	en	716	PASS	882	4607	1	0	Events notes notes	3290	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-end-en	en	717	PASS	666	2911	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-en	en	718	PASS	1143	3071	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-end-en	en	719	PASS	813	2780	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-end-en	en	722	PASS	673	4854	1	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-final	zh	721	PASS	398	8994	1	0	Events notes notes	3531	5500	1845	-3655	1808	656	950	892	4	602	21	325	1	2	0	1	NA	NA
+word-final	zh	720	PASS	746	6676	1	0	Events notes notes notes	3989	2900	2001	-899	1788	656	845	901	8	669	24	398	1	3	0	2	NA	NA
+word-final	zh	713	PASS	2512	11507	1	0	Events notes notes notes notes notes notes	5481	5400	1764	-3636	2390	655	1051	893	7	519	20	323	2	6	0	5	NA	NA
+word-final	zh	701	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	window_startup
+word-final	en	721	PASS	839	8930	1	0	Events notes notes notes notes notes	3947	4250	1665	-2585	2398	655	1461	703	6	567	79	309	1	5	0	4	NA	NA
+word-final	en	720	PASS	627	6410	1	0	Events notes notes notes notes	3254	2350	1534	-816	2340	656	1510	677	6	524	66	260	1	4	0	3	NA	NA
+word-final	en	713	PASS	3047	10459	1	0	Events notes notes notes	5550	4150	1456	-2694	2215	652	1304	689	4	435	12	315	1	3	0	2	NA	NA
+word-final	en	701	PASS	429	8039	1	0	Events notes notes notes	3234	4150	1598	-2552	2253	654	1345	686	6	526	76	303	1	3	0	2	NA	NA
+word-fix-zh	zh	701	PASS	440	8399	1	0	Events notes notes notes notes notes notes notes notes notes	2982	5400	1457	-3943	1474	655	941	870	3	351	15	217	1	9	0	8	NA	NA
+word-last-en	en	706	PASS	476	2367	1	0	Events notes	2232	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	722	PASS	380	4379	1	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-en	en	719	PASS	490	2082	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	717	PASS	540	2244	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-en	en	718	PASS	398	1961	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-en	en	716	PASS	477	3369	1	0	Events notes notes	2675	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-last-en	en	715	PASS	499	3031	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	703	PASS	407	3174	1	0	Events notes notes	2272	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-last-en	en	704	PASS	378	4601	1	0	Events notes notes	2313	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	702	PASS	721	757	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-en	en	705	PASS	376	2347	1	0	Events notes	2229	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	707	PASS	441	2491	1	0	Events notes	2387	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	708	PASS	547	2578	1	0	Events notes	2413	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	709	PASS	393	1512	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-en	en	710	PASS	373	4474	1	0	Events notes	2171	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	711	PASS	367	2496	1	0	Events notes	2335	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-en	en	712	PASS	390	3367	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-en	en	714	PASS	422	36537	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	35020	NA
+word-last-zh	zh	706	PASS	513	2328	1	0	Events notes	2211	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	722	PASS	348	4327	1	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-zh	zh	719	PASS	448	2119	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	717	PASS	490	2104	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-zh	zh	718	PASS	610	2277	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-zh	zh	716	PASS	473	3367	1	0	Events notes notes	2500	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-last-zh	zh	715	PASS	537	3163	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	703	PASS	534	3266	1	0	Events notes notes	2382	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	0	NA	NA	NA
+word-last-zh	zh	704	PASS	645	5041	1	0	Events notes notes	2612	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	702	PASS	887	924	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-zh	zh	705	PASS	448	2614	1	0	Events notes	2472	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	707	PASS	355	2471	1	0	Events notes	2340	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	708	PASS	480	2524	1	0	Events notes	2396	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	709	PASS	593	1843	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-zh	zh	710	PASS	516	4797	1	0	Events notes	2469	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	711	PASS	638	2814	1	0	Events notes	2658	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
+word-last-zh	zh	712	PASS	560	3535	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
+word-last-zh	zh	714	PASS	454	36641	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	35003	NA
