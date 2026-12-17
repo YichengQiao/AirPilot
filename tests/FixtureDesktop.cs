@@ -54,7 +54,7 @@ namespace AirPilot
             }
         }
 
-        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1319; }
+        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1320; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=722; }
         internal static bool IsScrollCase(int test) { return test>=801 && test<=836; }
         internal static bool IsSpokenScroll(int test)

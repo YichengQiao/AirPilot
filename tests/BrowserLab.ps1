@@ -11,7 +11,7 @@ param(
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateRange(1301,1319)][int[]]$SwitchCase,
+    [ValidateRange(1301,1320)][int[]]$SwitchCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',

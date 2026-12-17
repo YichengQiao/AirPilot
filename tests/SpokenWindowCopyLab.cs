@@ -1,6 +1,6 @@
 // One private Edge source and two separate WPF processes with identical titles.
-// Only 1312 synthesizes audio. The other cases deliver the real command callbacks
-// over a silent test capture to isolate changes during speech, choice or review.
+// 1312 synthesizes the command. 1320 injects just two voiced frames at dispatch.
+// Other cases deliver command callbacks over a silent test capture.
 using System;
 using System.Diagnostics;
 using System.Linq;
@@ -219,6 +219,65 @@ namespace AirPilot
             } finally { if(replacement!=null)using(replacement)FinishPractice(replacement); }
         }
 
+        // The app has an accepted review but has not yet written. Delay only
+        // voice dispatch, not the UIA worker or the completion of the old job.
+        async Task InterruptCopyBeforeWrite(Target browser,Target chosen,Button accept)
+        {
+            var consent=decision;
+            var token=job.Token;
+            var count=Desktop.CopyLabRead;
+            var post=voice.Post;
+            var queued=new TaskCompletionSource<Action>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int version=voice.OnsetVersion,posted=0,delivered=0,reads=0,sourceReads=0,armed=0;
+            long detected=voice.DetectedAt;
+            // The original request used callbacks, so the first real PCM
+            // onset has ID 1. Do not feed a quiet tail that would invoke ASR.
+            labSpeech.KeepAlive=false;
+            Action<int> received=phrase=>delivered=phrase;
+            voice.PhraseStarted+=received;
+            try {
+                voice.Post=action=>{
+                    if(Interlocked.Increment(ref posted)==1)queued.TrySetResult(action);
+                    else post(action);
+                };
+                Desktop.CopyLabRead=t=>{
+                    count(t);
+                    if(t.Pid==browser.Pid)Interlocked.Increment(ref sourceReads);
+                    if(t.Pid!=chosen.Pid || t.Handle!=chosen.Handle || t.Born!=chosen.Born)return;
+                    if(Interlocked.Increment(ref reads)!=1 || Dispatcher.CheckAccess() ||
+                        !consent.Task.IsCompleted || !consent.Task.Result || Volatile.Read(ref sourceReads)==0 ||
+                        token.IsCancellationRequested || voice.OnsetVersion!=version)
+                        throw new InvalidOperationException("Unexpected copy dispatch order.");
+                    labSpeech.Say(Enumerable.Repeat((byte)60,3200).ToArray());
+                    if(!queued.Task.Wait(3000))throw new TimeoutException("No queued audio onset.");
+                    if(voice.OnsetVersion==version+1 && voice.CommandSession(1) && !token.IsCancellationRequested)
+                        Interlocked.Exchange(ref armed,1);
+                };
+                SwitchClick(accept);approvals++;
+                await WaitLab(consent);
+                Require(Volatile.Read(ref armed)==1 && Volatile.Read(ref reads)==1 && Volatile.Read(ref posted)==1 &&
+                    consent.Task.Result && job==null && decision==null && !token.IsCancellationRequested &&
+                    voice.OnsetVersion==version+1 && voice.DetectedAt==detected && delivered==0 && !PendingSpeech &&
+                    LabNotices().Contains(L("已停止。","Stopped.")),
+                    "The pending audio onset did not stop the native write before UI cancellation.");
+                SwitchClick(accept);
+                voice.Post=post;
+                post(queued.Task.Result);
+                await GuideWait(()=>delivered!=0,"The queued audio onset was not delivered.");
+                Require(delivered==1 && voice.DetectedAt>detected && PendingSpeech && heardViews.ContainsKey(1) &&
+                    await heardViews[1]!=null && job==null && decision==null && !token.IsCancellationRequested,
+                    "The released onset lost the source or revived the old approval.");
+                SpeechMissed(1);
+                await GuideWait(()=>!PendingSpeech && heardViews.Count==0 && sampling==null && speechRead==null,
+                    "The new onset left a pending observation.");
+                Console.WriteLine("Copy onset before write: queued=1 stopped_before_ui=True job_token_canceled=False delivered=1");
+            } finally {
+                voice.Post=post;
+                voice.PhraseStarted-=received;
+                Desktop.CopyLabRead=count;
+            }
+        }
+
         async Task SpokenWindowCopyLab(Shot initial,int id)
         {
             FixtureDesktop.CheckSwitchDesktop();
@@ -293,7 +352,9 @@ namespace AirPilot
                         if(t.Pid==first.Pid)Interlocked.Increment(ref spareReads);
                         if(t.Pid==second.Pid)Interlocked.Increment(ref destinationChecks);
                     };
-                    if(id==1317) {
+                    if(id==1320) {
+                        await InterruptCopyBeforeWrite(browser,second,accept);
+                    } else if(id==1317) {
                         var onset=SteeringOnset(2);
                         Require(token.IsCancellationRequested,"A new onset left the copy live.");
                         SwitchClick(accept);
@@ -314,7 +375,8 @@ namespace AirPilot
                     await Task.Delay(650);
                     Desktop.CopyLabRead=null;
                     Require(Volatile.Read(ref spareReads)==0 && (approvals==0 || Volatile.Read(ref sourceChecks)>0) &&
-                        (Volatile.Read(ref destinationChecks)>0)==(id==1312 || id==1315),
+                        (id==1320?Volatile.Read(ref destinationChecks)==1:
+                            (Volatile.Read(ref destinationChecks)>0)==(id==1312 || id==1315)),
                         "Unexpected window access after the decision.");
                     await InspectLab("","",id==1313?" timer":"");
                     await InspectPractice(first,"","");
@@ -330,12 +392,19 @@ namespace AirPilot
                         "Wrong copy result or retained authority / "+outcome);
                     CheckCopyExit(left,CopyPractice.Draft);
                     CheckCopyExit(replacement??right,id==1312?CopyPractice.Copied:id==1315?CopyPractice.UserEdit:CopyPractice.Draft);
+                    if(id==1320) {
+                        Stop();
+                        await GuideWait(()=>voice.CaptureReleased && !voice.CommandSession(),"Test capture did not close.");
+                        Require(!recording && !live && !PendingSpeech && heardViews.Count==0 && job==null &&
+                            decision==null && previous==null && !takeover.Armed,"Authority survived capture cleanup.");
+                    }
                     Console.WriteLine("Copy case={0} review_ms={1} result_ms={2} copy_edits={3} saves=0 spare_edits=0",
                         id,firstReview,elapsed,id==1312?1:0);
                 } finally {
                     Desktop.CopyLabRead=null;
                     availableWindows=available;
                     Stop();
+                    if(id==1320)labSpeech.KeepAlive=true;
                     if(replacement!=null)using(replacement)FinishPractice(replacement);
                     if(right!=null)using(right)FinishPractice(right);
                     FinishPractice(left);

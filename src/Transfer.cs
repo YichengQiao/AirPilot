@@ -27,6 +27,16 @@ namespace AirPilot
             return node.ValueHash == Convert.ToBase64String(Digest(node.Value));
         }
 
+        // The confirmation shows the original value. Inspect each line
+        // without changing CRLFs, blank lines or valid joined emoji.
+        internal static bool ReviewableCopyText(string value)
+        {
+            if(string.IsNullOrWhiteSpace(value) || value.Length>512)return false;
+            foreach(var line in value.Split('\r','\n'))
+                if(line.Trim(' ').Length!=0 && !DictationLine.VisibleLine(line,512))return false;
+            return true;
+        }
+
         internal static bool ProtectedTransferLabel(string label)
         {
             string name=label??"";
@@ -149,7 +159,7 @@ namespace AirPilot
         {
             var field=NamedTransferField(scene,request.Source,true);
             bool changed;
-            if(field==null || !DictationLine.VisibleLine(field.Name,180) ||
+            if(field==null || !DictationLine.VisibleLine(field.Name,180) || !Desktop.ReviewableCopyText(field.Value) ||
                 !DictationLine.VisibleLine(WindowLabel(scene.Target.Title),510) ||
                 (onset!=null && (!onset.SameWindow(scene) || !onset.Known(field,out changed) || changed))) {
                 Notice(L("无法核实唯一且未变化的来源字段，未读取其他窗口。",
@@ -239,6 +249,7 @@ namespace AirPilot
                     action+L("到目标字段？","?");
                 question+=outbound?"\n"+L("从 ","From ")+WindowId(from.Target)+" · "+field.Name+
                     "\n"+L("到 ","To ")+WindowId(to.Target)+" · "+dest.Name:"\n"+WindowId(to.Target);
+                int reviewSound=voice.OnsetVersion;
                 if(!await Ask(question,details,
                     L("确认执行","Run once"),stop,delayApproval:outbound)) { Notice(L("已取消。","Canceled."));return; }
                 Unmark();
@@ -260,7 +271,13 @@ namespace AirPilot
                         Notice(L("字段已变化，未写入。","A field changed. Nothing copied."),true);return;
                     }
                 }
-                var receipt=await Task.Run(()=>Desktop.Execute(to,step,false,stop,guard),stop);
+                // An onset reaches the capture thread before the dispatcher
+                // can cancel this job. Recheck at the native send boundary.
+                Action sending=null;
+                if(outbound)sending=()=>{
+                    if(voice.OnsetVersion!=reviewSound)throw new OperationCanceledException(stop);
+                };
+                var receipt=await Task.Run(()=>Desktop.Execute(to,step,false,stop,guard,sending:sending),stop);
                 stop.ThrowIfCancellationRequested();
                 if(changedField)previous=Desktop.FollowUp(to,step,receipt);
                 Notice(receipt.Verified?L("已写入并读回核对。","Copied and verified."):

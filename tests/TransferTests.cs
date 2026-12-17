@@ -55,6 +55,11 @@ namespace AirPilot
 
         static void Verify()
         {
+            foreach(var value in new[]{"K7"," Title  \r\n\r\n  \n正文","e\u0301","🧑‍💻","\nK7\r",new string('x',512)})
+                Check(ReviewableCopyText(value),"Visible outbound text rejected");
+            foreach(var value in new[]{null,"","  \r\n","K\u200b7","K\u202e7","K7\r\n\u200b","K7\n\t",
+                "K\u200d7","A\n\u0301x","K\u00017","K\ud8007",new string('y',513)})
+                Check(!ReviewableCopyText(value),"Hidden or invalid text reached outbound review");
             ExpectRequest("把纯文本文档的正文填入浏览器的备注","正文","备注",TransferKind.Replace);
             ExpectRequest("Put the plain text document's contents in Notes in the browser","contents","Notes",TransferKind.Replace);
             ExpectRequest("把浏览器中的代号追加到纯文本文档另起一行","代号","纯文本文档",TransferKind.NewLine);
