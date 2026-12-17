@@ -1,0 +1,66 @@
+phase	batch	lang	case	status	source	first_review_ms	corrected_transcript	correction_end_ms	correction_final_ms	reply_to_review_ms	result_ms	approvals	canceled	title_copies	notes_copies	saves	page_events
+initial	redir-guard	zh	1322	PASS	typed_reply	476	NA	NA	NA	292	4848	1	1	1	0	0	Events
+initial	redir-guard	zh	1323	PASS	control	590	NA	NA	NA	NA	7652	0	1	0	0	0	Events timer
+initial	redir-guard	zh	1324	PASS	control	496	NA	NA	NA	NA	1908	0	1	0	0	0	Events
+initial	redir-guard	zh	1325	PASS	control	614	NA	NA	NA	NA	3800	0	1	0	0	0	Events
+initial	redir-guard	zh	1326	PASS	control	461	NA	NA	NA	NA	3691	0	1	0	0	0	Events
+initial	redir-guard	zh	1327	PASS	control	578	NA	NA	NA	NA	1483	0	1	0	0	0	Events
+initial	redir-guard	zh	1328	PASS	control	521	NA	NA	NA	NA	1367	0	1	0	0	0	Events
+initial	redir-guard	zh	1329	PASS	control	458	NA	NA	NA	NA	1324	0	1	0	0	0	Events
+initial	redir-guard	zh	1330	PASS	control	492	NA	NA	NA	NA	1357	0	1	0	0	0	Events
+initial	redir-guard	en	1322	PASS	typed_reply	503	NA	NA	NA	275	4516	1	1	1	0	0	Events
+initial	redir-guard	en	1323	PASS	control	467	NA	NA	NA	NA	7461	0	1	0	0	0	Events timer
+initial	redir-guard	en	1324	PASS	control	461	NA	NA	NA	NA	2001	0	1	0	0	0	Events
+initial	redir-guard	en	1325	PASS	control	469	NA	NA	NA	NA	3785	0	1	0	0	0	Events
+initial	redir-guard	en	1326	PASS	control	450	NA	NA	NA	NA	3709	0	1	0	0	0	Events
+initial	redir-guard	en	1327	PASS	control	484	NA	NA	NA	NA	1385	0	1	0	0	0	Events
+initial	redir-guard	en	1328	PASS	control	509	NA	NA	NA	NA	1362	0	1	0	0	0	Events
+initial	redir-guard	en	1329	PASS	control	473	NA	NA	NA	NA	1378	0	1	0	0	0	Events
+initial	redir-guard	en	1330	PASS	control	509	NA	NA	NA	NA	1361	0	1	0	0	0	Events
+initial	redir-speech	zh	1321	FAIL	speech	1488	改造标题。	NA	NA	NA	NA	0	0	NA	NA	NA	Events
+initial	redir-speech	en	1321	PASS	speech	1782	Use title instead.	6141	7387	1545	8524	1	1	1	0	0	Events
+wording	redir-diag	zh	1321	FAIL	speech	1235	改成写道标题。	NA	NA	NA	NA	0	0	NA	NA	NA	Events
+wording	redir-diag	en	1321	PASS	speech	1708	Use title instead.	5883	6998	1329	8032	1	1	1	0	0	Events
+wording	redir-tian	zh	1321	PASS	speech	1365	改填标题。	6127	6874	963	7056	1	1	1	0	0	Events
+final	rev-final-speech	zh	1321	PASS	speech	1360	改填标题。	6347	7102	996	7534	1	1	1	0	0	Events
+final	rev-final-speech	zh	1312	PASS	speech	1255	NA	NA	NA	NA	4441	1	0	NA	1	0	Events
+final	rev-final-speech	en	1321	PASS	speech	1857	Use title instead.	6416	7708	1582	9026	1	1	1	0	0	Events
+final	rev-final-speech	en	1312	PASS	speech	2116	NA	NA	NA	NA	5272	1	0	NA	1	0	Events
+final	rev-final-guard	zh	1322	PASS	typed_reply	555	NA	NA	NA	260	4755	1	1	1	0	0	Events
+final	rev-final-guard	zh	1323	PASS	control	542	NA	NA	NA	NA	7558	0	1	0	0	0	Events timer
+final	rev-final-guard	zh	1324	PASS	control	538	NA	NA	NA	NA	1984	0	1	0	0	0	Events
+final	rev-final-guard	zh	1325	PASS	control	747	NA	NA	NA	NA	4155	0	1	0	0	0	Events
+final	rev-final-guard	zh	1326	PASS	control	635	NA	NA	NA	NA	4110	0	1	0	0	0	Events
+final	rev-final-guard	zh	1327	PASS	control	513	NA	NA	NA	NA	1377	0	1	0	0	0	Events
+final	rev-final-guard	zh	1328	PASS	control	440	NA	NA	NA	NA	1363	0	1	0	0	0	Events
+final	rev-final-guard	zh	1329	PASS	control	611	NA	NA	NA	NA	1569	0	1	0	0	0	Events
+final	rev-final-guard	zh	1330	PASS	control	647	NA	NA	NA	NA	1629	0	1	0	0	0	Events
+final	rev-final-guard	zh	1331	PASS	control	653	NA	NA	NA	NA	1664	0	1	0	0	0	Events
+final	rev-final-guard	zh	1332	PASS	control	560	NA	NA	NA	NA	1445	0	1	0	0	0	Events
+final	rev-final-guard	zh	1313	PASS	control	589	NA	NA	NA	NA	7658	1	0	NA	0	0	Events timer
+final	rev-final-guard	zh	1314	PASS	control	467	NA	NA	NA	NA	1885	1	0	NA	0	0	Events
+final	rev-final-guard	zh	1315	PASS	control	634	NA	NA	NA	NA	3955	1	0	NA	0	0	Events
+final	rev-final-guard	zh	1316	PASS	control	693	NA	NA	NA	NA	1497	0	1	NA	0	0	Events
+final	rev-final-guard	zh	1317	PASS	control	656	NA	NA	NA	NA	1609	0	1	NA	0	0	Events
+final	rev-final-guard	zh	1318	PASS	control	NA	NA	NA	NA	NA	193	0	0	NA	0	0	Events timer
+final	rev-final-guard	zh	1319	PASS	control	NA	NA	NA	NA	NA	961	0	0	NA	0	0	Events
+final	rev-final-guard	zh	1320	PASS	onset_audio	656	NA	NA	NA	NA	1852	1	0	NA	0	0	Events
+final	rev-final-guard	en	1322	PASS	typed_reply	651	NA	NA	NA	334	4932	1	1	1	0	0	Events
+final	rev-final-guard	en	1323	PASS	control	857	NA	NA	NA	NA	8006	0	1	0	0	0	Events timer
+final	rev-final-guard	en	1324	PASS	control	560	NA	NA	NA	NA	2379	0	1	0	0	0	Events
+final	rev-final-guard	en	1325	PASS	control	780	NA	NA	NA	NA	4249	0	1	0	0	0	Events
+final	rev-final-guard	en	1326	PASS	control	604	NA	NA	NA	NA	3885	0	1	0	0	0	Events
+final	rev-final-guard	en	1327	PASS	control	668	NA	NA	NA	NA	1724	0	1	0	0	0	Events
+final	rev-final-guard	en	1328	PASS	control	743	NA	NA	NA	NA	1763	0	1	0	0	0	Events
+final	rev-final-guard	en	1329	PASS	control	656	NA	NA	NA	NA	1707	0	1	0	0	0	Events
+final	rev-final-guard	en	1330	PASS	control	601	NA	NA	NA	NA	1502	0	1	0	0	0	Events
+final	rev-final-guard	en	1331	PASS	control	640	NA	NA	NA	NA	1489	0	1	0	0	0	Events
+final	rev-final-guard	en	1332	PASS	control	621	NA	NA	NA	NA	1541	0	1	0	0	0	Events
+final	rev-final-guard	en	1313	PASS	control	826	NA	NA	NA	NA	7940	1	0	NA	0	0	Events timer
+final	rev-final-guard	en	1314	PASS	control	725	NA	NA	NA	NA	2329	1	0	NA	0	0	Events
+final	rev-final-guard	en	1315	PASS	control	541	NA	NA	NA	NA	3990	1	0	NA	0	0	Events
+final	rev-final-guard	en	1316	PASS	control	639	NA	NA	NA	NA	1426	0	1	NA	0	0	Events
+final	rev-final-guard	en	1317	PASS	control	526	NA	NA	NA	NA	1384	0	1	NA	0	0	Events
+final	rev-final-guard	en	1318	PASS	control	NA	NA	NA	NA	NA	145	0	0	NA	0	0	Events timer
+final	rev-final-guard	en	1319	PASS	control	NA	NA	NA	NA	NA	834	0	0	NA	0	0	Events
+final	rev-final-guard	en	1320	PASS	onset_audio	559	NA	NA	NA	NA	1633	1	0	NA	0	0	Events

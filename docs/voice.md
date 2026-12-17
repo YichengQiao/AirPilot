@@ -23,6 +23,8 @@ Choose a window yourself. **Switch & listen** starts a fresh session with the sa
 
 Select a window with a short, readable **Code** field. In Background, say or type “Copy Code to Notes in another window”. Choose the destination yourself. The list shows window titles, process IDs and window handles. AirPilot reads the destination fields only after you choose a window. Check both identities and the full replacement before pressing **Run once**. Choosing a window grants no permission to write.
 
+While the card is open, type “Use Title instead” and press **Enter**, or say it during hands-free listening. The old card closes as soon as speech starts. AirPilot checks both windows again and asks you to approve the new field. Both cards share the original 60-second deadline. If a window or field has changed, the reply is unclear or the deadline has passed, start the copy again. A correction cannot change windows or authorize a write.
+
 This replaces one uniquely named field. Each field must be readable in full and contain at most 512 UTF-16 code units. Protected fields and source text with hidden formatting controls are excluded. The field value stays on this PC and bypasses the clipboard and planner. Speaking again while listening hands-free can interrupt the copy until the write is sent. AirPilot cannot recall a write already sent. Later commands still go to the original window. To change that, say “Switch windows”.
 
 ### Voice scrolling
@@ -43,6 +45,8 @@ Two matching interim directions can move the area by half a view before you fini
 Short commands can finish before the page moves. In [local Edge tests](parity.md#从页面中间向上滚动), the 750 ms synthesized “Scroll up” consistently finished before AirPilot verified the first movement. “Please scroll up a bit” gave the recognizer more time and moved the page just once. Your voice, the page and CPU load can change the timing. If the result is unclear, say “Pause” or “Stop” before trying again.
 
 ### Dictate one phrase
+
+The local bilingual launcher and single-language SenseVoice can keep drafting beyond six seconds. They send complete prefixes for up to 12 seconds, then wait for the full phrase. If the recognizer changes a comma between words, updates pause until three fresh transcripts agree with the exact text already released and a longer prefix. A changed word in released text stops further drafts until the final transcript. [See the measured results](parity.md#长句听写).
 
 Try an empty **Notes** field in the practice note. In Background, type “Dictate into Notes” or use the voice menu and choose **Dictate into an empty field**. In Preview or Guide, use **Review in Background** first. Check the outlined field, application and recognizer. Select **Dictate one phrase** and wait for **Speak now**. Try “Tomorrow morning we will review the new project plan and prepare the meeting notes.” You can also request dictation from hands-free mode. Approval ends that command session and starts a separate recording for the text. The microphone closes after one phrase. Start hands-free listening again for more spoken commands.
 
@@ -157,6 +161,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 选中有「代号」字段的来源窗口，在「后台」说出或键入「把代号复制到另一个窗口的备注」。列表会显示窗口标题、进程号和窗口句柄。只有手选目标窗口后，程序才读取它的字段。选窗口不会批准写入。核对来源、目标和替换后的完整内容，再点「确认执行」。
 
+确认前，在持续聆听中说「改填标题」，也可以键入「改到标题」并按 **Enter**。开口即撤销旧审批。程序重新核对同一对窗口后，会请你单独确认新字段。两次审批共用原来的 60 秒，改口不会延长时限。窗口或内容有变化、识别不清或已超时时，请重新发起复制。本机曾将「改到标题」听成「改造标题」，待确认时会拦截这种说法。[查看逐次记录](copy-revision-runs.tsv)。
+
 每次只能替换一个字段。两端都要有唯一的字段名，原值能完整读取，各自不超过 512 个 UTF-16 代码单元。受保护的字段和带隐藏控制字符的来源正文不可复制。字段值只在本机处理，不走剪贴板或规划模型。持续聆听时，写入发出前检测到新语音会停止复制。已经发给应用的写入无法撤回。下一条指令仍在原窗口执行。需要在新窗口继续时，单独说「切换窗口」。
 
 ## 语音滚动
@@ -177,6 +183,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 短句可能说完才滚动。[本机 Edge 合成语音实测](parity.md#从页面中间向上滚动)中，「向上滚动」在并行运行其他检查时出现过延迟。「请往上滚一点」给识别器留出了更多时间，且只移动一次。口音、页面和电脑负载都会影响速度。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
 
 ## 实时听写一句
+
+本机双语和单语 SenseVoice 模式可在第 6 秒后继续听写草稿。最长预览前 12 秒，之后等整句转写。若识别器仅增删已写文字中间的逗号，草稿会暂停。后续连续三次逐字匹配原文并且有共同的新内容，才会继续写入。已写文字中的词发生变化时，直接等终稿。[查看长句实测](parity.md#长句听写)。
 
 1. 双击 [Start-Dictation.cmd](../Start-Dictation.cmd) 使用 CPU 双语模式，或用 [Start-AirPilot.cmd](../Start-AirPilot.cmd) 同时开启本机视觉模型。选择练习便笺，保持「备注」为空。把模式切到「后台」。可以在语音菜单中选「实时听写到空白字段」，也可以输入或在持续聆听时说「听写到备注」。预览或指引中先选「切换到后台并核对」。
 2. 核对字段标注、应用和识别器，点「允许听写一句」。看到「可以说话了」再说「明天上午我们一起讨论新的项目计划和下周的工作安排」。如果从持续聆听发起，授权后会结束原来的指令会话，用独立录音接收一句正文。听写结束后麦克风关闭。
