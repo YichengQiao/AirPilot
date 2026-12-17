@@ -523,6 +523,16 @@ namespace AirPilot
                     commands.Append(new Choices(phrases));
                     engine.LoadGrammar(new Grammar(commands) { Priority = 30 });
                     if (chinese) LoadChinesePatterns(engine);
+                    else {
+                        var fields=new[] { "Code","Title","Notes","Name","Description","Subject","Body","Status","Date","Time" };
+                        var copy=new GrammarBuilder { Culture=engine.RecognizerInfo.Culture };
+                        copy.Append("Copy");
+                        copy.Append(new Choices(fields));
+                        copy.Append("to");
+                        copy.Append(new Choices(fields));
+                        copy.Append("in another window");
+                        engine.LoadGrammar(new Grammar(copy) { Priority=15 });
+                    }
                 }
                 engine.LoadGrammar(new DictationGrammar { Weight = 0.20f });
             }
@@ -600,6 +610,16 @@ namespace AirPilot
                 newLine.Append(destination);
                 transfer.Append(new Choices(replace,append,newLine));
                 engine.LoadGrammar(new Grammar(transfer) { Priority=15 });
+
+                var outbound=phrase();
+                outbound.Append(new Choices("请","请帮我","帮我"),0,1);
+                outbound.Append(new Choices("把","将"),0,1);
+                outbound.Append(new Choices("当前窗口的","这个窗口的"),0,1);
+                outbound.Append(new Choices(fields));
+                outbound.Append("复制到");
+                outbound.Append(new Choices("另一个窗口的","另一窗口的","其他窗口的","别的窗口的"));
+                outbound.Append(new Choices(fields));
+                engine.LoadGrammar(new Grammar(outbound) { Priority=15 });
             }
 
             bool Hint(WhisperQueue segments, LoopbackWhisper recognizer, byte[] chunk, int id)

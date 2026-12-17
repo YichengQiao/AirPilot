@@ -44,7 +44,8 @@ namespace AirPilot
         }
         readonly object scrollVoteGate=new object();
         ScrollDispatch firstScrollDispatch;
-        long downVote=-1,secondDownVote=-1,downFinal=-1,firstScrollVerified=-1;
+        string firstScrollWord="down";
+        long firstVote=-1,secondVote=-1,directionFinal=-1,firstScrollVerified=-1;
         bool heardResume,extraBeforeResume,extraBeforeFinal;
 
         partial void OnScrollHeard(int phrase,string word,bool final)
@@ -54,15 +55,15 @@ namespace AirPilot
                 if(phrase!=1)return;
                 long at=labTimer.ElapsedMilliseconds;
                 if(final) {
-                    if(word=="down" && downFinal<0)downFinal=at;
+                    if(word==firstScrollWord && directionFinal<0)directionFinal=at;
                     return;
                 }
-                if(firstScrollDispatch!=null || downFinal>=0)return;
-                if(word!="down")downVote=secondDownVote=-1;
-                else if(downVote<0)downVote=at;
+                if(firstScrollDispatch!=null || directionFinal>=0)return;
+                if(word!=firstScrollWord)firstVote=secondVote=-1;
+                else if(firstVote<0)firstVote=at;
                 // Long commands can yield several identical updates. Retain
                 // the first adjacent pair until an unrecognized tail or change.
-                else if(secondDownVote<0)secondDownVote=at;
+                else if(secondVote<0)secondVote=at;
             }
         }
 
@@ -70,10 +71,10 @@ namespace AirPilot
         {
             lock(scrollVoteGate) {
                 if(Interlocked.Increment(ref scrollSends)==1)
-                    firstScrollDispatch=new ScrollDispatch { First=downVote,Second=secondDownVote,
-                        AfterFinal=downFinal>=0,Sent=labTimer.ElapsedMilliseconds,Direction=direction };
+                    firstScrollDispatch=new ScrollDispatch { First=firstVote,Second=secondVote,
+                        AfterFinal=directionFinal>=0,Sent=labTimer.ElapsedMilliseconds,Direction=direction };
                 else {
-                    if(downFinal<0)extraBeforeFinal=true;
+                    if(directionFinal<0)extraBeforeFinal=true;
                     if(!heardResume)extraBeforeResume=true;
                 }
             }
@@ -116,10 +117,18 @@ namespace AirPilot
         }
         async Task ScrollAudio(ScrollSession session,int scenario)
         {
+            bool up=FixtureDesktop.StartsUp(scenario);
+            int direction=up?-1:1;
+            bool single=scenario==832 || scenario==836;
+            bool continuous=scenario==831 || scenario==835;
+            firstScrollWord=up?"up":"down";
             string[] phrases={L(session.Region.WholePage?"向下滚动页面，一直往下滚动":"向下滚动列表，一直往下滚动","Scroll down the page a little more"),
-                L("暂停","Pause"),L("继续","Resume"),L("向上滚动","Scroll up"),L("停止","Stop")};
+                L("暂停","Pause"),L("继续","Resume"),up?L("向下滚动","Scroll down"):L("向上滚动","Scroll up"),L("停止","Stop")};
             if(scenario==831)phrases[0]=L("向下滚动","Scroll down");
             if(scenario==832)phrases[0]=L("请向下滚动一点","Please scroll down a little");
+            if(scenario==835)phrases[0]=L("向上滚动","Scroll up");
+            if(scenario==836)phrases[0]=L("请往上滚一点","Please scroll up a bit");
+            Console.WriteLine("Scroll direction case={0} first={1} position={2:F2}%",scenario,firstScrollWord,session.Region.Position);
             int n=0,starts=0,atStop=-1;
             long onset=-1,firstEnd=-1;
             var stages=new System.Collections.Concurrent.ConcurrentQueue<Tuple<string,long>>();
@@ -131,10 +140,10 @@ namespace AirPilot
                 onset=labTimer.ElapsedMilliseconds;Console.WriteLine("Onset {0} at {1} ms",id,onset);
             };
             voice.PhrasePartial+=(id,text)=>Console.WriteLine("Partial {0} at {1} ms [{2}]",id,labTimer.ElapsedMilliseconds,text);
-            string[] commands={"down","pause","resume","up","stop"};
+            string[] commands={firstScrollWord,"pause","resume",up?"down":"up","stop"};
             voice.Final+=text=>{
                 if(n>=commands.Length || ScrollSpeech.Control(text,false)!=commands[n])error="Unrecognized control "+text;
-                if(n==0 && (scenario==831 || scenario==832) && ScrollSpeech.SingleStep(text)!=(scenario==832))
+                if(n==0 && (continuous || single) && ScrollSpeech.SingleStep(text)!=single)
                     error="Wrong single-step intent in first transcript.";
                 n++;Console.WriteLine("Raw transcript "+text);
             };
@@ -159,9 +168,9 @@ namespace AirPilot
                     Desktop.ScrollTiming=null;
                     ScrollDispatch sent;
                     long finalAt;
-                    lock(scrollVoteGate) { sent=firstScrollDispatch;finalAt=downFinal; }
-                    Require(sent!=null && sent.Direction==1 && scrollMoves[0]==1 && sent.Sent>=start &&
-                        finalAt>=start,"Missing downward movement or matching final.");
+                    lock(scrollVoteGate) { sent=firstScrollDispatch;finalAt=directionFinal; }
+                    Require(sent!=null && sent.Direction==direction && scrollMoves[0]==direction && sent.Sent>=start &&
+                        finalAt>=start,"Missing first movement or matching final.");
                     long verified=Interlocked.Read(ref firstScrollVerified);
                     bool pair=sent.First>=start && sent.Second>=sent.First && sent.Second<=sent.Sent;
                     Console.WriteLine("Scroll stages vs end ms "+string.Join(" ",stages
@@ -174,9 +183,9 @@ namespace AirPilot
                         scenario,L("zh","en"),ScrollOffset(sent.First,end),ScrollOffset(sent.Second,end),
                         pair,finalAt-end,sent.AfterFinal,sent.Sent-end,verified-end);
                     Require(verified>=sent.Sent && (sent.AfterFinal?finalAt<=sent.Sent:pair && sent.Sent<=finalAt),
-                        "A movement lacked two consecutive downward hypotheses or the complete final.");
-                    if(scenario==831)Require(session.Motion.Direction==1,"A continuous request became a single step.");
-                    if(scenario==832)Require(scrollMoves.Count==1 && session.Motion.Direction==0 &&
+                        "A movement lacked two consecutive matching hypotheses or the complete final.");
+                    if(continuous)Require(session.Motion.Direction==direction,"A continuous request became a single step.");
+                    if(single)Require(scrollMoves.Count==1 && session.Motion.Direction==0 &&
                         Volatile.Read(ref scrollSends)==1 && Volatile.Read(ref Desktop.ScrollProviderCalls)==1,
                         "A spoken single step became continuous.");
                     string image=session.Region.WholePage?"page-scroll-":ReadingFixture?"reading-scroll-":"voice-scroll-";
@@ -186,25 +195,28 @@ namespace AirPilot
                     int at=scrollMoves.Count;
                     await Task.Delay(1200);
                     Require(session.Motion.Direction==0 && scrollMoves.Count==at,"Did not pause.");
-                    if(scenario==832) {
-                        await InspectLab("",""," down");
+                    if(single) {
+                        await InspectLab("",""," "+firstScrollWord);
                         Require(job!=null && scrolling==session && session.Motion.Direction==0 &&
-                            scrollMoves.SequenceEqual(new[]{1}) && Volatile.Read(ref scrollSends)==1 &&
+                            scrollMoves.SequenceEqual(new[]{direction}) && Volatile.Read(ref scrollSends)==1 &&
                             Volatile.Read(ref Desktop.ScrollProviderCalls)==1,"Extra movement before Resume.");
                     }
                 }
                 if(i==2 || i==3) {
-                    int goal=i==2?1:-1;
+                    int goal=i==2?direction:-direction;
                     await GuideWait(()=>scrollMoves.Skip(before).Count(d=>d==goal)>=2,"Did not continue or reverse.",6500);
+                    if(i==2)Require(scrollMoves.All(d=>d==direction),"Direction changed before the reverse command.");
                 }
             }
             await GuideWait(()=>job==null,"Spoken stop not honored.",7000);
-            Require(error==null && n>=4 && starts==5 && scrollStop==5 && atStop==scrollSends && scrollMoves.Contains(-1),
+            var reversed=scrollMoves.SkipWhile(d=>d==direction).ToArray();
+            Require(error==null && n>=4 && starts==5 && scrollStop==5 && atStop==scrollSends &&
+                reversed.Length>=2 && reversed.All(d=>d==-direction),
                 "Missing spoken controls or extra movement / "+error);
             await ScrollStopped(ScrollLog());
             lock(scrollVoteGate) {
                 Require(!extraBeforeFinal,"Repeated a provisional step before the first final.");
-                if(scenario==832)Require(heardResume && !extraBeforeResume,"Repeated the step before Resume.");
+                if(single)Require(heardResume && !extraBeforeResume,"Repeated the step before Resume.");
             }
             Require(scrollSends==scrollMoves.Count && scrollSends==atStop &&
                 Volatile.Read(ref Desktop.ScrollProviderCalls)==scrollSends,"Unexpected provider call or movement after stop.");
@@ -314,6 +326,7 @@ namespace AirPilot
         async Task ScrollExercise(Shot initial,int id,string name)
         {
             bool synthesized=FixtureDesktop.IsSpokenScroll(id);
+            bool midpoint=FixtureDesktop.StartsUp(id);
             bool page=FixtureDesktop.IsDocumentCase(id) && id!=821;
             if(page)name=L("整页","Whole page");
             if(synthesized)Require(prefs.Bilingual,"Use the two local speech services.");
@@ -324,6 +337,8 @@ namespace AirPilot
                 var list=await Task.Run(()=>Desktop.ScrollRegions(initial,CancellationToken.None));
                 Console.WriteLine("Page areas: "+string.Join(" / ",list.Select(r=>ScrollLabel(r)+" "+r.Box.W+"x"+r.Box.H)));
                 Require(list.Count(r=>r.WholePage)==(id==822?0:1),"Unexpected document count.");
+                if(midpoint)Require(Math.Abs(list.Single(r=>r.WholePage).Position-50)<=0.25,
+                    "The document did not start halfway down the page.");
                 if(id==827)Require(initial.Nodes.Any(n=>n.Role=="text" && n.Name=="Horizontal ready"),
                     "The document did not start at the middle column.");
                 if(id==819 || (id>=821 && id<=824))Require(list.Any(r=>!r.WholePage &&
@@ -376,7 +391,7 @@ namespace AirPilot
                 await ScrollStopped(" changed down");return;
             }
             Require(session!=null && session.Region.WholePage==page && ScrollLabel(session.Region)==name &&
-                session.Region.Position==0 && takeover.Armed &&
+                (midpoint?Math.Abs(session.Region.Position-50)<=0.25:session.Region.Position==0) && takeover.Armed &&
                 recording && live && !heardViews.Any(),"Unexpected scroll source / "+LabNotices());
             if(id==834) { await NegatedScrollAudio(session);return; }
             if(synthesized) {

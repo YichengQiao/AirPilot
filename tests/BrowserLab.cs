@@ -228,11 +228,13 @@ namespace AirPilot
                 catch(Exception error) { Console.Error.WriteLine(error);return 1; }
             }
             try {
-                if(args.Length==3 && args[0]=="--practice-worker" && (args[2]=="zh" || args[2]=="en")) {
+                if(args.Length==3 && (args[0]=="--practice-worker" || args[0]=="--copy-practice-worker") &&
+                    (args[2]=="zh" || args[2]=="en")) {
                     FixtureDesktop.CheckDesktop(args[1]);
                     var practiceApp=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
                     Ui.Chinese=args[2]=="zh";
-                    return practiceApp.Run(new Practice { ShowActivated=false });
+                    var note=new Practice { ShowActivated=false };
+                    return args[0]=="--copy-practice-worker"?CopyPractice.Run(practiceApp,note):practiceApp.Run(note);
                 }
                 if(args.Length==12 && args[11]=="--private")return FixtureDesktop.Run(args);
                 if(args.Length==13 && args[11]=="--worker")FixtureDesktop.CheckWorker(args);

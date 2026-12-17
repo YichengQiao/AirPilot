@@ -54,17 +54,18 @@ namespace AirPilot
             }
         }
 
-        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1311; }
+        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1319; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=722; }
-        internal static bool IsScrollCase(int test) { return test>=801 && test<=834; }
+        internal static bool IsScrollCase(int test) { return test>=801 && test<=836; }
         internal static bool IsSpokenScroll(int test)
         {
-            return test==802 || test==817 || test==820 || test==831 || test==832 || test==834;
+            return test==802 || test==817 || test==820 || test==831 || test==832 || test==834 || StartsUp(test);
         }
+        internal static bool StartsUp(int test) { return test==835 || test==836; }
         internal static bool IsReadingPage(int test) { return test==815 || test==817; }
         internal static bool IsDocumentCase(int test)
         {
-            return (test>=818 && test<=824) || test==827 || (test>=831 && test<=834);
+            return (test>=818 && test<=824) || test==827 || (test>=831 && test<=836);
         }
         internal static bool RequiresPrivateDesktop(int test)
         {
@@ -98,7 +99,8 @@ namespace AirPilot
             if(!int.TryParse(args[3],out test) || !int.TryParse(args[5],out port) || port<1024 || port>65535 ||
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
-                ((test==720 || test==721 || IsSpokenScroll(test) || test==1109 || test==1211 || test==1301) && !bilingual) ||
+                ((test==720 || test==721 || IsSpokenScroll(test) || test==1109 || test==1211 ||
+                  test==1301 || test==1312) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test>=501 && test<=515 || IsDictationCase(test) || IsScrollCase(test) ||
@@ -181,11 +183,11 @@ namespace AirPilot
             CheckDesktop(switchId);
         }
 
-        internal static Process StartPractice(bool chinese)
+        internal static Process StartPractice(bool chinese,bool countEdits=false)
         {
             CheckSwitchDesktop();
             return StartChild(typeof(BrowserLab).Assembly.Location,
-                "--practice-worker "+switchId+(chinese?" zh":" en"),0x08000000);
+                (countEdits?"--copy-practice-worker ":"--practice-worker ")+switchId+(chinese?" zh":" en"),0x08000000);
         }
 
         static Process StartChild(string exe,string arguments,int flags)

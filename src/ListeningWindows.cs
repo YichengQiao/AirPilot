@@ -91,13 +91,8 @@ namespace AirPilot
                 pop.Children.Remove(waiting);
                 int count=0;
                 foreach(var candidate in windows) {
-                    if(candidate==null || candidate.Handle==0 || candidate.Pid<=0 || candidate.Born<=0 ||
-                        !DictationLine.VisibleLine(WindowLabel(candidate.Title),510) || !DictationLine.VisibleLine(candidate.Name,128) ||
-                        (calc!=null && calc.Owns(candidate)))continue;
-                    // Detach the row from the enumerator. Never look it up by
-                    // title or ordinal when a user confirms a same-title window.
-                    var copy=new Target { Handle=candidate.Handle,Pid=candidate.Pid,Born=candidate.Born,
-                        Title=candidate.Title,Name=candidate.Name };
+                    var copy=WindowChoice(candidate);
+                    if(copy==null)continue;
                     AddWindowChoice(item,copy);
                     count++;
                 }
@@ -108,6 +103,17 @@ namespace AirPilot
                 HidePicker();
                 Notice(L("无法列出窗口，聆听已停止。","Could not list windows. Listening stopped."),true);
             }
+        }
+
+        // Pin both switch and one-time copy choices to the listed window.
+        // A later click never looks up an entry by caption or ordinal.
+        Target WindowChoice(Target candidate)
+        {
+            if(candidate==null || candidate.Handle==0 || candidate.Pid<=0 || candidate.Born<=0 ||
+                !DictationLine.VisibleLine(WindowLabel(candidate.Title),510) || !DictationLine.VisibleLine(candidate.Name,128) ||
+                (calc!=null && calc.Owns(candidate)))return null;
+            return new Target { Handle=candidate.Handle,Pid=candidate.Pid,Born=candidate.Born,
+                Title=candidate.Title,Name=candidate.Name };
         }
 
         // Edge inserts a zero-width space in its own caption. Show a real

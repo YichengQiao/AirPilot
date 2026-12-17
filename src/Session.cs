@@ -375,7 +375,7 @@ namespace AirPilot
             return shortcuts!=null && shortcuts.Watch(true);
         }
         async Task<bool> Ask(string title,string details,string yes,CancellationToken token,LocalSequence group=null,
-            byte[] previewImage=null,bool drive=false,bool liveInput=false)
+            byte[] previewImage=null,bool drive=false,bool liveInput=false,bool delayApproval=false)
         {
             token.ThrowIfCancellationRequested();
             // Review requires physical input. Keep the previous Drive lease
@@ -389,7 +389,7 @@ namespace AirPilot
             var info = new ScrollViewer { MaxHeight=100, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                 Content=Ui.Wrap(details,13,Ui.Ink) };
             row.Children.Add(info.Margin(0,5,0,10));
-            bool ready=previewImage==null && !liveInput;
+            bool ready=previewImage==null && !liveInput && !delayApproval;
             if(previewImage!=null)row.Children.Add(LocalPreview(previewImage).Margin(0,0,0,7));
             Action<bool> approve=allSteps=>{
                 if(!ready || decision!=result || result.Task.IsCompleted || token.IsCancellationRequested ||
@@ -419,8 +419,8 @@ namespace AirPilot
             if(!ready) {
                 accept.IsEnabled=false;
                 accept.Loaded+=async delegate {
-                    // Double-clicking a field or a previous approval must not
-                    // grant microphone input, live editing or image sharing.
+                    // A double-click on the previous choice must not also
+                    // authorize a cross-window write, live input or sharing.
                     await Task.Delay(Math.Max(600,System.Windows.Forms.SystemInformation.DoubleClickTime));
                     if(decision==result && !token.IsCancellationRequested && accept.IsLoaded)
                         accept.IsEnabled=ready=true;

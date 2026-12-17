@@ -101,6 +101,7 @@ namespace AirPilot
                 prefs.Provider=="local" && job==null && !recording,"Unexpected switch fixture.");
             var browser=target;
             Require(WindowLabel("A\u200bB")=="A B","Invisible word break in picker label.");
+            if(id>=1312) { await SpokenWindowCopyLab(initial,id);return; }
             using(var app=FixtureDesktop.StartPractice(Ui.Chinese)) {
                 try {
                     var practice=await WaitForPractice(app);

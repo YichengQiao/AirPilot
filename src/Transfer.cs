@@ -142,7 +142,54 @@ namespace AirPilot
             finally { job=null; source.Dispose(); Refresh(); }
         }
 
-        // Both entry points share the same approval and revalidation boundary.
+        // A one-time destination is not a switch. The listener, future
+        // commands and cancellation all remain bound to the selected source.
+        async Task CopyToWindow(Shot scene,TransferRequest request,string actionMode,CancellationToken stop,
+            Desktop.SpeechView onset)
+        {
+            var field=NamedTransferField(scene,request.Source,true);
+            bool changed;
+            if(field==null || !DictationLine.VisibleLine(field.Name,180) ||
+                !DictationLine.VisibleLine(WindowLabel(scene.Target.Title),510) ||
+                (onset!=null && (!onset.SameWindow(scene) || !onset.Known(field,out changed) || changed))) {
+                Notice(L("无法核实唯一且未变化的来源字段，未读取其他窗口。",
+                    "No unique, unchanged source. No other window was read."),true);
+                return;
+            }
+            var candidates=await Task.Run(availableWindows,stop);
+            stop.ThrowIfCancellationRequested();
+            var windows=candidates.Select(WindowChoice).Where(t=>t!=null && t.Handle!=scene.Target.Handle).ToList();
+            if(windows.Count==0) {
+                Notice(L("未找到可用的目标窗口。","No eligible destination window."),true);return;
+            }
+            status.Text=L("选择一次性写入的窗口","Choose a one-time destination");
+            var choice=await TransferChoice(L("选择目标窗口后才读取其字段。后续指令仍在原窗口执行。",
+                "Only the window you choose will be read. Later commands stay in the original window.")+
+                "\n"+field.Name+"  →  "+request.Destination,windows,t=>WindowScope(t),t=>"Destination window "+t.Handle,stop);
+            if(choice==null)return;
+            // Recheck the source before opening the other tree. Both reads
+            // bind the caption before and after the provider returns.
+            var fresh=await Snapshot(scene.Target,false,stop,true);
+            if(!Desktop.SameTransferSource(scene,field,fresh) ||
+                NamedTransferField(fresh,request.Source,true)!=Rules.Bound(fresh,new Step {Id=field.Id})) {
+                Notice(L("来源已变化，未复制。","Source changed. Nothing copied."),true);return;
+            }
+            Shot to;
+            try { to=await Snapshot(choice,false,stop,true); }
+            catch(InvalidOperationException) {
+                Notice(L("无法核实所选目标窗口，未复制。","Could not verify the selected destination. Nothing copied."),true);
+                return;
+            }
+            var dest=NamedTransferField(to,request.Destination,false);
+            if(dest==null || !DictationLine.VisibleLine(dest.Name,180)) {
+                Notice(L("无法核实唯一可写的目标字段，未复制。","No unique writable destination. Nothing copied."),true);
+                return;
+            }
+            status.Text=L("仅限本机 · 请核对复制方向","Local copy · check both windows");
+            await ReviewTransfer(scene,field,to,dest,TransferKind.Replace,actionMode,stop,false,request);
+        }
+
+        // All entry points share the same approval and revalidation boundary.
         // Natural-language requests stay inside the dispatcher's existing job.
         async Task ReviewTransfer(Shot from,Node field,Shot to,Node dest,TransferKind kind,string actionMode,
             CancellationToken stop,bool changedField=false,TransferRequest direction=null)
@@ -154,8 +201,11 @@ namespace AirPilot
                 Desktop.TransferField(from,field,true) && Desktop.TransferField(to,dest,false) &&
                 field.Id!=dest.Id && field.RuntimeKey!=dest.RuntimeKey)
                 step=new Step { Op="set", Id=dest.Id, Text=field.Value };
-            if(step==null || target==null || target.Handle!=to.Target.Handle ||
-                target.Pid!=to.Target.Pid || target.Born!=to.Target.Born) {
+            bool outbound=direction!=null && direction.Outbound;
+            var selected=outbound?from.Target:to.Target;
+            if(step==null || target==null || target.Handle!=selected.Handle ||
+                target.Pid!=selected.Pid || target.Born!=selected.Born ||
+                (outbound && (changedField || kind!=TransferKind.Replace || target.Title!=selected.Title))) {
                 Notice(L("字段不可用，请重新选择。","Field unavailable. Select it again."),true);return;
             }
             try {
@@ -180,14 +230,17 @@ namespace AirPilot
                     Notice(action+" · "+details);
                     Notice(changedField?L("仅预览。切到后台后可重新等待下一次变化。",
                         "Preview only. Use Background to watch for the next change."):
+                        outbound?L("仅预览。切到后台后重新选择目标以写入。","Preview only. Switch to Background and choose the destination again."):
                         L("仅预览。切到后台后重新选择来源以写入。","Preview only. Switch to Background and select the source again to write."));return;
                 }
                 if(changedField)status.Text=L("发现新值 · 请确认","New value · review");
                 string question=changedField?L("用新值替换「"+dest.Name+"」？","Replace "+dest.Name+" with the new value?"):
                     kind==TransferKind.Replace ? L("替换目标字段？","Replace the destination field?") :
                     action+L("到目标字段？","?");
-                if(!await Ask(question+"\n"+WindowId(to.Target),details,
-                    L("确认执行","Run once"),stop)) { Notice(L("已取消。","Canceled."));return; }
+                question+=outbound?"\n"+L("从 ","From ")+WindowId(from.Target)+" · "+field.Name+
+                    "\n"+L("到 ","To ")+WindowId(to.Target)+" · "+dest.Name:"\n"+WindowId(to.Target);
+                if(!await Ask(question,details,
+                    L("确认执行","Run once"),stop,delayApproval:outbound)) { Notice(L("已取消。","Canceled."));return; }
                 Unmark();
                 var fresh=await Snapshot(from.Target,false,stop,true);
                 if(!Desktop.SameTransferSource(from,field,fresh) || (direction!=null &&

@@ -703,7 +703,7 @@ internal static class VoiceTests
                 }
             },null,true,true,shareDecoder:shared)) {
                 for(int i=1;i<=52;i++) { sound[0]=(byte)i; detector.Add(sound); }
-                Check(snapshots.SequenceEqual(shared?new[]{10,12,14,16,18,20,22,28,34,40,46,52}:
+                Check(snapshots.SequenceEqual(shared?new[]{10,12,14,16,18,20,23,25,28,30,36,42,48}:
                     new[]{10,12,14,16,18,20,22,25,28,31,34,37,40,44,48,52}),"Scroll preview timing changed");
                 for(int i=0;i<13;i++)detector.Add(new byte[frame]);
                 Check(final!=null && final.Length==65*frame && final[51*frame]==52 &&
@@ -1216,7 +1216,13 @@ internal static class VoiceTests
                 "把浏览器的代号追加到文本文档",
                 "把Edge的名称复制到标题"
             });
-            SpeechCheck(path, "en-US", new[] { "Highlight Title", "Click Save", "Highlight Notes", "Scroll down", "Switch windows" });
+            SpeechCheck(path, "zh-CN", new[] {
+                "把代号复制到另一个窗口的备注",
+                "将当前窗口的标题复制到另一窗口的描述",
+                "请把名称复制到其他窗口的主题"
+            });
+            SpeechCheck(path, "en-US", new[] { "Highlight Title", "Click Save", "Highlight Notes", "Scroll down", "Switch windows",
+                "Copy Code to Notes in another window" });
             Console.WriteLine("PASS VoiceTests");
             return 0;
         }

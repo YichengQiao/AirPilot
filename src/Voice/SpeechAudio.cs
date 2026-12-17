@@ -162,7 +162,7 @@ namespace AirPilot
         bool speaking, openingScroll;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst;
         readonly bool fastPreview;
-        int nextPreview, quietPreview;
+        int nextPreview, quietPreview, pairedHints;
 
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
               bool fastPreview = false, bool scrollControl = false, bool independentDictation = false,
@@ -182,6 +182,7 @@ namespace AirPilot
             // the same local decoder also has to handle the final audio.
             scrollBurst = fastPreview && scrollControl ? SpeechAudio.BytesPerSecond * (shareDecoder ? 1 : 2) : 0;
             openingScroll=scrollBurst>0;
+            pairedHints=openingScroll && shareDecoder?4:0;
             previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl && !shareDecoder ? 2 : 3) : 8) / 10;
             secondInterval=early?SpeechAudio.BytesPerSecond/5:previewInterval;
             quietPreview=firstPreview;
@@ -247,11 +248,19 @@ namespace AirPilot
                 // Bound rolling work to the last six seconds. Add a short silent
                 // tail for the decoder without modifying the final utterance.
                 int length = (int)speech.Length;
-                // Two additional hints in the opening second of a local
-                // scroll session. Even a quiet tail needs 100 ms of new PCM.
-                // Subsequent phrases retain the normal decoder workload.
-                bool opening=openingScroll && length<=SpeechAudio.BytesPerSecond;
-                int interval=opening?SpeechAudio.BytesPerSecond/10:length<scrollBurst?SpeechAudio.BytesPerSecond*3/20:
+                // After a one-second burst, ease the shared decoder back to
+                // its 300 ms interval with two pairs of fresh samples. A
+                // 150 ms gap between pairs also offsets them by one 50 ms
+                // frame so a short direction needn't land on the same grid.
+                bool opening=openingScroll && (length<SpeechAudio.BytesPerSecond ||
+                    (length==SpeechAudio.BytesPerSecond && pairedHints==0));
+                int interval;
+                if(opening)interval=SpeechAudio.BytesPerSecond/10;
+                else if(openingScroll && pairedHints>0) {
+                    opening=true;
+                    interval=SpeechAudio.BytesPerSecond*(pairedHints%2==0?3:2)/20;
+                    pairedHints--;
+                } else interval=length<scrollBurst?SpeechAudio.BytesPerSecond*3/20:
                     nextPreview==firstPreview?secondInterval:previewInterval;
                 nextPreview=length+interval;
                 quietPreview=opening?nextPreview:length+interval/2;

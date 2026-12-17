@@ -8,11 +8,13 @@ namespace AirPilot
     {
         static int parsed, refused, guided, unrelated;
 
-        static void Direction(string text,string source,string destination,TransferKind kind=TransferKind.Replace)
+        static void Direction(string text,string source,string destination,TransferKind kind=TransferKind.Replace,
+            bool outbound=false)
         {
             TransferRequest request;
             if(!TransferRequest.Recognize(text,out request) || request==null || request.Source!=source ||
-                request.Destination!=destination || request.Kind!=kind || TransferRequest.CanClarifyCopy(text))
+                request.Destination!=destination || request.Kind!=kind || request.Outbound!=outbound ||
+                TransferRequest.CanClarifyCopy(text))
                 throw new Exception("Wrong transfer direction: "+text);
             parsed++;
         }
@@ -48,6 +50,19 @@ namespace AirPilot
             Direction("Append Title from another window to Notes","Title","Notes",TransferKind.Append);
             Direction("Copy Ticket ID from another window to Case Notes","Ticket ID","Case Notes");
             Direction("Put the browser’s Code in Title","Code","Title");
+            Direction("Copy another window's Code to Notes","Code","Notes");
+            Direction("Copy Title from the other window to Notes","Title","Notes");
+            Direction("把另一个窗口的代号复制到当前窗口的备注","代号","备注");
+
+            Direction("把代号复制到另一个窗口的备注","代号","备注",outbound:true);
+            Direction("请将当前窗口的标题复制到另一个窗口的备注。","标题","备注",outbound:true);
+            Direction("把这个窗口里的项目编号拷贝到另一窗口中的项目名称","项目编号","项目名称",outbound:true);
+            Direction("将标题复制到其他窗口的标题","标题","标题",outbound:true);
+            Direction("Copy Code to Notes in another window","Code","Notes",outbound:true);
+            Direction("Please copy the Title from this window to the Notes in another window.","Title","Notes",outbound:true);
+            Direction("COPY Ticket ID from the current window INTO Case Notes IN THE OTHER WINDOW.",
+                "Ticket ID","Case Notes",outbound:true);
+            Direction("Copy Title to Title in another window.","Title","Title",outbound:true);
 
             foreach(var text in new[] {
                 "Put the plain text documents contents and notes in the browser.",
@@ -57,6 +72,27 @@ namespace AirPilot
             })NoDirection(text,true,true);
 
             foreach(var text in new[] {
+                "不要把代号复制到另一个窗口的备注", "别把标题复制到另一个窗口的备注",
+                "把代号和标题复制到另一个窗口的备注", "把代号复制到另一个窗口的备注或标题",
+                "把浏览器的代号复制到另一个窗口的备注", "把另一个窗口的标题复制到另一个窗口的备注",
+                "把标题复制到另一个窗口", "把标题复制到另一个窗口的", "把标题复制到另一个窗口备注",
+                "把代号追加到另一个窗口的备注", "把密码复制到另一个窗口的备注", "把标题复制到另一个窗口的地址栏",
+                "把代号复制到另一个窗口的备注并提交", "把代号复制到另一个窗口的备注，然后点击保存",
+                "把代号复制然后到另一个窗口的备注", "把代号从其他窗口复制到另一个窗口的备注",
+                "在标题填入蓝色然后把代号复制到另一个窗口的备注", "把它复制到另一个窗口的备注",
+                "Do not copy Code to Notes in another window", "Please don't copy Code to Notes in another window",
+                "Copy Code and Title to Notes in another window", "Copy Code to Notes or Title in another window",
+                "Copy Code from another window to Notes in another window", "Copy Code from the browser to Notes in another window",
+                "Copy Code from another window to Notes another window", "Copy Code then to Notes in another window",
+                "Copy Code to Notes in another window then click Save", "Fill Title with Blue then Copy Code to Notes in another window",
+                "Copy Code to Notes to Title in another window", "Copy Code if changed to Notes in another window",
+                "Copy #1 to Notes in another window", "Copy it to Notes in another window",
+                "Copy Code to Password in another window", "Copy API key to Notes in another window",
+                "Copy Code to Notes in another window without replacing", "Copy Code to Notes in another window and submit",
+                "Append Code to Notes in another window", "Copy Code in another window", "Copy to Notes in another window",
+                "Copy Code to another window", "Copy Code to Notes another window", "Copy Code to Notes in another windows",
+                "Copy Code to Notes in\tanother window", "Copy Code to Notes in another window\nthen save",
+                "Copy "+new string('x',245)+" to Notes in another window",
                 "Put the plain text documents, contents, and notes in the browser.",
                 "Put the plain text document's contents and notes in the browser.",
                 "Fill Notes with the plain text documents contents", "Fill Notes with the text document's contents",
@@ -94,6 +130,11 @@ namespace AirPilot
             foreach(var text in new[] {
                 null, "", "Fill Title with Friday", "在标题填入周五例会", "浏览器中的标题是什么？",
                 "Put the sum of spreadsheet cells B1 and B2 into Title in the browser",
+                "Copy Code to Notes", "Switch windows", "切换窗口", "另一个窗口的代号是什么",
+                "Fill Title with \"Copy Code to Notes in another window\"",
+                "在备注填入“把代号复制到另一个窗口的备注”",
+                "Fill Title with Blue then fill Notes with \"Copy Code to Notes in another window\"",
+                "Fill Title with \"Copy Code to Notes in another window\" then click Save",
                 "Fill Notes with ‘Copy title from another window’", "Fill Notes with \"Body from the text document\"",
                 "Fill Notes with \"Put the plain text document's contents in Notes in the browser\"",
                 "在备注填入「把另一个窗口的标题填入备注」", "在备注填入“另一个窗口的正文”",
@@ -113,7 +154,7 @@ namespace AirPilot
                 parsed,refused,guided,unrelated);
             TransferRequest pair;
             foreach(var s in new[]{"From Body to Notes","from the Body to the Notes.", "从正文到备注。","从 正文 到 备注"}) {
-                if(!TransferRequest.DirectionReply(s,out pair) || pair==null || pair.Kind!=TransferKind.Replace ||
+                if(!TransferRequest.DirectionReply(s,out pair) || pair==null || pair.Outbound || pair.Kind!=TransferKind.Replace ||
                     pair.Source!=(s.StartsWith("从")?"正文":"Body") || pair.Destination!=(s.StartsWith("从")?"备注":"Notes"))
                     throw new Exception("Wrong direction reply: "+s);
             }
@@ -128,9 +169,10 @@ namespace AirPilot
                 TransferRequest.DirectionReply("从浏览器的代号复制到备注",out pair,true))
                 throw new Exception("Incomplete pair or complete standalone request misrouted.");
             Console.WriteLine("OK incomplete answers and a new standalone command.");
-            foreach(var text in new[]{"From Password to Notes","From Body to Password","从密码到备注","从正文到地址栏"})
-                if(!TransferRequest.DirectionReply(text,out pair) || pair!=null)throw new Exception("Protected direction: "+text);
-            Console.WriteLine("OK four protected field direction checks.");
+            foreach(var text in new[]{"From Password to Notes","From Body to Password","从密码到备注","从正文到地址栏",
+                "从代号到另一个窗口的备注","From Code to another window Notes"})
+                if(!TransferRequest.DirectionReply(text,out pair) || pair!=null)throw new Exception("Unsafe direction: "+text);
+            Console.WriteLine("OK six protected field or external window direction checks.");
         }
     }
 }

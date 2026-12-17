@@ -14,9 +14,12 @@ namespace AirPilot
     {
         internal string Source, Destination;
         internal TransferKind Kind;
+        internal bool Outbound;
 
         const string ZhWindow = @"(?:另一个窗口|另一窗口|其他窗口|别的窗口|来源窗口|浏览器|Edge|纯文本文档|文本文档|记事本)";
         const string EnWindow = @"(?:another window|other window|source window|browser|Edge|(?:plain[ -]?)?text document|Notepad)";
+        const string ZhOther = @"(?:另(?:外)?一(?:个)?|其他|其它|别的)窗口";
+        const string EnOther = @"(?:another|(?:the +)?other) +window";
         const string Label = @"[\p{L}\p{Nd}# _-]{1,48}?";
         const string Quoted = @"(?:""[^""]*""|“[^”]*”|‘[^’]*’|「[^」]*」|'[^']*')";
         const string ZhWrite = @"(?:填入|填写|写入|复制|拷贝|粘贴|追加|输入|改为|改成|替换为|设为)";
@@ -35,17 +38,21 @@ namespace AirPilot
         // Detect both directions, including dropped possessives in speech.
         // A complete quoted value remains literal. An apostrophe in a noun,
         // or a quote before another command, cannot exempt the whole request.
-        static bool Suspected(string text)
+        static bool QuotedValue(string text)
         {
             string s=StripPrefix(text);
             var prefix=Match(s,@"\A(?:(?:fill|set|append) +"+Label+@" +(?:with|to|=) +|(?:type|append|change to) +|"+
                 @"(?:在|往|向)?"+Label+ZhWrite+@" *|"+ZhWrite+@" *)");
-            if(prefix.Success && Match(s.Substring(prefix.Length),@"\A"+Quoted+@"\z").Success)return false;
-            if(Match(s,ZhWindow+@"\s*(?:中|里|内)?\s*的").Success && Match(s,ZhWrite).Success)return true;
+            return prefix.Success && Match(s.Substring(prefix.Length),@"\A"+Quoted+@"\z").Success;
+        }
+
+        static bool Suspected(string s)
+        {
+            if(Match(s,ZhWrite).Success && Match(s,ZhWindow+@"\s*(?:中|里|内)?\s*的|"+ZhOther).Success)return true;
             if(!Match(s,EnWrite).Success)return false;
             // Normalize whitespace for detection only. Parse the original text.
             s=Regex.Replace(s,@"\s+"," ",RegexOptions.None,TimeSpan.FromMilliseconds(100));
-            return Match(s,@"\bfrom\s+(?:the\s+)?"+EnWindow+@"s?\b|\b"+EnWindow+@"(?:['’]s\b|s['’])|"+
+            return Match(s,@"\b"+EnOther+@"s?\b|\bfrom\s+(?:the\s+)?"+EnWindow+@"s?\b|\b"+EnWindow+@"(?:['’]s\b|s['’])|"+
                 @"\btext +documents?[,，]? +(?:contents?|body|field|value)\b|"+
                 @"(?:"+EnWrite+@"|\bwith|\bto|=)\s+(?:the\s+)?"+EnWindow+@"s?[,，]?\s+[\p{L}\p{Nd}#]").Success;
         }
@@ -69,7 +76,9 @@ namespace AirPilot
             try {
                 string s=StripPrefix(text);
                 var commands=Local.Commands(s);
-                if(!commands.Any(Suspected))return false;
+                // A connector may split the verb from the window reference.
+                // Exclude only complete literal edits, not the remaining steps.
+                if(!Suspected(string.Join(" ",commands.Where(c=>!QuotedValue(c)))))return false;
                 if(s.Length>200 || commands.Length!=1)return true;
                 request=Parse(s);
                 return true;
@@ -78,6 +87,7 @@ namespace AirPilot
 
         static TransferRequest Parse(string s)
         {
+            if(OtherDestination(s))return ParseOutbound(s);
             bool zh=Match(s,@"^(?:把|将|从)?"+ZhWindow+@"(?:中|里|内)?的.*(?:填入|写入|复制|追加)").Success;
             Match m;
             if(zh) {
@@ -99,6 +109,40 @@ namespace AirPilot
                 Kind=!append?TransferKind.Replace:m.Groups["line"].Success?TransferKind.NewLine:TransferKind.Append };
         }
 
+        // An external destination must never be treated as an incoming copy,
+        // even when a second source, a negation or a malformed label is heard.
+        static bool OtherDestination(string s)
+        {
+            if(Match(s,ZhWrite+@"[\s\S]*"+ZhOther).Success)return true;
+            var other=Match(s,@"\b(?:another|other)\s+windows?\b");
+            if(!other.Success)return false;
+            // Only a single source marker belongs to the old inbound grammar.
+            // Never absorb a second window into a field label or a picker.
+            return other.NextMatch().Success || !Match(s.Substring(0,other.Index),
+                @"(?:\bfrom +|\A(?:copy|put|append|transfer) +)(?:the +)?\z").Success;
+        }
+
+        static bool OutboundField(string name)
+        {
+            if(!Match(name,@"\p{L}").Success || Unsafe(name) || Desktop.ProtectedTransferLabel(name))return false;
+            return !Match(name.Replace('_',' '),@"窗口|浏览器|记事本|文本文档|应用|当前|这里|那里|那个|这个|它|从|到|向|把|将|如果|之后|之前|改用|换行|"+
+                @"\b(?:windows?|apps?|applications?|browser|edge|notepad|document|from|to|into|in|on|of|for|with|"+
+                @"if|when|after|before|unless|maybe|actually|this|that|it|here|there|another|other|the)\b").Success;
+        }
+
+        static TransferRequest ParseOutbound(string s)
+        {
+            var m=Match(s,@"\A(?:把|将)? *(?:(?:当前|这个|本)窗口(?:中|里|内)?的 *)?(?<src>"+Label+
+                @") *(?:复制|拷贝)到 *"+ZhOther+@"(?:中|里|内)?的 *(?<dest>"+Label+@")\z");
+            if(!m.Success)m=Match(s,@"\Acopy +(?:the +)?(?<src>"+Label+
+                @")(?: +from +(?:this|the +current) +window)? +(?:to|into) +(?:the +)?(?<dest>"+Label+
+                @") +in +"+EnOther+@"\z");
+            if(!m.Success)return null;
+            string source=m.Groups["src"].Value.Trim(), dest=m.Groups["dest"].Value.Trim();
+            if(!OutboundField(source) || !OutboundField(dest))return null;
+            return new TransferRequest { Source=source, Destination=dest, Kind=TransferKind.Replace, Outbound=true };
+        }
+
         // An unclear spoken copy can open a picker. It never supplies a
         // source, destination, value or action to the ordinary parser.
         internal static bool CanClarifyCopy(string text)
@@ -106,7 +150,7 @@ namespace AirPilot
             try {
                 string s=StripPrefix(text);
                 TransferRequest parsed;
-                if(s.Length==0 || s.Length>200 || Match(s,@"[^\p{L}\p{Nd} #_-]").Success ||
+                if(s.Length==0 || s.Length>200 || OtherDestination(s) || Match(s,@"[^\p{L}\p{Nd} #_-]").Success ||
                     !Recognize(text,out parsed) || parsed!=null || Local.Commands(s).Length!=1)return false;
                 // "and" can be a misheard preposition between two labels.
                 // Discard both labels. Never treat this as a parsed direction.
@@ -137,7 +181,7 @@ namespace AirPilot
             string a=m.Groups["a"].Value.Trim(), b=m.Groups["b"].Value.Trim();
             string both=a+" "+b;
             if(a.Length==0 || b.Length==0 || Unsafe(both) || Desktop.ProtectedTransferLabel(a) || Desktop.ProtectedTransferLabel(b) ||
-                Match(both,@"从|到|向|把|将|(?:\b(?:to|from|into|in|if|after|before|when|instead|maybe|actually)\b)").Success)
+                Match(both,@"窗口|从|到|向|把|将|(?:\b(?:windows?|to|from|into|in|if|after|before|when|instead|maybe|actually)\b)").Success)
                 return true;
             reply=new TransferRequest {Source=a,Destination=b,Kind=TransferKind.Replace};
             return true;
@@ -175,11 +219,13 @@ namespace AirPilot
             var list=new StackPanel();
             foreach(var option in choices) {
                 T item=option;
-                var button=Ui.Btn(Ui.Txt(label(item)),()=>result.TrySetResult(item),Ui.Panel,Ui.Ink,35,9,label(item));
+                string text=label(item);
+                var button=Ui.Btn(Ui.Txt(text),()=>result.TrySetResult(item),Ui.Panel,Ui.Ink,
+                    text.Contains("\n") || text.Contains("\r")?52:35,9,text);
                 button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
                 AutomationProperties.SetName(button,id(item));
                 AutomationProperties.SetAutomationId(button,id(item));
-                AutomationProperties.SetHelpText(button,label(item));
+                AutomationProperties.SetHelpText(button,text);
                 list.Children.Add(button.Margin(0,1,0,2));
             }
             var panel=new StackPanel();
@@ -224,6 +270,10 @@ namespace AirPilot
             TransferRequest transfer=direction;
             if(direction==null && !TransferRequest.Recognize(request,out transfer)) return false;
             previous=null;
+            if(transfer!=null && transfer.Outbound) {
+                await CopyToWindow(scene,transfer,actionMode,stop,onset);
+                return true;
+            }
             bool guided=transfer==null && onset!=null && actionMode!="drive" && TransferRequest.CanClarifyCopy(request);
             if(transfer==null && !guided) {
                 Notice(L("请一次复制一个字段，指明来源和目标。可以说「把另一个窗口的标题复制到备注」。",

@@ -361,6 +361,12 @@
   if (lab) {
     log.value = 'Events';
     document.body.append(log);
+    if (scenario==='835' || scenario==='836') {
+      // Start above and below enough content for both directions. observe()
+      // uses the new offset as its baseline, including for a queued event.
+      const page = document.scrollingElement;
+      page.scrollTo({top:(page.scrollHeight-page.clientHeight)/2,behavior:'instant'});
+    }
     if (scenario==='827') {
       document.documentElement.classList.add('axis-probe');
       const page = document.scrollingElement;
