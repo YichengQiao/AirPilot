@@ -21,11 +21,18 @@ Choose a window yourself. **Switch & listen** starts a fresh session with the sa
 
 ### Voice scrolling
 
-Open [From snow to sea](../tests/fixtures/voice-scroll.html) in Edge and add `?lang=en` to the file URL. Select that window. In Background, choose **Voice scrolling** or enter “Voice scroll Item list”. “Start voice scrolling” also works in hands-free mode. When several areas qualify, choose one. In Preview or Guide, select **Review in Background**. Check the outline, app and recognizer. **Allow voice scrolling** starts a separate microphone session. Wait for **Ready to listen**.
+Open either practice file in Edge and add `?lang=en` to the local URL. Place Edge and AirPilot side by side so the panel leaves the entire scroll area visible. Select the Edge window in Background.
 
-Say “Scroll down” or “Scroll up” to keep moving. “Scroll down a little” moves once. Try “Speed up”, “Slow down”, “Pause” and “Resume”. Detection of a new phrase suspends pending movement while AirPilot listens. An unclear phrase leaves it paused. Say “Stop”, use **End scrolling**, move the mouse, press a key or press Esc twice to end the session. The 30-second limit includes pauses.
+- **Whole page.** Open [As the tide goes out](../tests/fixtures/page-scroll.html) and enter “Voice scroll the page”. AirPilot requires a verified, scrollable Edge document. It never falls back to an embedded list named “Page”.
+- **Embedded list.** In [From snow to sea](../tests/fixtures/voice-scroll.html), enter “Voice scroll Item list”. You can also choose **Voice scrolling** from the voice menu or say “Start voice scrolling” in hands-free mode. When several areas qualify, pick one. A list named “Page” appears as **Area · Page**.
 
-Two matching interim directions can move the area by half a view before you finish. A later correction cannot undo that movement. A short command may take effect only after the full transcript. Scrolling can load more content. Keep the area visible and leave room beside it for the panel. A change in page, area or scroll position can end the session. AirPilot uses the app’s accessibility controls. It does not click, type, capture images, send these words to the planner or save them in command history. A system call already sent can still finish.
+In Preview or Guide, select **Review in Background** first. Check the outline, app and recognizer. Each scrolling session needs separate approval. Choose **Allow voice scrolling** to start a new microphone session and wait for **Ready to listen**.
+
+Say “Scroll down” or “Scroll up” to keep moving. “Scroll down a little” moves once. Try “Speed up”, “Slow down”, “Pause” and “Resume”. At the top or bottom, give a new direction. “Resume” alone won't move the page away from the edge.
+
+A new phrase pauses movement while AirPilot listens. An unclear phrase leaves it paused. The microphone stays on during pauses, which count toward the 30-second limit. To end the session, say “Stop” or “Stop, stop”, choose **End scrolling**, move the mouse, press a key or press Esc twice.
+
+Two matching interim directions can move the area by half a view before you finish. A scroll already sent to Windows can finish after you pause or stop. A later correction cannot undo it. Scrolling can load more content. A change in page, area or scroll position can end the session. AirPilot uses the app’s accessibility controls. It does not click, type, capture images, send these words to the planner or save them in command history.
 
 ### Dictate one phrase
 
@@ -138,11 +145,18 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 ## 语音滚动
 
-用 Edge 打开[从雪线到海](../tests/fixtures/voice-scroll.html)。选中该窗口，在「后台」打开语音菜单选「语音滚动」，也可以输入「语音滚动项目列表」，或在持续聆听中说「开始语音滚动」。有多个区域时先选一个。在「预览」或「指引」中，先点「切换到后台并核对」。确认边框、应用和识别器，点「允许语音滚动」，等「可以说话了」。这会单独开启一段收音。
+用 Edge 打开下面任一练习页，把浏览器和 AirPilot 面板并排放好，确保滚动区域完整可见。选中该窗口，切到「后台」。
 
-说「向下滚动」或「向上滚动」可连续翻阅。「向下滚动一点」只移动一次。可说「快一点」「慢一点」「暂停」「继续」。检测到新一句的声音时，程序先暂停后续移动。没听清会保持暂停。暂停期间麦克风仍开着，计入 30 秒上限。说「停止」「别动」、点「结束滚动」、移动鼠标、按键或连按两次 Esc 均可退出。
+- **整页**　打开[《潮水退去时》](../tests/fixtures/page-scroll.html)，输入「语音滚动页面」。程序会核实当前 Edge 页面能否整页滚动。无法核实时会停止，绝不会改为滚动名为「页面」的内嵌列表。
+- **内嵌列表**　打开[《从雪线到海》](../tests/fixtures/voice-scroll.html)，输入「语音滚动项目列表」。也可以在语音菜单选「语音滚动」，或在持续聆听中说「开始语音滚动」。有多个区域时手动选择。名为「页面」的列表会显示为「区域 · 页面」。
 
-连续两次识别到一致方向时，程序可在说完前先移动半屏。短句可能要等到整句识别后才动。临时转写可能听错，已发给系统的移动无法撤回，网页也可能因滚动加载新内容。请让目标完整可见，旁边留出面板空间。换页、区域改变或外部滚动都可能结束本次授权。此模式只通过应用提供的无障碍接口滚动，不点击、不输入、不截图，也不会将滚动口令交给规划模型或写入指令历史。
+在「预览」或「指引」中，先点「切换到后台并核对」。每次开始语音滚动都需单独批准。核对边框、应用和识别器，点「允许语音滚动」开启一段新的收音，等「可以说话了」。
+
+说「向下滚动」或「向上滚动」可连续翻阅。「向下滚动一点」只移动一次。可说「快一点」「慢一点」「暂停」「继续」。到达顶部或底部后，需要重新说出方向。只说「继续」会停在原处。
+
+检测到新一句的声音时，程序先暂停后续移动。没听清会保持暂停。暂停期间麦克风仍开着，计入 30 秒上限。说「停止」「别动」或连说「停，停」均可退出。也可以点「结束滚动」、移动鼠标、按键或连按两次 Esc。
+
+连续两次识别到一致方向时，程序可在说完前先移动半屏。临时转写可能听错。已发给系统的滚动无法撤回，可能在暂停或停止后才生效。滚动可能触发网页加载。换页、区域改变或外部滚动都可能结束本次授权。此模式只通过应用提供的无障碍接口滚动，不点击、不输入、不截图，也不会将滚动口令交给规划模型或写入指令历史。
 
 ## 实时听写一句
 
