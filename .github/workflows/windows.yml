@@ -30,6 +30,7 @@ jobs:
           .\tests\GeometryTests.ps1
           .\tests\DriveGuardTests.ps1
           .\tests\EditGuardTests.ps1
+          .\tests\EdgeScrollBindingTests.ps1
           .\tests\SequenceTests.ps1
           .\tests\RunProgressTests.ps1
           .\tests\GuideAnchorTests.ps1
@@ -42,6 +43,7 @@ jobs:
           .\tests\DictationGuardTests.ps1
           .\tests\ScrollSpeechTests.ps1
           .\tests\ScrollMotionTests.ps1
+          .\tests\ScrollPreviewTests.ps1
           .\tests\VisualTrackerTests.ps1
           .\tests\VoiceTests.ps1
           .\tests\MicTrial.ps1 -SelfTest

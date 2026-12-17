@@ -395,7 +395,7 @@
     observe(document,document.scrollingElement,'');
     if (items) observe(items,items,'list');
   }
-  if (scenario==='823' || scenario==='824' || (lab && scenario==='833')) {
+  if (scenario==='823' || scenario==='824' || (lab && (scenario==='833' || scenario==='837'))) {
     document.documentElement.classList.add('has-change');
     const button = text('button','Change page');
     button.id = 'change';

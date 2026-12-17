@@ -15,7 +15,7 @@ namespace AirPilot
         static class EdgeProvider
         {
             const uint ObjectClient=0xfffffffc;
-            const int AppendRuntimeId=3, Parent=0, NextSibling=1, FirstChild=3;
+            const int AppendRuntimeId=3, Parent=0, NextSibling=1, PreviousSibling=2, FirstChild=3, LastChild=4;
             const string Renderer="Chrome_RenderWidgetHostHWND";
 
             // Only the COM methods used here. The gaps retain the order in
@@ -110,9 +110,64 @@ namespace AirPilot
                     !object.Equals(provider.GetPropertyValue(AutomationElement.IsOffscreenProperty.Id),false))throw Changed();
             }
 
+            // The control-view cache can predict which end is closer, never
+            // the identity of a raw fragment. Positive counts start at the
+            // front, negative at the back. Keep the old scan for wide rows.
+            internal static int ProbeOrder(int index,int count,int budget)
+            {
+                if(count>budget)return budget;
+                if(index<0 || index>=count)return 0;
+                return index+1<=count-index ? index+1 : index-count;
+            }
+
+            static int ScrollOrder(Shot scene,AutomationElement element,int budget)
+            {
+                Frame frame;
+                if(!Frames.TryGetValue(scene,out frame) || frame.Scroll==null)return 0;
+                var area=frame.Scroll.Areas.FirstOrDefault(a=>object.ReferenceEquals(a.Element,element));
+                if(area==null || area.Parent==null)return 0;
+                // Walk already traversed this collection for this very step.
+                // No provider calls, sibling names, values or persistent cache.
+                var children=area.Parent.Element.CachedChildren;
+                if(children==null)return 0;
+                int count=children.Count;
+                if(count>budget)return budget;
+                for(int i=0;i<count;i++)
+                    if(object.ReferenceEquals(children[i],element))return ProbeOrder(i,count,budget);
+                return 0;
+            }
+
+            // Only the last edge of a nested scroll binding uses this search.
+            // Control and raw views can differ. Alternate ends after the hint
+            // runs out, sharing one remaining budget. A crossed or cyclic walk
+            // is an identity failure, not permission to fall back to UIA.
+            internal static T ScrollChild<T>(T parent,int hwnd,int[] host,int[] id,int budget,int order,
+                CancellationToken stop,Func<T,int,T> navigate,Func<T,int[]> runtime) where T:class
+            {
+                T front=null,back=null;
+                bool reverse=order<0;
+                var visited=new HashSet<Tuple<int,int,int>>();
+                for(int i=0;i<budget;i++) {
+                    stop.ThrowIfCancellationRequested();
+                    var item=reverse ?
+                        (back==null?navigate(parent,LastChild):navigate(back,PreviousSibling)) :
+                        (front==null?navigate(parent,FirstChild):navigate(front,NextSibling));
+                    if(item==null)throw Changed();
+                    stop.ThrowIfCancellationRequested();
+                    var relative=runtime(item);
+                    stop.ThrowIfCancellationRequested();
+                    if(Matches(hwnd,host,id,relative))return item;
+                    if(relative==null || relative.Length!=4 || relative[0]!=AppendRuntimeId ||
+                        !visited.Add(Tuple.Create(relative[1],relative[2],relative[3])))throw Changed();
+                    if(reverse)back=item;else front=item;
+                    if(i+1>=Math.Abs(order))reverse=!reverse;
+                }
+                return null;
+            }
+
             // Null means the optional binding is unavailable. No action has
             // been sent. Any identity or state disagreement stops the step.
-            static Fragment Resolve(Shot scene,AutomationElement element,CancellationToken stop)
+            static Fragment Resolve(Shot scene,AutomationElement element,CancellationToken stop,bool scroll=false)
             {
                 if(scene.Target.Name!="msedge")return null;
                 var branch=new Stack<AutomationElement>();
@@ -150,7 +205,11 @@ namespace AirPilot
                     stop.ThrowIfCancellationRequested();
                     var original=branch.Pop();
                     var id=original.GetRuntimeId();
-                    if(parent!=host) {
+                    if(scroll && branch.Count==0 && parent!=host) {
+                        item=ScrollChild(item,hwnd,host,id,budget,ScrollOrder(scene,element,budget),stop,
+                            (node,direction)=>node.Navigate(direction),node=>node.GetRuntimeId());
+                        if(item==null)return null;
+                    } else if(parent!=host) {
                         item=item.Navigate(FirstChild);
                         while(item!=null && !Matches(hwnd,host,id,item.GetRuntimeId())) {
                             stop.ThrowIfCancellationRequested();
@@ -196,7 +255,7 @@ namespace AirPilot
             internal static Action<double> BindScroll(Shot scene,AutomationElement element,double position,
                 double horizontal,double view,CancellationToken stop)
             {
-                var item=Resolve(scene,element,stop);
+                var item=Resolve(scene,element,stop,true);
                 if(item==null)return null;
                 var pattern=((Provider)item).GetPatternProvider(ScrollPattern.Pattern.Id) as Scroll;
                 if(pattern==null)return null;

@@ -194,9 +194,11 @@ namespace AirPilot
         // provider may have closed that phrase while the dispatcher was busy.
         void Preview(Session source,int phrase,string text,Func<bool> current)
         {
-            var partial=Partial;
-            var tagged=PhrasePartial;
-            if(phrase<=0 || text.Length==0 || (partial==null && tagged==null))return;
+            // An empty recognition breaks a pair of direction votes and
+            // revokes a tentative scroll. It is never a draft or command.
+            var partial=text.Length==0?null:Partial;
+            var tagged=text.Length==0 && source.Freeze==null?null:PhrasePartial;
+            if(phrase<=0 || (partial==null && tagged==null))return;
             Notify(source,value=>{
                 if(source.Finishing || !current())return;
                 if(partial!=null)partial(value);
@@ -630,7 +632,12 @@ namespace AirPilot
                 if (Finishing || !segments.Current(id)) return true;
                 string hint;
                 try { hint = Normalize(recognizer.Transcribe(chunk, cancel.Token, true)); }
-                catch (VoiceProblem) { return false; }
+                catch (VoiceProblem) {
+                    // This decoder will stop producing hints. Do not leave an
+                    // unclaimed pair live while the final decoder is working.
+                    if(Freeze!=null && segments.Current(id))host.Preview(this,id+1,"",()=>segments.Current(id));
+                    return false;
+                }
                 // Queue IDs count closed segments. PhraseStarted and
                 // PhraseReady number utterances from one, even after a miss.
                 if (segments.Current(id)) host.Preview(this,id+1,hint,()=>segments.Current(id));

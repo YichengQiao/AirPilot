@@ -6,7 +6,7 @@ param(
     [ValidateRange(501,515)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
     [ValidateRange(701,731)][int[]]$DictationCase,
-    [ValidateRange(801,836)][int[]]$VoiceScrollCase,
+    [ValidateRange(801,839)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
@@ -49,7 +49,7 @@ if (($SwitchCase -contains 1301 -or $SwitchCase -contains 1312 -or $SwitchCase -
     throw 'Spoken window switching and copying require -Bilingual with both local recognizers running.'
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
-    throw 'Voice scroll cases 817 through 836 require -PrivateDesktop.'
+    throw 'Voice scroll cases 817 through 839 require -PrivateDesktop.'
 }
 if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
     throw 'Dictation cases 719 through 731 require -PrivateDesktop.'

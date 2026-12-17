@@ -704,7 +704,7 @@ internal static class VoiceTests
             },null,true,true,shareDecoder:shared)) {
                 for(int i=1;i<=52;i++) { sound[0]=(byte)i; detector.Add(sound); }
                 Check(snapshots.SequenceEqual(shared?new[]{10,12,14,16,18,20,23,25,28,30,36,42,48}:
-                    new[]{10,12,14,16,18,20,22,25,28,31,34,37,40,44,48,52}),"Scroll preview timing changed");
+                    new[]{10,12,14,15,16,17,18,20,22,25,28,31,34,37,40,44,48,52}),"Scroll preview timing changed");
                 for(int i=0;i<13;i++)detector.Add(new byte[frame]);
                 Check(final!=null && final.Length==65*frame && final[51*frame]==52 &&
                     final.Skip(52*frame).All(b=>b==0),"Scroll previews changed the final PCM");
@@ -721,6 +721,12 @@ internal static class VoiceTests
                 Check(snapshots.SequenceEqual(new[]{10}),"One quiet frame duplicated a scroll hint");
                 detector.Add(new byte[frame]);
                 Check(snapshots.SequenceEqual(new[]{10,12}),"Missing a fresh quiet scroll sample");
+                    detector.Add(sound);
+                    detector.Add(sound);
+                    detector.Add(new byte[frame]);
+                    Check(snapshots.SequenceEqual(new[]{10,12,14}),"Silence repeated a dense opening vote");
+                    detector.Add(new byte[frame]);
+                    Check(snapshots.Last()==16,"Two fresh quiet frames failed to close the opening sample");
             }
             snapshots.Clear();
             using(var detector=new SpeechSegments(true,a=>{},a=>snapshots.Add((a.Length-padding)/frame),

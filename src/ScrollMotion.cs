@@ -117,6 +117,26 @@ namespace AirPilot
         {
             lock(gate) { direction=running;return revision; }
         }
+        // An incomplete opening verb only permits a read. No direction is
+        // inferred. In this generation the first candidate advances the
+        // revision once and its matching trial advances it once more.
+        internal bool CanInspect(int version)
+        {
+            lock(gate)return !ended && phrase==1 && open && !frozen && !issued && !preparing &&
+                pending.Count==1 && candidate==0 && provisional==0 && revision==version;
+        }
+        // null means exactly one complete, still-current direction. A reader
+        // may check the live surface one more time. Zero ends this inspection.
+        internal int? InspectedPair(ref int version)
+        {
+            lock(gate) {
+                if(ended || phrase!=1 || !open || frozen || issued || pending.Count!=1)return 0;
+                if(candidate!=0 && provisional==0 && revision==version+1)return null;
+                if(!once || provisional==0 || provisional!=running || trialVersion!=revision || revision!=version+2)return 0;
+                version=revision;
+                return running;
+            }
+        }
         // A first vote may overlap one read-only inspection with recognition.
         // Nothing waits for speech with a verified handle in hand. If the
         // second vote is too late, the next iteration checks from scratch.

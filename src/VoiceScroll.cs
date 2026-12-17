@@ -18,6 +18,7 @@ namespace AirPilot
             internal Desktop.ScrollRegion Region;
             internal TextBlock State,Words,Progress,Remaining;
             internal int Count;
+            internal bool OpeningVerb,Inspected;
             internal long ContinueAfter;
             internal TaskCompletionSource<bool> Wake=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             internal void Signal()
@@ -65,6 +66,8 @@ namespace AirPilot
             }
             if(!s.Motion.Listen(phrase,word,final,final && ScrollSpeech.SingleStep(text),
                 final?ScrollSpeech.Pace(text):0))return;
+            s.OpeningVerb=phrase==1 && !final && word==null && !s.Inspected && s.Region.WholePage &&
+                string.Equals((text??"").Trim().TrimEnd('.'),"scroll",StringComparison.OrdinalIgnoreCase);
             s.Words.Text=word==null && final ? L("没听清滚动口令，请重说。","Unclear scroll command. Please repeat.") :
                 Short(text,75);
             int dir=s.Motion.Direction;
@@ -213,23 +216,37 @@ namespace AirPilot
                     long time=s.Clock.ElapsedMilliseconds;
                     long moveAfter=Math.Max(next,s.ContinueAfter);
                     bool preparing=direction==0 && time>=moveAfter && s.Motion.Prepare(version,ref direction);
-                    long due=direction==0?check:moveAfter;
+                    bool inspecting=direction==0 && s.OpeningVerb && !s.Inspected && s.Motion.CanInspect(version);
+                    long due=direction==0 && !inspecting?check:moveAfter;
                     if(time<due) {
                         await Task.WhenAny(s.Wake.Task,Task.Delay((int)(due-time),token));
                         continue;
                     }
                     var region=s.Region;
-                    // A fast tree read can finish before the next 100 ms
-                    // preview. Give it at most half an audio frame to arrive
-                    // before binding. Never wait with a verified provider,
-                    // or treat a wake-up or timeout as a second direction.
+                    // A whole-page inspection started on a verb can run ahead
+                    // of both directions. Bound the head start before binding,
+                    // never waiting with a verified provider. Neither a timer
+                    // nor a signal is authority to move.
                     Action<CancellationToken> align=null;
-                    if(preparing) {
+                    if(preparing || inspecting) {
                         var signal=s.Wake.Task;
                         align=stop=>{
                             long remaining=90-(s.Clock.ElapsedMilliseconds-time);
-                            if(remaining>0 && !signal.IsCompleted)signal.Wait((int)Math.Min(25,remaining),stop);
+                            if(remaining>0) {
+                                if(!signal.IsCompleted)signal.Wait((int)Math.Min(inspecting?40:25,remaining),stop);
+                            }
                             stop.ThrowIfCancellationRequested();
+                        };
+                    }
+                    Func<int?> pair=null;
+                    if(inspecting) {
+                        s.Inspected=true;
+                        // Finish all read-only provider checks without trusting
+                        // the verb. Even a single direction is insufficient.
+                        pair=()=>{
+                            int? result=s.Motion.InspectedPair(ref version);
+                            direction=result.GetValueOrDefault();
+                            return result;
                         };
                     }
                     var updated=await LiveInputWork(stop=>Desktop.ScrollStep(region,direction,stop,()=>{
@@ -239,10 +256,13 @@ namespace AirPilot
                         if(!allowed)return false;
                         OnScrollSent(direction);
                         return true;
-                    },beforeBind:align),token);
+                    },beforeBind:align,inspectedPair:pair),token);
                     CheckScroll(chosen,token);
                     s.Region=updated;
                     check=s.Clock.ElapsedMilliseconds+2200;
+                    // A normal preparation may still have only one vote. A
+                    // nonzero direction from the opening inspection already
+                    // has two. Settle its boundary even when no send was needed.
                     if(direction==0 || (preparing && updated.Position==region.Position))continue;
                     if(updated.Position!=region.Position) {
                         s.Count++;

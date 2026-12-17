@@ -264,7 +264,14 @@ namespace AirPilot
                     (length==SpeechAudio.BytesPerSecond && pairedHints==0));
                 int interval;
                 if(extended)interval=fullPreviewInterval;
-                else if(opening)interval=SpeechAudio.BytesPerSecond/10;
+                else if(opening) {
+                    // The independent decoder can check the next fresh
+                    // 50 ms frame during the brief opening direction. Keep
+                    // the shared decoder and all subsequent phrases paced.
+                    bool dense=scrollBurst>SpeechAudio.BytesPerSecond &&
+                        length>=SpeechAudio.BytesPerSecond*7/10 && length<SpeechAudio.BytesPerSecond*9/10;
+                    interval=SpeechAudio.BytesPerSecond/(dense?20:10);
+                }
                 else if(openingScroll && pairedHints>0) {
                     opening=true;
                     interval=SpeechAudio.BytesPerSecond*(pairedHints%2==0?3:2)/20;
@@ -273,6 +280,7 @@ namespace AirPilot
                     nextPreview==firstPreview?secondInterval:previewInterval;
                 nextPreview=length+interval;
                 quietPreview=opening || extended?nextPreview:length+interval/2;
+                if(opening)quietPreview=Math.Max(quietPreview,length+SpeechAudio.BytesPerSecond/10);
                 // Padding never changes the original PCM queued for Final.
                 int count = extended?length:Math.Min(length,RollingBytes);
                 var snapshot = new byte[count + SpeechAudio.BytesPerSecond * 3 / 10];

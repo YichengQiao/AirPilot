@@ -29,11 +29,13 @@ namespace AirPilot
         }
 
         internal static ScrollRegion ScrollStep(ScrollRegion expected,int direction,CancellationToken stop,
-            Func<bool> canSend=null,bool checkProvider=false,Action<CancellationToken> beforeBind=null)
+            Func<bool> canSend=null,bool checkProvider=false,Action<CancellationToken> beforeBind=null,
+            Func<int?> inspectedPair=null)
         {
             try {
                 if(expected==null || (checkProvider && direction!=0))throw ScrollChanged();
-                using(new PhysicalPixels())return expected.Next(direction,stop,canSend,checkProvider,beforeBind);
+                if(inspectedPair!=null && (direction!=0 || canSend==null || checkProvider || !expected.WholePage))throw ScrollChanged();
+                using(new PhysicalPixels())return expected.Next(direction,stop,canSend,checkProvider,beforeBind,inspectedPair);
             } catch(OperationCanceledException) { throw; }
             catch(Exception e) { OnGuideCheck(e.GetType().Name);stop.ThrowIfCancellationRequested();throw ScrollChanged(); }
         }
@@ -295,16 +297,39 @@ namespace AirPilot
             }
 
             internal ScrollRegion Next(int direction,CancellationToken stop,Func<bool> canSend,bool checkProvider,
-                Action<CancellationToken> beforeBind)
+                Action<CancellationToken> beforeBind,Func<int?> inspectedPair)
             {
                 if(Interlocked.Exchange(ref consumed,1)!=0 || direction< -1 || direction>1)throw ScrollChanged();
-                OnScrollStage(direction==0?"idle":"begin");
+                OnScrollStage(direction==0 && inspectedPair==null?"idle":"begin");
                 var now=Find(Scene,stop).Single(x=>x.key==key);
                 OnScrollStage("found");
                 if(now.Name!=Name || now.kind!=kind || now.WholePage!=WholePage || now.parent!=parent || now.automationId!=automationId ||
                     now.Position!=Position || now.view!=view || now.horizontal!=horizontal ||
                     now.rect.Left!=rect.Left || now.rect.Top!=rect.Top || now.rect.Right!=rect.Right ||
                     now.rect.Bottom!=rect.Bottom)throw ScrollChanged();
+                bool moving=direction<0?Position!=0:direction>0 && Position!=100;
+                if((moving || inspectedPair!=null) && beforeBind!=null)beforeBind(stop);
+                // A prefix can overlap only the read-only work. No provider
+                // is retained across a wait, a speech callback or a retry.
+                var direct=moving || checkProvider || inspectedPair!=null?
+                    EdgeProvider.BindScroll(now.Scene,now.element,Position,horizontal,view,stop):null;
+                OnScrollStage("bound");
+                var pattern=now.Verify(stop);
+                if(inspectedPair!=null) {
+                    var observed=inspectedPair();
+                    if(!observed.HasValue) {
+                        // The first complete vote arrived during the read.
+                        // Recheck immediately, at most once, without sleeping
+                        // or sending anything. A second live vote is required.
+                        OnScrollStage("recheck");
+                        pattern=now.Verify(stop);
+                        observed=inspectedPair();
+                    }
+                    direction=observed.GetValueOrDefault();
+                    if(direction< -1 || direction>1)throw ScrollChanged();
+                }
+                OnScrollStage("ready");
+                if(direction==0)return now;
                 // UIA reports a position over the *scrollable* distance,
                 // whereas VerticalViewSize is a fraction of the full extent.
                 double span=100.0*view/(100.0-view);
@@ -316,16 +341,7 @@ namespace AirPilot
                 double edge=Math.Min(tolerance,span/40);
                 if(direction<0 && goal<=edge)goal=0;
                 if(direction>0 && 100-goal<=edge)goal=100;
-                bool moving=direction!=0 && goal!=Position;
-                if(moving && beforeBind!=null)beforeBind(stop);
-                // Resolve the provider once before opening audio. Never carry
-                // that binding into a subsequent step, even on the same page.
-                var direct=moving || checkProvider?
-                    EdgeProvider.BindScroll(now.Scene,now.element,Position,horizontal,view,stop):null;
-                OnScrollStage("bound");
-                var pattern=now.Verify(stop);
-                OnScrollStage("ready");
-                if(!moving)return now;
+                if(goal==Position)return now;
                 if(canSend!=null && !canSend()) { stop.ThrowIfCancellationRequested();return now; }
                 stop.ThrowIfCancellationRequested();
                 if(direct!=null)direct(goal);

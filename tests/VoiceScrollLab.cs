@@ -262,9 +262,9 @@ namespace AirPilot
             if(id==812)labUrl+="#changed";
             await Task.Delay(200);
         }
-        async Task ChangePageDuringScrollRead(Shot initial,ScrollSession session,string down)
+        async Task ChangePageDuringScrollRead(Shot initial,ScrollSession session,string down,int id)
         {
-            // The first vote has just signaled RunScroll on this dispatcher.
+            // A verb or first vote has just signaled RunScroll on this dispatcher.
             // Intercept only its pending read, never the approval or idle checks.
             var owner=job;
             var lease=owner.Token;
@@ -307,6 +307,11 @@ namespace AirPilot
                 }
                 Require(changed!=null && One(changed,"document",document.Name).RuntimeKey==document.RuntimeKey &&
                     pending() && session.Motion.Direction==0,"Did not observe the hash change during the original read.");
+                if(id==837) {
+                    Require(session.Inspected,"Expected a read from a verb alone.");
+                    ScrollWords(1,down,false);
+                    Require(pending() && session.Motion.Direction==0,"A verb counted as a direction vote.");
+                }
                 ScrollWords(1,down,false);
                 Require(pending() && session.Motion.Direction==1,"Second vote did not confirm the pending direction.");
                 release.TrySetResult(true);
@@ -320,7 +325,41 @@ namespace AirPilot
                     scrollMoves.Count==0 && session.Count==0 && Interlocked.Read(ref firstScrollVerified)<0 &&
                     notices.Contains(L("已核对 0 次移动","Verified movements · 0")),
                     "A stale page received a scroll or a successful receipt.");
-                Console.WriteLine("Scroll 833: changed hash after binding, second vote accepted, rejected before claim. Provider calls 0.");
+                Console.WriteLine("Scroll {0}: changed hash after binding, second vote accepted, rejected before claim. Provider calls 0.",id);
+            } finally { release.TrySetResult(true);Desktop.ScrollTiming=null; }
+        }
+        async Task CancelOpeningPair(ScrollSession session,bool edge)
+        {
+            var region=session.Region;
+            var bound=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            try {
+                Desktop.ScrollTiming=stage=>{
+                    if(stage=="bound" && bound.TrySetResult(true) && !release.Task.Wait(3000))
+                        throw new TimeoutException("Opening check did not resume.");
+                };
+                ScrollWords(1,"Scroll.",false);
+                await GuideWait(()=>bound.Task.IsCompleted || job==null,"The opening read never started.");
+                Require(session.Inspected && session.Motion.Hearing(1) && session.Motion.Direction==0 &&
+                    session.Region==region && scrollClaims==0 && scrollSends==0,"A verb was treated as a vote.");
+                string word=edge?"Scroll up":"Scroll down";
+                ScrollWords(1,word,false);
+                Require(session.Motion.Direction==0,"Moved after one direction.");
+                ScrollWords(1,word,false);
+                Require(session.Motion.Direction==(edge?-1:1),"Expected two tentative directions.");
+                if(!edge)ScrollWords(1,"",false);
+                release.TrySetResult(true);
+                await GuideWait(()=>session.Region!=region || job==null,"No fresh region after opening check.");
+                Require(scrolling==session && session.Region.Position==0 && session.Motion.Direction==0 &&
+                    session.Motion.Hearing(1)!=edge,"The pair survived an empty result or failed to settle at the edge.");
+                SpeechReady(1,edge?"Scroll down":"Pause");
+                await Task.Delay(350);
+                Require(scrolling==session && session.Motion.Direction==0 && session.Count==0 && scrollSends==0 &&
+                    scrollClaims==0 && Volatile.Read(ref Desktop.ScrollProviderCalls)==0,
+                    "A revoked pair or conflicting final moved the page.");
+                Stop();
+                await ScrollStopped("");
+                Console.WriteLine("Opening inspection stopped by {0}. Provider calls 0.",edge?"edge":"empty hint");
             } finally { release.TrySetResult(true);Desktop.ScrollTiming=null; }
         }
         async Task ScrollExercise(Shot initial,int id,string name)
@@ -409,9 +448,14 @@ namespace AirPilot
             }
             Action<int> onset=p=>{session.Motion.Freeze(p);SpeechBegan(p);};
             string down=L("向下滚动","Scroll down");
-            if(id==833) {
-                onset(1);ScrollWords(1,down,false);
-                await ChangePageDuringScrollRead(initial,session,down);
+            if(id==833 || id==837) {
+                onset(1);ScrollWords(1,id==833?down:"Scroll.",false);
+                await ChangePageDuringScrollRead(initial,session,down,id);
+                return;
+            }
+            if(id==838 || id==839) {
+                onset(1);
+                await CancelOpeningPair(session,id==839);
                 return;
             }
             if(id==830) {

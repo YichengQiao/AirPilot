@@ -485,8 +485,58 @@ namespace AirPilot
             Check(!m.Hearing(100) && !m.Listen(100,"down",true),"concurrent End did not seal the session");
             Idle(m,"concurrent shutdown left motion active");
         }
+        static void OpeningChecks()
+        {
+            foreach(var name in new[]{"up","down"}) {
+                int expected=name=="up"?-1:1;
+                var motion=new ScrollMotion();
+                motion.Freeze(1);
+                motion.Listen(1,null,false);
+                int start=Plan(motion,0);
+                Check(motion.CanInspect(start) && motion.InspectedPair(ref start)==0 && !motion.Claim(start),
+                    "A bare verb moved the page.");
+                motion.Listen(1,name,false);
+                Check(motion.InspectedPair(ref start)==null && !motion.CanInspect(start),
+                    "An incomplete pair reused the opening inspection.");
+                motion.Listen(1,name,false);
+                Check(motion.InspectedPair(ref start)==expected && motion.Claim(start) &&
+                    !motion.Claim(start) && motion.InspectedPair(ref start)==0,
+                    "Expected one opening step after two complete directions.");
+                var edge=new ScrollMotion();
+                edge.Freeze(1);
+                int idle=Plan(edge,0);
+                edge.Listen(1,name,false);edge.Listen(1,name,false);
+                Check(edge.InspectedPair(ref idle)==expected && edge.Boundary(idle),
+                    "A confirmed direction at the edge kept the opening pair active.");
+                edge.Listen(1,name=="up"?"down":"up",true);
+                Idle(edge,"A conflicting final restarted the completed edge trial.");
+                foreach(string interruption in new[]{"onset","reversal","unknown","pause","stop","final","end"}) {
+                    var m=new ScrollMotion();
+                    m.Freeze(1);m.Listen(1,null,false);
+                    int ticket=Plan(m,0);
+                    m.Listen(1,name,false);
+                    if(interruption=="onset")m.Freeze(2);
+                    else if(interruption=="reversal")m.Listen(1,name=="up"?"down":"up",false);
+                    else if(interruption=="unknown")m.Listen(1,null,false);
+                    else if(interruption=="end")m.End();
+                    else if(interruption=="final")m.Listen(1,name,true);
+                    else m.Listen(1,interruption,false);
+                    m.Listen(1,name,false);m.Listen(1,name,false);
+                    Check(m.InspectedPair(ref ticket)==0 && !m.Claim(ticket),"Stale inspection after "+interruption);
+                }
+                var race=new ScrollMotion();
+                race.Freeze(1);
+                int read=Plan(race,0);
+                race.Listen(1,name,false);race.Listen(1,name,false);
+                Check(race.InspectedPair(ref read)==expected,"Missing raced pair.");
+                race.Freeze(2);
+                Check(!race.Claim(read) && !race.CanInspect(Plan(race,0)),
+                    "An onset overtook the final authorization check.");
+            }
+        }
         static int Main()
         {
+            OpeningChecks();
             Epochs();Partials();PendingFinals();Revisions();DelayedBoundary();PauseAndSpeed();EarlyChecks();SingleSteps();Termination();Concurrency();
             var motion=new ScrollMotion();
             motion.Freeze(1);
