@@ -1,0 +1,215 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+
+namespace AirPilot
+{
+    internal sealed partial class Cockpit
+    {
+        sealed class ScrollSession
+        {
+            internal readonly ScrollMotion Motion=new ScrollMotion();
+            internal readonly Stopwatch Clock=Stopwatch.StartNew();
+            internal Desktop.ScrollRegion Region;
+            internal TextBlock State,Words,Progress,Remaining;
+            internal int Count;
+            internal TaskCompletionSource<bool> Wake=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            internal void Signal()
+            {
+                var old=Wake;
+                Wake=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                old.TrySetResult(true);
+            }
+        }
+        ScrollSession scrolling;
+        partial void OnScrollVerified(int direction,double position);
+
+        void ScrollHearing(int phrase)
+        {
+            var s=scrolling;
+            if(!takeover.Armed || job==null || job.IsCancellationRequested) { CancelTask();return; }
+            if(!s.Motion.Hearing(phrase))return;
+            s.State.Text=L("已停下，正在听","Paused to listen");
+            s.Words.Text=L("请说滚动方向或速度","Say a direction or speed");
+            s.Signal();
+        }
+        void ScrollWords(int phrase,string text,bool final)
+        {
+            var s=scrolling;
+            if(s==null || !recording || !takeover.Armed || job==null || job.IsCancellationRequested)return;
+            string word=ScrollSpeech.Control(text,!final);
+            if(word=="stop") {
+                if(s.Motion.TryStop(phrase,final))Stop();
+                return;
+            }
+            if(!s.Motion.Listen(phrase,word,final,final && ScrollSpeech.SingleStep(text),
+                final?ScrollSpeech.Pace(text):0))return;
+            s.Words.Text=word==null && final ? L("没听清滚动口令，请重说。","Unclear scroll command. Please repeat.") :
+                Short(text,75);
+            int dir=s.Motion.Direction;
+            s.State.Text=dir>0?L("正在向下滚动","Scrolling down"):dir<0?L("正在向上滚动","Scrolling up"):
+                !final && word!="pause"?L("正在聆听","Listening"):L("已暂停","Paused");
+            ScrollProgress(s);
+            s.Signal();
+        }
+        void ScrollProgress(ScrollSession s)
+        {
+            string rate=s.Motion.Speed==0?L("慢速","Slow"):s.Motion.Speed==1?L("常速","Normal"):L("快速","Fast");
+            s.Progress.Text=Short(s.Region.Name,28)+"  ·  "+Math.Round(s.Region.Position)+"%  ·  "+rate;
+        }
+        async Task VoiceScroll(Target chosen,string name,string actionMode,Desktop.ScrollRegion prior,
+            Desktop.SpeechView onset,CancellationTokenSource source)
+        {
+            var stop=source.Token;
+            if(name==null || actionMode=="drive" || (calc!=null && calc.Owns(chosen))) {
+                Notice(L("请选择普通窗口，在后台使用「开始语音滚动」。",
+                    "Choose a regular window and use “Start voice scrolling” in Background."),true);return;
+            }
+            var area=prior;
+            if(area==null) {
+                var scene=await Snapshot(chosen,false,stop);
+                if(onset!=null && !onset.SameWindow(scene))throw new OperationCanceledException(stop);
+                var choices=await LiveInputWork(token=>Desktop.ScrollRegions(scene,token),stop);
+                if(name.Length==0 && choices.Count>1) {
+                    area=await TransferChoice(L("选择语音滚动区域","Choose an area to scroll"),choices,
+                        r=>r.Name,r=>"Scroll area "+r.Name,stop);
+                    if(area==null)return;
+                } else area=choices.SingleOrDefault(r=>name.Length==0 || string.Equals(r.Name,name,StringComparison.OrdinalIgnoreCase));
+            }
+            if(area==null || area.Scene.Target.Handle!=chosen.Handle) {
+                Notice(L("未找到可核实的滚动区域。请让有名称的列表或页面完整可见。",
+                    "No verified scroll area. Keep a named scrollable list or page fully visible."),true);return;
+            }
+            var restore=PlaceScrollPanel(area.Scene,area.Box);
+            bool holdPreview=false;
+            try {
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                area=await LiveInputWork(token=>Desktop.ScrollStep(area,0,token),stop);
+                ShowLayer(Overlay.Follow(area.Scene,area.Box,area.Name,actionMode=="background"?100000:60000));
+                if(actionMode!="background") {
+                    int sequence=dispatchSequence;
+                    Notice(L("仅标出「"+area.Name+"」。请切到后台并核对，批准后才能滚动。",
+                        "Outlined "+area.Name+". Review and approve in Background to scroll."));
+                    var review=Ui.Btn(L("切换到后台并核对","Review in Background"),delegate {
+                        if(area==null || job!=null || target!=chosen || sequence!=dispatchSequence || input.Text.Length!=0 ||
+                            overlay==null || !overlay.InPlace || !overlay.Painted)return;
+                        var selectedArea=area;
+                        SelectMode("background");
+                        Dispatch(L("开始语音滚动","Start voice scrolling"),scrollTarget:selectedArea);
+                    },Ui.Panel,Ui.Violet,34,12);
+                    review.HorizontalAlignment=HorizontalAlignment.Left;
+                    var cancel=Ui.Btn(L("取消","Cancel"),Unmark,Ui.Line,Ui.Ink,34,12);
+                    feed.Children.Add(Ui.Row(review,cancel.Margin(8,0,0,0)).Margin(0,8,0,0));Bottom();
+                    // Keep the outlined area unobstructed until the preview is
+                    // accepted or dismissed. Never leave the panel collapsed.
+                    var layer=overlay;
+                    layer.Closed+=delegate {
+                        area=null;
+                        review.IsEnabled=cancel.IsEnabled=false;
+                        restore();
+                    };
+                    holdPreview=true;
+                    return;
+                }
+                var route=new VoiceRoute(prefs,true);
+                string recognizer=route.ReviewedRecognizer();
+                if(recognizer==null) {
+                    Notice(L("请使用本机语音启动器或已安装的 Windows 识别器。",
+                        "Use the local speech launcher or an installed Windows recognizer."),true);return;
+                }
+                var origin=area.Scene.Nodes.Where(n=>n.Role=="document").Select(n=>Desktop.DriveOrigin(n.Value))
+                    .FirstOrDefault(v=>v!=null);
+                string location=chosen.Name+" · "+chosen.Pid+(origin==null?"":" · "+origin);
+                if(!await Ask(L("允许用麦克风滚动「"+area.Name+"」？","Allow voice scrolling in "+area.Name+"?"),
+                    location+"\n"+recognizer+"\n"+L("限时 30 秒。方向明确时可在说完前滚动半屏，整句确认后持续滚动。移动鼠标或按键结束。",
+                        "For 30 seconds. A clear direction can move half a view before you finish speaking. The full phrase can start continuous scrolling. Move or type to end."),
+                    L("允许语音滚动","Allow voice scrolling"),stop,liveInput:true)) {
+                    Notice(L("已取消，未滚动。","Canceled without scrolling."));return;
+                }
+                CheckScroll(chosen,stop);
+                CloseLiveAudio();
+                area=await LiveInputWork(token=>Desktop.ScrollStep(area,0,token),stop);
+                CheckScroll(chosen,stop);
+                await RunScroll(chosen,area,route,source);
+            } finally {
+                takeover.Disarm();
+                if(!holdPreview) { Unmark();restore(); }
+            }
+        }
+        void CheckScroll(Target chosen,CancellationToken stop)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(target!=chosen || !takeover.Armed || overlay==null || !overlay.InPlace || !overlay.Painted ||
+                input.Text.Length!=0 || quitting)throw new OperationCanceledException(stop);
+        }
+        async Task RunScroll(Target chosen,Desktop.ScrollRegion area,VoiceRoute route,CancellationTokenSource source)
+        {
+            var token=source.Token;
+            var s=new ScrollSession { Region=area };
+            var group=new StackPanel();
+            s.State=Ui.Txt(L("可以说话了","Ready to listen"),15,Ui.Mint,true);
+            s.Words=Ui.Wrap(L("请说「向下滚动」或「向上滚动」","Say “Scroll down” or “Scroll up”"),14,Ui.Ink);
+            s.Progress=Ui.Txt("",13,Ui.Violet,true);
+            s.Remaining=Ui.Txt("30 s",12,Ui.Soft);
+            ScrollProgress(s);
+            group.Children.Add(Ui.LineUp(null,Ui.Row(s.Remaining.Margin(0,6,10,0),
+                Ui.Btn(L("结束滚动","End scrolling"),Stop,Ui.Line,Ui.Ink,29,10)),s.State));
+            group.Children.Add(s.Progress.Margin(0,4,0,8));
+            group.Children.Add(s.Words);
+            group.Children.Add(Ui.Wrap(L("快一点   ·   慢一点   ·   暂停   ·   继续   ·   停止",
+                "Speed up   ·   Slow down   ·   Pause   ·   Resume   ·   Stop"),12,Ui.Soft).Margin(0,9,0,0));
+            var card=Ui.Box(group,Ui.Panel,12,"#385653");
+            card.Padding=new Thickness(13,9,13,12);
+            feed.Children.Add(card.Margin(0,5,0,2));
+            var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(250)};
+            timer.Tick+=delegate { s.Remaining.Text=Math.Max(0,30-(int)s.Clock.Elapsed.TotalSeconds)+" s"; };
+            scrolling=s;
+            try {
+                source.CancelAfter(30000);
+                StartVoice(true,null,route);
+                timer.Start();Bottom();
+                long next=0,check=2200;
+                while(true) {
+                    CheckScroll(chosen,token);
+                    int direction;
+                    int version=s.Motion.Plan(out direction);
+                    long time=s.Clock.ElapsedMilliseconds;
+                    long due=direction==0?check:next;
+                    if(time<due) {
+                        await Task.WhenAny(s.Wake.Task,Task.Delay((int)(due-time),token));
+                        continue;
+                    }
+                    var region=s.Region;
+                    var updated=await LiveInputWork(stop=>Desktop.ScrollStep(region,direction,stop,
+                        ()=>s.Motion.Claim(version)),token);
+                    CheckScroll(chosen,token);
+                    s.Region=updated;
+                    check=s.Clock.ElapsedMilliseconds+2200;
+                    if(direction==0)continue;
+                    if(updated.Position!=region.Position) {
+                        s.Count++;
+                        next=time+s.Motion.Interval;
+                        ScrollProgress(s);
+                        OnScrollVerified(direction,updated.Position);
+                    } else if(direction<0?updated.Position==0:updated.Position==100) {
+                        s.Motion.Boundary(version);
+                        s.State.Text=direction<0?L("已到顶部","At the top"):L("已到底部","At the bottom");
+                    }
+                    if(s.Motion.Direction==0 && s.Count>0 && updated.Position!=region.Position)
+                        s.State.Text=L("已暂停","Paused");
+                }
+            } finally {
+                timer.Stop();s.Motion.End();
+                CloseLiveAudio();scrolling=null;
+                feed.Children.Remove(card);
+                if(!quitting)Notice(L("语音滚动已结束，已核对 "+s.Count+" 次移动。",
+                    "Voice scrolling ended. Verified movements · "+s.Count));
+            }
+        }
+    }
+}

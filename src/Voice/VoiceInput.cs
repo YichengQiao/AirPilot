@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Linq;
 using System.Speech.AudioFormat;
@@ -12,22 +11,42 @@ using System.Threading.Tasks;
 
 namespace AirPilot
 {
-    // The host owns keyboard gestures and renders the transcript. Events arrive on
-    // worker threads. Each Start/LoadWave snapshots settings for the entire session.
+    // Each Start/LoadWave snapshots settings for the entire session. UI hosts
+    // supply a FIFO dispatcher that runs callbacks on the Start/Cancel thread.
     public sealed class VoiceInput : IDisposable
     {
         public string Language { get; set; }
         public string Endpoint { get; set; }
         public string Key { get; set; }
         public string Model { get; set; }
+        public bool WhisperPartials { get; set; }
+        // Only the isolated bilingual launcher owns a second recognizer.
+        internal string HintEndpoint { get; set; }
         public event Action<string> Partial, Final, Error;
         public event Action Stopped;
+        public event Action SpeechStarted;
+        // An HTTP result may arrive after the next onset. Keep both ends of
+        // each phrase paired without exposing audio to the window observer.
+        internal event Action<int> PhraseStarted;
+        internal event Action<int> PhraseMissed;
+        internal event Action<int,string> PhrasePartial;
+        internal event Action<int,string> PhraseReady;
+        internal event Action DictationCaptured;
+        internal Action<Action> Post { get; set; }
+        // Only detach an active lease under gate. Run its cancellation after
+        // releasing the session lock, without waiting for a UI message.
+        internal Func<Action> RevokeInput { get; set; }
+        int onsetVersion;
+        internal int OnsetVersion { get { return Volatile.Read(ref onsetVersion); } }
 
         readonly object gate = new object();
+        // Cancellation retires callbacks immediately, but the device worker
+        // still owns its handle until record returns. Only workers wait here.
+        readonly SemaphoreSlim captureSlot = new SemaphoreSlim(1,1);
         readonly Action<Action<byte[]>, Func<bool>, bool> record;
         Session active;
         SpeechSynthesizer speaker;
-        int playback;
+        int playback, generation;
         bool disposed;
 
         public VoiceInput() : this(Microphone.Read) { }
@@ -46,13 +65,25 @@ namespace AirPilot
         }
 
         public void Start(bool continuous) { Begin(continuous, null); }
+        internal void StartDictation(CancellationToken stop)
+        {
+            stop.ThrowIfCancellationRequested();
+            Begin(true,null,true,stop);
+        }
+        internal void StartScrolling(CancellationToken stop,Action<int> freeze)
+        {
+            if(freeze==null)throw new ArgumentNullException("freeze");
+            stop.ThrowIfCancellationRequested();
+            Begin(true,null,false,stop,freeze);
+        }
         public void LoadWave(string path)
         {
             if (String.IsNullOrWhiteSpace(path)) throw new ArgumentException("Select a WAV file.");
             Begin(false, path);
         }
 
-        void Begin(bool continuous, string file)
+        void Begin(bool continuous,string file,bool onePhrase=false,CancellationToken lifetime=default(CancellationToken),
+            Action<int> freeze=null)
         {
             Silence();
             Session previous, next;
@@ -60,7 +91,8 @@ namespace AirPilot
             {
                 if (disposed) throw new ObjectDisposedException("VoiceInput");
                 previous = active;
-                active = next = new Session(this, continuous, file);
+                ++generation;
+                active = next = new Session(this, continuous, file, onePhrase, lifetime,freeze);
             }
             if (previous != null) previous.Abort();
             Task.Factory.StartNew(next.Run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -74,29 +106,114 @@ namespace AirPilot
         public void Cancel()
         {
             Session session;
-            lock (gate) { session = active; active = null; }
+            int at;
+            // Even a naturally finished session may have a queued transcript.
+            lock (gate) { at = ++generation; session = active; active = null; }
             if (session == null) return;
             session.Abort();
-            var handler = Stopped;
-            if (handler != null) handler();
+            Publish(at, Stopped);
         }
 
-        // Superseding a recording invalidates all late ASR and HTTP responses.
+        // Check at delivery, not just before posting. A new recording can start
+        // while the UI is busy. Normal completion keeps its final result valid.
+        void Publish(int at, Action handler)
+        {
+            if (handler == null) return;
+            Action deliver = () => {
+                lock (gate) if (disposed || generation != at) return;
+                handler();
+            };
+            var post = Post;
+            if (post == null) deliver();
+            else post(deliver);
+        }
+
         void Notify(Session source, Action<string> handler, string value)
         {
-            lock (gate) if (disposed || active != source) return;
-            if (handler != null) handler(value);
+            if (handler == null) return;
+            int at;
+            lock (gate)
+            {
+                if (disposed || active != source) return;
+                at = generation;
+            }
+            Publish(at, () => { if(!source.Canceled)handler(value); });
+        }
+
+        void Onset(Session source,int phrase)
+        {
+            var began=PhraseStarted;
+            var started=SpeechStarted;
+            var revoke=RevokeInput;
+            Action cancel=null;
+            int at;
+            lock(gate)
+            {
+                if(disposed || active!=source || source.Canceled)return;
+                at=generation;
+                if(source.Continuous) {
+                    Interlocked.Increment(ref onsetVersion);
+                    // Only the first onset of this exact, separately approved
+                    // recording can consume its field lease.
+                    // A scrolling session must freeze the current motion before
+                    // the recognizer or UI can interpret the new direction.
+                    if(source.Freeze!=null)source.Freeze(phrase);
+                    else if(revoke!=null && !(source.OnePhrase && phrase==1))cancel=revoke();
+                }
+            }
+            if(cancel!=null)cancel();
+            if(began==null && started==null)return;
+            Publish(at,delegate {
+                if(source.Canceled)return;
+                if(began!=null)began(phrase);
+                if(started!=null)started();
+            });
+        }
+
+        // A hypothesis belongs to an open phrase, not just a recording. The
+        // provider may have closed that phrase while the dispatcher was busy.
+        void Preview(Session source,int phrase,string text,Func<bool> current)
+        {
+            var partial=Partial;
+            var tagged=PhrasePartial;
+            if(phrase<=0 || text.Length==0 || (partial==null && tagged==null))return;
+            Notify(source,value=>{
+                if(source.Finishing || !current())return;
+                if(partial!=null)partial(value);
+                // An existing Partial handler can stop or replace the session.
+                if(tagged==null || source.Finishing || !current())return;
+                lock(gate)if(disposed || active!=source)return;
+                tagged(phrase,value);
+            },text);
+        }
+
+        void Transcript(Session source,int phrase,string text)
+        {
+            var ready=PhraseReady;
+            var final=Final;
+            if(ready==null && final==null)return;
+            Notify(source,value=>{
+                if(ready!=null)ready(phrase,value);
+                if(final!=null)final(value);
+            },text);
+        }
+
+        void Unclear(Session source,int phrase)
+        {
+            var missed=PhraseMissed;
+            if(missed!=null && phrase>0)Notify(source,_=>missed(phrase),"");
         }
 
         void Completed(Session session)
         {
+            int at;
             lock (gate)
             {
                 if (active != session || disposed) return;
                 active = null;
+                at = generation;
             }
-            var handler = Stopped;
-            if (handler != null) handler();
+            Publish(at, Stopped);
         }
 
         // Local Windows speech synthesis. Don't play our answer back into the mic.
@@ -104,12 +221,13 @@ namespace AirPilot
         {
             if (String.IsNullOrWhiteSpace(text)) return;
             Silence();
-            int id;
+            int id, at;
             string language = Language;
             lock (gate)
             {
                 if (disposed || active != null) return;
                 id = ++playback;
+                at = generation;
             }
             Task.Run(() =>
             {
@@ -137,9 +255,11 @@ namespace AirPilot
                 }
                 catch (Exception)
                 {
-                    lock (gate) if (id != playback || disposed) return;
-                    var error = Error;
-                    if (error != null) error("Windows speech playback unavailable · 无法播放，请检查系统语音和输出设备");
+                    Publish(at, () => {
+                        lock (gate) if (id != playback) return;
+                        var error = Error;
+                        if (error != null) error("Windows speech playback unavailable · 无法播放，请检查系统语音和输出设备");
+                    });
                 }
             });
         }
@@ -167,22 +287,35 @@ namespace AirPilot
         sealed class Session
         {
             readonly VoiceInput host;
-            readonly bool continuous;
-            readonly string file, language, endpoint, key, model;
-            readonly CancellationTokenSource cancel = new CancellationTokenSource();
+            readonly bool continuous, whisperPartials;
+            internal bool Continuous { get { return continuous; } }
+            internal readonly bool OnePhrase;
+            internal readonly Action<int> Freeze;
+            readonly string file, language, endpoint, key, model, hintEndpoint;
+            readonly CancellationTokenSource cancel;
             public volatile bool Finishing;
+            internal bool Canceled { get { return cancel.IsCancellationRequested; } }
             bool chinese { get { return language.StartsWith("zh", StringComparison.OrdinalIgnoreCase); } }
             string NoSpeech { get { return chinese ? "没有听清，请重试或键入指令" : "Speech unclear. Try again or type the request."; } }
 
-            public Session(VoiceInput host, bool continuous, string file)
+            public Session(VoiceInput host,bool continuous,string file,bool onePhrase,CancellationToken lifetime,Action<int> freeze)
             {
                 this.host = host;
                 this.continuous = continuous;
+                OnePhrase=onePhrase;
+                Freeze=freeze;
+                cancel=lifetime.CanBeCanceled?CancellationTokenSource.CreateLinkedTokenSource(lifetime):
+                    new CancellationTokenSource();
+                whisperPartials = continuous && host.WhisperPartials && (host.Partial != null || host.PhrasePartial != null) &&
+                    String.IsNullOrEmpty(host.Key);
                 this.file = file;
                 language = host.Language ?? "";
                 endpoint = (host.Endpoint ?? "").Trim();
                 key = host.Key;
                 model = host.Model;
+                if (whisperPartials && language=="en-US" && model=="whisper-1" &&
+                    String.IsNullOrEmpty(key) && !String.IsNullOrWhiteSpace(host.HintEndpoint) &&
+                    host.HintEndpoint!=endpoint) hintEndpoint = host.HintEndpoint;
             }
 
             public void Abort()
@@ -236,8 +369,22 @@ namespace AirPilot
                     try
                     {
                         cancel.Token.ThrowIfCancellationRequested();
-                        if (file != null) send(SpeechAudio.ReadFile(file));
-                        else host.record(send, () => Finishing || cancel.IsCancellationRequested, continuous);
+                        if (file != null) { send(SpeechAudio.ReadFile(file)); return; }
+                        host.captureSlot.Wait(cancel.Token);
+                        try {
+                            lock(host.gate)
+                                if(host.disposed || host.active!=this || Finishing || cancel.IsCancellationRequested)return;
+                            Action<byte[]> deliver=send;
+                            if(OnePhrase || Freeze!=null)deliver=data=>{
+                                if(!Finishing && !cancel.IsCancellationRequested)send(data);
+                            };
+                            host.record(deliver,()=>Finishing || cancel.IsCancellationRequested,continuous);
+                        } finally { host.captureSlot.Release(); }
+                        if(OnePhrase) {
+                            var captured=host.DictationCaptured;
+                            if(captured!=null && !cancel.IsCancellationRequested)
+                                host.Notify(this,_=>captured(),"");
+                        }
                     }
                     finally { end(); }
                 }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -245,11 +392,15 @@ namespace AirPilot
 
             void WindowsSpeech()
             {
+                int sequence=0, speaking=0;
                 var rec = SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(r =>
                     String.Equals(r.Culture.Name, language, StringComparison.OrdinalIgnoreCase));
                 if (rec == null)
-                    throw new VoiceProblem(chinese ? "没有可用的中文语音识别包，请安装 Windows 语音包或使用本地 Whisper"
-                        : "Install the selected Windows speech language or use local Whisper.");
+                {
+                    string code = Regex.IsMatch(language, @"^[a-zA-Z]{2,3}(-[a-zA-Z]{2,4})?$") ? language + " · " : "";
+                    throw new VoiceProblem(code + "未找到识别器，请安装对应的 Windows 语音包或配置本地 Whisper。" +
+                        " No recognizer found. Install the Windows speech pack for this language or configure local Whisper.");
+                }
                 var result = new StringBuilder();
                 bool uncertain = false;
                 Exception failed = null;
@@ -261,26 +412,43 @@ namespace AirPilot
                     {
                         using (var engine = new SpeechRecognitionEngine(rec))
                         {
-                            LoadGrammars(engine, chinese);
+                            if(OnePhrase)engine.LoadGrammar(new DictationGrammar());
+                            else LoadGrammars(engine, chinese);
+                            if(continuous)engine.SpeechDetected += delegate {
+                                int id=++sequence;
+                                Volatile.Write(ref speaking,id);
+                                host.Onset(this,id);
+                            };
                             engine.SpeechHypothesized += (sender, e) =>
                             {
                                 string partial = Normalize(e.Result.Text);
-                                if (!continuous && result.Length > 0) partial = result + (chinese ? "" : " ") + partial;
-                                host.Notify(this, host.Partial, partial);
+                                if(continuous) {
+                                    int id=Volatile.Read(ref speaking);
+                                    host.Preview(this,id,partial,()=>Volatile.Read(ref speaking)==id);
+                                } else {
+                                    if (result.Length > 0) partial = result + (chinese ? "" : " ") + partial;
+                                    host.Notify(this, host.Partial, partial);
+                                }
                             };
                             engine.SpeechRecognitionRejected += (sender, e) =>
                             {
+                                if(OnePhrase)Finishing=true;
+                                Volatile.Write(ref speaking,0);
                                 if (!continuous) uncertain = true;
+                                else host.Unclear(this,sequence);
                             };
                             engine.SpeechRecognized += (sender, e) =>
                             {
+                                if(OnePhrase)Finishing=true;
+                                Volatile.Write(ref speaking,0);
                                 string phrase = Normalize(e.Result.Text);
                                 if (phrase.Length == 0 || e.Result.Confidence < 0.4f)
                                 {
                                     if (!continuous) uncertain = true;
+                                    else host.Unclear(this,sequence);
                                     return;
                                 }
-                                if (continuous) host.Notify(this, host.Final, phrase);
+                                if (continuous) host.Transcript(this,sequence,phrase);
                                 else
                                 {
                                     if (!chinese && result.Length > 0) result.Append(' ');
@@ -291,7 +459,7 @@ namespace AirPilot
                             engine.RecognizeCompleted += (sender, e) => { failed = e.Error; done.Set(); };
                             engine.SetInputToAudioStream(pipe, new SpeechAudioFormatInfo(
                                 16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
-                            engine.RecognizeAsync(RecognizeMode.Multiple);
+                            engine.RecognizeAsync(OnePhrase?RecognizeMode.Single:RecognizeMode.Multiple);
                             while (!done.WaitOne(75))
                             {
                                 if (cancel.IsCancellationRequested)
@@ -313,7 +481,7 @@ namespace AirPilot
                 if (!continuous && !cancel.IsCancellationRequested)
                 {
                     if (uncertain || result.Length == 0) throw new VoiceProblem(NoSpeech);
-                    host.Notify(this, host.Final, result.ToString());
+                    host.Transcript(this,0,result.ToString());
                 }
             }
 
@@ -349,6 +517,13 @@ namespace AirPilot
                 scroll.Append(new Choices("一","两","二","三","四","五"));
                 scroll.Append(new Choices("格","次"));
                 engine.LoadGrammar(new Grammar(scroll) { Priority = 20 });
+                var watch=phrase();
+                var labels=new[]{"标题","备注","代号","状态","名称","进度","数量","总计","日期","时间","描述","主题"};
+                watch.Append(new Choices(labels.SelectMany(field=>new[]{
+                    "等"+field+"变化后读出新"+field,"等"+field+"变化后读出新值","等"+field+"变化后告诉我新值"
+                }).ToArray()));
+                engine.LoadGrammar(new Grammar(watch){Priority=15});
+                LoadChineseTransfers(engine,phrase,labels);
                 var fill = phrase();
                 fill.Append(new Choices("在","往","把"), 0, 1);
                 fill.Append(new Choices("标题","备注","名称","内容","描述","主题"));
@@ -369,35 +544,117 @@ namespace AirPilot
                 engine.LoadGrammar(new Grammar(fill) { Priority = 10 });
             }
 
+            static void LoadChineseTransfers(SpeechRecognitionEngine engine, Func<GrammarBuilder> phrase, string[] labels)
+            {
+                // Mirror TransferRequest's Chinese word order. The recognizer
+                // supplies text only. Window selection and approval stay local.
+                var fields=labels.Concat(new[] { "正文","内容","编号","姓名","邮箱","电话号码","部门","金额" }).ToArray();
+                var transfer=phrase();
+                transfer.Append(new Choices("请","请帮我","帮我"),0,1);
+                transfer.Append(new Choices("把","将","从"),0,1);
+                transfer.Append(new Choices("另一个窗口","另一窗口","其他窗口","别的窗口","来源窗口",
+                    "浏览器","Edge","纯文本文档","文本文档","记事本"));
+                transfer.Append(new Choices("中","里","内"),0,1);
+                transfer.Append("的");
+                transfer.Append(new Choices(fields));
+
+                var window=phrase();
+                window.Append(new Choices("浏览器","Edge","当前窗口","这个窗口","文本文档","纯文本文档"));
+                window.Append(new Choices("中","里"),0,1);
+                window.Append("的");
+                var destination=phrase();
+                destination.Append(window,0,1);
+                destination.Append(new Choices(fields.Concat(new[] { "文本文档","纯文本文档" }).ToArray()));
+
+                var replace=phrase();
+                replace.Append(new Choices("填入","写入","复制到"));
+                replace.Append(destination);
+                var line=new Choices("另起一行","换行");
+                var append=phrase();
+                append.Append("追加到");
+                append.Append(destination);
+                append.Append(line,0,1);
+                var newLine=phrase();
+                newLine.Append(line);
+                newLine.Append("追加到");
+                newLine.Append(destination);
+                transfer.Append(new Choices(replace,append,newLine));
+                engine.LoadGrammar(new Grammar(transfer) { Priority=15 });
+            }
+
+            bool Hint(WhisperQueue segments, LoopbackWhisper recognizer, byte[] chunk, int id)
+            {
+                if (Finishing || !segments.Current(id)) return true;
+                string hint;
+                try { hint = Normalize(recognizer.Transcribe(chunk, cancel.Token, true)); }
+                catch (VoiceProblem) { return false; }
+                // Queue IDs count closed segments. PhraseStarted and
+                // PhraseReady number utterances from one, even after a miss.
+                if (segments.Current(id)) host.Preview(this,id+1,hint,()=>segments.Current(id));
+                return true;
+            }
+
+            void PreviewLoop(WhisperQueue segments)
+            {
+                // No saved settings, tokens or final callbacks reach this client.
+                var preview = new LoopbackWhisper(hintEndpoint, "", "sensevoice", language);
+                int id;
+                byte[] chunk;
+                while ((chunk = segments.TakePreview(cancel.Token, out id)) != null)
+                    if (!Hint(segments,preview,chunk,id)) return;
+            }
+
             void Whisper()
             {
                 var stt = new LoopbackWhisper(endpoint, key, model, language);
-                using (var segments = new BlockingCollection<byte[]>(3))
-                using (var detector = new SpeechSegments(continuous, data =>
+                var segments = new WhisperQueue(hintEndpoint!=null);
+                int started=0,completed=0;
+                Action<byte[]> preview = whisperPartials ? (Action<byte[]>)segments.Preview : null;
+                // End capture at the first acoustic boundary. A slow final
+                // decoder must never keep this microphone open for another turn.
+                Action<byte[]> closed=data=>{
+                    if(OnePhrase)Finishing=true;
+                    segments.Final(data);
+                };
+                using (var detector = new SpeechSegments(continuous, closed, preview, () => host.Onset(this,++started),
+                    whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
+                    Freeze!=null && hintEndpoint!=null))
                 {
-                    if (!segments.TryAdd(data))
-                        throw new VoiceProblem("Whisper cannot keep up · 请缩短指令或使用更快的本地模型");
-                }))
-                {
-                    Task input = Produce(detector.Add, segments.CompleteAdding);
+                    Task input = Produce(detector.Add, segments.End);
+                    Task hints = hintEndpoint==null ? null : Task.Run(()=>PreviewLoop(segments));
                     try
                     {
-                        foreach (var chunk in segments.GetConsumingEnumerable(cancel.Token))
+                        bool previewFailed = false;
+                        int? previewId;
+                        byte[] chunk;
+                        while ((chunk = segments.Take(cancel.Token, out previewId)) != null)
                         {
+                            if (previewId.HasValue)
+                            {
+                                if (!previewFailed) previewFailed = !Hint(segments,stt,chunk,previewId.Value);
+                                continue;
+                            }
                             string phrase = Normalize(stt.Transcribe(chunk, cancel.Token));
-                            if (phrase.Length > 0) host.Notify(this, host.Final, phrase);
+                            ++completed; // Empty responses also consume their onset.
+                            if (phrase.Length > 0) host.Transcript(this,completed,phrase);
+                            else host.Unclear(this,completed);
                         }
                         input.GetAwaiter().GetResult();
                         byte[] tail = detector.Remaining();
                         if (tail != null)
                         {
                             string phrase = Normalize(stt.Transcribe(tail, cancel.Token));
-                            if (phrase.Length > 0) host.Notify(this, host.Final, phrase);
+                            if (phrase.Length > 0) host.Transcript(this,continuous?++completed:0,phrase);
                             else if (!continuous) throw new VoiceProblem(NoSpeech);
+                            else host.Unclear(this,++completed);
                         }
                         else if (!continuous) throw new VoiceProblem(NoSpeech);
                     }
-                    finally { Finishing = true; input.GetAwaiter().GetResult(); }
+                    finally {
+                        Finishing = true;
+                        try { input.GetAwaiter().GetResult(); }
+                        finally { if(hints!=null)hints.GetAwaiter().GetResult(); }
+                    }
                 }
             }
         }

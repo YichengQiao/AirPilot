@@ -1,0 +1,183 @@
+using System;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+
+namespace AirPilot
+{
+    internal sealed partial class Cockpit
+    {
+        // A guide can move. A review or a prior write cannot move with it.
+        // All anchor updates and lifetime changes run on the dispatcher.
+        const int GuideDuration=20000;
+        sealed class GuideSession
+        {
+            internal GuideAnchor Anchor;
+            internal readonly Stopwatch Age=Stopwatch.StartNew();
+            internal readonly CancellationTokenSource Life=new CancellationTokenSource();
+            internal readonly DispatcherTimer Expiry=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(GuideDuration) };
+            internal Border Card;
+            internal TextBlock Title,Hint;
+            internal Button Review;
+            internal int Remaining { get { return GuideDuration-(int)Age.ElapsedMilliseconds; } }
+        }
+        internal sealed class GuidedRequest
+        {
+            internal GuideAnchor Anchor;
+            internal Step Intent;
+        }
+        GuideSession tracking;
+        partial void GuideObservation(Shot sample,string reason);
+
+        GuideSession CurrentGuide()
+        {
+            return tracking!=null && tracking.Remaining>0 && overlay!=null && overlay.Following &&
+                overlay.Painted && overlay.InPlace ? tracking:null;
+        }
+
+        void EndGuide()
+        {
+            var guide=tracking;
+            if(guide==null)return;
+            tracking=null;
+            guide.Expiry.Stop();
+            guide.Life.Cancel();
+            guide.Card.IsEnabled=false;
+            feed.Children.Remove(guide.Card);
+        }
+
+        void RetireGuide(GuideSession guide,bool changed)
+        {
+            if(tracking!=guide)return;
+            Unmark();
+            if(!quitting) {
+                Refresh();
+                if(changed)Notice(L("目标被遮挡或已变化，已停止跟随。请重新指定。",
+                    "The target changed or is covered. Highlight it again."),true);
+            }
+        }
+
+        void PaintGuide(GuideSession guide,Shot shot,Node n)
+        {
+            if(guide!=tracking || guide.Remaining<=0)return;
+            if(overlay!=null && overlay.Following && overlay.InPlace && guide.Anchor.SamePlacement(shot,n))return;
+            guide.Anchor.Placed(shot,n);
+            ShowLayer(Overlay.Follow(shot,n,Short(n.Name,60),guide.Remaining));
+        }
+
+        void InvalidateGuide(GuideSession guide)
+        {
+            guide.Anchor.InvalidateReplies();
+            guide.Title.Text=L("内容需重新核对","Check the value");
+            guide.Hint.Text=L("请重新高亮控件，再继续操作。","Highlight the control again before continuing.");
+            if(guide.Review!=null)guide.Review.IsEnabled=false;
+        }
+
+        async void ObserveGuide(GuideSession guide,Target window)
+        {
+            var token=guide.Life.Token;
+            int moving=0;
+            try {
+                while(tracking==guide && guide.Remaining>0) {
+                    await Task.Delay(290,token);
+                    if(quitting || target!=window || tracking!=guide)return;
+                    Shot sample=null;
+                    try { sample=await Snapshot(window,false,token); }
+                    catch(InvalidOperationException) {
+                        // A drag can span both ends of a UIA walk. Do not
+                        // display or accept a reply until a complete new walk.
+                        if(tracking!=guide || token.IsCancellationRequested)return;
+                        if(overlay!=null && overlay.InPlace)throw;
+                        CloseLayer();
+                    }
+                    if(sample==null) {
+                        await Task.Delay(150,token);
+                        sample=await Snapshot(window,false,token);
+                    }
+                    if(tracking!=guide || token.IsCancellationRequested || target!=window)return;
+                    var n=guide.Anchor.Resolve(sample);
+                    if(n==null || !await Task.Run(()=>Desktop.GuideVisible(sample,n.Id,token),token)) {
+                        if(tracking!=guide || token.IsCancellationRequested)return;
+                        GuideObservation(sample,n==null?"Identity":"Visibility");
+                        // The compositor and the control tree can resize on
+                        // different frames. Drop the pointer immediately. Only
+                        // a fresh, complete frame with the same identity can
+                        // restore it. No action or reply is possible meanwhile.
+                        if(n!=null && moving++<2) {
+                            CloseLayer();
+                            if(!Desktop.CompleteControlTree(sample))InvalidateGuide(guide);
+                            continue;
+                        }
+                        RetireGuide(guide,true);
+                        return;
+                    }
+                    if(tracking!=guide || token.IsCancellationRequested || target!=window)return;
+                    moving=0;
+                    PaintGuide(guide,sample,n);
+                    // A detected edit permanently disables value-based replies
+                    // for this mark, even when the field is later restored.
+                    if(!guide.Anchor.Unchanged(sample,n))InvalidateGuide(guide);
+                    sample=null; n=null;
+                }
+            } catch(OperationCanceledException) {
+            } catch(Exception e) {
+                GuideObservation(null,e.GetType().Name);
+                RetireGuide(guide,true);
+            } finally {
+                RetireGuide(guide,false);
+                guide.Life.Dispose();
+            }
+        }
+
+        GuideSession BeginGuide(Shot scene,Node node,GuideAnchor anchor)
+        {
+            Unmark();
+            var guide=new GuideSession { Anchor=anchor };
+            var stack=new StackPanel();
+            var title=guide.Title=Ui.Txt(L("正在跟随 · ","Following · ")+Short(node.Name,30),13,Ui.Mint,true);
+            var end=Ui.Btn(L("结束跟随","Stop following"),()=>RetireGuide(guide,false),Ui.Line,Ui.Ink,28,10);
+            stack.Children.Add(Ui.LineUp(null,end,title));
+            string hint=node.Role=="button"?L("可以说或输入「点击它」","Say or type “Click it”"):
+                node.Role=="checkbox"?L("可以说或输入「切换它」","Say or type “Toggle it”"):
+                node.Editable?L("可以说或输入「在这里填入周五」","Say or type “Type Friday here”"):
+                L("可以说或输入「这里的内容是什么」","Say or type “What is in it?”");
+            stack.Children.Add(guide.Hint=Ui.Wrap(hint+L("。仅观察此窗口，20 秒后结束。"," · This window only, for 20 seconds."),
+                12,Ui.Soft).Margin(0,4,0,0));
+            guide.Card=Ui.Box(stack,Ui.Panel,11,"#385653");
+            guide.Card.Padding=new Thickness(12,8,12,10);
+            feed.Children.Add(guide.Card.Margin(0,5,0,2));
+            tracking=guide;
+            guide.Expiry.Tick+=delegate { RetireGuide(guide,false); };
+            guide.Expiry.Start();
+            PaintGuide(guide,scene,node);
+            ObserveGuide(guide,target);
+            Bottom();
+            return guide;
+        }
+
+        static bool GuideStillValid(Shot scene,GuidedRequest follow,Step step,CancellationToken token)
+        {
+            var n=follow.Anchor.Resolve(scene);
+            if(n==null || n.Id!=step.Id || !follow.Anchor.SamePlacement(scene,n) ||
+                !follow.Anchor.Unchanged(scene,n))return false;
+            var bound=GuideReply.Bind(follow.Intent,n);
+            return bound!=null && bound.Op==step.Op && bound.Text==step.Text &&
+                Desktop.GuideVisible(scene,n.Id,token);
+        }
+
+        void OfferGuidedReview(GuideSession guide,GuidedRequest follow,string request)
+        {
+            var next=guide.Review=Ui.Btn(L("切换到后台并核对","Review in Background"),()=>{
+                if(job!=null || quitting || CurrentGuide()!=guide || !guide.Review.IsEnabled || PendingSpeech)return;
+                var fresh=new GuidedRequest { Anchor=guide.Anchor,Intent=follow.Intent };
+                SelectMode("background");
+                Dispatch(request,null,0,null,null,fresh);
+            },"#48467C",Ui.Ink,34,13);
+            ((StackPanel)guide.Card.Child).Children.Add(next.Margin(0,8,0,0));
+            Bottom();
+        }
+    }
+}

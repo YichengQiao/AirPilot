@@ -1,0 +1,107 @@
+suite	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_verified_scroll_ms	audio_start_ms	audio_end_ms	scroll_vs_end_ms	speech_onsets_ms	silent_expiry_ms	verified_steps_ms	native_check_durations_ms	transcripts
+native	zh	801	FAIL	NA	NA	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+small	zh	801	PASS	NA	3112	0	0	Events down down up	NA	NA	NA	NA	NA	NA	NA	375,317,783,674,434	NA
+fast	zh	801	PASS	NA	2901	0	0	Events down down up	NA	NA	NA	NA	NA	NA	NA	535,490,502,432,407	NA
+fast	en	801	PASS	NA	2718	0	0	Events down down up	NA	NA	NA	NA	NA	NA	NA	361,330,524,473,529	NA
+ui	zh	804	PASS	937	8113	1	0	Events down down down down up	2994	NA	NA	NA	NA	NA	2994,4613,5510,7207,7996	NA	NA
+ui	zh	803	PASS	1608	1687	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+real	zh	802	PASS	950	21593	1	0	Events down down down down down down down down down down up up up up up	4162	2334	5584	-1422	NA	NA	4162,6951,7756,8500,9184,9924,10721,11517,14856,15680,17368,18353,18920,19691,20485	NA	向下滚动列表一直往下滚动。 / 暂停。 / 继续。 / 向上滚动。 / 停止。
+real	en	802	FAIL	865	NA	1	0	Events	4141	2185	4085	56	NA	NA	4141	NA	Scroll down the page a little more.
+flow	en	803	PASS	1611	1705	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+flow	en	804	PASS	918	7734	1	0	Events down down down down up	2902	NA	NA	NA	NA	NA	2902,4454,5226,6899,7609	NA	NA
+flow	en	805	PASS	952	4024	1	0	Events down	2880	NA	NA	NA	NA	NA	2880	NA	NA
+flow	en	806	PASS	969	3836	1	0	Events down	2702	NA	NA	NA	NA	NA	2702	NA	NA
+flow	en	807	PASS	872	5135	1	0	Events down	2795	NA	NA	NA	NA	NA	2795	NA	NA
+flow	en	808	PASS	974	5327	1	0	Events down	2875	NA	NA	NA	NA	NA	2875	NA	NA
+realtime	zh	802	PASS	946	14683	1	0	Events down down down up up	4020	2393	5643	-1623	2600,6887,9603,12028,14354	NA	4020,11017,11746,13282,14030	NA	向下滚动列表一直往下滚动。 / 暂停。 / 继续。 / 向上滚动。
+realtime	en	802	PASS	911	17392	1	0	Events down down down up up	3967	2205	4105	-138	2426,6059,9436,13636,16674	NA	3967,12276,13308,14860,16343	NA	Scroll down the page a little more. / Pause. / resume. / Scroll up.
+preview	zh	803	PASS	1756	1849	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+preview	en	803	PASS	1613	1681	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+risk	zh	815	PASS	1481	9015	1	0	Events down down down down up	3634	NA	NA	NA	NA	NA	3634,5442,6397,8118,8888	NA	NA
+risk	zh	809	PASS	911	2594	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	NA
+risk	zh	810	PASS	917	4926	1	0	Events down changed down	2932	NA	NA	NA	NA	NA	2932	NA	NA
+risk	zh	811	PASS	995	5032	1	0	Events down changed	3025	NA	NA	NA	NA	NA	3025	NA	NA
+risk	zh	812	PASS	989	5123	1	0	Events down changed	3131	NA	NA	NA	NA	NA	3131	NA	NA
+risk	zh	813	PASS	994	5059	1	0	Events down changed	3006	NA	NA	NA	NA	NA	3006	NA	NA
+risk	en	815	PASS	962	8145	1	0	Events down down down down up	2935	NA	NA	NA	NA	NA	2935,4499,5528,7306,8028	NA	NA
+risk	en	809	PASS	946	2540	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	NA
+risk	en	810	PASS	940	5324	1	0	Events down changed down	3114	NA	NA	NA	NA	NA	3114	NA	NA
+risk	en	811	PASS	898	5006	1	0	Events down changed	3059	NA	NA	NA	NA	NA	3059	NA	NA
+risk	en	812	PASS	903	5126	1	0	Events down changed	3288	NA	NA	NA	NA	NA	3288	NA	NA
+risk	en	813	PASS	1008	5257	1	0	Events down changed	3250	NA	NA	NA	NA	NA	3250	NA	NA
+idle	zh	814	PASS	989	32173	1	0	Events	NA	NA	NA	NA	NA	30089	NA	NA	NA
+idle	en	814	PASS	890	32066	1	0	Events	NA	NA	NA	NA	NA	30102	NA	NA	NA
+voice1	zh	802	FAIL	1014	NA	1	0	Events	7345	2667	5917	1428	2876	NA	7345	NA	向下滚动列表一直往下滚动。
+voice1	en	802	PASS	947	17538	1	0	Events down down down up up	3911	2339	4239	-328	2545,6135,9536,13569,16948	NA	3911,12703,13260,14833,16604	NA	Scroll down the page a little more. / Pause. / resume. / Scroll up.
+voice2	zh	802	FAIL	923	NA	1	0	Events	7276	2692	5942	1334	2908	NA	7276	NA	向下滚动列表一直往下滚动。
+voice2	en	802	PASS	996	17354	1	0	Events down down down up up	4055	2364	4264	-209	2590,6558,9862,13663,16800	NA	4055,12789,13352,14926,16477	NA	Scroll down the page a little more. / Pause. / resume. / Scroll up.
+voice3	zh	802	PASS	973	15321	1	0	Events down down down up up	4202	2567	5817	-1615	2774,7061,9759,12402,14925	NA	4202,11303,12081,13811,14561	NA	向下滚动列表一直往下滚动。 / 暂停。 / 继续。 / 向上滚动。
+voice3	en	802	PASS	1100	17716	1	0	Events down down down up up	4184	2482	4382	-198	2689,6308,9828,13766,17117	NA	4184,12816,13466,15045,16790	NA	Scroll down the page a little more. / Pause. / resume. / Scroll up.
+final	zh	803	PASS	1869	1981	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	zh	804	PASS	963	8449	1	0	Events down down down down up	3052	NA	NA	NA	NA	NA	3052,4650,5426,7168,8299	NA	NA
+final	zh	805	PASS	1139	4705	1	0	Events down	3528	NA	NA	NA	NA	NA	3528	NA	NA
+final	zh	806	PASS	1029	4165	1	0	Events down	3014	NA	NA	NA	NA	NA	3014	NA	NA
+final	zh	807	PASS	1238	5586	1	0	Events down	3217	NA	NA	NA	NA	NA	3217	NA	NA
+final	zh	808	PASS	1015	5452	1	0	Events down	3012	NA	NA	NA	NA	NA	3012	NA	NA
+final	zh	809	PASS	1451	3156	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	zh	810	PASS	1032	5152	1	0	Events down changed down	3167	NA	NA	NA	NA	NA	3167	NA	NA
+final	zh	811	PASS	974	5381	1	0	Events down changed	3103	NA	NA	NA	NA	NA	3103	NA	NA
+final	zh	812	PASS	1053	5170	1	0	Events down changed	3161	NA	NA	NA	NA	NA	3161	NA	NA
+final	zh	813	PASS	938	5288	1	0	Events down changed	3042	NA	NA	NA	NA	NA	3042	NA	NA
+final	en	803	PASS	1628	1734	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	en	804	PASS	948	8855	1	0	Events down down down down up	3052	NA	NA	NA	NA	NA	3052,4910,5714,7723,8707	NA	NA
+final	en	805	PASS	1020	4206	1	0	Events down	3072	NA	NA	NA	NA	NA	3072	NA	NA
+final	en	806	PASS	977	4147	1	0	Events down	3005	NA	NA	NA	NA	NA	3005	NA	NA
+final	en	807	PASS	936	5330	1	0	Events down	2974	NA	NA	NA	NA	NA	2974	NA	NA
+final	en	808	PASS	996	5411	1	0	Events down	2946	NA	NA	NA	NA	NA	2946	NA	NA
+final	en	809	PASS	929	2448	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	en	810	PASS	1028	5133	1	0	Events down changed down	3155	NA	NA	NA	NA	NA	3155	NA	NA
+final	en	811	PASS	975	4843	1	0	Events down changed	2926	NA	NA	NA	NA	NA	2926	NA	NA
+final	en	812	PASS	1009	5076	1	0	Events down changed	3157	NA	NA	NA	NA	NA	3157	NA	NA
+final	en	813	PASS	1013	5029	1	0	Events down changed	3004	NA	NA	NA	NA	NA	3004	NA	NA
+regions	zh	801	PASS	NA	2366	0	0	Events down down up	NA	NA	NA	NA	NA	NA	NA	318,236,456,452,400	NA
+regions	zh	815	PASS	940	8333	1	0	Events down down down down up	2986	NA	NA	NA	NA	NA	2986,4588,5343,7059,8199	NA	NA
+regions	zh	814	PASS	942	32136	1	0	Events	NA	NA	NA	NA	NA	30080	NA	NA	NA
+regions	en	801	PASS	NA	3140	0	0	Events down down up	NA	NA	NA	NA	NA	NA	NA	318,358,564,808,617	NA
+regions	en	815	PASS	983	8983	1	0	Events down down down down up	3139	NA	NA	NA	NA	NA	3139,4873,5677,7721,8854	NA	NA
+regions	en	814	PASS	1558	32677	1	0	Events	NA	NA	NA	NA	NA	30121	NA	NA	NA
+voice4	zh	802	PASS	976	15680	1	0	Events down down down up up	4276	2490	5740	-1464	2698,6998,9714,12738,15282	NA	4276,11191,12396,14127,14921	NA	向下滚动列表一直往下滚动。 / 暂停。 / 继续。 / 向上滚动。
+voice4	en	802	PASS	993	17625	1	0	Events down down down up up	4122	2304	4204	-82	2511,6222,9649,13635,17056	NA	4122,12017,13279,14927,16682	NA	Scroll down the page a little more. / Pause. / resume. / Scroll up.
+voice5	zh	802	PASS	1024	15520	1	0	Events down down down up up	4176	2605	5855	-1679	2812,7064,9772,12591,15166	NA	4176,11210,12247,14003,14808	NA	向下滚动列表一直往下滚动。 / 暂停。 / 继续。 / 向上滚动。
+voice5	en	802	PASS	1009	17573	1	0	Events down down down up up	4103	2413	4313	-210	2656,6164,9846,13807,16995	NA	4103,12660,13486,15087,16679	NA	Scroll down the page a little more. / Pause. / resume. / Scroll up.
+practice	zh	815	PASS	989	8284	1	0	Events down down down down up	3060	NA	NA	NA	NA	NA	3060,4822,5637,7357,8156	NA	NA
+practice	en	815	PASS	1003	8170	1	0	Events down down down down up	3057	NA	NA	NA	NA	NA	3057,4676,5589,7408,8050	NA	NA
+locked	zh	801	PASS	NA	3341	0	0	Events down down up	NA	NA	NA	NA	NA	NA	NA	319,360,760,860,481	NA
+locked	zh	802	PASS	1006	14787	1	0	Events down down down up up	4112	2398	5648	-1536	2606,6844,9572,11994,14442	NA	4112,11001,11706,13288,14085	NA	向下滚动列表一直往下滚动。 / 暂停。 / 继续。 / 向上滚动。
+locked	zh	803	PASS	1649	1722	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+locked	zh	804	PASS	1471	9258	1	0	Events down down down down up	3631	NA	NA	NA	NA	NA	3631,5515,6501,8367,9133	NA	NA
+locked	zh	805	PASS	1259	4579	1	0	Events down	3446	NA	NA	NA	NA	NA	3446	NA	NA
+locked	zh	806	PASS	1528	4920	1	0	Events down	3798	NA	NA	NA	NA	NA	3798	NA	NA
+locked	zh	807	PASS	832	4810	1	0	Events down	2465	NA	NA	NA	NA	NA	2465	NA	NA
+locked	zh	808	PASS	955	5587	1	0	Events down	3099	NA	NA	NA	NA	NA	3099	NA	NA
+locked	zh	809	PASS	953	2530	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	NA
+locked	zh	810	PASS	1019	4739	1	0	Events down changed down	2794	NA	NA	NA	NA	NA	2794	NA	NA
+locked	zh	811	PASS	1348	5863	1	0	Events down changed	3628	NA	NA	NA	NA	NA	3628	NA	NA
+locked	zh	812	PASS	1035	5010	1	0	Events down changed	3007	NA	NA	NA	NA	NA	3007	NA	NA
+locked	zh	813	PASS	1068	5338	1	0	Events down changed	3242	NA	NA	NA	NA	NA	3242	NA	NA
+locked	zh	814	PASS	1008	32158	1	0	Events	NA	NA	NA	NA	NA	30077	NA	NA	NA
+locked	zh	815	PASS	923	8949	1	0	Events down down down down up	3225	NA	NA	NA	NA	NA	3225,4836,5513,7677,8824	NA	NA
+locked	zh	816	PASS	1134	4404	1	0	Events down	3273	NA	NA	NA	NA	NA	3273	NA	NA
+locked	en	801	PASS	NA	2882	0	0	Events down down up	NA	NA	NA	NA	NA	NA	NA	333,326,549,514,636	NA
+locked	en	802	PASS	1033	17686	1	0	Events down down down up up	3995	2379	4279	-284	2594,6210,9976,14012,17111	NA	3995,12525,13663,15225,16814	NA	Scroll down the page a little more. / Pause. / resume. / Scroll up.
+locked	en	803	PASS	1725	1820	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA
+locked	en	804	PASS	1579	9109	1	0	Events down down down down up	3367	NA	NA	NA	NA	NA	3367,4917,6048,7796,8958	NA	NA
+locked	en	805	PASS	939	4235	1	0	Events down	3120	NA	NA	NA	NA	NA	3120	NA	NA
+locked	en	806	PASS	1036	4172	1	0	Events down	3038	NA	NA	NA	NA	NA	3038	NA	NA
+locked	en	807	PASS	973	5235	1	0	Events down	2896	NA	NA	NA	NA	NA	2896	NA	NA
+locked	en	808	PASS	1011	5623	1	0	Events down	3158	NA	NA	NA	NA	NA	3158	NA	NA
+locked	en	809	PASS	949	2573	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	NA
+locked	en	810	PASS	1091	5267	1	0	Events down changed down	3278	NA	NA	NA	NA	NA	3278	NA	NA
+locked	en	811	PASS	1166	5848	1	0	Events down changed	3325	NA	NA	NA	NA	NA	3325	NA	NA
+locked	en	812	PASS	1064	5173	1	0	Events down changed	3242	NA	NA	NA	NA	NA	3242	NA	NA
+locked	en	813	PASS	1059	5151	1	0	Events down changed	3096	NA	NA	NA	NA	NA	3096	NA	NA
+locked	en	814	PASS	1017	32165	1	0	Events	NA	NA	NA	NA	NA	30081	NA	NA	NA
+locked	en	815	PASS	925	8324	1	0	Events down down down down up	3042	NA	NA	NA	NA	NA	3042,4695,5367,7138,8159	NA	NA
+locked	en	816	PASS	1041	4383	1	0	Events down	3213	NA	NA	NA	NA	NA	3213	NA	NA
+eof-audio	zh	802	PASS	1019	15982	1	0	Events down down down up up	4381	2731	5981	-1600	2939,7261,9980,12915,15578	NA	4381,11499,12578,14335,15208	NA	向下滚动列表一直往下滚动。 / 暂停。 / 继续。 / 向上滚动。
+eof-audio	en	802	PASS	952	18009	1	0	Events down down down up up	4093	2381	4281	-188	2599,6165,9798,14085,17501	NA	4093,12643,13727,15414,17145	NA	Scroll down the page a little more. / Pause. / resume. / Scroll up.

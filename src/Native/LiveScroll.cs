@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Windows.Automation;
+
+namespace AirPilot
+{
+    public static partial class Desktop
+    {
+        static InvalidOperationException ScrollChanged([System.Runtime.CompilerServices.CallerLineNumber] int line=0)
+        {
+            OnGuideCheck("Scroll check "+line);
+            return new InvalidOperationException("无法核实滚动区域或位置，已停止。 Cannot verify the scroll area or position. Stopped.");
+        }
+
+        // Discovery is read-only. The panel can move clear of the chosen
+        // region before the caller requests a zero-step visibility check.
+        internal static List<ScrollRegion> ScrollRegions(Shot origin,CancellationToken stop)
+        {
+            try {
+                using(new PhysicalPixels())return ScrollRegion.Find(origin,stop);
+            } catch(OperationCanceledException) { throw; }
+            catch(Exception e) { OnGuideCheck(e.GetType().Name);stop.ThrowIfCancellationRequested();throw ScrollChanged(); }
+        }
+
+        internal static ScrollRegion ScrollStep(ScrollRegion expected,int direction,CancellationToken stop,
+            Func<bool> canSend=null)
+        {
+            try {
+                if(expected==null)throw ScrollChanged();
+                using(new PhysicalPixels())return expected.Next(direction,stop,canSend);
+            } catch(OperationCanceledException) { throw; }
+            catch(Exception e) { OnGuideCheck(e.GetType().Name);stop.ThrowIfCancellationRequested();throw ScrollChanged(); }
+        }
+
+        // Record the ancestry from Walk's existing control-view traversal.
+        // UIA can expose a fixed sibling over the list in the *same* HWND.
+        // A list's own rows may enter or leave its viewport on every step.
+        sealed class ScrollIndex
+        {
+            internal sealed class Item
+            {
+                internal AutomationElement Element;
+                internal bool InDocument;
+                internal Item Parent;
+                internal bool Contains(Item node)
+                {
+                    for(;node!=null;node=node.Parent)if(node==this)return true;
+                    return false;
+                }
+            }
+            readonly Item[] path=new Item[61]; // same depth limit as Walk
+            readonly List<Item> controls=new List<Item>();
+            internal readonly List<Item> Areas=new List<Item>();
+            internal int Visible;
+
+            internal void Visit(AutomationElement e,int depth,bool inDocument,string role)
+            {
+                var node=path[depth]=new Item { Element=e,Parent=depth==0?null:path[depth-1],InDocument=inDocument };
+                if(depth==0 || e.Cached.IsOffscreen)return;
+                if(object.Equals(e.GetCachedPropertyValue(AutomationElement.IsScrollPatternAvailableProperty,true),true))
+                    Areas.Add(node);
+                switch(role) {
+                    case "field": case "button": case "checkbox": case "combobox": case "radio":
+                    case "link": case "menuitem": case "listitem": case "treeitem": case "slider":
+                    case "tabitem": case "spinner": controls.Add(node);break;
+                }
+            }
+
+            internal bool Uncovered(Item area)
+            {
+                var box=area.Element.Cached.BoundingRectangle;
+                foreach(var control in controls) {
+                    var other=control.Element.Cached.BoundingRectangle;
+                    if(other.IsEmpty || other.Width<=0 || other.Height<=0 || other.Left>=box.Right ||
+                        other.Right<=box.Left || other.Top>=box.Bottom || other.Bottom<=box.Top)continue;
+                    if(!area.Contains(control) && !control.Contains(area))return false;
+                }
+                return true;
+            }
+        }
+
+        // Each returned token is good for one check or step. Never infer a
+        // scroll target from the pointer, focus, a child label or a node ID.
+        internal sealed class ScrollRegion
+        {
+            internal Shot Scene { get; private set; }
+            internal string Name { get; private set; }
+            internal double Position { get; private set; }
+            internal Node Box { get { return new Node { Name=Name,Role="region",Enabled=true,
+                X=rect.Left-Scene.Left,Y=rect.Top-Scene.Top,W=rect.Right-rect.Left,H=rect.Bottom-rect.Top }; } }
+
+            readonly AutomationElement element;
+            readonly NativeRect rect;
+            readonly ControlType kind;
+            readonly string key,parent,automationId;
+            readonly double view,horizontal;
+            int consumed;
+
+            ScrollRegion(Shot scene,AutomationElement e,string name,ScrollPattern pattern,NativeRect box,string owner)
+            {
+                Scene=scene;Name=name;element=e;rect=box;
+                kind=e.Cached.ControlType;
+                key=Identity(e);
+                parent=owner;
+                automationId=e.Current.AutomationId;
+                var c=pattern.Current;
+                Position=c.VerticalScrollPercent;
+                view=c.VerticalViewSize;
+                horizontal=c.HorizontalScrollPercent;
+                if(!(Position>=0 && Position<=100 && view>0 && view<100) ||
+                    !(horizontal==ScrollPattern.NoScroll || (horizontal>=0 && horizontal<=100)))throw ScrollChanged();
+            }
+
+            static string Identity(AutomationElement e)
+            {
+                if(e==null)throw ScrollChanged();
+                var id=e.GetRuntimeId();
+                if(id==null || id.Length==0)throw ScrollChanged();
+                return string.Join(",",id);
+            }
+
+            static Frame Scope(Shot scene)
+            {
+                Frame f;
+                if(scene==null || scene.Target==null || string.IsNullOrEmpty(scene.Surface) ||
+                    !Frames.TryGetValue(scene,out f) || f.Incomplete || f.NoArtwork ||
+                    f.Caption!=scene.Target.Title || f.Root==null || f.Root.Length==0)throw ScrollChanged();
+                if(scene.Target.Name!="msedge") {
+                    if(scene.Sensitive || f.Panes.Count!=0 || f.SelectedBrowserTab!=0 ||
+                        scene.Nodes.Any(n=>n.Role=="document" && DriveOrigin(n.Value)!=null))throw ScrollChanged();
+                } else {
+                    var doc=scene.Nodes.Single(n=>n.Role=="document");
+                    var tab=scene.Nodes.Single(n=>n.Role=="tabitem" && n.Id==f.SelectedBrowserTab);
+                    if(doc.Editable || doc.ValueClipped || DriveOrigin(doc.Value)==null ||
+                        doc.ValueHash!=Convert.ToBase64String(Digest(doc.Value)) ||
+                        !f.Pages.Contains("address:"+doc.ValueHash) || !f.Pages.Contains("doc:"+doc.RuntimeKey) ||
+                        !f.Pages.Contains("tab:"+tab.RuntimeKey) ||
+                        (scene.Sensitive?(scene.Jpeg!=null || f.Panes.Count!=1):f.Panes.Count!=0))throw ScrollChanged();
+                }
+                return f;
+            }
+
+            static bool Container(ControlType type)
+            {
+                return type==ControlType.List || type==ControlType.Tree || type==ControlType.Table ||
+                    type==ControlType.DataGrid || type==ControlType.Document || type==ControlType.Group ||
+                    type==ControlType.Pane || type==ControlType.Custom;
+            }
+
+            // Fetch the security metadata for one ancestor in one call.
+            // Neither names nor values are requested on unverified branches.
+            static string Branch(Shot scene,Frame frame,AutomationElement source,string documentKey,
+                CancellationToken stop,out AutomationElement document)
+            {
+                var fields=new CacheRequest { TreeScope=TreeScope.Element };
+                fields.Add(AutomationElement.ProcessIdProperty);
+                fields.Add(AutomationElement.NativeWindowHandleProperty);
+                fields.Add(AutomationElement.IsPasswordProperty);
+                fields.Add(AutomationElement.IsOffscreenProperty);
+                fields.Add(AutomationElement.ControlTypeProperty);
+                string parentKey=null;
+                document=null;
+                var item=source.GetUpdatedCache(fields);
+                for(int depth=0;item!=null && depth<=60;depth++) {
+                    stop.ThrowIfCancellationRequested();
+                    var c=item.Cached;
+                    if(c.ProcessId!=scene.Target.Pid || c.IsPassword || c.IsOffscreen)throw ScrollChanged();
+                    if(depth==1)parentKey=Identity(item);
+                    if(c.ControlType==ControlType.Document && scene.Target.Name=="msedge") {
+                        if(document!=null || Identity(item)!=documentKey)throw ScrollChanged();
+                        document=item;
+                    }
+                    if(c.NativeWindowHandle!=0) {
+                        var h=new IntPtr(c.NativeWindowHandle);
+                        if(!Owned(h,scene.Target))throw ScrollChanged();
+                        if(h.ToInt64()==scene.Target.Handle) {
+                            if(parentKey==null || !item.GetRuntimeId().SequenceEqual(frame.Root) ||
+                                (documentKey!=null && document==null))throw ScrollChanged();
+                            return parentKey;
+                        }
+                    }
+                    item=TreeWalker.RawViewWalker.GetParent(item,fields);
+                }
+                throw ScrollChanged();
+            }
+
+            internal static List<ScrollRegion> Find(Shot origin,CancellationToken stop)
+            {
+                stop.ThrowIfCancellationRequested();
+                var before=Scope(origin);
+                Guard(origin,stop);
+                // As for local picture checks, omit edit values and visit
+                // protected branches only far enough to reject the tree.
+                var scene=ReadTree(origin.Target,stop,copySource:true,artworkOnly:true,scrollRegions:true);
+                var f=Scope(scene);
+                if(!SameSurface(origin,scene) || origin.Left!=scene.Left || origin.Top!=scene.Top ||
+                    origin.Width!=scene.Width || origin.Height!=scene.Height || origin.Sensitive!=scene.Sensitive ||
+                    !before.Panes.SequenceEqual(f.Panes) || f.Scroll==null)throw ScrollChanged();
+                var doc=scene.Target.Name=="msedge"?scene.Nodes.Single(n=>n.Role=="document"):null;
+                if(scene.Sensitive && !BrowserCompositor(scene.Target,f.Panes))throw ScrollChanged();
+                var list=new List<ScrollRegion>();
+                var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var duplicates=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach(var item in f.Scroll.Areas) {
+                    stop.ThrowIfCancellationRequested();
+                    var e=item.Element;
+                    var c=e.Cached;
+                    if((doc!=null && !item.InDocument) || !Container(c.ControlType))continue;
+                    var pattern=Pattern<ScrollPattern>(e,ScrollPattern.Pattern);
+                    if(pattern==null || !pattern.Current.VerticallyScrollable)continue;
+                    AutomationElement page;
+                    string owner=Branch(scene,f,e,doc==null?null:doc.RuntimeKey,stop,out page);
+                    if(e.Current.IsPassword)throw ScrollChanged();
+                    var name=(e.Current.Name??"").Trim();
+                    if(!DictationLine.VisibleLine(name,180) || name.EndsWith("…",StringComparison.Ordinal) ||
+                        SecretLabel.IsMatch(name) || Rules.Restricted(new Step { Op="scroll" },new Node { Name=name }))continue;
+                    // A disabled or partially clipped namesake is still
+                    // ambiguous, even though we would never offer it.
+                    string normalized=name.Normalize(NormalizationForm.FormKC);
+                    if(!names.Add(normalized))duplicates.Add(normalized);
+                    var r=c.BoundingRectangle;
+                    if(!c.IsEnabled || r.IsEmpty || r.Width<1 || r.Height<2 || r.Left<scene.Left || r.Top<scene.Top ||
+                        r.Right>scene.Left+scene.Width || r.Bottom>scene.Top+scene.Height)continue;
+                    var box=new NativeRect { Left=(int)Math.Floor(r.Left),Top=(int)Math.Floor(r.Top),
+                        Right=(int)Math.Ceiling(r.Right),Bottom=(int)Math.Ceiling(r.Bottom) };
+                    if(doc!=null) {
+                        if(box.Left<scene.Left+doc.X || box.Top<scene.Top+doc.Y ||
+                            box.Right>scene.Left+doc.X+doc.W || box.Bottom>scene.Top+doc.Y+doc.H)continue;
+                    }
+                    if(!f.Scroll.Uncovered(item)) { OnGuideCheck("Overlapping control outside scroll area");continue; }
+                    list.Add(new ScrollRegion(scene,e,name,pattern,box,owner));
+                }
+                Guard(scene,stop);
+                return list.Where(x=>!duplicates.Contains(x.Name.Normalize(NormalizationForm.FormKC))).ToList();
+            }
+
+            // The same branch walk proves the native root, direct parent and
+            // active document. Never look up a target through a screen point.
+            void CheckPage(Frame frame,CancellationToken stop)
+            {
+                var doc=Scene.Target.Name=="msedge"?Scene.Nodes.Single(n=>n.Role=="document"):null;
+                AutomationElement page,unused;
+                if(Branch(Scene,frame,element,doc==null?null:doc.RuntimeKey,stop,out page)!=parent)throw ScrollChanged();
+                if(doc==null)return;
+                var tab=Reference(Scene,frame.SelectedBrowserTab);
+                Branch(Scene,frame,tab.Element,null,stop,out unused);
+                if(!tab.Element.GetRuntimeId().SequenceEqual(tab.RuntimeId) || page.Current.IsPassword)throw ScrollChanged();
+                var selected=Pattern<SelectionItemPattern>(tab.Element,SelectionItemPattern.Pattern);
+                var url=Pattern<ValuePattern>(page,ValuePattern.Pattern);
+                if(selected==null || !selected.Current.IsSelected || url==null || !url.Current.IsReadOnly ||
+                    url.Current.Value!=doc.Value)throw ScrollChanged();
+            }
+
+            ScrollPattern Verify(CancellationToken stop)
+            {
+                stop.ThrowIfCancellationRequested();
+                var frame=Scope(Scene);
+                Guard(Scene,stop);
+                CheckPage(frame,stop);
+                var c=element.Current;
+                if(c.IsPassword || !c.IsEnabled || c.IsOffscreen || c.ControlType!=kind ||
+                    Identity(element)!=key || c.AutomationId!=automationId || (c.Name??"").Trim()!=Name ||
+                    !GuideBox(element,rect))throw ScrollChanged();
+                var monitor=MonitorFromPoint(new PointPx(rect.Left,rect.Top),0);
+                var center=new PointPx(rect.Left+(rect.Right-rect.Left)/2,rect.Top+(rect.Bottom-rect.Top)/2);
+                var pane=frame.Panes.Count==0?IntPtr.Zero:new IntPtr(frame.Panes[0].Item2);
+                if(monitor==IntPtr.Zero || MonitorFromPoint(new PointPx(rect.Right-1,rect.Bottom-1),0)!=monitor ||
+                    !GuideClear(Scene,rect,center,pane,stop))throw ScrollChanged();
+                System.Windows.Point point;
+                if(!element.TryGetClickablePoint(out point) || !(point.X>=rect.Left && point.X<rect.Right &&
+                    point.Y>=rect.Top && point.Y<rect.Bottom))throw ScrollChanged();
+                var pattern=Pattern<ScrollPattern>(element,ScrollPattern.Pattern);
+                if(pattern==null || !pattern.Current.VerticallyScrollable || pattern.Current.VerticalViewSize!=view ||
+                    pattern.Current.HorizontalScrollPercent!=horizontal)throw ScrollChanged();
+                CheckCopySource(Scene.Target);
+                Guard(Scene,stop);
+                if(!GuideClear(Scene,rect,center,pane,stop) || pattern.Current.VerticalScrollPercent!=Position)
+                    throw ScrollChanged();
+                stop.ThrowIfCancellationRequested();
+                return pattern;
+            }
+
+            internal ScrollRegion Next(int direction,CancellationToken stop,Func<bool> canSend)
+            {
+                if(Interlocked.Exchange(ref consumed,1)!=0 || direction< -1 || direction>1)throw ScrollChanged();
+                var now=Find(Scene,stop).Single(x=>x.key==key);
+                if(now.Name!=Name || now.kind!=kind || now.parent!=parent || now.automationId!=automationId ||
+                    now.Position!=Position || now.view!=view || now.horizontal!=horizontal ||
+                    now.rect.Left!=rect.Left || now.rect.Top!=rect.Top || now.rect.Right!=rect.Right ||
+                    now.rect.Bottom!=rect.Bottom)throw ScrollChanged();
+                var pattern=now.Verify(stop);
+                // UIA reports a position over the *scrollable* distance,
+                // whereas VerticalViewSize is a fraction of the full extent.
+                double span=100.0*view/(100.0-view);
+                double goal=Math.Min(100,Math.Max(0,Position+direction*span/2));
+                if(direction==0 || goal==Position)return now;
+                if(canSend!=null && !canSend()) { stop.ThrowIfCancellationRequested();return now; }
+                stop.ThrowIfCancellationRequested();
+                pattern.SetScrollPercent(ScrollPattern.NoScroll,goal);
+                // Read only. Never replay an uncertain or delayed dispatch.
+                double tolerance=Math.Max(.001,span*2/(rect.Bottom-rect.Top));
+                for(int i=0;i<7;i++) {
+                    if(i!=0)Pause(25,stop);
+                    stop.ThrowIfCancellationRequested();
+                    double result=pattern.Current.VerticalScrollPercent;
+                    if(!(result>=0 && result<=100) || (result-Position)*direction<0)throw ScrollChanged();
+                    if(result==Position || Math.Abs(result-goal)>tolerance)continue;
+                    now.Position=result;
+                    now.Verify(stop);
+                    return now;
+                }
+                throw ScrollChanged();
+            }
+        }
+    }
+}

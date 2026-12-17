@@ -27,10 +27,14 @@ namespace AirPilot
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PointPx point);
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(PointPx point, uint flags);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out PointPx point);
+        [DllImport("user32.dll")] static extern uint GetDoubleClickTime();
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int n);
+#if !AIRPILOT_DRIVE_LAB
         [DllImport("user32.dll", SetLastError = true)]
         static extern uint SendInput(uint number, Input[] inputs, int size);
+#endif
 
         static void Activate(Shot shot, CancellationToken token)
         {
@@ -74,9 +78,13 @@ namespace AirPilot
                 X = x, Y = y, Flags = flags, Tag = new IntPtr(InputTag) } } };
         }
 
-        static void Send(params Input[] records)
+        static void Send(CancellationToken token, params Input[] records)
         {
+#if AIRPILOT_DRIVE_LAB
+            LabSend(token,records);
+#else
             int size = Marshal.SizeOf(typeof(Input));
+            token.ThrowIfCancellationRequested();
             int count = (int)SendInput((uint)records.Length, records, size);
             if (count == records.Length) return;
             // Only release keys that this partial batch actually pressed.
@@ -94,6 +102,7 @@ namespace AirPilot
                 SendInput(1, new[] { Key(uni ? k.Scan : k.Key, true, uni) }, size);
             }
             throw new InvalidOperationException("Windows interrupted input. Check the target before retrying.");
+#endif
         }
 
         static readonly Dictionary<string, ushort> KeyCodes = new Dictionary<string, ushort>
@@ -134,51 +143,27 @@ namespace AirPilot
 
         static void Keyboard(Shot shot, Step step, CancellationToken token)
         {
-            var focus = AutomationElement.FocusedElement;
-            if (focus == null || !SafeElement(focus, shot.Target))
-                throw new InvalidOperationException("Cannot verify the focused control.");
-            string name = focus.Current.Name ?? "";
-            if (SecretLabel.IsMatch(name) || Rules.Restricted(step, new Node { Name = name }))
-                throw new InvalidOperationException("Complete this sensitive step yourself.");
+            var current=ReadTree(shot.Target,token);
+            if(!DriveBinding(shot,current,step))
+                throw new InvalidOperationException("The window or keyboard target changed. Preview again.");
+            var bound=WindowShortcut(step)?null:DriveFocus(shot,step);
             if (step.Op == "keys")
             {
                 var chord = Chord(step.Text);
-                GuardElement(shot, focus, token);
-                if (!focus.Current.HasKeyboardFocus) throw new InvalidOperationException("Keyboard focus changed.");
-                EnsureForeground(shot, token);
-                Send(chord);
+                CheckKeyboardTarget(shot,step,bound,true,token);
+                Send(token, chord);
                 return;
             }
-            var role = focus.Current.ControlType;
-            if (role != ControlType.Edit && role != ControlType.Document && role != ControlType.ComboBox)
-                throw new InvalidOperationException("Focus an editable control first.");
-            string text = step.Text ?? "";
-            if (text.Length == 0 || text.Any(char.IsControl))
-                throw new InvalidOperationException("Use a named field to enter multi-line text.");
-            new System.Text.UnicodeEncoding(false, false, true).GetByteCount(text);
-            // One Unicode scalar per batch. Re-check focus, modifiers, and
-            // cancellation before dispatch so user takeover stops mid-string.
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (i != 0) Pause(Math.Max(3, Math.Min(15, 12000 / text.Length)), token);
-                if ((i % 16) == 0) GuardElement(shot, focus, token);
-                if (!focus.Current.HasKeyboardFocus || focus.Current.IsPassword)
-                    throw new InvalidOperationException("Keyboard focus changed. Stopped.");
-                EnsureForeground(shot, token);
-                char ch = text[i];
-                if (char.IsSurrogatePair(text, i))
-                {
-                    char low = text[++i];
-                    Send(Key(ch, false, true), Key(ch, true, true), Key(low, false, true), Key(low, true, true));
-                }
-                else if (char.IsSurrogate(ch)) throw new InvalidOperationException("Invalid Unicode character.");
-                else Send(Key(ch, false, true), Key(ch, true, true));
-            }
+            SendText(step.Text,full=>CheckKeyboardTarget(shot,step,bound,full,token),token);
         }
 
         static void CheckPoint(Shot shot, PointPx point, CancellationToken token)
         {
             EnsureForeground(shot, token);
+            // The virtual desktop rectangle includes gaps between monitors.
+            // Windows would clip an absolute move into a gap to another pixel.
+            if (MonitorFromPoint(point, 0) == IntPtr.Zero)
+                throw new InvalidOperationException("Point outside the connected displays.");
             if (!Owned(WindowFromPoint(point), shot.Target))
                 throw new InvalidOperationException("Another window covers that point.");
             foreach (Node n in shot.Nodes)
@@ -192,9 +177,10 @@ namespace AirPilot
 
         static int Absolute(int pixel, int offset, int extent)
         {
-            if (extent <= 0 || pixel < offset || pixel >= offset + extent)
+            long relative = (long)pixel - offset;
+            if (extent <= 0 || extent > 65536 || relative < 0 || relative >= extent)
                 throw new InvalidOperationException("Point outside the virtual screen.");
-            return (int)Math.Min(65535, ((long)(pixel - offset) * 65536 + 32768) / extent);
+            return (int)((relative * 65536 + 32768) / extent);
         }
 
         static void Move(Shot shot, PointPx point, CancellationToken token)
@@ -202,7 +188,21 @@ namespace AirPilot
             CheckPoint(shot, point, token);
             int x = Absolute(point.X, GetSystemMetrics(76), GetSystemMetrics(78));
             int y = Absolute(point.Y, GetSystemMetrics(77), GetSystemMetrics(79));
-            Send(Mouse(0xC001, x, y)); // absolute, virtual desktop, move
+            Send(token, Mouse(0xC001, x, y)); // absolute, virtual desktop, move
+        }
+
+        static void RequireCursor(PointPx expected)
+        {
+            PointPx cursor;
+            if (!GetCursorPos(out cursor) || cursor.X != expected.X || cursor.Y != expected.Y)
+                throw new InvalidOperationException("Pointer moved. Stopped.");
+        }
+
+        static IEnumerable<PointPx> DragPath(PointPx start, PointPx end)
+        {
+            for (int i = 1; i <= 20; i++)
+                yield return new PointPx(start.X + (end.X - start.X) * i / 20,
+                    start.Y + (end.Y - start.Y) * i / 20);
         }
 
         static void Pointer(Shot shot, Step step, Node node, CancellationToken token)
@@ -213,38 +213,36 @@ namespace AirPilot
             PointPx end = drag ? At(shot, step.X2, step.Y2) : start;
             if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0)
                 throw new InvalidOperationException("Release mouse buttons first.");
-            if (node == null) CheckPixels(shot, step, token);
-            CheckPoint(shot, end, token);
+            if (node == null) {
+                if(!DriveBinding(shot,ReadTree(shot.Target,token),step))
+                    throw new InvalidOperationException("The window changed. Preview again.");
+                CheckPixels(shot, step, token);
+            }
+            // Refuse a broken route before pressing the button. Recheck each
+            // destination during the drag in case a window or display changed.
+            if (drag)
+                foreach (var point in DragPath(start, end)) CheckPoint(shot, point, token);
             Move(shot, start, token);
             Pause(35, token);
-            for (int click = 0; click < (step.Op == "double" ? 2 : 1); click++)
-            {
-                if (click != 0) Pause(45, token);
-                Guard(shot, token);
-                CheckPoint(shot, start, token);
-                PointPx cursor;
-                if (!GetCursorPos(out cursor) || cursor.X != start.X || cursor.Y != start.Y)
-                    throw new InvalidOperationException("Pointer moved. Stopped.");
-                Send(Mouse(2)); // button down
-                try
+            PointerButtons(step,()=>BeforeButtonDown(shot,step,start,token),delegate {
+                var previous = start;
+                foreach (var point in DragPath(start, end))
                 {
-                    if (drag)
-                    {
-                        for (int i = 1; i <= 20; i++)
-                        {
-                            Pause(12, token);
-                            Guard(shot, token);
-                            Move(shot, new PointPx(start.X + (end.X - start.X) * i / 20,
-                                start.Y + (end.Y - start.Y) * i / 20), token);
-                        }
-                    }
+                    Pause(12, token);
+                    Guard(shot, token);
+                    RequireCursor(previous);
+                    Move(shot, point, token);
+                    previous = point;
                 }
-                finally { Send(Mouse(4)); } // release even on cancellation or loss of target
-            }
+                Pause(12, token);
+                RequireCursor(end);
+            },token,step.Op=="double"?GetDoubleClickTime():0);
         }
 
         static Receipt Drive(Shot shot, Step step, Node node, CancellationToken token)
         {
+            if((step.Op=="type" || step.Op=="keys") && !WindowShortcut(step) && DriveFocus(shot,step)==null)
+                throw new InvalidOperationException("No verified keyboard target. Choose a named control.");
             Activate(shot, token);
             if (step.Op == "keys" || step.Op == "type") Keyboard(shot, step, token);
             else if (step.Op == "click" || step.Op == "double" || step.Op == "drag")

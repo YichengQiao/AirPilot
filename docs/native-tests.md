@@ -51,3 +51,27 @@ For the optional foreground check, leave the mouse and keyboard idle. This test 
 ```
 
 These scripts exercise the [native engine](../src/Native/) directly. They do not measure model accuracy, approval UI latency, live microphone performance, long-running tasks, or compatibility with every application. Custom-drawn credentials may lack accessibility metadata. Some protected or GPU-rendered windows return blank images. Inspect the selected window before sharing it with a model.
+
+## Foreground form plans
+
+In Drive, a local plan of 2–12 steps can offer a separate **Drive all** button. Each field must be empty, uniquely named, writable and readable. Each entry is limited to 128 UTF-16 code units. A named button may be the last step. Review the full text and the destination before approving. An invoked button still requires a result check in the app.
+
+The first step may bring the target forward from AirPilot. Later steps require the last verified field to retain focus. Each Unicode scalar is sent as one tagged batch, with a new control-tree check before dispatch and an exact read-back afterwards. A changed prefix, a protected field, a focus change or an unavailable input monitor stops the sequence. A stop never rolls back an edit. Check unverified steps before retrying.
+
+The following tests have no global input sender. The last one opens a private Edge profile, activates the form and changes focus. Its keyboard substitute validates the key records, then writes only the corresponding prefix into the disposable field through UI Automation. A final Save action invokes the fixture button. Simulated interruptions use no global hooks.
+
+```powershell
+.\tests\SequenceTests.ps1
+.\tests\DriveGuardTests.ps1
+.\tests\RunProgressTests.ps1
+.\tests\BrowserLab.ps1 -DriveSignalCase (324..337)
+```
+
+**Attended checks use real keyboard input.** Run one case at a time on a dedicated desktop. Choose `zh` or `en`, enter the displayed request, consent to temporary input monitoring and click the production group approval. Stay still until the cue. For 24, keep moving the mouse for at least three seconds. For 25, hold Shift until prompted to release it, then select the separate test editor and type `abc`. Shift triggers the interruption. The three characters check that the editor receives only manual input. Click Stop when prompted and wait for the five-second check.
+
+```powershell
+.\tests\BrowserLab.ps1 -Language en -TakeoverCase 24 -AttendedDrive
+.\tests\BrowserLab.ps1 -Language en -TakeoverCase 25 -AttendedDrive
+```
+
+Record these results separately from the background `-ManualTakeover` cases and from the [emulated runs](parity.md#前台连续执行). A missed cue, a missing group approval, injected interference or an unverified first step invalidates the trial.

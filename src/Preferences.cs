@@ -16,11 +16,23 @@ namespace AirPilot
     {
         public bool Chinese = System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("zh");
         public string Provider = "local", Locale = "", SpeechEndpoint = "", SpeechModel = "whisper-1", SpeechKey = "";
-        public bool Speak, Review = true, KeepHistory, AllowBridge;
+        public bool Speak, Review = true, KeepHistory, AllowBridge, PreferWindowsSpeech;
         public Dictionary<string,ModelConfig> Profiles = new Dictionary<string,ModelConfig>();
         public List<string> History = new List<string>();
         public List<string> Pins = new List<string>();
         internal static bool Isolated = false;
+        internal const string LocalVoiceUrl="http://127.0.0.1:18237/v1/audio/transcriptions";
+        internal const string MixedVoiceUrl="http://127.0.0.1:18244/v1/audio/transcriptions";
+        internal bool Bilingual;
+        internal void SelectLocalVoice(bool chinese)
+        {
+            if(!Isolated || !Bilingual || !string.IsNullOrEmpty(SpeechKey))
+                throw new InvalidOperationException("This session does not own both local recognizers.");
+            Locale=chinese?"zh-CN":"en-US";
+            SpeechEndpoint=chinese?MixedVoiceUrl:LocalVoiceUrl;
+            SpeechModel=chinese?"sensevoice":"whisper-1";
+            PreferWindowsSpeech=false;
+        }
         static string PathName { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AirPilot","settings.bin"); } }
         internal ModelConfig Profile()
         {
@@ -68,7 +80,7 @@ namespace AirPilot
         readonly TextBox url = Ui.Edit("Endpoint"), model = Ui.Edit("Model"), whisper, asrModel;
         readonly PasswordBox key = Secret("API key"), asrKey = Secret("Whisper key");
         readonly StackPanel connection = new StackPanel();
-        readonly CheckBox image, speak, review, history, bridge;
+        readonly CheckBox image, speak, review, history, bridge, preferWindows;
         readonly TextBlock error = Ui.Wrap("",12,"#FFA999");
         readonly string[] ids = {"local","openai","anthropic","gemini","openrouter","ollama","lmstudio","compatible"};
         string L(string z,string e) { return Ui.L(z,e); }
@@ -114,6 +126,9 @@ namespace AirPilot
             root.Children.Add(new ScrollViewer { Content = list.Margin(23,0,23,14),
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Content = Ui.Shell(root);
+            if (Preferences.Isolated)
+                list.Children.Add(Ui.Wrap(L("本次启动使用临时设置。退出后还原，历史与收藏不会写入磁盘。",
+                    "Session settings only. Changes, history and favorites are discarded on exit."),12,Ui.Mint));
             Heading(L("模型与隐私","Model & privacy"));
             provider.ItemsSource = new string[]{L("仅使用本地快捷指令","Local commands only"),"OpenAI","Anthropic","Gemini","OpenRouter","Ollama","LM Studio",L("兼容 OpenAI 的接口","OpenAI-compatible")};
             Field(list,L("规划模型","Planner"),provider);
@@ -133,13 +148,18 @@ namespace AirPilot
             speech.ItemsSource = new string[]{"中文 (zh-CN)","English (en-US)"};
             speech.SelectedIndex = (string.IsNullOrEmpty(p.Locale) ? p.Chinese : p.Locale.StartsWith("zh")) ? 0 : 1;
             Field(list,L("语音识别语言","Voice language"),speech);
+            if(p.Bilingual)list.Children.Add(Ui.Wrap(L("中文使用 SenseVoice。英文持续聆听由 SenseVoice 提供临时提示，Whisper Base.en 转写整句。手动修改识别器设置将关闭快捷切换。",
+                "SenseVoice handles Chinese and live English hints. Whisper Base.en transcribes full English phrases. Editing recognizer settings disables quick switching."),12,Ui.Muted).Margin(0,5,0,2));
             string engines = string.Join(", ",VoiceInput.Languages());
             list.Children.Add(Ui.Wrap(L("本机识别器   ","Windows recognizers   ") + (engines.Length == 0 ? "—" : engines),12,Ui.Muted).Margin(0,7,0,2));
             speak = Choice(L("朗读回复","Speak replies"),p.Speak); list.Children.Add(speak);
             whisper = Ui.Edit("Whisper",p.SpeechEndpoint); asrModel = Ui.Edit("Whisper model",p.SpeechModel);
             asrKey.Password = p.SpeechKey ?? "";
             whisper.TextChanged += delegate { asrKey.Clear(); };
-            Field(list,L("本地 Whisper 地址 · 留空使用 Windows","Loopback Whisper URL · blank for Windows"),whisper);
+            Field(list,L("本机语音服务地址 · 留空使用 Windows","Local speech URL · blank for Windows"),whisper);
+            preferWindows=Choice(L("优先使用 Windows 识别器，缺少时使用本机语音服务",
+                "Prefer Windows speech where available, otherwise use the local service"),p.PreferWindowsSpeech);
+            list.Children.Add(preferWindows);
             list.Children.Add(Ui.Txt("http://127.0.0.1:8080/v1/audio/transcriptions",11,Ui.Muted).Margin(0,4,0,0));
             Field(list,L("语音模型","Transcription model"),asrModel);
             Field(list,L("本地语音密钥 · 可选","Local speech token · optional"),asrKey);
@@ -175,9 +195,13 @@ namespace AirPilot
                     !uri.IsLoopback || (uri.Scheme != "http" && uri.Scheme != "https") || uri.UserInfo.Length > 0))
                     throw new ArgumentException(L("语音只允许本机回环地址。","Speech requires a loopback URL."));
                 prefs.Provider = cfg.Provider; prefs.Profiles[cfg.Provider] = cfg;
+                if(endpoint!=prefs.SpeechEndpoint || asrModel.Text.Trim()!=prefs.SpeechModel ||
+                    asrKey.Password.Length>0 || preferWindows.IsChecked==true) prefs.Bilingual=false;
                 prefs.Locale = speech.SelectedIndex == 0 ? "zh-CN" : "en-US";
                 prefs.Chinese = language.SelectedIndex == 0; prefs.Speak = speak.IsChecked == true;
                 prefs.SpeechEndpoint = endpoint; prefs.SpeechModel = asrModel.Text.Trim(); prefs.SpeechKey = asrKey.Password;
+                prefs.PreferWindowsSpeech = preferWindows.IsChecked == true;
+                if(prefs.Bilingual)prefs.SelectLocalVoice(speech.SelectedIndex==0);
                 prefs.Review = review.IsChecked == true; prefs.KeepHistory = history.IsChecked == true;
                 prefs.AllowBridge = bridge.IsChecked == true;
                 if (!prefs.KeepHistory) prefs.History.Clear();

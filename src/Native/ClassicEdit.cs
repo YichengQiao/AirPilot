@@ -20,13 +20,18 @@ namespace AirPilot
         [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", ExactSpelling = true, CharSet = CharSet.Unicode)]
         static extern IntPtr WriteEdit(IntPtr hwnd, uint msg, IntPtr w, string l, uint flags, uint ms, out IntPtr result);
 
+        static bool RichEditClass(string cls)
+        {
+            return cls=="RICHEDIT50W" || cls=="RICHEDIT20W" || cls=="RICHEDITD2DPT";
+        }
+
         static IntPtr EditHandle(AutomationElement e, Target target)
         {
             var hwnd = new IntPtr(e.Current.NativeWindowHandle);
             if (!Owned(hwnd, target)) return IntPtr.Zero;
             string cls = WindowClass(hwnd).ToUpperInvariant();
             if (cls == "EDIT" || cls.StartsWith("WINDOWSFORMS10.EDIT.", StringComparison.Ordinal) ||
-                cls == "RICHEDIT50W" || cls == "RICHEDIT20W" || cls == "RICHEDITD2DPT") return hwnd;
+                RichEditClass(cls)) return hwnd;
             return IntPtr.Zero;
         }
 
@@ -53,6 +58,23 @@ namespace AirPilot
             return text.ToString();
         }
 
+        // RichEdit's UIA provider includes a final paragraph marker even in
+        // an empty document. Use the exact window text only when both views
+        // agree, allowing for the provider's CR representation of CRLF.
+        // Trimming the provider string would lose real trailing line breaks.
+        static string EditableValue(AutomationElement e,Target target,ValuePattern pattern,IntPtr edit)
+        {
+            if(pattern==null)return ClassicValue(e,target);
+            if(edit==IntPtr.Zero || !RichEditClass(WindowClass(edit).ToUpperInvariant()))
+                return pattern.Current.Value ?? "";
+            string native=ClassicValue(e,target);
+            if(native==null || EditHandle(e,target)!=edit || e.Current.IsPassword)return null;
+            string provided=pattern.Current.Value ?? "";
+            string paragraphs=native.Replace("\r\n","\r");
+            return provided==native || provided==native+"\r" ||
+                provided==paragraphs || provided==paragraphs+"\r" ? native : null;
+        }
+
         static void SetClassicValue(AutomationElement e, Shot shot, string before, Step step, CancellationToken stop)
         {
             Target target = shot.Target;
@@ -60,8 +82,10 @@ namespace AirPilot
             IntPtr start = step.Op == "append" ? new IntPtr(before.Length) : IntPtr.Zero;
             IntPtr ignored;
             if (hwnd == IntPtr.Zero || e.Current.IsPassword || ProtectedEdit(hwnd) ||
-                (GetWindowLong(hwnd, -16) & 0x800) != 0 || !Owned(hwnd, target) ||
-                QueryEdit(hwnd, 0x00B1, start, new IntPtr(-1), 3, 400, out ignored) == IntPtr.Zero)
+                (GetWindowLong(hwnd, -16) & 0x800) != 0 || !Owned(hwnd, target))
+                throw new InvalidOperationException("Cannot select this text.");
+            Guard(shot,stop);
+            if (QueryEdit(hwnd, 0x00B1, start, new IntPtr(-1), 3, 400, out ignored) == IntPtr.Zero)
                 throw new InvalidOperationException("Cannot select this text.");
             // EM_REPLACESEL keeps the native undo stack and raises EN_CHANGE on
             // multiline edits. WM_SETTEXT silently misses that notification.

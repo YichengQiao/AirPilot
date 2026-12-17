@@ -1,0 +1,75 @@
+suite	language	case	status	first_review_ms	result_ms	approved	cancelled	events
+sense_initial	zh	11	PASS	NA	1170	0	0	Events
+sense_initial	zh	12	PASS	1139	4879	2	0	Events subject subject
+sense_initial	zh	13	PASS	1243	3191	2	0	Events subject subject
+sense_initial	zh	14	PASS	265	4929	2	0	Events notes notes
+sense_initial	zh	26	FAIL	1185	NA	0	1	Events
+sense_initial	en	11	PASS	NA	1320	0	0	Events
+sense_initial	en	12	PASS	1068	4883	2	0	Events subject subject
+sense_initial	en	13	FAIL	NA	NA	0	0	Events
+sense_initial	en	14	PASS	359	4951	2	0	Events notes notes
+sense_initial	en	26	PASS	1192	5417	1	1	Events notes
+sense_trimmed	zh	11	PASS	NA	1253	0	0	Events
+sense_trimmed	zh	12	PASS	1092	4701	2	0	Events subject subject
+sense_trimmed	zh	13	PASS	1106	2770	2	0	Events subject subject
+sense_trimmed	zh	14	PASS	246	4424	2	0	Events notes notes
+sense_trimmed	zh	26	PASS	1163	5207	1	1	Events notes
+sense_trimmed	en	11	PASS	NA	1273	0	0	Events
+sense_trimmed	en	12	PASS	1116	4831	2	0	Events subject subject
+sense_trimmed	en	13	FAIL	NA	NA	0	0	Events
+sense_trimmed	en	14	PASS	309	4820	2	0	Events notes notes
+sense_trimmed	en	26	PASS	1183	4902	1	1	Events notes
+sense_watch	zh	116	PASS	NA	4248	0	0	Events timer
+sense_watch	en	116	PASS	NA	4257	0	0	Events timer
+sense_preview	zh	11	PASS	NA	1268	0	0	Events
+sense_preview	en	11	PASS	NA	1218	0	0	Events
+sense_restart_20	zh	126	PASS	1105	67627	1	20	Events notes
+bilingual	zh	11	PASS	NA	1360	0	0	Events
+bilingual	zh	12	PASS	1035	4610	2	0	Events subject subject
+bilingual	zh	13	PASS	1357	3534	2	0	Events subject subject
+bilingual	zh	14	PASS	285	4546	2	0	Events notes notes
+bilingual	zh	26	PASS	1260	5465	1	1	Events notes
+bilingual	en	11	PASS	NA	2495	0	0	Events
+bilingual	en	12	PASS	1549	6088	2	0	Events subject subject
+bilingual	en	13	PASS	1701	3769	2	0	Events subject subject
+bilingual	en	14	PASS	272	5362	2	0	Events notes notes
+bilingual	en	26	PASS	1703	6608	1	1	Events notes
+bilingual_restart_20	en	126	PASS	1776	69125	1	20	Events notes
+edge_stale	zh	27	PASS	262	1019	1	0	Events subject
+edge_stale	zh	28	PASS	285	1163	1	0	A=Events B=Events
+edge_stale	zh	29	PASS	266	641	1	0	A=closed B=Events
+edge_stale	zh	30	PASS	330	1477	1	0	A=Events notes B=Events notes
+edge_stale	en	27	PASS	241	903	1	0	Events subject
+edge_stale	en	28	PASS	243	1047	1	0	A=Events B=Events
+edge_stale	en	29	PASS	260	677	1	0	A=closed B=Events
+edge_stale	en	30	PASS	326	1537	1	0	A=Events notes B=Events notes
+calc	zh	22	PASS	155	435	5	1	B3=12 then 13
+calc	zh	23	PASS	511	846	3	1	Events subject subject subject
+calc	en	22	PASS	151	437	5	1	B3=12 then 13
+calc	en	23	PASS	723	1304	3	1	Events subject subject subject
+edge_typed	zh	01	PASS	NA	412	0	0	Events
+edge_typed	zh	02	PASS	281	979	1	0	Events subject
+edge_typed	zh	03	PASS	269	934	1	0	Events notes
+edge_typed	zh	04	PASS	248	822	1	0	Events notes
+edge_typed	zh	05	PASS	272	1695	2	0	Events subject subject
+edge_typed	zh	06	PASS	291	1871	2	0	Events subject notes
+edge_typed	zh	07	PASS	243	782	1	0	Events pin
+edge_typed	zh	08	PASS	289	810	1	0	Events save
+edge_typed	zh	09	PASS	NA	299	0	0	Events
+edge_typed	zh	10	PASS	247	396	0	1	Events
+edge_typed	zh	15	PASS	399	1467	1	1	Events subject
+edge_typed	zh	16	PASS	NA	4540	0	0	Events timer
+edge_typed	zh	18	PASS	399	2092	2	0	Events rows
+edge_typed	en	01	PASS	NA	601	0	0	Events
+edge_typed	en	02	PASS	297	1051	1	0	Events subject
+edge_typed	en	03	PASS	302	1039	1	0	Events notes
+edge_typed	en	04	PASS	417	1275	1	0	Events notes
+edge_typed	en	05	PASS	320	2299	2	0	Events subject subject
+edge_typed	en	06	PASS	487	2142	2	0	Events subject notes
+edge_typed	en	07	PASS	303	990	1	0	Events pin
+edge_typed	en	08	PASS	307	897	1	0	Events save
+edge_typed	en	09	PASS	NA	344	0	0	Events
+edge_typed	en	10	PASS	293	447	0	1	Events
+edge_typed	en	15	PASS	385	1713	1	1	Events subject
+edge_typed	en	16	PASS	NA	4586	0	0	Events timer
+edge_typed	en	18	PASS	413	2374	2	0	Events rows

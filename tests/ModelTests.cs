@@ -138,6 +138,49 @@ class ModelTests
         Reject(() => Planner.ParseProposal(Answer,Form(),"guide",true), "guide");
         Reject(() => Planner.ParseProposal(Json(new { op = "click", x = 960,y = 25 }),Form(),"drive", true), "outside window");
     }
+    static void Grounding()
+    {
+        var c = Planner.Defaults("compatible");
+        c.Model = "airpilot-vision";
+        c.SendImage = true;
+        var endpoint = Planner.Destination(c);
+        const string request = "Circle the striped umbrella";
+        Check(Planner.UseGrounding(c,endpoint,request,"guide"),"local object locator");
+        Check(Planner.UseGrounding(c,endpoint,"请框出 右侧图片","preview"),"Chinese visual preview");
+        Check(!Planner.UseGrounding(c,endpoint,request,"drive") &&
+            !Planner.UseGrounding(c,endpoint,request,"background") &&
+            !Planner.UseGrounding(c,endpoint,"Click the striped umbrella","guide"),"annotation intent only");
+        Check(!Planner.UseGrounding(c,new Uri("https://example.org/v1"),request,"guide") &&
+            !Planner.UseGrounding(Planner.Defaults("compatible"),endpoint,request,"guide"),
+            "unrelated providers keep physical coordinates");
+        var shot = Form();
+        shot.Left=-1920; shot.Top=-120;
+        string payload = Planner.GroundingPayload(c,shot,request);
+        Check(payload.Contains("base64,") && payload.Contains(request) && !payload.Contains(Secret)
+            && !payload.Contains(shot.Target.Title),"annotation sends no UIA data");
+        const string valid = "{\"bbox_2d\":[250,500,750,1000]}";
+        Step s = Planner.ParseGrounding(valid,shot);
+        Check(s.Op=="highlight" && s.Id==0 && s.X==240 && s.Y==300 && s.X2==720 && s.Y2==599,
+            "normalized coordinates use window dimensions only");
+        foreach (string invalid in new[] { "null", "", valid+valid, "["+valid+"]", Answer,
+            "{\"bbox_2d\":[0,0,1001,900]}", "{\"bbox_2d\":[-1,0,50,90]}",
+            "{\"bbox_2d\":[0,0,0,900]}", "{\"bbox_2d\":[0,600,800,25]}",
+            "{\"bbox_2d\":[0,0,1.0,1]}", "{\"bbox_2d\":[0,0,1,1],\"op\":\"click\"}",
+            "{\"op\":\"click\",\"x\":400,\"y\":200}" })
+            Reject(()=>Planner.ParseGrounding(invalid,shot),"malformed or executable annotation");
+        shot.Sensitive=true;
+        Reject(()=>Planner.GroundingPayload(c,shot,request),"protected image withheld");
+        Reject(()=>Planner.ParseGrounding(valid,shot),"protected box rejected");
+        int connections=0;
+        Reject(()=>Planner.NextAsync(c,shot,request,"","guide",message=>connections++,CancellationToken.None)
+            .GetAwaiter().GetResult(),"no protected fallback");
+        Check(connections==0,"blocked before sending protected annotation");
+        shot.Sensitive=false; c.SendImage=false;
+        Reject(()=>Planner.GroundingPayload(c,shot,request),"image sharing disabled");
+        c.SendImage=true; shot.Jpeg=null;
+        Reject(()=>Planner.GroundingPayload(c,shot,request),"absent image");
+        Reject(()=>Planner.ParseGrounding(valid,shot),"no unobserved box");
+    }
     static void Loopback(int status, bool cancel, bool sensitive, bool image)
     {
         var server = new TcpListener(IPAddress.Loopback, 0);
@@ -221,6 +264,7 @@ class ModelTests
         }
         Formats();
         Proposals();
+        Grounding();
         Loopback(200,false,false,true);
         Loopback(200,false,false,false);
         Loopback(200,false,true,true);

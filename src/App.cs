@@ -16,6 +16,37 @@ namespace AirPilot
 {
     internal static class Program
     {
+        // Local launchers use temporary settings even in a speech-only session.
+        // Do not read the user's saved provider, keys or command history.
+        internal static Preferences StartupPreferences(string[] args)
+        {
+            bool speechOnly=Array.IndexOf(args,"--speech-only")>=0;
+            bool vision=Array.IndexOf(args,"--vision")>=0;
+            if(speechOnly && vision)throw new ArgumentException("Choose speech only or vision.");
+            bool offline=speechOnly || Array.IndexOf(args,"--offline")>=0;
+            Preferences.Isolated=offline;
+            var prefs=Preferences.Read();
+            if(offline) {
+                prefs.SpeechEndpoint=Preferences.LocalVoiceUrl;
+                prefs.PreferWindowsSpeech=Array.IndexOf(args,"--sense")<0;
+                if(!prefs.PreferWindowsSpeech)prefs.SpeechModel="sensevoice";
+                if(!speechOnly) {
+                    prefs.Provider="compatible";
+                    prefs.Profiles[prefs.Provider]=new ModelConfig {
+                        Provider=prefs.Provider, Model=vision?"airpilot-vision":"airpilot-test",
+                        Endpoint=vision?"http://127.0.0.1:18332/v1":"http://127.0.0.1:18331/v1",SendImage=vision
+                    };
+                }
+            }
+            if(Array.IndexOf(args,"--zh")>=0)prefs.Chinese=true;
+            if(Array.IndexOf(args,"--en")>=0)prefs.Chinese=false;
+            if(offline && Array.IndexOf(args,"--bilingual")>=0) {
+                prefs.Bilingual=true;
+                prefs.SelectLocalVoice(prefs.Chinese);
+            }
+            return prefs;
+        }
+
         [STAThread]
         public static int Main(string[] args)
         {
@@ -30,9 +61,7 @@ namespace AirPilot
                 bool first;
                 using (var signal=new EventWaitHandle(false,EventResetMode.AutoReset,id,out first)) {
                     if (!first) { signal.Set(); return 0; }
-                    var prefs=Preferences.Read();
-                    if (Array.IndexOf(args,"--zh")>=0) prefs.Chinese=true;
-                    if (Array.IndexOf(args,"--en")>=0) prefs.Chinese=false;
+                    var prefs=StartupPreferences(args);
                     var window=new Cockpit(prefs);
                     var registered=ThreadPool.RegisterWaitForSingleObject(signal,delegate {
                         window.Dispatcher.BeginInvoke(new Action(()=>{window.Show();window.Activate();}));

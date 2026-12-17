@@ -1,0 +1,360 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AirPilot
+{
+    public static partial class Desktop
+    {
+        // Preserve the order and contents of the displayed alternatives without
+        // keeping a window tree in a button closure or pending utterance.
+        internal static string ChoiceStamp(Shot shot)
+        {
+            // Edge adds/removes a status suffix on its own selected tab after
+            // loading. Keep the full document title, address, tab runtime ID,
+            // window caption and all web content bound to the choice.
+            Frame frame;
+            int tab=Frames.TryGetValue(shot,out frame)?frame.SelectedBrowserTab:0;
+            var documents=tab==0?null:shot.Nodes.Where(n=>n.Role=="document" && !n.Editable &&
+                n.ValueHash!=null && !string.IsNullOrEmpty(n.Name)).Take(2).ToList();
+            string title=documents!=null && documents.Count==1?documents[0].Name:null;
+            using(var stream=new MemoryStream())
+            using(var writer=new BinaryWriter(stream,System.Text.Encoding.Unicode))
+            using(var hash=System.Security.Cryptography.SHA256.Create()) {
+                writer.Write(shot.Surface??"");writer.Write(shot.Sensitive);
+                writer.Write(shot.Left);writer.Write(shot.Top);writer.Write(shot.Width);writer.Write(shot.Height);
+                writer.Write(CompleteControlTree(shot));
+                foreach(var n in shot.Nodes) {
+                    var name=n.Name??"";
+                    if(n.Id==tab && n.Role=="tabitem")name=StableTabName(name,title);
+                    writer.Write(n.Id);writer.Write(n.RuntimeKey??"");writer.Write(name);
+                    writer.Write(n.Role??"");writer.Write(n.ValueHash??"");writer.Write(n.Value??"");
+                    writer.Write(n.Enabled);writer.Write(n.Editable);writer.Write(n.ValueClipped);
+                    writer.Write(n.X);writer.Write(n.Y);writer.Write(n.W);writer.Write(n.H);
+                }
+                writer.Flush();stream.Position=0;
+                return Convert.ToBase64String(hash.ComputeHash(stream));
+            }
+        }
+        // Only digests survive each read. No UIA object,
+        // screenshot, window caption or field text is held in the speech queue.
+        internal sealed class SpeechView
+        {
+            readonly string surface;
+            string choiceStamp;
+            readonly Dictionary<string,string> fields=new Dictionary<string,string>();
+            readonly HashSet<string> edited=new HashSet<string>();
+            bool leftSurface;
+
+            static string Hash(string text) { return Convert.ToBase64String(Digest(text)); }
+            internal static string SurfaceStamp(Shot shot)
+            {
+                return Hash(string.Join("|",shot.Surface,shot.Left,shot.Top,shot.Width,shot.Height,shot.Sensitive));
+            }
+            static string Key(Node n)
+            {
+                return Hash(string.Join("|",n.Id,n.RuntimeKey,n.Role,n.Editable,n.Enabled,n.X,n.Y,n.W,n.H,n.Name));
+            }
+            static string Value(Node n) { return n.ValueHash ?? Hash(n.Value); }
+            internal SpeechView(Shot shot)
+            {
+                surface=SurfaceStamp(shot);
+                choiceStamp=ChoiceStamp(shot);
+                foreach(var n in shot.Nodes.Where(n=>n.Enabled && !string.IsNullOrEmpty(n.RuntimeKey) &&
+                    (n.ValueHash!=null || n.Role=="checkbox")))
+                    fields[Key(n)]=Value(n);
+            }
+            internal bool SameChoices(string stamp) { return !leftSurface && choiceStamp!=null && choiceStamp==stamp; }
+            internal bool StayedOn(string stamp) { return !leftSurface && stamp==surface; }
+            internal bool SameWindow(Shot now)
+            {
+                return !string.IsNullOrEmpty(now.Surface) && StayedOn(SurfaceStamp(now));
+            }
+            // A later return to the same tab or control does not undo an
+            // observed identity change. Do not retain intermediate values.
+            internal void Observe(SpeechView sample)
+            {
+                if(leftSurface)return;
+                if(sample.choiceStamp!=choiceStamp)choiceStamp=null;
+                if(sample.surface!=surface) { leftSurface=true;return; }
+                foreach(var key in fields.Keys.ToArray()) {
+                    string value;
+                    if(!sample.fields.TryGetValue(key,out value))fields.Remove(key);
+                    else if(fields[key]!=value)edited.Add(key);
+                }
+            }
+            internal bool Known(Node n,out bool changed)
+            {
+                bool restored;
+                return Known(n,out changed,out restored);
+            }
+            internal bool Known(Node n,out bool changed,out bool restored)
+            {
+                string prior;
+                changed=restored=false;
+                if(n==null || leftSurface)return false;
+                string key=Key(n);
+                if(!fields.TryGetValue(key,out prior))return false;
+                changed=prior!=Value(n);
+                restored=!changed && edited.Contains(key);
+                changed|=restored;
+                return true;
+            }
+            internal bool Unchanged(Shot now,Step step)
+            {
+                if(step.Op!="set" && step.Op!="append" && step.Op!="toggle")return true;
+                bool changed;
+                return SameWindow(now) && Known(Rules.Bound(now,step),out changed) && !changed;
+            }
+        }
+    }
+
+    internal sealed partial class Cockpit
+    {
+        // Keep one correction candidate, bound to a specific utterance.
+        // A draft contains proposed text, never a retained window or UIA object.
+        sealed class SpokenTurn
+        {
+            internal int Phrase,Sequence;
+            internal bool Interrupted;
+            internal Step Draft;
+            internal GuideAnchor DraftAnchor;
+            internal Desktop.SpeechView Original;
+            internal ControlChoices Choices;
+            internal GuideSession Guide;
+            internal TrailSession Trail;
+            internal int TrailRevision;
+            internal int PictureId;
+        }
+        SpokenTurn spokenTurn;
+        bool PendingSpeech { get { return spokenTurn!=null && spokenTurn.Sequence==dispatchSequence; } }
+        bool DraftAvailable { get { return job!=null && !job.IsCancellationRequested && decision!=null &&
+            !decision.Task.IsCompleted && reviewing!=null && proposal!=null && proposal.Op=="set"; } }
+        // One in-flight decode, three queued finals and the current utterance.
+        readonly Dictionary<int,Task<Desktop.SpeechView>> heardViews=new Dictionary<int,Task<Desktop.SpeechView>>();
+        CancellationTokenSource listeningViews;
+        CancellationTokenSource sampling;
+        Task<Shot> speechRead;
+        CancellationToken readStop;
+        readonly System.Diagnostics.Stopwatch speechAge=new System.Diagnostics.Stopwatch();
+
+        void EndListeningViews()
+        {
+            spokenTurn=null;
+            StopSampling();
+            ClearSpeechHint();
+            if(listeningViews!=null) {
+                listeningViews.Cancel();listeningViews.Dispose();listeningViews=null;
+            }
+            heardViews.Clear();
+        }
+        void SpeechBegan(int phrase)
+        {
+            if(!recording || !live || quitting)return;
+            if(scrolling!=null) { ScrollHearing(phrase);return; }
+            if(dictation!=null) { DictationBegan(phrase);return; }
+            bool overlap=PendingSpeech;
+            var turn=new SpokenTurn { Phrase=phrase,Sequence=++dispatchSequence,Interrupted=job!=null || overlap };
+            turn.Choices=TakeChoices();
+            turn.Guide=overlap?null:CurrentGuide();
+            turn.Trail=overlap?null:CurrentTrail();
+            if(turn.Trail!=null)turn.TrailRevision=turn.Trail.Plan.Revision;
+            turn.PictureId=overlap || watchingPicture==null?0:watchingPicture.Id;
+            // An approved edit could already have reached the application.
+            // Only an unapproved, unambiguous field can be revised by name omission.
+            if(!overlap && DraftAvailable) {
+                turn.Draft=new Step { Op="set", Id=proposal.Id, Text=proposal.Text };
+                turn.DraftAnchor=proposalAnchor;
+                turn.Original=new Desktop.SpeechView(reviewing);
+            }
+            takeover.Interrupt();
+            if(job!=null)CancelTask();
+            if(turn.Interrupted)previous=null;
+            spokenTurn=null;
+            hintGeneration++;
+            ClearSpeechHint();
+            if(target==null || input.Text.Length>0)return;
+            if(listeningViews!=null && listeningViews.IsCancellationRequested)EndListeningViews();
+            if(listeningViews==null)listeningViews=new CancellationTokenSource();
+            spokenTurn=turn;
+            while(heardViews.Count>=5)DropSpeechView(heardViews.Keys.Min());
+            heardViews[phrase]=ReadAtOnset(target,listeningViews.Token);
+            ExpireView(phrase,listeningViews.Token);
+            if(sampling==null && (calc==null || !calc.Owns(target))) {
+                sampling=CancellationTokenSource.CreateLinkedTokenSource(listeningViews.Token);
+                SampleSpeech(target,sampling);
+            }
+        }
+        void SpeechMissed(int phrase)
+        {
+            if(!live || !recording || quitting)return;
+            if(scrolling!=null) { ScrollWords(phrase,"",true);return; }
+            if(dictation!=null) { CancelTask();return; }
+            var turn=spokenTurn;
+            if(!DropSpeechView(phrase) || turn==null || turn.Phrase!=phrase ||
+                turn.Sequence!=dispatchSequence || input.Text.Length!=0 || job!=null)return;
+            hintGeneration++;
+            if(trail==null)Unmark();
+            status.Text=L("未听清 · 请重说或键入","Unclear · repeat or type");
+        }
+        void SpeechReady(int phrase,string text)
+        {
+            if(!recording || quitting || string.IsNullOrWhiteSpace(text))return;
+            if(scrolling!=null) { ScrollWords(phrase,text,true);return; }
+            if(dictation!=null) { DictationFinal(phrase,text);return; }
+            if(Local.StopWord(text)) { Stop();return; }
+            text=SpokenCommand.Review(text);
+            if(!live) {
+                input.Text=text;
+                status.Text=L("核对转写后按 Enter","Review transcript · Enter to run"); input.Focus();
+                return;
+            }
+            var turn=spokenTurn;
+            var heard=TakeSpeechView(phrase);
+            // A newer onset, even if it was unclear, or a typed submission
+            // supersedes a slow final. Never dispatch it or save it in history.
+            if(heard==null || turn==null || turn.Phrase!=phrase || turn.Sequence!=dispatchSequence)return;
+            if(input.Text.Length!=0) {
+                status.Text=L("正在键入 · 已忽略语音","Typing · speech ignored");
+                return;
+            }
+            Dispatch(text,null,0,heard,turn);
+        }
+        async void ExpireView(int phrase,CancellationToken stop)
+        {
+            try {
+                await Task.Delay(35000,stop);
+                if(!stop.IsCancellationRequested)DropSpeechView(phrase);
+            } catch(OperationCanceledException) {}
+        }
+        async Task<Desktop.SpeechView> ReadAtOnset(Target window,CancellationToken stop)
+        {
+            var shot=await ReadSpeechScene(window,stop,true);
+            return shot==null?null:new Desktop.SpeechView(shot);
+        }
+        // All access is on the dispatcher. Only the native read runs off-thread.
+        // Hold the flight until the provider actually exits, even if the caller
+        // has timed out. A slow provider cannot pile up background UIA walks.
+        async Task<Shot> CaptureSpeech(Target window,CancellationToken stop)
+        {
+            await Task.Yield(); // publish speechRead before even a synchronous failure
+            try {
+                if(stop.IsCancellationRequested || target!=window)return null;
+                var link=calc;
+                var shot=link!=null && link.Owns(window) ? await link.View(stop) :
+                    await Task.Run(()=>Desktop.Capture(window,false,stop),stop);
+                if(stop.IsCancellationRequested || target!=window)return null;
+                Desktop.SpeechView sample=null;
+                foreach(var task in heardViews.Values) {
+                    if(task.Status!=TaskStatus.RanToCompletion || task.Result==null)continue;
+                    if(sample==null)sample=new Desktop.SpeechView(shot);
+                    task.Result.Observe(sample);
+                }
+                if(overlay!=null && overlay.SpeechHint && !overlay.StillPointsTo(shot))Unmark();
+                return shot;
+            } catch(Exception) {
+                if(!stop.IsCancellationRequested && target==window)ClearSpeechHint();
+                return null;
+            }
+            finally { speechRead=null; speechAge.Restart(); }
+        }
+        // A hint may join a sample, but the baseline of a new phrase must
+        // come from a read that started no earlier than that phrase.
+        async Task<Shot> ReadSpeechScene(Target window,CancellationToken stop,bool fresh)
+        {
+            using(var bounded=CancellationTokenSource.CreateLinkedTokenSource(stop)) {
+                bounded.CancelAfter(2500);
+                var timeout=Task.Delay(Timeout.Infinite,bounded.Token);
+                try {
+                    if(speechRead!=null && (fresh || readStop.IsCancellationRequested))
+                        if(await Task.WhenAny(speechRead,timeout)==timeout)return null;
+                    if(bounded.IsCancellationRequested || !recording || !live || target!=window)return null;
+                    if(speechRead==null) {
+                        readStop=bounded.Token;
+                        speechRead=CaptureSpeech(window,readStop);
+                    }
+                    var work=speechRead;
+                    if(await Task.WhenAny(work,timeout)==timeout || bounded.IsCancellationRequested)return null;
+                    return await work;
+                } finally { bounded.Cancel(); }
+            }
+        }
+        Task<Shot> ReadSpeechHint(Target window)
+        {
+            // A late hypothesis after the last final or rejection is stale.
+            if(listeningViews==null || heardViews.Count==0)return Task.FromResult<Shot>(null);
+            return ReadSpeechScene(window,listeningViews.Token,false);
+        }
+        void ClearSpeechHint()
+        {
+            if(overlay!=null && overlay.SpeechHint)Unmark();
+        }
+        bool CanHint(Shot shot,Node node)
+        {
+            if(heardViews.Count==0 || node==null)return false;
+            // Preview events refer to the most recent phrase. An older
+            // final may still be decoding on the other worker.
+            var baseline=heardViews[heardViews.Keys.Max()];
+            if(baseline.Status!=TaskStatus.RanToCompletion || baseline.Result==null ||
+                !baseline.Result.SameWindow(shot))return false;
+            if(node.ValueHash==null && node.Role!="checkbox")return true;
+            bool changed;
+            return baseline.Result.Known(node,out changed) && !changed;
+        }
+        async void SampleSpeech(Target window,CancellationTokenSource cycle)
+        {
+            var stop=cycle.Token;
+            int delay=350;
+            try {
+                while(!stop.IsCancellationRequested) {
+                    await Task.Delay(delay,stop);
+                    delay=350;
+                    if(stop.IsCancellationRequested || !recording || !live || target!=window || quitting)return;
+                    if(speechRead!=null || input.Text.Length!=0 ||
+                        !heardViews.Values.Any(t=>t.Status==TaskStatus.RanToCompletion && t.Result!=null))continue;
+                    // A partial or overlapping phrase already sampled all
+                    // active baselines. Avoid a second UIA walk right away.
+                    long age=speechAge.ElapsedMilliseconds;
+                    if(speechAge.IsRunning && age<delay) { delay-=(int)age;continue; }
+                    await ReadSpeechScene(window,stop,false);
+                }
+            } catch(OperationCanceledException) {}
+            finally {
+                if(sampling==cycle)sampling=null;
+                cycle.Dispose();
+            }
+        }
+        void StopSampling()
+        {
+            var cycle=sampling;
+            sampling=null;
+            if(cycle!=null)cycle.Cancel();
+        }
+        bool DropSpeechView(int phrase,bool delivered=false)
+        {
+            if(!heardViews.Remove(phrase))return false;
+            if(spokenTurn!=null && spokenTurn.Phrase==phrase) {
+                if(!delivered && PendingSpeech)previous=null;
+                spokenTurn=null;
+            }
+            if(heardViews.Count==0) {
+                StopSampling();
+                ClearSpeechHint();
+                // An accepted final still needs its pending onset. A missed
+                // or expired phrase must not start a queued read when idle.
+                if(!delivered && listeningViews!=null)listeningViews.Cancel();
+            }
+            return true;
+        }
+        Task<Desktop.SpeechView> TakeSpeechView(int phrase)
+        {
+            Task<Desktop.SpeechView> result;
+            if(!heardViews.TryGetValue(phrase,out result))return null;
+            DropSpeechView(phrase,true);
+            return result;
+        }
+    }
+}

@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>从雪线到海 · AirPilot 语音滚动练习</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #173e38;
+    --muted: #526b61;
+    --rust: #a44a27;
+    --paper: #f6f3e9;
+    --x: clamp(22px, 3vw, 64px);
+    --y: clamp(18px, 3.6vh, 44px);
+    --serif: Georgia, "Songti SC", "STSong", SimSun, serif;
+  }
+  * { box-sizing: border-box }
+  html, body { margin: 0; height: 100%; overflow: clip }
+  body {
+    display: grid;
+    grid-template-columns: min(56vw, calc(100vw - var(--x) - 500px)) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: clamp(32px, 5vw, 96px);
+    row-gap: clamp(14px, 2.5vh, 28px);
+    padding: var(--y) var(--x);
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.55 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,h2,p { margin: 0 }
+  header { grid-column: 1; display: flex; align-items: center; gap: 16px; min-width: 0 }
+  .stamp { width: 54px; flex: none }
+  h1 { font: bold clamp(27px, 2.5vw, 46px)/1.2 var(--serif); letter-spacing: .05em }
+  :lang(en) h1 { letter-spacing: -.035em; font-weight: normal }
+  .edition, .kicker { color: var(--muted); font-size: 12px; font-weight: 650; letter-spacing: .12em }
+  .edition { margin-left: auto; text-align: right; line-height: 1.6 }
+  .edition b { display: block; font: italic 18px Georgia,serif; color: var(--rust); letter-spacing: .02em }
+  #items {
+    grid-column: 1; grid-row: 2;
+    height: 100%; min-height: 0; min-width: 0;
+    overflow-x: hidden; overflow-y: scroll; overscroll-behavior: contain;
+    scrollbar-gutter: stable; scrollbar-color: #4a7666 #e2e5da;
+    scroll-behavior: auto;
+    background: #fffcf4; border: 1px solid #c6d1c4;
+    box-shadow: 0 9px 24px #143a2f0c;
+  }
+  #items:focus-visible { outline: 3px solid var(--rust); outline-offset: 3px }
+  /* A native half-viewport scroll reveals the transition between two plates.
+     No sticky controls, scroll snapping, animations or nested scroll areas. */
+  .plate { height: 100%; min-height: 290px; display: flex; flex-direction: column }
+  .land { display: block; width: 100%; flex: 1 1 0; min-height: 0 }
+  .caption { flex: none; padding: clamp(16px, 2.9vh, 32px) clamp(20px, 2.3vw, 44px) clamp(20px, 3.6vh, 40px) }
+  .caption h2 { display: flex; align-items: baseline; gap: 16px; font: bold clamp(23px,2vw,34px)/1.35 var(--serif) }
+  .number { flex: none; color: var(--rust); font: italic 25px/1 Georgia,serif; font-variant-numeric: tabular-nums }
+  .caption p { margin-top: 8px; font-size: clamp(15px,1.3vw,19px); line-height: 1.78; color: #36524e }
+  :lang(en) .caption p { line-height: 1.55 }
+  aside {
+    grid-column: 2; grid-row: 1 / 3; align-self: center; max-width: 445px;
+    display: flex; flex-direction: column; gap: clamp(14px,3vh,30px);
+  }
+  .kicker { color: var(--rust); display: flex; align-items: center; gap: 12px; text-transform: uppercase }
+  .kicker::before { content: ""; background: currentColor; width: 28px; height: 2px }
+  .guide { color: var(--muted); max-width: 38ch; line-height: 1.7 }
+  .example {
+    border-left: 3px solid var(--rust); padding: 5px 0 7px 20px;
+    font: bold clamp(23px,2.15vw,34px)/1.28 var(--serif);
+    overflow-wrap: anywhere;
+  }
+  .words { font-size: 16px; line-height: 1.8; color: var(--ink); font-weight: 600 }
+  .words { word-spacing: .12em; word-break: keep-all; text-wrap: balance }
+  output {
+    position: fixed; right: 0; bottom: 0; pointer-events: none;
+    font: 10px/10px Consolas, monospace; white-space: nowrap;
+    max-width: 100vw; overflow: clip;
+  }
+  .tip { border-top: 1px solid #c6d1c4; padding-top: 14px; font-size: 14px; line-height: 1.7; color: var(--muted) }
+  .route { width: 100%; height: clamp(46px, 11vh, 86px) }
+  @media (max-height: 575px) {
+    aside { gap: 12px }
+    .route { display: none }
+    .caption { padding-block: 14px }
+  }
+  @media (max-width: 1080px) {
+    :root { --x: clamp(16px, 4vw, 36px); --y: clamp(12px, 2.4vh, 22px) }
+    body {
+      grid-template-columns: minmax(0,1fr);
+      grid-template-rows: auto minmax(0,1fr) min(46vh, max(26vh, calc(100vh - 340px)));
+      row-gap: clamp(10px,2vh,18px);
+    }
+    header { gap: 12px }
+    h1 { font-size: clamp(24px,4vw,34px) }
+    .stamp { width: 43px }
+    #items { grid-column: 1; grid-row: 3 }
+    aside { grid-column: 1; grid-row: 2; gap: clamp(8px,1.7vh,16px); max-width: none }
+    .guide { max-width: none; line-height: 1.45 }
+    .example { padding: 0 0 0 14px; font-size: clamp(21px, 3.4vw, 28px) }
+    .kicker,.route { display: none }
+    .words { font-size: 15px; line-height: 1.6 }
+    .tip { border: 0; padding: 0; line-height: 1.45 }
+    .plate { min-height: 238px }
+    .caption { padding: 12px 18px 16px }
+    .caption h2 { font-size: 21px; gap: 10px }
+    .caption p { font-size: 14px; margin-top: 5px; line-height: 1.55 }
+  }
+  @media (max-width: 540px) {
+    .edition, .tip { display: none }
+    .guide,.words { font-size: 14px }
+    .words { word-spacing: normal }
+    .plate { min-height: 295px }
+    .caption h2 { font-size: 20px }
+    .number { font-size: 21px }
+  }
+  @media (max-height: 470px) {
+    :root { --y: 10px }
+    .tip, .edition, .kicker { display: none }
+    aside { gap: 7px }
+    .guide,.words { line-height: 1.35; font-size: 13px }
+    .stamp { width: 28px }
+    h1,.example { font-size: 20px }
+  }
+  @media (max-height: 360px) {
+    header,.guide { display: none }
+    aside { grid-row: 1 / 3 }
+  }
+</style>
+</head>
+<body>
+<header>
+  <svg class="stamp" viewBox="0 0 60 60" aria-hidden="true">
+    <circle cx="30" cy="30" r="28.5" fill="none" stroke="#376358" stroke-width="1.5"/>
+    <circle cx="39" cy="20" r="5" fill="#be5b30"/>
+    <path d="M7 36 23 14 36 32 42 26 53 37 34 37 23 22 13 36Z" fill="#26584e"/>
+    <path d="M13 41Q26 36 34 41T48 41M19 47Q26 43 32 47T41 47" fill="none" stroke="#47776a" stroke-width="2"/>
+  </svg>
+  <h1 id="title">从雪线到海</h1>
+  <p class="edition" id="edition">河流观察手记<b>01 – 18</b></p>
+</header>
+<aside>
+  <p class="kicker" id="kicker">AirPilot　语音滚动练习</p>
+  <p id="guide" class="guide">在 AirPilot 里选择这个 Edge 窗口，切到「后台」模式，输入下面这句话。</p>
+  <p id="example" class="example">语音滚动项目列表</p>
+  <div>
+    <p class="guide" id="prompt">核对区域并批准后，试着说</p>
+    <p id="words" class="words">向下滚动 · 向上滚动 · 暂停 · 继续 · 快一点 · 慢一点 · 停止</p>
+  </div>
+  <p class="tip" id="tip">想细看一幅画，可以说「向下滚动一点」。移动鼠标或按键也会结束本次练习。</p>
+  <svg class="route" viewBox="0 0 410 78" fill="none" aria-hidden="true">
+    <g stroke="#5c796d" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+      <path d="M2 53 23 18 42 53H2M15 32 21 35 25 30 32 34M36 43 46 28 61 53H42"/>
+      <path d="M65 53C138 33 91 9 160 20S204 81 270 56 301 23 348 39" stroke-dasharray="3 6"/>
+      <path d="M362 40q8 -6 16 0t16 0t14 0M350 49q8 -6 16 0t16 0t16 0M360 58q8 -6 16 0t16 0t14 0"/>
+    </g>
+    <circle cx="164" cy="21" r="4" fill="#b65b33"/>
+    <circle cx="268" cy="57" r="4" fill="#b65b33"/>
+  </svg>
+</aside>
+<div id="items" role="region" tabindex="0" aria-label="项目列表"></div>
+<script>
+  'use strict';
+  const query = new URLSearchParams(location.search);
+  const en = query.get('lang') === 'en';
+  const id = key => document.getElementById(key);
+  const items = id('items');
+  if (en) {
+    document.documentElement.lang = 'en';
+    document.title = 'From snow to sea · AirPilot voice scrolling';
+    id('title').textContent = 'From snow to sea';
+    id('edition').firstChild.nodeValue = 'RIVER NOTES';
+    id('kicker').textContent = 'AirPilot  /  Voice scrolling';
+    id('guide').textContent = 'In AirPilot, select this Edge window. Switch to Background and type the line below.';
+    id('example').textContent = 'Voice scroll Item list';
+    id('prompt').textContent = 'Check the outline, approve, then say';
+    id('words').textContent = 'Scroll down · Scroll up · Pause · Resume · Speed up · Slow down · Stop';
+    id('tip').textContent = 'Say “Scroll down a little” to move once. Moving the mouse or pressing a key ends the session.';
+    items.setAttribute('aria-label','Item list');
+  }
+
+  // Eighteen fixed-height plates, arranged upstream to downstream.
+  const notes = [
+    ['雪线上的第一滴水','山脊先亮起来，谷底还浸在蓝色的影子里。昨夜的薄雪沿着岩缝融化，一滴水落在石面上。我们从这里出发。',
+     'The first drop','Sunlight touches the ridge while the valley is still blue. Last night’s snow melts along a crack in the rock. We set out from the spot where the first drop lands.'],
+    ['冰舌下的回声','冰层下面传来低低的轰鸣。绕过一排黑色砾石，才看见细流从冰舌下钻出来，带着磨得极细的浅灰色岩粉。',
+     'Beneath the ice','A low rumble comes from under the glacier. Beyond a row of dark stones, a narrow stream emerges from the ice, cloudy with finely ground rock.'],
+    ['湖面的一道缝','高山湖把雪峰映成了两座。一阵风掠过，倒影从中间断开，几圈细纹一直荡到对岸的碎石滩。',
+     'A seam in the lake','The lake holds a second mountain, upside down. A gust splits the reflection in two and sends fine ripples all the way to the gravel beach.'],
+    ['越过树线','下坡时先遇到几棵伏在地上的矮松。又走过两个弯，树就高过了头顶，松针滤下的阳光在溪底来回晃动。',
+     'Below the tree line','The first pines hug the ground. Two bends farther down they reach above our heads, and light filtered through the needles moves across the streambed.'],
+    ['溪流的两种声音','浅滩上，水从一块块卵石间跳过去，声音清脆。走到深潭边，水面突然安静，只有一片落叶在缓缓打转。',
+     'Two voices of water','Water skips between pebbles on the riffle. At the deep pool the sound suddenly fades. A single leaf turns slowly in an eddy.'],
+    ['峡口的白练','山壁在这里收拢，整条溪流挤过一道缺口。瀑布下方的石头终日湿润，一小片苔藓顺着水雾爬上岩面。',
+     'The narrow falls','The gorge pinches the stream into a single white ribbon. Below the drop, a patch of moss climbs the rock wherever the spray settles.'],
+    ['针叶林里的雾','清晨，雾从河谷慢慢升起。近处的冷杉还看得清枝条，隔着一条河，对岸的树只剩一层淡淡的轮廓。',
+     'Mist in the firs','Mist rises out of the valley at first light. We can count the branches on the nearest fir, but across the river the forest is barely an outline.'],
+    ['两股水相遇','一条清澈的支流从林间汇入。深浅两种颜色在河心并行了一段路，绕过一块大石头，界线才渐渐消失。',
+     'Where two streams meet','A clear tributary joins from the woods. Two colors flow side by side until a boulder parts the current and the line between them disappears.'],
+    ['木桥的影子','旧木桥横过最窄的河段。透过桥板的缝隙，可以看见几条小鱼停在桥墩后面，迎着水流轻轻摆尾。',
+     'In the bridge’s shadow','An old timber bridge spans the narrowest reach. Through gaps in the planks we see fish sheltering behind a pier, tails flicking against the current.'],
+    ['弯道内侧','河道在草地上绕了一个大弯。外侧的土岸露出细长的树根，内侧却铺着一片新沙，鞋底踩过就留下清晰的纹路。',
+     'Inside the bend','The river loops through a meadow. The outer bank exposes long roots. On the inside bend fresh sand takes a sharp print from every step.'],
+    ['风吹过麦田','山势低下去，两岸换成连片麦田。风在麦穗间推起一层金色的浪，和河面上的波纹朝着不同的方向走。',
+     'Waves of grain','Low hills give way to wheat fields. Wind sends a golden wave through the grain, traveling across the valley at an angle to the ripples on the river.'],
+    ['河边的村落','午后的小路通向一排红屋顶。屋后有条窄渠，水从一块菜地流到下一块，最后又从柳树下回到大河。',
+     'A village by the water','A lane leads to a row of red roofs. Behind the houses, a narrow channel runs from garden to garden and returns to the river under a willow.'],
+    ['渡口的水尺','渡口石阶的颜色一层深、一层浅。船夫指着最高处的一道细线，说水涨得最急的那几天，船可以一直靠到那里。',
+     'The ferry steps','At the landing, each stone step is a different shade. The ferryman points to a thin line near the top where he tied the boat during high water.'],
+    ['芦苇荡的来客','风把芦苇压向水面，一只白鹭从苇丛里飞出来。它沿浅水的边缘滑了一小段，又落在更远的泥滩上。',
+     'A visitor in the reeds','A gust bends the reeds and a white egret rises from the stems. It glides along the edge of the shallows and lands on a more distant mudbank.'],
+    ['一条河分成三条','站在低丘上往下看，河流分成了几条明亮的水道。水道之间是狭长的沙洲，最先长出的草只有指头高。',
+     'A river in three ribbons','From a low hill we watch the river split into shining channels. On the long sandbars between them, the first grasses stand only a finger high.'],
+    ['逆流的树叶','快到河口时，漂在岸边的叶子忽然往回走。潮水正沿河道涌进来，没过刚才还露在外面的一排贝壳。',
+     'Leaves going upstream','Near the estuary, drifting leaves begin to travel upstream. The incoming tide covers a line of shells that was exposed just a moment ago.'],
+    ['海岬的灯','沿着海岬再走一段，灯塔已经亮了。回头看，来时的河道只剩一根银线，蜿蜒穿过傍晚的平原。',
+     'Light on the headland','The lighthouse is lit by the time we reach the headland. Behind us the river is a silver thread winding across the evening plain.'],
+    ['水天之间','最后一道浪退去，沙面留下雪峰一样的细小纹路。几只海鸟越过河口，飞向水天相接的地方。今天的路走完了。',
+     'Where the water meets the sky','The last wave recedes, leaving tiny ridges in the sand like the peaks where we began. Seabirds cross the river mouth and head for the horizon.']
+  ];
+
+  // Original inline SVG cut-paper landscapes. Each row has its own sun,
+  // contours and foreground. All artwork is decorative to accessibility APIs.
+  const colors = [
+    ['#b6d8db','#ffd9aa','#f07f46','#899fa7','#4d7882','#265461','#143e45','#80c5c9'],
+    ['#8bc3d9','#eaf2e5','#fff2bc','#82a6ba','#557f99','#305770','#223c55','#91cfda'],
+    ['#99c4c0','#f4e7c9','#ffcb79','#7c9e94','#497b72','#245f5a','#193f41','#77bcae'],
+    ['#e5b676','#f9e5b7','#fff0bb','#a59f78','#718661','#48644c','#253f39','#8db1a3'],
+    ['#8cc3cc','#f9e9c8','#ffac61','#84a79c','#4e857c','#246664','#1d4851','#6fb5bd'],
+    ['#ad9dbb','#ffc69a','#ffe3a5','#a28394','#786d87','#4d526e','#2c3e5d','#8293b5']
+  ];
+  const palette = [0,1,1,2,2,0,1,2,3,2,3,3,4,2,4,0,5,5];
+  function landscape(i) {
+    const [sky,haze,sun,far,hill,near,ink,water] = colors[palette[i]];
+    const gx = 'sky'+i;
+    let art='<defs><linearGradient id="'+gx+'" x2="0" y2="1"><stop stop-color="'+sky+'"/>'+
+      '<stop offset="1" stop-color="'+haze+'"/></linearGradient></defs>';
+    const path=(d,c,more='')=>{ art+='<path fill="'+c+'" d="'+d+'" '+more+'/>'; };
+    const line=(d,c,w=2)=>path(d,'none','stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"');
+    const circle=(x,y,r,c)=>{art+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';};
+    const tree=(x,y,h,c)=>{
+      art+='<g transform="translate('+x+' '+y+') scale('+h/100+')">';
+      path('M-3 0V-19H-24L-10-44H-19L-7-66H-13L0-100 14-66H8L20-44H11L26-19H3V0Z',c);
+      art+='</g>';
+    };
+    const boat=(x,y)=>{
+      path('M'+x+' '+y+'h70l-12 9h-44Z',ink);
+      path('M'+(x+33)+' '+(y-5)+'v-64l-26 64Z M'+(x+37)+' '+(y-5)+'v-50l24 50Z','#fff2d6');
+    };
+    path('M0 0H960V335H0Z','url(#'+gx+')');
+    const sx=[714,291,650,337,680,292,696,415,664,277,624,370,678,355,653,345,674,511][i];
+    circle(sx,118+(i%4)*18,48+(i%3)*9,sun);
+    for(let n=0;n<4;n++) {
+      const x=40+((i*139+n*309)%820),y=53+((n*43+i*29)%127);
+      path('M'+x+' '+y+'q35 -8 73 -5l79 6h-152Z','#fff8e6','opacity=".53"');
+    }
+    const high=i<9,coast=i>=12;
+    if(high) {
+      const peak=360+(i*113)%210,top=56+i*12;
+      path('M0 228 133 128 240 195 307 143 502 259 740 149 815 187 960 119V366H0Z',far);
+      path('M45 336L'+peak+' '+top+' 807 328Z',hill);
+      path('M'+peak+' '+top+'l-28 109 63 83 -75 -33 -18 114H68Z',near);
+      path('M'+peak+' '+top+'l-128 '+Math.round((336-top)*128/(peak-45))+
+        ' 58 -15 18 14 43 -33 47 51 14 -25 72 27Z','#fff5df');
+      path('M0 175 98 223 166 217 278 290 415 342H0Z M960 177 860 230 793 225 685 297 552 342H960Z',near);
+    } else {
+      path('M0 237Q125 166 272 223T540 226Q690 148 820 212L960 185V335H0Z',far);
+      path('M0 201Q245 238 328 287Q548 319 719 252T960 255V356H0Z',hill);
+    }
+    const horizon=coast?281:317;
+    path('M0 '+horizon+'H960V510H0Z',water);
+    if(i===2 || coast) {
+      path('M0 '+horizon+'h442L305 362 121 385 0 436Z M960 '+horizon+'H714L871 331 960 337Z',near);
+      if(i===2)path('M290 317H665L494 434Z',hill,'opacity=".36"');
+      if(i===14)path('M447 303Q224 394 245 452L469 376 628 321 540 391 773 373 649 328Z',haze);
+    } else {
+      path('M0 257Q240 325 469 317C640 331 267 347 355 386S595 447 285 510H0Z',near);
+      path('M960 236Q731 338 507 317C699 343 384 359 451 381S739 423 570 510H960Z',hill);
+      path('M960 373Q788 358 630 396Q766 453 623 510H960Z',near);
+      if(i===1 || i===5)path('M430 239L469 223 509 242 505 313 543 327 445 337 474 316Z','#eef5e6');
+      if(i===7)path('M488 361Q708 351 840 279Q790 340 483 378Z','#add8c7');
+      if(i===8) {
+        path('M224 314L687 320V335L224 329Z M330 329H346L340 373H326Z M531 331H549L552 370H534Z',ink);
+        line('M234 290L672 296M253 291V318M332 292V318M419 293V320M512 294V322M606 296V322',ink,5);
+      }
+      if(i===10)for(let n=0;n<6;n++)line('M0 '+(339+n*20)+'L336 '+(359+n*5),haze,3);
+      if(i===11)for(let n=0;n<4;n++) {
+        const x=590+n*72,y=303-(n%2)*18;
+        path('M'+x+' '+y+'h57v39h-57Z','#fff1d3');
+        path('M'+(x-7)+' '+y+'l35 -26 36 26Z','#aa5132');
+        path('M'+(x+22)+' '+(y+39)+'v-21h12v21Z',ink);
+      }
+    }
+    for(let n=0;n<13;n++) {
+      const x=coast?195+(i*53+n*107)%539:406+(i*17+n*31)%88;
+      line('M'+x+' '+(horizon+14+n*12)+'h'+(13+(n*13)%36),'#f8eacb',n%3+1);
+    }
+    if(i===12 || i===15 || i===17)boat(i===15?372:591,i===17?354:327);
+    if(i===16) {
+      path('M211 284 224 183H247L260 284Z','#fff2db');
+      path('M218 222H252L255 245H215Z M218 183V169L235 155 252 169V183Z','#b45032');
+      line('M224 173H246',sun,6);
+    }
+    path('M0 391Q137 401 '+(coast?324:227)+' 510H0Z M960 367Q894 367 720 510H960Z',ink);
+    if(i<10 && i!==1) {
+      for(let n=0;n<9;n++)tree(17+n*21,437+n*6,74+(i*37+n*53)%145,ink);
+      for(let n=0;n<6;n++)tree(786+n*33,467-n*12,57+(i*39+n*71)%166,ink);
+    } else {
+      for(let n=0;n<18;n++) {
+        const x=22+n*9,h=26+(n*67+i*7)%80;
+        line('M'+x+' 458q-2 -42 '+((n%4)*7-12)+' -'+h,ink,4);
+      }
+    }
+    for(let n=0;n<3;n++) {
+      const x=sx>500?246+n*44:617+n*48,y=98+((n*37+i*21)%55);
+      line('M'+x+' '+y+'q12 0 17 9q3 -11 17 -12',ink,3);
+    }
+    return '<svg class="land" aria-hidden="true" focusable="false" viewBox="0 0 960 510" preserveAspectRatio="xMidYMid slice">'+art+'</svg>';
+  }
+
+  const fragment = document.createDocumentFragment();
+  notes.forEach((row,i)=>{
+    const plate = document.createElement('div');
+    plate.className='plate';
+    plate.setAttribute('role','presentation');
+    plate.innerHTML=landscape(i)+'<div class="caption" role="presentation"><h2><span class="number" aria-hidden="true">'+
+      String(i+1).padStart(2,'0')+'</span>'+row[en?2:0]+'</h2><p role="presentation">'+row[en?3:1]+'</p></div>';
+    fragment.appendChild(plate);
+  });
+  items.appendChild(fragment);
+  // Only a dedicated lab run exposes a transient, direction-only event log.
+  const run = query.get('run');
+  if (/^[a-f0-9]{32}$/i.test(run)) {
+    document.title='AirPilot Lab '+run;
+    const log=document.createElement('output');
+    log.value='Events';
+    document.body.append(log);
+    let previous=items.scrollTop;
+    items.addEventListener('scroll',()=>{
+      const next=items.scrollTop;
+      if(next!==previous)log.value+=next>previous?' down':' up';
+      previous=next;
+    });
+    document.addEventListener('scroll',()=>log.value+=' page');
+  }
+</script>
+</body>
+</html>

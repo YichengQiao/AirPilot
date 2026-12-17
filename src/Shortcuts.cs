@@ -1,14 +1,46 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
 namespace AirPilot
 {
+    // Hooks and approvals are on the dispatcher. The audio worker can revoke
+    // just the currently armed job before posting a speech event to the UI.
+    internal sealed class Takeover
+    {
+        CancellationTokenSource active;
+        public bool Armed { get { return Volatile.Read(ref active)!=null; } }
+        public void Arm(CancellationTokenSource source) { Interlocked.Exchange(ref active,source); }
+        public void Disarm() { Interlocked.Exchange(ref active,null); }
+        internal Action Revoke()
+        {
+            var source=Interlocked.Exchange(ref active,null);
+            if(source==null)return null;
+            return delegate {
+                try { source.Cancel(); }
+                catch(ObjectDisposedException) { /* The old job already finished. */ }
+            };
+        }
+        public void Observe(bool keyboard, int message, long tag)
+        {
+            if (!Armed || tag==Desktop.InputTag) return;
+            if (keyboard ? message==256 || message==260 :
+                message==512 || message==513 || message==516 || message==519 ||
+                message==522 || message==523 || message==526) Interrupt();
+        }
+        public void Interrupt()
+        {
+            var cancel=Revoke();
+            if(cancel!=null)cancel();
+        }
+    }
+
     // Hotkeys live on the UI thread. No typed text or pointer history is kept.
-    internal sealed class Shortcuts : IDisposable
+    internal sealed partial class Shortcuts : IDisposable
     {
         delegate IntPtr Hook(int code, IntPtr message, IntPtr data);
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hwnd, int id, uint flags, uint key);
@@ -28,15 +60,23 @@ namespace AirPilot
         long last = -2000;
         bool escapeDown;
         public readonly bool ToggleReady, TalkReady;
-        public bool TakingControl;
+        readonly Takeover takeover;
         IntPtr k, m;
-        public Shortcuts(Window host, Action show, Action start, Action finish, Action cancel)
+        // Compiled out of the desktop application. The interactive test host
+        // can count physical interruptions without receiving key codes or positions.
+        partial void TestInput(bool keyboard,int message,bool injected,bool own);
+
+        public Shortcuts(Window host, Action show, Action start, Action finish, Action cancel, Takeover control,
+            bool registerHotkeys=true)
         {
+            takeover=control;
             toggle = show; talk = start; stop = cancel;
             hwnd = new WindowInteropHelper(host).Handle;
-            source = HwndSource.FromHwnd(hwnd); source.AddHook(OnMessage);
-            ToggleReady = RegisterHotKey(hwnd,101,0x4003,0x20);
-            TalkReady = RegisterHotKey(hwnd,102,0x4003,0x56);
+            if(registerHotkeys) {
+                source = HwndSource.FromHwnd(hwnd); source.AddHook(OnMessage);
+                ToggleReady = RegisterHotKey(hwnd,101,0x4003,0x20);
+                TalkReady = RegisterHotKey(hwnd,102,0x4003,0x56);
+            }
             release.Tick += delegate { if (GetAsyncKeyState(0x56) >= 0) { release.Stop(); finish(); } };
             keys = Keyboard; mouse = Mouse;
         }
@@ -58,35 +98,36 @@ namespace AirPilot
             if (msg==0x312 && wp.ToInt32()==102) { handled=true; if(!release.IsEnabled){ release.Start(); talk(); } }
             return IntPtr.Zero;
         }
-        void Interrupt() { source.Dispatcher.BeginInvoke(DispatcherPriority.Send, stop); }
         IntPtr Keyboard(int code,IntPtr message,IntPtr data)
         {
+            if(code>=0) TestInput(true,message.ToInt32(),(Marshal.ReadInt32(data,8)&0x10)!=0,Marshal.ReadIntPtr(data,16).ToInt64()==Desktop.InputTag);
             if (code>=0 && Marshal.ReadIntPtr(data,16).ToInt64()!=Desktop.InputTag) {
                 int msg=message.ToInt32();
                 bool down=msg==256 || msg==260;
                 if (Marshal.ReadInt32(data)==27) {
                     if (down && !escapeDown) {
-                        if (time.ElapsedMilliseconds-last<=900) Interrupt();
+                        if (time.ElapsedMilliseconds-last<=1000) stop();
                         last=time.ElapsedMilliseconds;
                     }
                     escapeDown=down;
                 }
-                if (down && TakingControl) Interrupt();
+                takeover.Observe(true,msg,Marshal.ReadIntPtr(data,16).ToInt64());
             }
             return CallNextHookEx(k,code,message,data);
         }
         IntPtr Mouse(int code,IntPtr message,IntPtr data)
         {
-            if (code>=0 && TakingControl && Marshal.ReadIntPtr(data,24).ToInt64()!=Desktop.InputTag) {
-                int msg=message.ToInt32();
-                if (msg==512 || msg==513 || msg==516 || msg==519 || msg==522 || msg==526) Interrupt();
-            }
+            if(code>=0) TestInput(false,message.ToInt32(),(Marshal.ReadInt32(data,12)&1)!=0,Marshal.ReadIntPtr(data,24).ToInt64()==Desktop.InputTag);
+            if (code>=0 && takeover.Armed)
+                takeover.Observe(false,message.ToInt32(),Marshal.ReadIntPtr(data,24).ToInt64());
             return CallNextHookEx(m,code,message,data);
         }
         public void Dispose()
         {
             release.Stop(); Watch(false);
-            UnregisterHotKey(hwnd,101); UnregisterHotKey(hwnd,102); source.RemoveHook(OnMessage);
+            if(ToggleReady)UnregisterHotKey(hwnd,101);
+            if(TalkReady)UnregisterHotKey(hwnd,102);
+            if(source!=null)source.RemoveHook(OnMessage);
         }
     }
 }

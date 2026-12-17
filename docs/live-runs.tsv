@@ -1,0 +1,37 @@
+suite	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms
+bilingual_marker	zh	11	PASS	NA	1342	0	0	Events	673
+bilingual_marker	zh	11	PASS	NA	1368	0	0	Events	380
+bilingual_marker	zh	11	PASS	NA	1397	0	0	Events	378
+bilingual_marker	zh	11	PASS	NA	1328	0	0	Events	435
+bilingual_marker	zh	11	PASS	NA	1164	0	0	Events	358
+bilingual_marker	zh	11	PASS	NA	1360	0	0	Events	431
+bilingual_marker	zh	11	PASS	NA	1335	0	0	Events	406
+bilingual_marker	zh	11	PASS	NA	1341	0	0	Events	419
+bilingual_marker	zh	11	PASS	NA	1350	0	0	Events	380
+bilingual_marker	zh	11	PASS	NA	1371	0	0	Events	421
+bilingual_marker	en	11	PASS	NA	2133	0	0	Events	1
+bilingual_marker	en	11	PASS	NA	1857	0	0	Events	-52
+bilingual_marker	en	11	PASS	NA	2068	0	0	Events	12
+bilingual_marker	en	11	PASS	NA	1804	0	0	Events	-71
+bilingual_marker	en	11	PASS	NA	1915	0	0	Events	228
+bilingual_marker	en	11	PASS	NA	2151	0	0	Events	-55
+bilingual_marker	en	11	PASS	NA	1891	0	0	Events	-44
+bilingual_marker	en	11	PASS	NA	2302	0	0	Events	-81
+bilingual_marker	en	11	PASS	NA	1941	0	0	Events	-20
+bilingual_marker	en	11	PASS	NA	1974	0	0	Events	-19
+bilingual_speech	zh	12	PASS	1287	4969	2	0	Events subject subject	NA
+bilingual_speech	zh	13	PASS	1298	3449	2	0	Events subject subject	NA
+bilingual_speech	zh	14	PASS	260	4304	2	0	Events notes notes	NA
+bilingual_speech	zh	26	PASS	1120	5282	1	1	Events notes	NA
+bilingual_speech	en	12	PASS	1848	6386	2	0	Events subject subject	NA
+bilingual_speech	en	13	PASS	2064	4146	2	0	Events subject subject	NA
+bilingual_speech	en	14	PASS	292	5493	2	0	Events notes notes	NA
+bilingual_speech	en	26	PASS	2199	6906	1	1	Events notes	NA
+bilingual_speech	zh	116	PASS	NA	4391	0	0	Events timer	NA
+bilingual_speech	en	116	PASS	NA	5058	0	0	Events timer	NA
+restored_field	zh	216	PASS	NA	336	0	0	Events subject subject	NA
+restored_field	en	216	PASS	NA	354	0	0	Events subject subject	NA
+takeover_signal	zh	24-signal	PASS	337	4746	1	0	simulated-signal / Events subject	NA
+takeover_signal	zh	25-signal	PASS	319	1712	1	0	simulated-signal / Events subject	NA
+takeover_signal	en	24-signal	PASS	306	4803	1	0	simulated-signal / Events subject	NA
+takeover_signal	en	25-signal	PASS	356	1911	1	0	simulated-signal / Events subject	NA

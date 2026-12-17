@@ -1,6 +1,8 @@
 // Windows speech tests. Only synthesised PCM is used. No microphone or playback.
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -26,7 +28,7 @@ internal static class VoiceTests
         throw new Exception("Expected rejection");
     }
 
-    static void SpeechCheck(string path, string language, string[] phrases)
+    static void SpeechCheck(string path, string language, string[] phrases, bool testDictation = false)
     {
         if (!VoiceInput.Languages().Contains(language))
         {
@@ -79,6 +81,48 @@ internal static class VoiceTests
         }
         SpeechStreamCheck(path, language, phrases, true);
         SpeechStreamCheck(path, language, phrases, false);
+        if (testDictation) WindowsDictationCheck(language, SpeechAudio.ReadFile(path));
+    }
+
+    // Feed a multi-sentence clip, then keep the source open until SAPI itself
+    // stops capture. Free dictation may reject a synthetic voice.
+    static void WindowsDictationCheck(string language, byte[] pcm)
+    {
+        bool closed = false;
+        using (var stopped = new ManualResetEvent(false))
+        using (var input = new VoiceInput((send, stop, live) => {
+            Check(live, "Expected a live dictation source");
+            for (int i = 0; i < pcm.Length && !stop(); i += 1600) {
+                var frame = new byte[Math.Min(1600, pcm.Length - i)];
+                Buffer.BlockCopy(pcm, i, frame, 0, frame.Length);
+                send(frame);
+                Thread.Sleep(10);
+            }
+            while (!stop()) Thread.Sleep(5);
+            closed = true;
+        }) { Language = language }) {
+            var events = new List<string>();
+            int captured = 0, finals = 0;
+            string result = null, error = null;
+            input.PhraseStarted += id => events.Add("start " + id);
+            input.PhraseReady += (id, text) => { events.Add("ready " + id); result = text; };
+            input.PhraseMissed += id => events.Add("missed " + id);
+            input.Final += text => finals++;
+            input.DictationCaptured += () => captured++;
+            input.Error += text => error = text;
+            input.Stopped += () => stopped.Set();
+            input.StartDictation(CancellationToken.None);
+            Check(stopped.WaitOne(15000), "SAPI single-phrase dictation did not stop automatically");
+            Check(error == null, error);
+            Check(closed && captured == 1, "SAPI did not close the synthetic source exactly once");
+            bool accepted = events.SequenceEqual(new[] { "start 1", "ready 1" }) &&
+                !string.IsNullOrWhiteSpace(result) && finals == 1;
+            bool rejected = events.SequenceEqual(new[] { "start 1", "missed 1" }) && finals == 0;
+            Check(input.OnsetVersion == 1 && (accepted || rejected),
+                "Unexpected SAPI dictation events: " + string.Join(", ", events));
+            Console.WriteLine("PASS " + language + " · SAPI one phrase · source closed · " +
+                (accepted ? "accepted · " + result : "rejected"));
+        }
     }
 
     // Same block sequence as WinMM, including pauses while SAPI processes input.
@@ -96,15 +140,30 @@ internal static class VoiceTests
                 var block = new byte[Math.Min(1600, pcm.Length - offset)];
                 Buffer.BlockCopy(pcm, offset, block, 0, block.Length);
                 send(block);
-                if (offset % 4800 == 0) Thread.Sleep(5);
+                // Longer transfer clips can otherwise fill the bounded SAPI
+                // queue while this fake source is running 30x faster than real time.
+                if (offset % 4800 == 0) Thread.Sleep(pcm.Length > 10 * SpeechAudio.BytesPerSecond ? 15 : 5);
             }
             sourceReady.Set();
             while (!stop()) Thread.Sleep(5);
         }) { Language = language })
         {
             var results = new List<string>();
+            var starts = new List<int>();
+            var ready = new List<int>();
+            var paired = new List<string>();
+            int open = 0, hints = 0, tagged = 0;
+            bool wrongHint = false;
+            string latest = null;
             string error = "";
             input.Error += s => error = s;
+            input.PhraseStarted += id => { starts.Add(id); open = id; };
+            input.Partial += text => { hints++; latest = text; };
+            input.PhrasePartial += (id, text) => {
+                tagged++;
+                wrongHint |= id <= 0 || id != open || String.IsNullOrEmpty(text) || text != latest;
+            };
+            input.PhraseReady += (id, text) => { ready.Add(id); paired.Add(text); open = 0; };
             input.Final += s => { results.Add(s); if (results.Count == phrases.Length) heard.Set(); };
             input.Stopped += () => stopped.Set();
             input.Start(live);
@@ -116,9 +175,56 @@ internal static class VoiceTests
             Check(error.Length == 0, error);
             string separator = language == "zh-CN" ? "" : " ";
             Check(results.Count == (live ? phrases.Length : 1), "Wrong number of commits");
+            Check(paired.SequenceEqual(results), "SAPI phrase and final transcripts disagree");
+            Check(!wrongHint && hints > 0 && tagged == (live ? hints : 0), "SAPI provisional phrase mismatch");
+            Check(live ? starts.SequenceEqual(Enumerable.Range(1, phrases.Length)) && ready.SequenceEqual(starts)
+                : starts.Count == 0 && ready.SequenceEqual(new[] { 0 }), "SAPI phrase IDs are not paired");
+            if (live) Check(results.SequenceEqual(phrases, StringComparer.OrdinalIgnoreCase), "SAPI phrase boundary mismatch");
             Check(String.Equals(String.Join(separator, results), String.Join(separator, phrases),
                 StringComparison.OrdinalIgnoreCase), "Streaming transcript mismatch");
             Console.WriteLine(language + (live ? " · continuous" : " · push-to-talk") + " · " + results.Count + " final event(s)");
+        }
+    }
+
+    static void Reply(TcpListener listener, bool redirect, string locale = "zh-CN", string transcript = "确认测试",
+        string model="whisper-1", Action beforeReply=null)
+    {
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var pending = listener.AcceptTcpClientAsync();
+        Check(pending.Wait(5000), "No transcription request");
+        using (var client = pending.Result)
+        using (var stream = client.GetStream())
+        using (var reader = new StreamReader(stream, Encoding.GetEncoding(28591)))
+        {
+            stream.ReadTimeout = 5000;
+            Check(reader.ReadLine() == "POST /v1/audio/transcriptions HTTP/1.1", "Wrong path");
+            int length = 0;
+            string line;
+            while (!String.IsNullOrEmpty(line = reader.ReadLine()))
+            {
+                if(model=="sensevoice") Check(!line.StartsWith("Authorization:",StringComparison.OrdinalIgnoreCase),
+                    "A key reached the hint service.");
+                if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                    length = Int32.Parse(line.Split(':')[1]);
+                if (line.StartsWith("Expect:", StringComparison.OrdinalIgnoreCase))
+                {
+                    byte[] ack = Encoding.ASCII.GetBytes("HTTP/1.1 100 Continue\r\n\r\n");
+                    stream.Write(ack, 0, ack.Length);
+                }
+            }
+            Check(length > (model=="sensevoice"?25000:32000), "Missing multipart body");
+            var body = new char[length];
+            Check(reader.ReadBlock(body, 0, length) == length, "Truncated audio");
+            var payload = new string(body);
+            Check(payload.Contains("RIFF") && payload.Contains("voice.wav") && payload.Contains(model)
+                && payload.Contains("\r\n" + locale.Split('-')[0] + "\r\n"), "Multipart payload");
+            Check(payload.Contains("name=prompt") == (locale == "zh-CN"), "Wrong Whisper script hint");
+            string response = "{\"text\":\"" + transcript + "\"}";
+            if(beforeReply!=null)beforeReply();
+            string status = redirect ? "302 Found\r\nLocation: http://127.0.0.1:" + port + "/other" : "200 OK";
+            var reply = Encoding.UTF8.GetBytes("HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: " +
+                Encoding.UTF8.GetByteCount(response) + "\r\n\r\n" + response);
+            stream.Write(reply, 0, reply.Length);
         }
     }
 
@@ -129,40 +235,9 @@ internal static class VoiceTests
         try
         {
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            var server = Task.Run(() =>
-            {
-                using (var client = listener.AcceptTcpClient())
-                using (var stream = client.GetStream())
-                using (var reader = new StreamReader(stream, Encoding.GetEncoding(28591)))
-                {
-                    stream.ReadTimeout = 5000;
-                    Check(reader.ReadLine() == "POST /v1/audio/transcriptions HTTP/1.1", "Wrong path");
-                    int length = 0;
-                    string line;
-                    while (!String.IsNullOrEmpty(line = reader.ReadLine()))
-                    {
-                        if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
-                            length = Int32.Parse(line.Split(':')[1]);
-                        if (line.StartsWith("Expect:", StringComparison.OrdinalIgnoreCase))
-                        {
-                            byte[] ack = Encoding.ASCII.GetBytes("HTTP/1.1 100 Continue\r\n\r\n");
-                            stream.Write(ack, 0, ack.Length);
-                        }
-                    }
-                    Check(length > 32000, "Missing multipart body");
-                    var body = new char[length];
-                    Check(reader.ReadBlock(body, 0, length) == length, "Truncated audio");
-                    var payload = new string(body);
-                    Check(payload.Contains("RIFF") && payload.Contains("voice.wav") && payload.Contains("whisper-1")
-                        && payload.Contains("\r\nzh\r\n"), "Multipart payload");
-                    string response = "{\"text\":\"确认测试\"}";
-                    string status = redirect ? "302 Found\r\nLocation: http://127.0.0.1:" + port + "/other" : "200 OK";
-                    var reply = Encoding.UTF8.GetBytes("HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: " +
-                        Encoding.UTF8.GetByteCount(response) + "\r\n\r\n" + response);
-                    stream.Write(reply, 0, reply.Length);
-                }
-            });
-            var endpoint = new LoopbackWhisper("http://127.0.0.1:" + port, "", "whisper-1", "zh-CN");
+            string locale = redirect ? "en-US" : "zh-CN";
+            var server = Task.Run(() => Reply(listener, redirect, locale));
+            var endpoint = new LoopbackWhisper("http://127.0.0.1:" + port, "", "whisper-1", locale);
             Func<string> submit = () => endpoint.Transcribe(new byte[32000], CancellationToken.None);
             if (redirect) Rejected(() => submit());
             else Check(submit() == "确认测试", "Whisper-compatible response");
@@ -172,16 +247,850 @@ internal static class VoiceTests
         finally { listener.Stop(); }
     }
 
-    static int Main()
+    static Action Next(BlockingCollection<Action> queue)
+    {
+        Action callback;
+        Check(queue.TryTake(out callback, 5000), "Missing queued voice event");
+        return callback;
+    }
+
+    // Dictation closes the microphone before a slow decoder returns.
+    static void OnePhraseCheck()
+    {
+        var server=new TcpListener(IPAddress.Loopback,0);
+        server.Start();
+        try {
+            var loud=Enumerable.Repeat((byte)60,1600).ToArray();
+            using(var closed=new ManualResetEvent(false))
+            using(var queue=new BlockingCollection<Action>())
+            using(var source=new CancellationTokenSource())
+            using(var input=new VoiceInput((send,stop,live)=>{
+                for(int i=0;i<20;i++)send(loud);
+                for(int i=0;i<13;i++)send(new byte[1600]);
+                if(stop())closed.Set();
+                // Simulate cached hardware buffers arriving after waveInReset.
+                for(int i=0;i<20;i++)send(loud);
+                for(int i=0;i<13;i++)send(new byte[1600]);
+            }) { Language="zh-CN",Endpoint="http://"+server.LocalEndpoint,Post=queue.Add }) {
+                var events=new List<string>();
+                int revoked=0;
+                input.RevokeInput=()=>()=>Interlocked.Increment(ref revoked);
+                input.PhraseStarted+=id=>events.Add("start "+id);
+                input.PhraseReady+=(id,text)=>events.Add("final "+id+" "+text);
+                input.DictationCaptured+=()=>events.Add("captured");
+                input.Stopped+=()=>events.Add("stopped");
+                input.StartDictation(source.Token);
+                Check(closed.WaitOne(5000),"Still recording while the final decoder is blocked");
+                Next(queue)();Next(queue)();
+                Check(events.SequenceEqual(new[]{"start 1","captured"}) && revoked==0 && input.OnsetVersion==1,
+                    "Unexpected capture or revocation before dictation");
+                Reply(server,false,"zh-CN","点击保存");
+                Next(queue)();Next(queue)();
+                Check(events.SequenceEqual(new[]{"start 1","captured","final 1 点击保存","stopped"}) &&
+                    !server.Pending() && queue.Count==0,"A second utterance leaked into an approved phrase");
+            }
+            using(var ready=new ManualResetEvent(false))
+            using(var closed=new ManualResetEvent(false))
+            using(var source=new CancellationTokenSource())
+            using(var input=new VoiceInput((send,stop,live)=>{
+                ready.Set();
+                while(!stop())Thread.Sleep(10);
+                closed.Set();
+            }) { Language="zh-CN",Endpoint="http://"+server.LocalEndpoint,Post=_=>{} }) {
+                input.StartDictation(source.Token);
+                Check(ready.WaitOne(5000),"Missing synthetic source");
+                source.Cancel();
+                Check(closed.WaitOne(1200) && !server.Pending(),"Capture cancellation depended on the UI thread");
+            }
+        } finally { server.Stop(); }
+    }
+
+    // Delay the first HTTP response until both phrases have been recorded.
+    // A blank result still consumes an onset. A trailing phrase has no silence
+    // delimiter and is transcribed only when the synthetic capture ends.
+    static void PhraseOrderCheck(bool emptyFirst, bool trailing)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var speech = Enumerable.Repeat((byte)60, 1600).ToArray();
+            var silence = new byte[1600];
+            using (var captured = new ManualResetEvent(false))
+            using (var queue = new BlockingCollection<Action>())
+            using (var input = new VoiceInput((send, stop, continuous) =>
+            {
+                for (int phrase = 1; phrase <= 2; phrase++)
+                {
+                    for (int i = 0; i < 20; i++) send(speech);
+                    if (phrase == 1 || !trailing)
+                        for (int i = 0; i < 13; i++) send(silence);
+                }
+                captured.Set();
+            }) { Language = "zh-CN", Endpoint = "http://" + listener.LocalEndpoint, Post = queue.Add })
+            {
+                var events = new List<string>();
+                int revoked = 0;
+                input.RevokeInput = () => () => Interlocked.Increment(ref revoked);
+                input.PhraseStarted += id => events.Add("start " + id);
+                input.PhraseMissed += id => events.Add("missed " + id);
+                input.PhraseReady += (id, text) => events.Add("ready " + id + " " + text);
+                input.Error += text => events.Add("error " + text);
+                input.Stopped += () => events.Add("stopped");
+                input.Start(true);
+                Check(captured.WaitOne(5000), "Capture blocked on an earlier transcription");
+                Check(input.OnsetVersion == 2 && revoked == 2 && events.Count == 0,
+                    "Both onsets must revoke input before the UI or recognizer responds");
+                Next(queue)();
+                Next(queue)();
+                Check(events.SequenceEqual(new[] { "start 1", "start 2" }), "Missing or reordered phrase onsets");
+                Reply(listener, false, "zh-CN", emptyFirst ? "" : "点击保存");
+                Reply(listener, false, "zh-CN", "高亮标题");
+                var expected = new List<string> { "start 1", "start 2" };
+                expected.Add(emptyFirst ? "missed 1" : "ready 1 点击保存");
+                expected.Add("ready 2 高亮标题");
+                expected.Add("stopped");
+                while (events.Count < expected.Count) Next(queue)();
+                Check(events.SequenceEqual(expected) && queue.Count == 0 && !listener.Pending(),
+                    "Wrong phrase association: " + String.Join(", ", events));
+            }
+        }
+        finally { listener.Stop(); }
+    }
+
+    // Hold the old device open even after cancellation. A waiting grant must
+    // be able to expire without entering capture or waiting for that device.
+    static void CaptureHandoffCheck(TcpListener listener)
+    {
+        int calls=0, captured=0, stopped=0;
+        using(var first=new ManualResetEvent(false))
+        using(var release=new ManualResetEvent(false))
+        using(var next=new ManualResetEvent(false))
+        using(var events=new BlockingCollection<Action>())
+        using(var expiry=new CancellationTokenSource())
+        using(var input=new VoiceInput((send,stop,live)=>{
+            if(Interlocked.Increment(ref calls)==1) {
+                first.Set();
+                release.WaitOne(10000);
+            } else next.Set();
+        }) { Endpoint="http://"+listener.LocalEndpoint, Post=events.Add }) {
+            input.DictationCaptured+=()=>captured++;
+            input.Stopped+=()=>stopped++;
+            try {
+                input.Start(true);
+                Check(first.WaitOne(5000),"Missing original microphone source");
+                Check(Task.Run(()=>input.StartDictation(expiry.Token)).Wait(1500),"Restart blocked the caller");
+                Check(!next.WaitOne(150),"Two captures overlapped during handoff");
+                expiry.Cancel();
+                Next(events)();
+                Check(stopped==1 && captured==0 && calls==1,"Expired grant waited for or reopened the device");
+                input.StartDictation(CancellationToken.None);
+                Check(!next.WaitOne(150),"Canceling a waiter released the original device");
+                release.Set();
+                Check(next.WaitOne(5000),"Fresh grant never acquired the released device");
+                Next(events)(); Next(events)();
+                Check(stopped==2 && captured==1 && calls==2 && !listener.Pending(),
+                    "A canceled waiter consumed a future recording");
+            } finally { release.Set(); }
+        }
+    }
+
+    // Keep the UI dispatcher parked through two onsets and a delayed final.
+    // Freezing belongs to this capture, not to the normal takeover callback.
+    static void ScrollingCheck(TcpListener listener)
+    {
+        var loud=Enumerable.Repeat((byte)60,1600).ToArray();
+        int sessions=0, worker=0, detached=0, revoked=0, stopped=0;
+        var frozen=new List<int>();
+        var delivered=new List<string>();
+        bool wrongThread=false;
+        using(var ready=new AutoResetEvent(false))
+        using(var closed=new AutoResetEvent(false))
+        using(var queue=new BlockingCollection<Action>())
+        using(var expiry=new CancellationTokenSource())
+        using(var input=new VoiceInput((send,stop,live)=>{
+            worker=Thread.CurrentThread.ManagedThreadId;
+            if(Interlocked.Increment(ref sessions)==1) {
+                for(int i=0;i<20;i++)send(loud);
+                for(int i=0;i<13;i++)send(new byte[1600]);
+            }
+            send(loud); send(loud);
+            ready.Set();
+            while(!stop())Thread.Sleep(5);
+            closed.Set();
+        }) { Language="zh-CN", Endpoint="http://"+listener.LocalEndpoint, Post=queue.Add }) {
+            Action<int> freeze=id=>{
+                wrongThread|=worker!=Thread.CurrentThread.ManagedThreadId;
+                frozen.Add(id);
+            };
+            input.RevokeInput=delegate {
+                Interlocked.Increment(ref detached);
+                return ()=>Interlocked.Increment(ref revoked);
+            };
+            input.PhraseStarted+=id=>delivered.Add("start "+id);
+            input.PhraseReady+=(id,text)=>delivered.Add("ready "+id);
+            input.Stopped+=()=>stopped++;
+            input.StartScrolling(CancellationToken.None,freeze);
+            Check(ready.WaitOne(5000) && !wrongThread && frozen.SequenceEqual(new[]{1,2}) &&
+                input.OnsetVersion==2 && delivered.Count==0 && detached==0 && revoked==0,
+                "Scrolling did not freeze on each audio onset before UI delivery");
+            Reply(listener,false,"zh-CN","向下滚动");
+            var old=new[]{Next(queue),Next(queue),Next(queue)};
+            input.Cancel();
+            Check(closed.WaitOne(1500),"Cancel did not release the scrolling source");
+            var oldStop=Next(queue);
+
+            input.Start(true);
+            Check(ready.WaitOne(5000) && detached==1 && revoked==1 && frozen.Count==2,
+                "Normal speech inherited a scrolling grant");
+            foreach(var callback in old)callback();
+            oldStop();
+            Next(queue)();
+            Check(delivered.SequenceEqual(new[]{"start 1"}) && stopped==0,
+                "Delayed scrolling callbacks reached ordinary listening");
+            input.Cancel();
+            Check(closed.WaitOne(1500),"Ordinary source remained open");
+            Next(queue)();
+
+            input.StartScrolling(expiry.Token,freeze);
+            Check(ready.WaitOne(5000) && !wrongThread && frozen.SequenceEqual(new[]{1,2,1}),
+                "Fresh scrolling did not restart at phrase one");
+            var delayed=Next(queue);
+            expiry.CancelAfter(80);
+            Check(closed.WaitOne(1500) && expiry.IsCancellationRequested,
+                "A scrolling deadline depended on UI delivery");
+            Next(queue)();
+            delayed();
+            Check(stopped==2 && delivered.Count==1 && input.OnsetVersion==4 &&
+                detached==1 && revoked==1 && !listener.Pending(),"Scrolling expiry leaked an event or a request");
+            input.Cancel();
+        }
+    }
+
+    // A microphone can drain one last buffer after cancellation. The old
+    // source is no longer current even before its replacement starts capture.
+    static void OnsetRaceCheck(TcpListener listener, bool cancelFirst)
+    {
+        var speech = Enumerable.Repeat((byte)60, 1600).ToArray();
+        int captures = 0, detached = 0, cancelled = 0, stopped = 0;
+        using (var ready = new AutoResetEvent(false))
+        using (var oldFrame = new ManualResetEvent(false))
+        using (var newFrame = new ManualResetEvent(false))
+        using (var drained = new AutoResetEvent(false))
+        using (var cancelling = new ManualResetEvent(false))
+        using (var release = new ManualResetEvent(false))
+        using (var queue = new BlockingCollection<Action>())
+        using (var input = new VoiceInput((send, stop, continuous) =>
+        {
+            bool old = Interlocked.Increment(ref captures) == 1;
+            send(speech);
+            ready.Set();
+            if ((old ? oldFrame : newFrame).WaitOne(15000)) send(speech);
+            drained.Set();
+        }) { Endpoint = "http://" + listener.LocalEndpoint, Post = queue.Add })
+        {
+            input.Stopped += () => stopped++;
+            input.RevokeInput = delegate {
+                Interlocked.Increment(ref detached);
+                return delegate {
+                    Interlocked.Increment(ref cancelled);
+                    cancelling.Set();
+                    release.WaitOne(10000);
+                };
+            };
+            try
+            {
+                input.Start(true);
+                Check(ready.WaitOne(5000), "Missing first capture");
+                if (cancelFirst) input.Cancel();
+                input.Start(true);
+                Check(!ready.WaitOne(100), "Replacement captured before the old device drained");
+                oldFrame.Set();
+                Check(drained.WaitOne(5000) && input.OnsetVersion == 0 && detached == 0 && cancelled == 0,
+                    "A late frame from the replaced source revoked the new session");
+                Check(ready.WaitOne(5000), "Missing replacement capture");
+                newFrame.Set();
+                Check(cancelling.WaitOne(5000) && input.OnsetVersion == 1 && detached == 1 && cancelled == 1,
+                    "Current speech did not revoke input without UI callbacks");
+                // The detached cancellation is still blocked. Cancel must be
+                // able to acquire the session lock and post Stopped anyway.
+                Check(Task.Run(() => input.Cancel()).Wait(3000) && stopped == 0,
+                    "Cancellation held the session lock or waited for UI delivery");
+                release.Set();
+                Check(drained.WaitOne(5000), "Capture remained blocked after cancellation");
+                while (queue.Count > 0) Next(queue)();
+                Check(stopped == 1 && input.OnsetVersion == 1 && !listener.Pending(),
+                    "Late capture changed the new session or sent audio");
+            }
+            finally { release.Set(); oldFrame.Set(); newFrame.Set(); }
+        }
+    }
+
+    // Hold callbacks until after the user has stopped and restarted listening.
+    // The fake device and loopback service also work without a Windows recognizer.
+    static void RestartCheck()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            CaptureHandoffCheck(listener);
+            Console.WriteLine("PASS serialized microphone handoff, cancellation while waiting and fresh dictation");
+            ScrollingCheck(listener);
+            Console.WriteLine("PASS audio-thread scroll freeze, delayed UI, ordinary takeover and scrolling deadline");
+            OnsetRaceCheck(listener, false);
+            OnsetRaceCheck(listener, true);
+            var speech = Enumerable.Repeat((byte)60, 1600).ToArray();
+            var silence = new byte[1600];
+            using (var queue = new BlockingCollection<Action>())
+            using (var input = new VoiceInput((send, stop, continuous) =>
+            {
+                for (int i = 0; i < 20; i++) send(speech);
+                if (!continuous) return;
+                for (int i = 0; i < 13; i++) send(silence);
+                while (!stop()) Thread.Sleep(5);
+            }) { Language = "zh-CN", Endpoint = "http://" + listener.LocalEndpoint, Post = queue.Add })
+            {
+                var events = new List<string>();
+                int revocations = 0;
+                input.RevokeInput = delegate { Interlocked.Increment(ref revocations); return null; };
+                input.Error += text => events.Add("Error: " + text);
+                input.PhraseStarted += id => events.Add("start " + id);
+                input.PhraseReady += (id, text) => events.Add("ready " + id + " " + text);
+                input.Partial += text => events.Add("Unexpected preview: " + text);
+                input.Final += events.Add;
+                input.Stopped += () => events.Add("Stopped");
+                input.Start(true);
+                Reply(listener, false);
+                var cancelledOnset = Next(queue);
+                var cancelledFinal = Next(queue);
+                input.Cancel();
+                cancelledOnset();
+                cancelledFinal();
+                Next(queue)();
+                Check(events.SequenceEqual(new[] { "Stopped" }), "Cancelled phrase delivered while idle");
+                events.Clear();
+
+                input.Start(true);
+                for (int i = 0; i < 20; i++)
+                {
+                    Reply(listener, false);
+                    var oldOnset = Next(queue);
+                    var oldFinal = Next(queue);
+                    // Both Start by itself and an explicit Cancel then Start
+                    // must revoke the previous session's queued callbacks.
+                    Action oldStop = null;
+                    if (i % 2 == 0)
+                    {
+                        input.Cancel();
+                        oldStop = Next(queue);
+                    }
+                    input.Start(i < 19);
+                    oldOnset();
+                    oldFinal();
+                    if (oldStop != null) oldStop();
+                    Check(events.Count == 0, "Previous recording leaked after restart " + (i + 1));
+                }
+                // Cancellation must revoke queued results even after capture ended.
+                Reply(listener, false);
+                var final = Next(queue);
+                var stopped = Next(queue);
+                input.Cancel();
+                final();
+                stopped();
+                Check(events.Count == 0, "Cancelled completed recording leaked a queued event");
+                Check(input.OnsetVersion == 21 && revocations == 21,
+                    "Restart reset the version or push-to-talk revoked input");
+
+                input.Start(true);
+                Reply(listener, false, "zh-CN", "高亮标题");
+                Next(queue)();
+                Next(queue)();
+                input.Finish();
+                Next(queue)();
+                Check(events.SequenceEqual(new[] { "start 1", "ready 1 高亮标题", "高亮标题", "Stopped" }),
+                    "New recording did not restart at phrase 1");
+                events.Clear();
+
+                input.Start(false);
+                Reply(listener, false);
+                final = Next(queue);
+                stopped = Next(queue);
+                final();
+                stopped();
+                Check(events.SequenceEqual(new[] { "ready 0 确认测试", "确认测试", "Stopped" }),
+                    "Lost or duplicated current transcript");
+                Check(input.OnsetVersion == 22 && revocations == 22,
+                    "A held recording or late callback advanced the continuous onset version");
+                Console.WriteLine("PASS immediate speech revocation, stale buffers and nonblocking cancellation");
+                Console.WriteLine("PASS 20 voice restarts and delayed final delivery");
+            }
+        }
+        finally { listener.Stop(); }
+    }
+
+    static void MissingRecognizerCheck()
+    {
+        string locale = VoiceInput.Languages().Contains("en-US") ? "zz-ZZ" : "en-US";
+        using (var queue = new BlockingCollection<Action>())
+        using (var input = new VoiceInput((send, stop, live) => { throw new Exception("Unexpected capture"); })
+            { Language = locale, Post = queue.Add })
+        {
+            string error = "";
+            input.Error += text => error = text;
+            input.Start(false);
+            Next(queue)();
+            Check(error.Contains(locale) && error.Contains("语音包") && error.Contains("speech pack") &&
+                error.Contains("Whisper"), "Missing recognizer guidance: " + error);
+            Console.WriteLine("PASS missing recognizer guidance · " + locale);
+        }
+    }
+
+    static void WhisperQueueCheck()
+    {
+        var queue = new WhisperQueue();
+        byte[] a = { 1 }, b = { 2 }, c = { 3 };
+        queue.Preview(a);
+        queue.Preview(b);
+        int? id;
+        Check(queue.Take(CancellationToken.None, out id) == b && id.HasValue, "Stale preview retained");
+        queue.Preview(a);
+        queue.Final(b);
+        Check(!queue.Current(id.Value), "Final did not revoke preview");
+        queue.Final(c);
+        queue.Final(a);
+        Rejected(() => queue.Final(a));
+        queue.Preview(c);
+        foreach (var expected in new[] { b, c, a })
+            Check(queue.Take(CancellationToken.None, out id) == expected && !id.HasValue, "Final order changed");
+        queue.End();
+        Check(queue.Take(CancellationToken.None, out id) == null, "Preview survived end of capture");
+
+        int snapshots = 0, bytes = 0, starts = 0;
+        var block = Enumerable.Repeat((byte)60, 1600).ToArray();
+        using (var detector = new SpeechSegments(true, pcm => bytes = pcm.Length, pcm => {
+            Check(pcm.Length <= 201600, "Unbounded Whisper preview");
+            snapshots++;
+        }, () => starts++))
+        {
+            detector.Add(block);
+            Check(starts==0,"Single noise spike signaled takeover");
+            detector.Add(block);
+            Check(starts==1 && snapshots==0 && bytes==0,"Onset must precede inference");
+            for (int i = 2; i < 180; i++) detector.Add(block);
+            for (int i = 0; i < 13; i++) detector.Add(new byte[1600]);
+            Check(snapshots == 11 && bytes == 193 * 1600, "Preview cadence or original final audio changed");
+            Check(starts==1,"Duplicate onset during a phrase");
+            detector.Add(block);detector.Add(block);
+            Check(starts==2,"No onset for the next phrase");
+        }
+        foreach(bool independent in new[]{true,false}) {
+            snapshots=bytes=0;
+            using(var detector=new SpeechSegments(true,pcm=>bytes=pcm.Length,pcm=>snapshots++,null,true,independent)) {
+                for(int i=0;i<10;i++)detector.Add(block);
+                Check(snapshots==1,"First scroll hint should use 500 ms of audio");
+                for(int i=0;i<4;i++)detector.Add(block);
+                Check(snapshots==(independent?2:1),"Independent scrolling hints did not use 200 ms intervals");
+                for(int i=0;i<2;i++)detector.Add(block);
+                Check(snapshots==2 && bytes==0,"Shared service did not retain 300 ms intervals");
+                for(int i=0;i<13;i++)detector.Add(new byte[1600]);
+                Check(bytes==29*1600,"Scroll hints changed final audio");
+            }
+        }
+        snapshots=bytes=0;
+        using(var detector=new SpeechSegments(true,pcm=>bytes=pcm.Length,pcm=>snapshots++,null,true)) {
+            for(int i=0;i<10;i++)detector.Add(block);
+            Check(snapshots==1 && bytes==0,"Fast local preview should start at 500 ms.");
+            for(int i=0;i<3;i++)detector.Add(block);
+            for(int i=0;i<2;i++)detector.Add(new byte[1600]);
+            Check(snapshots==2 && bytes==0,"Short pause should only preview.");
+            for(int i=0;i<11;i++)detector.Add(new byte[1600]);
+            Check(snapshots==2 && bytes==26*1600,"Fast preview changed the final segment.");
+        }
+        foreach (bool fast in new[] { false, true }) {
+            int frames = 0, onset = 0, first = 0, length = 0;
+            using (var detector = new SpeechSegments(true, pcm => {}, pcm => {
+                if (first == 0) { first = frames; length = pcm.Length; }
+            }, () => onset = frames, fast)) {
+                for (int i = 0; i < 8; i++) detector.Add(new byte[1600]);
+                for (frames = 1; frames <= 10; frames++) detector.Add(block);
+                Check(onset == 2 && first == (fast ? 6 : 10) && length == (fast ? 25600 : 32000),
+                    "Unexpected first preview time or decoder padding after silent pre-roll");
+            }
+        }
+    }
+
+    // A single recognition client serves both phrases. The first hypothesis is
+    // withheld until the second onset, while final 1 is still waiting for HTTP.
+    static void TaggedPreviewCheck()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try {
+            using (var resume = new AutoResetEvent(false))
+            using (var events = new BlockingCollection<Action>())
+            using (var input = new VoiceInput((send, stop, live) => {
+                var sound = Enumerable.Repeat((byte)60, 1600).ToArray();
+                for (int phrase = 0; phrase < 2; phrase++) {
+                    for (int i = 0; i < 14; i++) send(sound);
+                    Check(resume.WaitOne(5000), "Tagged preview fixture stalled");
+                    for (int i = 0; i < 13; i++) send(new byte[1600]);
+                }
+                while (!stop()) Thread.Sleep(5);
+            }) { Language = "en-US", Endpoint = "http://" + listener.LocalEndpoint, Post = events.Add,
+                WhisperPartials = true }) {
+                var seen = new List<string>();
+                input.PhraseStarted += id => seen.Add("start " + id);
+                input.PhrasePartial += (id, text) => seen.Add("draft " + id + " " + text);
+                input.PhraseMissed += id => seen.Add("missed " + id);
+                input.PhraseReady += (id, text) => seen.Add("ready " + id + " " + text);
+                input.Stopped += () => seen.Add("stopped");
+                input.Error += text => seen.Add("error " + text);
+                input.Start(true);
+                Next(events)();
+                Reply(listener, false, "en-US", "Old");
+                var stale = Next(events);
+                resume.Set();
+                Next(events)();
+                stale();
+                Check(seen.SequenceEqual(new[] { "start 1", "start 2" }), "A draft escaped into a new phrase");
+                Reply(listener, false, "en-US", "");
+                Next(events)();
+                Reply(listener, false, "en-US", "New");
+                Next(events)();
+                resume.Set();
+                Reply(listener, false, "en-US", "New value");
+                Next(events)();
+                input.Finish();
+                Next(events)();
+                Check(seen.SequenceEqual(new[] { "start 1", "start 2", "missed 1", "draft 2 New", "ready 2 New value", "stopped" })
+                    && events.Count == 0 && !listener.Pending(), "A missed final displaced the next tagged draft");
+            }
+        } finally { listener.Stop(); }
+    }
+
+    // Both recordings use phrase 1. The previous draft is still queued when
+    // the replacement acquires the device and starts its own phrase.
+    static void TaggedRestartCheck()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try {
+            using (var release = new AutoResetEvent(false))
+            using (var drained = new CountdownEvent(2))
+            using (var events = new BlockingCollection<Action>())
+            using (var input = new VoiceInput((send, stop, live) => {
+                var sound = Enumerable.Repeat((byte)60, 1600).ToArray();
+                for (int i = 0; i < 14; i++) send(sound);
+                release.WaitOne(10000);
+                drained.Signal();
+            }) { Language = "en-US", Endpoint = "http://" + listener.LocalEndpoint, Post = events.Add,
+                WhisperPartials = true }) {
+                var seen = new List<string>();
+                input.PhrasePartial += (id, text) => seen.Add(id + " " + text);
+                try {
+                    input.Start(true);
+                    Reply(listener, false, "en-US", "Old");
+                    var stale = Next(events);
+                    input.Start(true);
+                    release.Set();
+                    Reply(listener, false, "en-US", "Current");
+                    var fresh = Next(events);
+                    stale();
+                    fresh();
+                    Check(seen.SequenceEqual(new[] { "1 Current" }), "A prior session delivered a same-ID draft");
+                } finally {
+                    input.Cancel();
+                    release.Set();
+                    Check(drained.Wait(5000), "Synthetic recorders did not stop");
+                }
+            }
+        } finally { listener.Stop(); }
+    }
+
+    static void WhisperPreviewCheck(bool cancel, bool fail, bool stopInHandler = false)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            using (var resume = new AutoResetEvent(false))
+            using (var events = new BlockingCollection<Action>())
+            using (var input = new VoiceInput((send, stop, continuous) => {
+                var block = Enumerable.Repeat((byte)60, 1600).ToArray();
+                for (int i = 0; i < 14; i++) send(block);
+                Check(resume.WaitOne(5000), "Preview fixture stalled");
+                if (stop()) return;
+                for (int i = 0; i < 16; i++) send(block);
+                if (!fail) Check(resume.WaitOne(5000), "Second preview fixture stalled");
+                for (int i = 0; i < 13; i++) send(new byte[1600]);
+                while (!stop()) Thread.Sleep(5);
+            }) { Language = "zh-CN", Endpoint = "http://" + listener.LocalEndpoint, Post = events.Add, WhisperPartials = true })
+            {
+                var seen = new List<string>();
+                input.Partial += text => seen.Add("preview " + text);
+                if (stopInHandler) input.Partial += text => input.Cancel();
+                input.PhrasePartial += (id, text) => seen.Add("draft " + id + " " + text);
+                input.Final += text => seen.Add("final " + text);
+                input.Error += text => seen.Add("error " + text);
+                input.Stopped += () => seen.Add("stopped");
+                input.Start(true);
+                Reply(listener, fail, "zh-CN", "点击保存");
+                if (cancel)
+                {
+                    var late = Next(events);
+                    if (!stopInHandler) input.Cancel();
+                    late();
+                    resume.Set();
+                    Next(events)();
+                    Check(seen.SequenceEqual(stopInHandler ? new[] { "preview 点击保存", "stopped" } :
+                        new[] { "stopped" }), "Cancelled preview delivered");
+                    return;
+                }
+                if (!fail)
+                {
+                    Next(events)();
+                    Check(seen.SequenceEqual(new[] { "preview 点击保存", "draft 1 点击保存" }), "Preview became a command");
+                    seen.Clear();
+                    resume.Set();
+                    Reply(listener, false, "zh-CN", "停止");
+                }
+                Action delayed = fail ? null : Next(events);
+                resume.Set();
+                Reply(listener, false, "zh-CN", "改成早会");
+                var final = Next(events);
+                if (delayed != null) delayed();
+                final();
+                Check(seen.SequenceEqual(new[] { "final 改成早会" }), "Preview displaced a final or leaked past a boundary");
+                input.Finish();
+                Next(events)();
+                Check(seen.Last() == "stopped" && !listener.Pending(), "Unexpected extra submission");
+            }
+        }
+        finally { listener.Stop(); }
+    }
+
+    static void SeparateHints(bool unavailable)
+    {
+        var hints=new TcpListener(IPAddress.Loopback,0);
+        var finals=new TcpListener(IPAddress.Loopback,0);
+        hints.Start();finals.Start();
+        try {
+            using(var sent=new ManualResetEvent(false))
+            using(var finish=new ManualResetEvent(false))
+            using(var stale=new ManualResetEvent(false))
+            using(var events=new BlockingCollection<Action>())
+            using(var input=new VoiceInput((send,stop,live)=>{
+                var sound=Enumerable.Repeat((byte)60,1600).ToArray();
+                for(int i=0;i<10;i++)send(sound);
+                Check(sent.WaitOne(5000),"First hint was not requested.");
+                for(int i=0;i<6;i++)send(sound);
+                Check(finish.WaitOne(5000),"Second hint did not start.");
+                for(int i=0;i<13;i++)send(new byte[1600]);
+                while(!stop())Thread.Sleep(5);
+            }){Language="en-US",Post=events.Add,Endpoint="http://"+finals.LocalEndpoint,
+                HintEndpoint="http://"+hints.LocalEndpoint,WhisperPartials=true}) {
+                var seen=new List<string>();
+                input.Partial+=text=>seen.Add("partial "+text);
+                input.PhrasePartial+=(id,text)=>seen.Add("draft "+id+" "+text);
+                input.Final+=text=>seen.Add("final "+text);
+                input.Error+=text=>seen.Add("error "+text);
+                input.Stopped+=()=>seen.Add("stopped");
+                input.Start(true);
+                Reply(hints,unavailable,"en-US","Highlight Notes.","sensevoice");
+                if(!unavailable) {
+                    Next(events)();
+                    Check(seen.SequenceEqual(new[]{"partial Highlight Notes.","draft 1 Highlight Notes."}),"A hint was treated as final.");
+                    seen.Clear();
+                }
+                sent.Set();
+                if(unavailable)finish.Set();
+                // A late provisional 'stop' must not block, become a command or
+                // cancel the following phrase. Keep its socket open until the
+                // separate final client has already finished and delivered.
+                Task slow=unavailable?null:Task.Run(()=>Reply(hints,false,"en-US","Stop.","sensevoice",()=>{
+                    finish.Set();Check(stale.WaitOne(3000),"A slow hint blocked the final.");
+                }));
+                Reply(finals,false,"en-US","Highlight Title.");
+                Next(events)();
+                Check(seen.SequenceEqual(new[]{"final Highlight Title."}),"Wrong final client or stale hint.");
+                stale.Set();
+                if(slow!=null)Check(slow.Wait(3000),"Preview fixture stalled.");
+                input.Finish();Next(events)();
+                Check(seen.SequenceEqual(new[]{"final Highlight Title.","stopped"}) &&
+                    !hints.Pending() && !finals.Pending() && events.Count==0,"Late result or extra transcription.");
+            }
+        } finally {hints.Stop();finals.Stop();}
+    }
+
+    static void PrivateVoiceRoute(bool live, bool enabled = true)
+    {
+        var hints=new TcpListener(IPAddress.Loopback,0);
+        var finals=new TcpListener(IPAddress.Loopback,0);
+        hints.Start();finals.Start();
+        try {
+            using(var events=new BlockingCollection<Action>())
+            using(var input=new VoiceInput((send,stop,continuous)=>{
+                var sound=Enumerable.Repeat((byte)60,1600).ToArray();
+                for(int i=0;i<21;i++)send(sound);
+            }) { Language="en-US",Endpoint="http://"+finals.LocalEndpoint,Key=live&&enabled?"test-only":"",
+                WhisperPartials=enabled,HintEndpoint="http://"+hints.LocalEndpoint,Post=events.Add }) {
+                var seen=new List<string>();
+                input.Partial+=text=>seen.Add("partial");
+                input.PhrasePartial+=(id,text)=>seen.Add("draft");
+                input.Final+=text=>seen.Add(text);
+                input.Stopped+=()=>seen.Add("stopped");
+                input.Start(live);
+                Reply(finals,false,"en-US","One.");
+                Next(events)();Next(events)();
+                Check(!hints.Pending() && seen.SequenceEqual(new[]{"One.","stopped"}),
+                    "A held or custom-key recording reached a second client.");
+            }
+        } finally {hints.Stop();finals.Stop();}
+    }
+
+    static void SpokenCorrections()
+    {
+        var shot = new Shot();
+        string[] fields = { "标题", "备注", "Title", "Notes" };
+        for (int i = 0; i < fields.Length; i++)
+            shot.Nodes.Add(new Node { Id = i + 1, Enabled = true, Editable = true, Name = fields[i] });
+        var edits = new[] {
+            new[] { "在标题填入周五立会,改成周一早会。", "在标题填入周一早会", "标题", "周一早会" },
+            new[] { "请在备注输入周五，换成周二", "请在备注输入周二", "备注", "周二" },
+            new[] { "Fill title with Friday meeting. Change to Monday morning meeting.",
+                "Fill title with Monday morning meeting", "Title", "Monday morning meeting" },
+            new[] { "Please set Notes to blue, change to Gold.", "Please set Notes to Gold", "Notes", "Gold" }
+        };
+        foreach (var edit in edits)
+        {
+            string revised = SpokenCommand.Review(edit[0]);
+            Check(revised == edit[1] && Local.Commands(revised).Length == 1, "Incorrect revision: " + revised);
+            var step = Local.Parse(shot, revised, null);
+            Check(step != null && step.Op == "set" && step.Text == edit[3] && Rules.Bound(shot, step).Name == edit[2],
+                "Revision changed the field or operation: " + revised);
+        }
+        foreach (var text in new[] {
+            null, "", "在标题填入周五例会。", "Fill Title with Friday meeting.", "改成周一早会", "Change to Monday.",
+            "点击保存，改成周一", "Click Save. Change to Monday.", "在标题追加周五，改成周二",
+            "在标题填入「周五，改成周一」", "在标题填入“周五”，改成周一", "在标题填入周五，改成‘早会’",
+            "Fill Title with \"Friday, change to Monday\"", "Fill Title with Blue. Change to 'Gold'.",
+            "Fill Notes with Friday. Change to Monday. Click Save.", "在标题填入周五，改成周一然后点击保存",
+            "在标题填入周五，改成周一，改成周二", "Fill Title with blue, change to red then click Save",
+            "在标题填入周五，不要改成周一", "在标题填入周五，改成不要开会", "Fill Title with Blue, do not change to Gold",
+            "Fill Title with no change, change to Blue", "在标题填入周五，改成停止", "在标题填入取消，改成周一",
+            "Fill Notes with Friday. Change to Cancel.", "Fill Notes with Stop. Change to Monday.",
+            "Fill Title with Blue. Change to maybe Gold.", "在标题填入周五，改成周一或者周二",
+            "在标题填入周五改成周一", "Fill Title with Friday change to Monday", "Fill Notes with 1.5. Change to 2.5.",
+            "Fill Title with A. Change to A.", "在标题填入周五，改成", "在标题填入周五。改成周一？",
+            "在标题填入周五，改成" + new string('字', 1000)
+        }) Check(SpokenCommand.Review(text) == text, "Ambiguous transcript was rewritten: " + text);
+        var label=new Node { Name="Subject", Role="field", Editable=true, Enabled=true };
+        Check(SpokenCommand.DisplayValue("Fill Subject with violet.",label,"violet.")=="Violet","Spoken label");
+        Check(SpokenCommand.DisplayValue("Change to C37.",label,"C37.")=="C37","Short spoken code");
+        foreach(var word in new[]{"abc.xyz.","iOS.","report v2.","12.3.","all caps.","“literal.”","NASA."})
+            Check(SpokenCommand.DisplayValue("Fill Subject with "+word,label,word)==word,"Unexpected formatting");
+        Check(SpokenCommand.DisplayValue("Fill Subject with “violet”",label,"violet")=="violet","Quoted text changed");
+        label.Name="Username";
+        Check(SpokenCommand.DisplayValue("Fill Username with violet.",label,"violet.")=="violet.","Technical field changed");
+        var options=new Shot();options.Nodes.Add(label);label.Name="Price";
+        Check(SpokenCommand.GuideSuggestion(options,"Highlight prize.")==label,"Unique guide suggestion");
+        Check(SpokenCommand.GuideSuggestion(options,"Click prize.")==null,"Click correction");
+        options.Nodes.Add(new Node{Name="Prime",Role="field",Editable=true,Enabled=true});
+        Check(SpokenCommand.GuideSuggestion(options,"Highlight prize.")==null,"Ambiguous guide suggestion");
+        Console.WriteLine("PASS bilingual spoken corrections, display values and read-only suggestions");
+    }
+
+    static void StreamSpeech(string endpoint, string locale, string command)
+    {
+        using (var synth = new SpeechSynthesizer())
+        using (var audio = new MemoryStream())
+        using (var stopped = new ManualResetEvent(false))
+        {
+            var voice = synth.GetInstalledVoices().FirstOrDefault(v => v.Enabled && v.VoiceInfo.Culture.Name == locale);
+            if (voice == null) { Console.WriteLine("SKIP " + locale + " · no synthesis voice"); return; }
+            synth.SelectVoice(voice.VoiceInfo.Name);
+            synth.SetOutputToAudioStream(audio, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+            synth.Speak(command);
+            synth.SetOutputToNull();
+            audio.Write(new byte[32000], 0, 32000);
+            byte[] pcm = audio.ToArray();
+            var clock = new Stopwatch();
+            using (var input = new VoiceInput((send, stop, continuous) => {
+                clock.Start();
+                for (int offset = 0; offset < pcm.Length && !stop(); offset += 1600)
+                {
+                    int delay = (offset + 1600) / 32 - (int)clock.ElapsedMilliseconds;
+                    if (delay > 0) Thread.Sleep(delay);
+                    byte[] block = new byte[Math.Min(1600, pcm.Length - offset)];
+                    Buffer.BlockCopy(pcm, offset, block, 0, block.Length);
+                    send(block);
+                }
+            }) { Language = locale, Endpoint = endpoint, WhisperPartials = true })
+            {
+                int partials = 0, finals = 0;
+                string error = "";
+                Console.WriteLine("Synthetic real-time PCM · {0} · {1}", locale, command);
+                input.Partial += text => {
+                    if (finals != 0) error = "Preview arrived after the final transcript.";
+                    partials++;
+                    Console.WriteLine("Partial {0} ms · {1}", clock.ElapsedMilliseconds, text);
+                };
+                input.Final += text => {
+                    finals++;
+                    Console.WriteLine("Final {0} ms · {1}", clock.ElapsedMilliseconds, text);
+                    Console.WriteLine("Review · {0}", SpokenCommand.Review(text));
+                };
+                input.Error += message => error = message;
+                input.Stopped += () => stopped.Set();
+                input.Start(true);
+                Check(stopped.WaitOne(60000), "Whisper stream timed out");
+                Check(error.Length == 0, error);
+                Check(partials > 0 && finals == 1, "Expected rolling previews and exactly one final");
+            }
+        }
+    }
+
+    static int Main(string[] args)
     {
         string path = Path.Combine(Path.GetTempPath(), "airpilot-" + Guid.NewGuid().ToString("N") + ".wav");
         try
         {
+            if (args.Length == 1)
+            {
+                StreamSpeech(args[0], "zh-CN", "在标题填入周五例会，改成周一早会");
+                StreamSpeech(args[0], "en-US", "Fill title with Friday meeting, change to Monday morning meeting");
+                return 0;
+            }
             foreach (var bad in new[]{ "https://example.org", "file:///C:/x", "http://localhost.example",
                 "http://user@127.0.0.1", "http://127.0.0.1/api?secret", "http://127.0.0.1@remote.invalid/" })
                 Rejected(() => new LoopbackWhisper(bad, "", "", "en-US"));
             EndpointCheck(false);
             EndpointCheck(true);
+            SpokenCorrections();
+            OnePhraseCheck();
+            Console.WriteLine("PASS one-phrase capture, ignored tail buffers and independent microphone cancellation");
+            PhraseOrderCheck(false, false);
+            PhraseOrderCheck(true, false);
+            PhraseOrderCheck(true, true);
+            Console.WriteLine("PASS phrase IDs across delayed responses, empty transcripts and trailing speech");
+            RestartCheck();
+            WhisperQueueCheck();
+            TaggedPreviewCheck();
+            TaggedRestartCheck();
+            WhisperPreviewCheck(false, false);
+            WhisperPreviewCheck(true, false);
+            WhisperPreviewCheck(true, false, true);
+            WhisperPreviewCheck(false, true);
+            SeparateHints(false);
+            SeparateHints(true);
+            PrivateVoiceRoute(false);
+            PrivateVoiceRoute(true);
+            PrivateVoiceRoute(true, false);
+            Console.WriteLine("PASS provisional phrase IDs, missed finals, cancellation in Partial and warm preview timing");
+            Console.WriteLine("PASS independent hint streaming, late previews, unavailable hints and private routes");
+            Console.WriteLine("PASS bounded previews, final priority, cancellation and preview failure fallback");
+            MissingRecognizerCheck();
             File.WriteAllText(path, "invalid");
             Rejected(() => SpeechAudio.ReadFile(path));
             var pcm = Enumerable.Repeat((byte)60, 1600).ToArray();
@@ -197,7 +1106,17 @@ internal static class VoiceTests
                 gate.Add(pcm); gate.Add(pcm);
                 Check(gate.Remaining().Length > 0, "Lost final segment");
             }
-            SpeechCheck(path, "zh-CN", new[] { "高亮标题", "点击保存", "高亮备注", "在标题填入周五例会", "向下滚动" });
+            SpeechCheck(path, "zh-CN", new[] { "高亮标题", "点击保存", "高亮备注", "在标题填入周五例会", "向下滚动" }, true);
+            SpeechCheck(path, "zh-CN", new[] {
+                "把纯文本文档的正文填入浏览器的备注",
+                "把浏览器中的代号追加到纯文本文档另起一行",
+                "把另一个窗口的标题填入备注",
+                "将记事本里的正文换行追加到当前窗口的描述",
+                "从来源窗口的名称复制到这个窗口的标题",
+                "请把别的窗口的主题写入备注",
+                "把浏览器的代号追加到文本文档",
+                "把Edge的名称复制到标题"
+            });
             SpeechCheck(path, "en-US", new[] { "Highlight Title", "Click Save", "Highlight Notes", "Scroll down" });
             Console.WriteLine("PASS VoiceTests");
             return 0;

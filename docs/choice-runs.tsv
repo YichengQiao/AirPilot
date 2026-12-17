@@ -1,0 +1,41 @@
+suite	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	spoken	transcript
+choice-baseline	zh	109	PASS	1884	NA	1	0	Events subject right	NA	NA	NA
+choice-baseline	en	109	PASS	2283	NA	1	0	Events subject right	NA	NA	NA
+choice-reply-1	zh	209	FAIL	NA	NA	0	0	Events	NA	NA	NA
+choice-reply-1	en	209	PASS	1809	4882	1	1	Events subject right	NA	NA	NA
+choice-spoken-1	zh	309	FAIL	902	NA	0	0	Events	NA	选第二个	选第二个。
+choice-spoken-1	zh	409	FAIL	NA	NA	0	0	Events	NA	点击检查	点击检查。
+choice-spoken-1	en	309	FAIL	1738	NA	0	0	Events	NA	Choose the second one	Choose the second one.
+choice-spoken-1	en	409	PASS	1820	3005	1	0	Events right	NA	Click Check / Choose the right one	Click Check. / Choose the right one.
+choice-diagnostic	zh	309	FAIL	931	NA	0	0	Events	NA	选第二个	选第二个。
+choice-diagnostic	zh	409	FAIL	2113	NA	0	0	Events	NA	点击检查 / 选右边那个	点击检查。 / 选右干那个。
+choice-reply-2	zh	209	PASS	1234	3984	1	1	Events subject right	NA	NA	NA
+choice-reply-2	en	209	PASS	1545	4814	1	1	Events subject right	NA	NA	NA
+choice-spoken-2	zh	309	PASS	998	1896	1	0	Events right	NA	选第二个	选第二个。
+choice-spoken-2	zh	409	PASS	957	1786	1	0	Events right	NA	点击检查 / 选右侧那个	点击检查。 / 选右侧那个。
+choice-spoken-2	en	309	PASS	1942	3011	1	0	Events right	NA	Choose the second one	Choose the second one.
+choice-spoken-2	en	409	PASS	1741	2749	1	0	Events right	NA	Click Check / Choose the right one	Click Check. / Choose the right one.
+number-ChoiceReplyOnly	zh	209	PASS	2122	5210	1	1	Events subject right	NA	NA	NA
+number-ChoiceReplyOnly	zh	210	FAIL	NA	NA	0	0	Events	NA	NA	NA
+number-ChoiceReplyOnly	en	209	PASS	2579	6296	1	1	Events subject right	NA	NA	NA
+number-ChoiceReplyOnly	en	210	FAIL	NA	NA	0	0	Events	NA	NA	NA
+number-ChoiceSafetyOnly	zh	109	PASS	2055	NA	1	0	Events subject right	NA	NA	NA
+number-ChoiceSafetyOnly	en	109	PASS	2258	NA	1	0	Events subject right	NA	NA	NA
+choice-spoken-numbered	zh	309	PASS	1040	1965	1	0	Events right	NA	选第二个	选第二个。
+choice-spoken-numbered	zh	409	PASS	1092	1999	1	0	Events right	NA	点击检查 / 选右侧那个	点击检查。 / 选右侧那个。
+choice-spoken-numbered	en	309	PASS	1883	3039	1	0	Events right	NA	Choose the second one	Choose the second one.
+choice-spoken-numbered	en	409	PASS	1490	2513	1	0	Events right	NA	Click Check / Choose the right one	Click Check. / Choose the right one.
+choice-retire-1	zh	209	PASS	3021	6101	1	1	Events subject right	NA	NA	NA
+choice-retire-1	zh	210	PASS	NA	734	0	0	A=Events B=Events	NA	NA	NA
+choice-retire-1	en	209	PASS	3445	6782	1	1	Events subject right	NA	NA	NA
+choice-retire-1	en	210	PASS	NA	695	0	0	A=Events B=Events	NA	NA	NA
+final-choices	zh	209	PASS	2988	5792	1	1	Events subject right	NA	NA	NA
+final-choices	zh	210	PASS	NA	742	0	0	A=Events B=Events	NA	NA	NA
+final-choices	en	209	PASS	3438	6697	1	1	Events subject right	NA	NA	NA
+final-choices	en	210	PASS	NA	694	0	0	A=Events B=Events	NA	NA	NA
+final-voice-choice	zh	309	PASS	999	1893	1	0	Events right	NA	选第二个	选第二个。
+final-voice-choice	zh	409	PASS	972	1789	1	0	Events right	NA	点击检查 / 选右侧那个	点击检查。 / 选右侧那个。
+final-voice-choice	en	309	PASS	1783	2837	1	0	Events right	NA	Choose the second one	Choose the second one.
+final-voice-choice	en	409	PASS	2148	3316	1	0	Events right	NA	Click Check / Choose the right one	Click Check. / Choose the right one.
+final-ambiguous	zh	109	PASS	1886	NA	1	0	Events subject right	NA	NA	NA
+final-ambiguous	en	109	PASS	2005	NA	1	0	Events subject right	NA	NA	NA

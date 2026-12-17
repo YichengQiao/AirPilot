@@ -19,8 +19,10 @@ namespace AirPilot
     internal sealed partial class Cockpit : Window
     {
         Preferences prefs;
-        readonly VoiceInput voice = new VoiceInput();
+        internal Func<List<Target>> availableWindows = Desktop.Windows;
+        readonly VoiceInput voice;
         Shortcuts shortcuts;
+        readonly Takeover takeover = new Takeover();
         Forms.NotifyIcon tray;
         Border frame, prompt, targetPanel, footer;
         Button targetButton, send, mic, pin, mini, audio;
@@ -45,8 +47,9 @@ namespace AirPilot
         static string L(string z,string e) { return Ui.L(z,e); }
         static string Short(string text, int n) { return text != null && text.Length > n ? text.Substring(0,n-1)+"…" : text ?? ""; }
 
-        public Cockpit(Preferences settings, bool demonstration = false)
+        public Cockpit(Preferences settings, bool demonstration = false, VoiceInput speech = null)
         {
+            voice=speech ?? new VoiceInput();
             demo = demonstration; prefs = settings;
             if (prefs.KeepHistory) recent.AddRange(prefs.History);
             Ui.Style(this,476,"AirPilot"); Topmost = true;
@@ -54,7 +57,7 @@ namespace AirPilot
             Build();
             SourceInitialized += delegate {
                 if (!demo) {
-                    shortcuts = new Shortcuts(this,Toggle,HoldBegin,HoldEnd,Stop);
+                    shortcuts = new Shortcuts(this,Toggle,HoldBegin,HoldEnd,QueueStop,takeover);
                     tray = new Forms.NotifyIcon { Text = "AirPilot", Icon = System.Drawing.Icon.ExtractAssociatedIcon(
                         System.Reflection.Assembly.GetExecutingAssembly().Location), Visible = true };
                     tray.MouseClick += (s,e) => { if (e.Button==Forms.MouseButtons.Left) Reveal(); };
@@ -68,8 +71,8 @@ namespace AirPilot
             PreviewKeyDown += (s,e) => {
                 if (e.Key == Key.Escape) {
                     if (picker) HidePicker();
-                    else if(job!=null || recording || decision!=null) Stop();
-                    else if (overlay!=null && overlay.IsVisible) Unmark();
+                    else if(job!=null || recording || decision!=null || choicesPending!=null) Stop();
+                    else if (tracking!=null || trail!=null || watchingPicture!=null || (overlay!=null && overlay.IsVisible)) Unmark();
                     else if (input.Text.Length>0) input.Clear();
                     else Minimize();
                     e.Handled=true;
@@ -80,8 +83,18 @@ namespace AirPilot
                 if (shortcuts != null) shortcuts.Dispose();
                 if (tray != null) { tray.Visible=false; tray.Dispose(); }
                 if (bridge != null) bridge.Dispose();
+                if (calc != null) { calc.Dispose(); calc=null; }
                 voice.Dispose(); Unmark();
             };
+        }
+
+        void QueueStop()
+        {
+            int sequence=dispatchSequence, generation=voiceGeneration;
+            takeover.Interrupt();
+            Dispatcher.BeginInvoke(DispatcherPriority.Send,new Action(delegate {
+                if(sequence==dispatchSequence && generation==voiceGeneration && !quitting) Stop();
+            }));
         }
 
         void Build()
@@ -116,7 +129,7 @@ namespace AirPilot
             input.MaxLength=4000; input.TextWrapping=TextWrapping.Wrap; input.AcceptsReturn=true;
             input.MaxHeight=70; input.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             input.PreviewKeyDown += (s,e) => {
-                if(e.Key==Key.Enter && Keyboard.Modifiers!=ModifierKeys.Shift) { e.Handled=true; Submit(); }
+                if(e.Key==Key.Enter && Keyboard.Modifiers!=ModifierKeys.Shift) { e.Handled=true; Submit(true); }
             };
             input.TextChanged += delegate { if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed; };
             placeholder=Ui.Txt(L("想让我做什么？","What would you like to do?"),14,Ui.Muted).Margin(2,0,0,0);
@@ -135,7 +148,7 @@ namespace AirPilot
             mic.PreviewMouseLeftButtonUp+=(s,e)=>{e.Handled=true; mic.ReleaseMouseCapture(); HoldEnd(); };
             mic.LostMouseCapture+=delegate { if(heldMic) HoldEnd(); };
             mic.Click+=delegate { if(recording) HoldEnd(); else HoldBegin(); };
-            send=Ui.Btn(null,Submit,Ui.Violet,Ui.Ground,34,0,L("发送或停止","Send or stop")); send.Width=37;
+            send=Ui.Btn(null,()=>Submit(),Ui.Violet,Ui.Ground,34,0,L("发送或停止","Send or stop")); send.Width=37;
             composer.Children.Add(Ui.LineUp(provider,Ui.Row(pin,audio,mic.Margin(4,0,7,0),send),new Border()).Margin(5,0,8,8));
             prompt=Ui.Box(composer,"#1D2131",14,"#484F6C"); bottom.Children.Add(prompt);
             input.GotKeyboardFocus+=delegate{prompt.BorderBrush=Ui.B("#8989CE");};
@@ -159,7 +172,21 @@ namespace AirPilot
 
         void Welcome()
         {
+            if(watchingPicture!=null || tracking!=null || trail!=null)Unmark();
+            TakeChoices();
             feed.Children.Clear();
+            if(calc!=null && calc.Owns(target)) {
+                feed.Children.Add(Ui.Txt(L("关联表格","Linked spreadsheet"),18,Ui.Ink,true).Margin(4,12,0,7));
+                feed.Children.Add(Ui.Wrap(L("在 B1 和 B2 中输入普通数值，保持 B3 为空。先预览合计，再切到后台确认写入。",
+                    "Enter numbers in B1 and B2, leaving B3 empty. Preview the total, then choose Background to approve the formula."),
+                    13,Ui.Soft).Margin(4,0,4,12));
+                Example("\uE80A",L("在 B3 用公式计算 B1 和 B2 的和","In B3, use a formula to add B1 and B2"),L("公式","Add"));
+                Example("\uE80A",L("将 A1:A5 的和写入 A6","Sum A1:A5 into A6"),L("范围","Range"));
+                feed.Children.Add(Ui.Wrap(L("要将合计填到其他应用，请先选择目标窗口，再输入「将表格 B1 和 B2 的和写入浏览器的标题」。",
+                    "To send a total to a form, select the destination window first. Try “Put the sum of spreadsheet cells B1 and B2 into Title in the browser”."),
+                    13,Ui.Soft).Margin(4,14,4,0));
+                return;
+            }
             var hero=new Grid { Height = 126 };
             hero.Children.Add(Ui.Horizon());
             var h=new StackPanel { VerticalAlignment=VerticalAlignment.Center };
@@ -171,8 +198,11 @@ namespace AirPilot
             feed.Children.Add(hero.Margin(0,4,0,12));
             feed.Children.Add(Ui.Txt(L("试试这些指令","Try a command"),12,Ui.Muted,true).Margin(4,0,0,5));
             Example("\uE7C9",L("高亮标题","Highlight Title"),L("标注","Point"));
-            Example("\uE70F",L("在标题填入周五例会","Fill Title with Weekly review"),L("填写","Fill"));
+            Example("\uE8A9",L("带我填写表单","Walk me through this form"),L("分步指引","Guide"));
+            Example("\uE70F",L("在标题填入周五例会，然后在备注填入十点","Fill Title with Review, then fill Notes with 10am"),L("多步","Steps"));
             Example("\uE74B",L("点击保存","Click Save"),L("点击","Click"));
+            if(target!=null)Example("\uE9D9",L("等标题变化后，把新值填入备注","When Title changes, put the new value in Notes"),
+                L("观察","Watch"));
         }
         void Example(string icon,string command,string kind)
         {
@@ -190,16 +220,27 @@ namespace AirPilot
         void Refresh()
         {
             bool busy=job!=null;
+            placeholder.Text=dictation!=null ? L("按停止结束听写，保留已写内容","Stop dictation to keep the current text") :
+                busy ? L("输入新指令，按 Enter 改口","Type a correction and press Enter") :
+                live ? L("正在聆听，也可以打字","Listening · you can also type") : L("想让我做什么？","What would you like to do?");
             targetName.Text=target==null ? L("选择要协助的窗口","Choose a window") : target.Title;
             targetButton.IsHitTestVisible=!busy && !recording; modes.Root.IsHitTestVisible=!busy;
             modelName.Text=prefs.Provider=="local"?L("本地指令","Local commands"):prefs.Profile().Model;
-            status.Text=recording?L("正在聆听","Listening"):busy?L("按停止可随时中断","Stop at any time"):
+            bool listening=recording && (dictation==null || !dictation.Captured);
+            status.Text=scrolling!=null?L("语音滚动 · 移动鼠标或按键结束","Voice scrolling · Move or type to end"):
+                dictation!=null?(listening?L("实时听写 · 仅一句","Live dictation · One phrase"):
+                L("正在核对听写结果","Checking dictation")):
+                trail!=null?(recording?L("分步指引 · 正在聆听","Walkthrough · Listening"):
+                    L("仅作指引 · 不操作窗口","Guidance only · no input")):
+                watchingPicture!=null?(recording?L("跟踪图片中 · 正在聆听","Tracking picture · Listening"):
+                L("正在本机跟踪图片","Tracking picture locally")):
+                recording?L("正在聆听","Listening"):busy?L("按停止可随时中断","Stop at any time"):
                 target==null?L("尚未共享窗口","No window shared"):L("仅限所选窗口","Selected window only");
             send.Content=Ui.Icon(busy || recording ? "\uE71A":"\uE74A",16,Ui.Ground);
             send.Background=Ui.B(busy||recording?"#FF9C9C":Ui.Violet);
-            mic.Background=Ui.B(recording?"#227C6F":"#33394F");
+            mic.Background=Ui.B(listening?"#227C6F":"#33394F");
             if(shortcuts!=null) {
-                bool watching=shortcuts.Watch(busy||recording||overlay!=null||prefs.Speak);
+                bool watching=shortcuts.Watch(busy||recording||overlay!=null||tracking!=null||trail!=null||watchingPicture!=null||prefs.Speak);
                 stopLabel.Text=watching ? "Esc × 2   "+L("停止","Stop") :
                     L("请使用停止按钮","Use the Stop button");
             }
@@ -214,6 +255,7 @@ namespace AirPilot
         void Popup(string title)
         {
             if(job!=null || recording) return;
+            if(watchingPicture!=null)Unmark();
             selectionGeneration++;
             StopInspect();
             Compact(false); picker=true; pop.Children.Clear(); page.Children[1].Visibility=Visibility.Visible;
@@ -227,12 +269,20 @@ namespace AirPilot
             if(picker){HidePicker();return;}
             Popup(L("选择一个可见窗口","Choose one visible window"));
             ExampleMenu("\uE70B",L("新建练习便笺","New practice note"),async ()=>await PracticeAsync(),L("离线","Offline"));
-            if(target!=null) ExampleMenu("\uE711",L("断开当前窗口","Disconnect window"),()=>Select(null));
+            bool linked=calc!=null && calc.Alive, onSheet=linked && calc.Owns(target);
+            if(!onSheet && (linked || CalcLink.Available))
+                ExampleMenu("\uE80A",linked ? L("返回关联表格","Return to linked sheet") :
+                    L("新建关联表格","New linked sheet"),async ()=>await OpenCalc(),"LibreOffice Calc");
+            if(linked) ExampleMenu("\uE711",L("断开表格关联","Disconnect sheet"),DisconnectCalc,L("保留窗口","Keep open"));
+            if(target!=null && !onSheet) ExampleMenu("\uE8C8",L("从另一个窗口复制字段","Copy a field from another window"),
+                ChooseSource,L("仅本机","On device"));
+            if(target!=null && !onSheet) ExampleMenu("\uE711",L("断开当前窗口","Disconnect window"),()=>Select(null));
             var host=pop.Children[0];
             try {
-                var list=await Task.Run(()=>Desktop.Windows());
+                var list=await Task.Run(availableWindows);
                 if(!picker || pop.Children[0]!=host) return;
                 foreach(var item in list) {
+                    if(calc!=null && calc.Owns(item))continue;
                     var choice=item;
                     ExampleMenu("\uE737",choice.Title,()=>Select(choice),Short(choice.Name,14));
                 }
@@ -270,6 +320,11 @@ namespace AirPilot
         void SelectMode(string id)
         {
             if(job!=null)return;
+            if(id!=mode) {
+                dispatchSequence++;
+                TakeChoices();
+                if(spokenTurn!=null)spokenTurn.Choices=null;
+            }
             mode=id; modes.Mark(id); HidePicker(); Unmark(); Refresh();
             status.Text=mode=="preview"?L("只预览，不执行","Plans only · no input"):
                 mode=="guide"?L("标注与讲解，不执行","Point & explain only"):
@@ -337,6 +392,7 @@ namespace AirPilot
         void Compact(bool on)
         {
             if(on && (decision!=null||job!=null))return;
+            if(on && (watchingPicture!=null || trail!=null))Unmark();
             if(on) HidePicker();
             compact=on;
             page.Visibility=on?Visibility.Collapsed:Visibility.Visible;

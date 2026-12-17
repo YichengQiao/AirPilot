@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 
 namespace AirPilot
 {
-    internal sealed class Overlay : Window
+    internal sealed partial class Overlay : Window
     {
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd, int index, int style);
@@ -18,6 +18,59 @@ namespace AirPilot
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
         readonly string label;
         readonly DateTime end;
+        internal bool SpeechHint { get; set; }
+        internal bool Numbered { get; private set; }
+        internal bool Following { get; private set; }
+        internal bool Picture { get; private set; }
+        internal bool Painted { get; private set; }
+        internal bool InPlace { get { return IsVisible && TargetInPlace(); } }
+        static Shot Outline(Shot scene)
+        {
+            // A following layer retains only a screen rectangle. Don't pin a
+            // page, image or field value in the window or its event handlers.
+            var t=scene.Target;
+            return new Shot { Target=new Target { Pid=t.Pid,Handle=t.Handle,Born=t.Born,Name=t.Name },
+                Left=scene.Left,Top=scene.Top,Width=scene.Width,Height=scene.Height };
+        }
+        internal static Overlay Follow(Shot scene,Node n,string caption,int duration)
+        {
+            var box=Outline(scene);
+            box.Nodes.Add(new Node { Id=1,X=n.X,Y=n.Y,W=n.W,H=n.H });
+            return new Overlay(box,new Step { Op="highlight",Id=1 },caption,duration) { Following=true };
+        }
+        internal static Overlay TrackPicture(Shot scene,int x,int y,System.Drawing.Rectangle region,string label,int duration)
+        {
+            var layer=new Overlay(Outline(scene),new Step { Op="highlight" },label,duration) { Picture=true };
+            layer.PlacePicture(x,y,region);
+            return layer;
+        }
+        internal void PlacePicture(int x,int y,System.Drawing.Rectangle region)
+        {
+            if(!Picture || x<0 || y<0 || region.X<0 || region.Y<0 || region.Width<2 || region.Height<2 ||
+                (long)region.X+region.Width+x>shot.Width || (long)region.Y+region.Height+y>shot.Height)
+                throw new InvalidOperationException("Outside the approved picture.");
+            // Repaint one click-through layer, without recreating the HWND.
+            step.X=x+region.Left; step.Y=y+region.Top;
+            step.X2=x+region.Right-1; step.Y2=y+region.Bottom-1;
+            Painted=false;
+            InvalidateVisual();
+        }
+        internal static Overlay Choices(Shot scene,int[] ids)
+        {
+            // Only the boxes are needed by the renderer. Keep the original UIA
+            // tree, field values and any image out of the numbered overlay.
+            var boxes=new Shot { Target=scene.Target, Left=scene.Left,Top=scene.Top,
+                Width=scene.Width,Height=scene.Height };
+            for(int i=0;i<Math.Min(ids.Length,12);i++) {
+                var n=Rules.Bound(scene,new Step {Id=ids[i]});
+                boxes.Nodes.Add(new Node {Id=i+1,X=n.X,Y=n.Y,W=n.W,H=n.H});
+            }
+            return new Overlay(boxes,new Step(),"",8500) { Numbered=true };
+        }
+        internal bool StillPointsTo(Shot now)
+        {
+            return now!=null && Rules.StillBound(shot,now,step);
+        }
         public Overlay(Shot s, Step a, string caption, int ms)
         {
             shot = s; step = a; label = caption; end = DateTime.UtcNow.AddMilliseconds(ms);
@@ -25,28 +78,62 @@ namespace AirPilot
             ResizeMode = ResizeMode.NoResize; ShowActivated = false; Topmost = true; ShowInTaskbar = false;
             Background = Brushes.Transparent; IsHitTestVisible = false; Focusable = false;
             Width = 1; Height = 1;
+            IntPtr registered=IntPtr.Zero;
             SourceInitialized += delegate {
                 var h = new WindowInteropHelper(this).Handle;
                 SetWindowLong(h,-20,GetWindowLong(h,-20) | 0x20 | 0x80 | 0x08000000);
+                Desktop.GuideOverlay(registered=h,true);
                 SetWindowPos(h,new IntPtr(-1),s.Left,s.Top,s.Width,s.Height,0x10);
             };
             ContentRendered += delegate {
                 SetWindowPos(new WindowInteropHelper(this).Handle,new IntPtr(-1),s.Left,s.Top,s.Width,s.Height,0x10);
                 InvalidateVisual();
             };
-            timer.Tick += delegate {
-                int x,y,w,h;
-                if (DateTime.UtcNow > end || !Desktop.Bounds(s.Target,out x,out y,out w,out h) ||
-                    x!=s.Left || y!=s.Top || w!=s.Width || h!=s.Height) Close();
-            };
-            timer.Start(); Closed += delegate { timer.Stop(); };
+            timer.Tick += delegate { if (DateTime.UtcNow > end || !TargetInPlace()) Close(); };
+            timer.Start(); Closed += delegate { timer.Stop(); Desktop.GuideOverlay(registered,false); };
+        }
+
+        bool TargetInPlace()
+        {
+            int x,y,w,h;
+            return Desktop.Bounds(shot.Target,out x,out y,out w,out h) &&
+                x==shot.Left && y==shot.Top && w==shot.Width && h==shot.Height;
+        }
+
+        // SetWindowPos takes physical desktop pixels. A PMv2 window can briefly
+        // retain its old WPF layout as it moves to a different DPI. Never stretch
+        // the approved frame to fit that transient surface.
+        internal static bool TryScale(Shot frame, Point origin, Size layout, DpiScale dpi,
+            out double sx, out double sy)
+        {
+            sx = sy = 0;
+            if (origin.X!=frame.Left || origin.Y!=frame.Top || frame.Width<=0 || frame.Height<=0 ||
+                Math.Abs(layout.Width*dpi.DpiScaleX-frame.Width)>1 ||
+                Math.Abs(layout.Height*dpi.DpiScaleY-frame.Height)>1) return false;
+            // A one-pixel layout rounding difference must not accumulate
+            // into a one-pixel pointer offset at the far edge.
+            sx = 1/dpi.DpiScaleX;
+            sy = 1/dpi.DpiScaleY;
+            return true;
         }
 
         protected override void OnRender(DrawingContext dc)
         {
+            Painted=false;
             base.OnRender(dc);
-            if (ActualWidth < 20 || ActualHeight < 20) return;
-            double sx = ActualWidth/shot.Width, sy = ActualHeight/shot.Height;
+            if (ActualWidth < 20 || ActualHeight < 20 || !IsVisible || !TargetInPlace()) return;
+            double sx, sy;
+            var dpi = VisualTreeHelper.GetDpi(this);
+            if (!TryScale(shot,PointToScreen(new Point()),RenderSize,dpi,out sx,out sy)) return;
+            if(IsTrail) {
+                DrawTrail(dc,dpi,sx,sy);
+                Painted=true;
+                return;
+            }
+            if(Numbered) {
+                DrawChoices(dc,dpi,sx,sy);
+                return;
+            }
             Node n = Rules.Bound(shot,step);
             double x = n == null ? step.X : n.X, y = n == null ? step.Y : n.Y;
             if (x < 0 || y < 0) { x=shot.Width/2; y=shot.Height/2; }
@@ -72,13 +159,35 @@ namespace AirPilot
             }
             var text = new FormattedText(label,System.Globalization.CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,new Typeface(Ui.Font,FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),
-                13,Brushes.White,VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                13,Brushes.White,dpi.PixelsPerDip);
             text.MaxTextWidth = Math.Max(20, Math.Min(335,ActualWidth-40)); text.MaxLineCount = 2;
             var box = new Rect(Math.Max(4,Math.Min(ActualWidth-text.Width-30,r.Left)),
                 Math.Max(2,Math.Min(ActualHeight-text.Height-18,r.Top>text.Height+26?r.Top-text.Height-23:r.Bottom+9)),
                 text.Width+24,text.Height+14);
             dc.DrawRoundedRectangle(accent,null,box,9,9);
             dc.DrawText(text,new Point(box.Left+12,box.Top+7));
+            Painted=true;
+        }
+
+        void DrawChoices(DrawingContext dc,DpiScale dpi,double sx,double sy)
+        {
+            var accent=Ui.B("#5845ED");
+            var line=new Pen(accent,2.5);
+            var white=new Pen(Brushes.White,5);
+            var type=new Typeface(Ui.Font,FontStyles.Normal,FontWeights.Bold,FontStretches.Normal);
+            foreach(var field in shot.Nodes) {
+                var box=new Rect(field.X*sx-2,field.Y*sy-2,field.W*sx+4,field.H*sy+4);
+                dc.DrawRoundedRectangle(null,white,box,7,7);
+                dc.DrawRoundedRectangle(Ui.B("#185845ED"),line,box,7,7);
+            }
+            foreach(var field in shot.Nodes) {
+                var text=new FormattedText(field.Id.ToString(),System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,type,13,Brushes.White,dpi.PixelsPerDip);
+                var badge=new Point(Math.Max(13,Math.Min(ActualWidth-13,field.X*sx+5)),
+                    Math.Max(13,Math.Min(ActualHeight-13,field.Y*sy-2)));
+                dc.DrawEllipse(accent,new Pen(Brushes.White,2),badge,11.5,11.5);
+                dc.DrawText(text,new Point(badge.X-text.Width/2,badge.Y-text.Height/2));
+            }
         }
     }
 }

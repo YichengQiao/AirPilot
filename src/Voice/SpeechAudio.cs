@@ -152,16 +152,28 @@ namespace AirPilot
     internal sealed class SpeechSegments : IDisposable
     {
         readonly bool live;
-        readonly Action<byte[]> emit;
+        readonly Action<byte[]> emit, preview;
+        readonly Action started;
         readonly MemoryStream speech = new MemoryStream();
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
         bool speaking;
+        readonly int firstPreview, previewInterval;
+        readonly bool fastPreview;
+        int nextPreview;
 
-        internal SpeechSegments(bool live, Action<byte[]> emit)
+        internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
+              bool fastPreview = false, bool scrollControl = false)
         {
             this.live = live;
             this.emit = emit;
+            this.preview = preview;
+            this.started = started;
+            this.fastPreview = fastPreview;
+            firstPreview = nextPreview = SpeechAudio.BytesPerSecond * (fastPreview ? 5 : 7) / 10;
+            // The scroll controller can ask the separate hint service for
+            // faster updates. Keep a shared final/preview decoder at 300 ms.
+            previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl ? 2 : 3) : 8) / 10;
         }
         internal void Add(byte[] pcm)
         {
@@ -185,6 +197,7 @@ namespace AirPilot
                 voiced = loud ? voiced + 1 : 0;
                 if (voiced < 2) return;
                 speaking = true;
+                if(started!=null)started();
                 while (lead.Count > 0)
                 {
                     byte[] chunk = lead.Dequeue();
@@ -199,6 +212,20 @@ namespace AirPilot
                 speech.SetLength(0);
                 speaking = false;
                 voiced = silence = 0;
+                nextPreview = firstPreview;
+            }
+            else if (preview != null && ((loud && speech.Length >= nextPreview) ||
+                (fastPreview && silence == SpeechAudio.BytesPerSecond / 10 &&
+                 speech.Length >= firstPreview && speech.Length >= nextPreview - previewInterval / 2)))
+            {
+                // Bound rolling work to the last six seconds. Add a short silent
+                // tail for the decoder without modifying the final utterance.
+                int length = (int)speech.Length;
+                nextPreview = length + previewInterval;
+                int count = Math.Min(length, 6 * SpeechAudio.BytesPerSecond);
+                var snapshot = new byte[count + SpeechAudio.BytesPerSecond * 3 / 10];
+                Buffer.BlockCopy(speech.GetBuffer(), length - count, snapshot, 0, count);
+                preview(snapshot);
             }
         }
         internal byte[] Remaining() { return speaking && speech.Length > 0 ? speech.ToArray() : null; }
