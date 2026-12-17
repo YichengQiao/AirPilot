@@ -1,0 +1,103 @@
+phase	batch	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	first_picker_ms	first_restart_ms	title_review_ms	title_verified_ms	return_picker_ms	return_restart_ms
+trial	switch-a	zh	1302	FAIL	326	NA	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-a	zh	1303	PASS	179	350	0	1	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-a	zh	1310	PASS	NA	3173	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-spoken	zh	1301	FAIL	3547	NA	1	0	Events	NA	866	915	1032	3473	852	NA
+trial	switch-spoken	en	1301	FAIL	3948	NA	1	0	Events	NA	1206	1261	1387	3622	1215	NA
+trial	switch-guard	zh	1304	PASS	NA	125	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	zh	1305	PASS	NA	321	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	zh	1306	PASS	NA	80	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	zh	1307	PASS	NA	631	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	zh	1308	FAIL	NA	NA	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	zh	1309	PASS	NA	483	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	en	1304	PASS	NA	80	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	en	1305	PASS	NA	281	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	en	1306	PASS	NA	122	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	en	1307	PASS	NA	731	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	en	1308	FAIL	NA	NA	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-guard	en	1309	PASS	NA	448	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+trial	switch-issue	en	1302	FAIL	545	NA	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b-voice	zh	1301	PASS	3458	7849	1	0	Events	NA	852	891	967	3264	858	900
+fixed	switch-b-voice	en	1301	PASS	3880	8460	1	0	Events	NA	1196	1250	1330	3530	1177	1208
+fixed	switch-b	zh	1302	PASS	340	2916	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	zh	1303	PASS	182	349	0	1	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	zh	1304	PASS	NA	81	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	zh	1305	PASS	NA	280	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	zh	1306	PASS	NA	90	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	zh	1307	PASS	NA	674	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	zh	1308	PASS	NA	57	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	zh	1309	PASS	NA	463	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	zh	1310	PASS	NA	3273	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1302	PASS	341	2712	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1303	PASS	190	339	0	1	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1304	PASS	NA	61	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1305	PASS	NA	296	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1306	PASS	NA	83	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1307	PASS	NA	649	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1308	PASS	NA	64	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1309	PASS	NA	509	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+fixed	switch-b	en	1310	PASS	NA	3199	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1302	PASS	367	3027	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1303	PASS	176	409	0	1	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1304	PASS	NA	146	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1305	PASS	NA	283	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1306	PASS	NA	107	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1307	PASS	NA	727	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1308	PASS	NA	61	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1309	PASS	NA	551	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	zh	1310	PASS	NA	3446	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1302	PASS	386	2891	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1303	PASS	208	383	0	1	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1304	PASS	NA	115	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1305	PASS	NA	280	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1306	PASS	NA	112	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1307	PASS	NA	748	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1308	PASS	NA	60	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1309	PASS	NA	474	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c	en	1310	PASS	NA	3407	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+native	switch-c-voice	zh	1301	PASS	3506	7999	1	0	Events	NA	802	903	1003	3298	833	929
+native	switch-c-voice	en	1301	PASS	4008	8989	1	0	Events	NA	1226	1339	1369	3911	1201	1296
+regression	sw-reg-pair	zh	1211	PASS	1320	3844	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA
+regression	sw-reg-pair	en	1211	PASS	1468	4079	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA
+regression	sw-reg-revision	zh	1109	PASS	985	3598	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	NA
+regression	sw-reg-revision	en	1109	PASS	1373	3844	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	NA
+regression	sw-reg-guide	zh	507	PASS	984	3395	1	0	Events notes	1912	NA	NA	NA	NA	NA	NA
+regression	sw-reg-guide	en	507	PASS	1324	3665	1	0	Events notes	2524	NA	NA	NA	NA	NA	NA
+regression	sw-reg-dictation	zh	701	PASS	232	9926	1	0	Events notes notes notes	4536	NA	NA	NA	NA	NA	NA
+regression	sw-reg-dictation	zh	713	PASS	2311	11917	1	0	Events notes notes notes	6563	NA	NA	NA	NA	NA	NA
+regression	sw-reg-dictation	en	701	PASS	260	8894	1	0	Events notes notes	4432	NA	NA	NA	NA	NA	NA
+regression	sw-reg-dictation	en	713	PASS	2827	11490	1	0	Events notes notes	6865	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1311	PASS	837	3667	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1304	PASS	NA	280	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1308	PASS	NA	64	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1302	PASS	430	3117	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1303	PASS	200	449	0	1	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1305	PASS	NA	310	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1306	PASS	NA	152	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1307	PASS	NA	765	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1309	PASS	NA	541	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	zh	1310	PASS	NA	3229	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1311	PASS	922	3835	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1304	PASS	NA	294	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1308	PASS	NA	62	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1302	PASS	423	3230	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1303	PASS	171	354	0	1	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1305	PASS	NA	292	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1306	PASS	NA	153	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1307	PASS	NA	886	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1309	PASS	NA	515	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d	en	1310	PASS	NA	3333	1	0	Events	NA	NA	NA	NA	NA	NA	NA
+final	switch-d-voice	zh	1301	PASS	3564	7933	1	0	Events	NA	848	966	998	3300	802	863
+final	switch-d-voice	en	1301	PASS	3980	8706	1	0	Events	NA	1197	1312	1368	3586	1203	1288
+repeat	switch-d-repeat	zh	1301	PASS	3455	8007	1	0	Events	NA	801	902	953	3408	806	873
+repeat	switch-d-repeat	en	1301	PASS	3941	8686	1	0	Events	NA	1198	1315	1326	3634	1195	1276
+followup	sw-final-pair	zh	1211	PASS	1012	3620	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA
+followup	sw-final-pair	en	1211	PASS	1357	3776	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA
+followup	sw-final-revision	zh	1109	PASS	936	3364	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	NA
+followup	sw-final-revision	en	1109	PASS	1334	3723	2	0	Events subject subject	NA	NA	NA	NA	NA	NA	NA
+followup	sw-final-guide	zh	507	PASS	1011	3470	1	0	Events notes	1917	NA	NA	NA	NA	NA	NA
+followup	sw-final-guide	en	507	PASS	1305	3755	1	0	Events notes	2525	NA	NA	NA	NA	NA	NA
+followup	sw-final-dictation	zh	701	PASS	263	10067	1	0	Events notes notes notes	4611	NA	NA	NA	NA	NA	NA
+followup	sw-final-dictation	zh	713	PASS	2310	12195	1	0	Events notes notes notes	6537	NA	NA	NA	NA	NA	NA
+followup	sw-final-dictation	en	701	PASS	232	8888	1	0	Events notes notes	4422	NA	NA	NA	NA	NA	NA
+followup	sw-final-dictation	en	713	PASS	2662	11385	1	0	Events notes notes	6748	NA	NA	NA	NA	NA	NA

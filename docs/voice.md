@@ -13,6 +13,12 @@ Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”
 | Voice menu → Transcribe a WAV file | Transcribes one file for review. Use 16-bit PCM, mono or stereo, 8–96 kHz, up to 60 seconds. |
 | Settings → Speak replies | Uses an installed Windows voice. Beginning a new recording interrupts playback. Listening suppresses playback so the assistant does not hear its own answer. |
 
+### Switch windows while listening
+
+During hands-free listening, click the window name at the top of the panel. You can also say or type “Switch windows” on its own. Finish any draft in the prompt first. If an action is running, stop it before switching. Opening the window list turns off the microphone and cancels any pending approval.
+
+Choose a window yourself. **Switch & listen** starts a fresh session with the same speech settings once AirPilot verifies the window. **Resume here** starts over in the original window. **Back** leaves the microphone off. Earlier commands do not carry over. During dictation, “Switch windows” is part of the text.
+
 ### Voice scrolling
 
 Open [From snow to sea](../tests/fixtures/voice-scroll.html) in Edge and add `?lang=en` to the file URL. Select that window. In Background, choose **Voice scrolling** or enter “Voice scroll Item list”. “Start voice scrolling” also works in hands-free mode. When several areas qualify, choose one. In Preview or Guide, select **Review in Background**. Check the outline, app and recognizer. **Allow voice scrolling** starts a separate microphone session. Wait for **Ready to listen**.
@@ -123,6 +129,12 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 持续聆听从开口到识别结束，间隔抽查所选窗口的控件。双语配置下，英文临时音频片段交给本机 SenseVoice，整句交给本机 Whisper Base.en。听不清时会提示重说或键入，识别过程中改动的目标字段不会自动覆盖。简单英文显示值的格式建议会显示在审批前，键入和引号内的原文不做这种转换。中文识别器对混合英文和字母编号的表现较弱，建议用键入接续。了解[本机识别与合成语音测试](local-speech.md)。
 
 在练习便笺里试说「在标题填入周五例会，改成周一早会」。同一条最终转写中有明确的分隔符和一次改口时，AirPilot 会保留原字段，只提议填入「周一早会」。引号内的原文、否定、疑似停止词和多条命令不会触发这项改写。停顿过长可能被听成两条独立指令，请先核对预览。
+
+## 持续聆听时切换窗口
+
+在「持续聆听」中，点击面板顶部的窗口名，也可以单独说出或键入「切换窗口」。如果输入框里有草稿，请先处理。若有操作正在执行，请先停止。打开窗口列表时，麦克风会关闭，待确认的操作会取消。
+
+请手动选择目标窗口。点「切换并聆听」，核实窗口后会沿用原来的语音配置重新收音。点「原窗口 · 继续聆听」可在原窗口重新开始。点「返回」则保持麦克风关闭。旧指令不会继续执行。听写时说的「切换窗口」会作为正文处理。
 
 ## 语音滚动
 
