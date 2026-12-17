@@ -10,6 +10,7 @@ namespace AirPilot
     public static partial class Desktop
     {
         static partial void OnScrollProvider(bool direct);
+        static partial void OnScrollStage(string stage);
 
         static InvalidOperationException ScrollChanged([System.Runtime.CompilerServices.CallerLineNumber] int line=0)
         {
@@ -28,11 +29,11 @@ namespace AirPilot
         }
 
         internal static ScrollRegion ScrollStep(ScrollRegion expected,int direction,CancellationToken stop,
-            Func<bool> canSend=null)
+            Func<bool> canSend=null,bool checkProvider=false)
         {
             try {
-                if(expected==null)throw ScrollChanged();
-                using(new PhysicalPixels())return expected.Next(direction,stop,canSend);
+                if(expected==null || (checkProvider && direction!=0))throw ScrollChanged();
+                using(new PhysicalPixels())return expected.Next(direction,stop,canSend,checkProvider);
             } catch(OperationCanceledException) { throw; }
             catch(Exception e) { OnGuideCheck(e.GetType().Name);stop.ThrowIfCancellationRequested();throw ScrollChanged(); }
         }
@@ -97,6 +98,7 @@ namespace AirPilot
             internal Node Box { get { return new Node { Name=Name,Role="region",Enabled=true,
                 X=rect.Left-Scene.Left,Y=rect.Top-Scene.Top,W=rect.Right-rect.Left,H=rect.Bottom-rect.Top }; } }
 
+            static readonly int[] EdgePollDelays={5,5,10,20,40,70};
             readonly AutomationElement element;
             readonly NativeRect rect;
             readonly ControlType kind;
@@ -202,12 +204,14 @@ namespace AirPilot
                 // As for local picture checks, omit edit values and visit
                 // protected branches only far enough to reject the tree.
                 var scene=ReadTree(origin.Target,stop,copySource:true,artworkOnly:true,scrollRegions:true);
+                OnScrollStage("tree");
                 var f=Scope(scene);
                 if(!SameSurface(origin,scene) || origin.Left!=scene.Left || origin.Top!=scene.Top ||
                     origin.Width!=scene.Width || origin.Height!=scene.Height || origin.Sensitive!=scene.Sensitive ||
                     !before.Panes.SequenceEqual(f.Panes) || f.Scroll==null || f.Scroll.Dialog)throw ScrollChanged();
                 var doc=scene.Target.Name=="msedge"?scene.Nodes.Single(n=>n.Role=="document"):null;
                 if(scene.Sensitive && !BrowserCompositor(scene.Target,f.Panes))throw ScrollChanged();
+                OnScrollStage("surface");
                 var list=new List<ScrollRegion>();
                 var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var duplicates=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -290,10 +294,12 @@ namespace AirPilot
                 return pattern;
             }
 
-            internal ScrollRegion Next(int direction,CancellationToken stop,Func<bool> canSend)
+            internal ScrollRegion Next(int direction,CancellationToken stop,Func<bool> canSend,bool checkProvider)
             {
                 if(Interlocked.Exchange(ref consumed,1)!=0 || direction< -1 || direction>1)throw ScrollChanged();
+                OnScrollStage(direction==0?"idle":"begin");
                 var now=Find(Scene,stop).Single(x=>x.key==key);
+                OnScrollStage("found");
                 if(now.Name!=Name || now.kind!=kind || now.WholePage!=WholePage || now.parent!=parent || now.automationId!=automationId ||
                     now.Position!=Position || now.view!=view || now.horizontal!=horizontal ||
                     now.rect.Left!=rect.Left || now.rect.Top!=rect.Top || now.rect.Right!=rect.Right ||
@@ -310,23 +316,33 @@ namespace AirPilot
                 if(direction<0 && goal<=edge)goal=0;
                 if(direction>0 && 100-goal<=edge)goal=100;
                 bool moving=direction!=0 && goal!=Position;
-                var direct=moving?EdgeProvider.BindScroll(now.Scene,now.element,Position,horizontal,view,stop):null;
+                // Resolve the provider once before opening audio. Never carry
+                // that binding into a subsequent step, even on the same page.
+                var direct=moving || checkProvider?
+                    EdgeProvider.BindScroll(now.Scene,now.element,Position,horizontal,view,stop):null;
+                OnScrollStage("bound");
                 var pattern=now.Verify(stop);
+                OnScrollStage("ready");
                 if(!moving)return now;
                 if(canSend!=null && !canSend()) { stop.ThrowIfCancellationRequested();return now; }
                 stop.ThrowIfCancellationRequested();
                 if(direct!=null)direct(goal);
                 else pattern.SetScrollPercent(Scene.Target.Name=="msedge"?horizontal:ScrollPattern.NoScroll,goal);
+                OnScrollStage("sent");
                 OnScrollProvider(direct!=null);
                 // Read only. Never replay an uncertain or delayed dispatch.
+                // Poll sooner on a direct write. Keep the same six waits
+                // and 150 ms total budget for a slower renderer.
                 for(int i=0;i<7;i++) {
-                    if(i!=0)Pause(25,stop);
+                    if(i!=0)Pause(direct==null?25:EdgePollDelays[i-1],stop);
                     stop.ThrowIfCancellationRequested();
                     double result=pattern.Current.VerticalScrollPercent;
                     if(!(result>=0 && result<=100) || (result-Position)*direction<0)throw ScrollChanged();
                     if(result==Position || Math.Abs(result-goal)>tolerance)continue;
                     now.Position=result;
+                    OnScrollStage("echo");
                     now.Verify(stop);
+                    OnScrollStage("verified");
                     return now;
                 }
                 throw ScrollChanged();

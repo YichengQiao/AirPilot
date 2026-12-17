@@ -5,6 +5,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace AirPilot
 {
@@ -44,17 +46,25 @@ namespace AirPilot
                 if (pane == null || pane.Item1 <= 0 || pane.Item1 == t.Pid || pane.Item2 == 0) return false;
                 var handle = new IntPtr(pane.Item2);
                 if (Owner(handle) != pane.Item1 || GetAncestor(handle, 1) != root) return false;
-                using (var browser = Process.GetProcessById(t.Pid))
-                using (var gpu = Process.GetProcessById(pane.Item1))
+                // Pin both process objects while checking their creation
+                // times, publisher, relationship and live drawing surface.
+                const uint Query=0x0400,Synchronize=0x100000,WaitTimeout=258;
+                using (var browser = OpenProcess(Query|Synchronize,false,t.Pid))
+                using (var gpu = OpenProcess(Query|Synchronize,false,pane.Item1))
                 using (new PhysicalPixels())
                 {
-                    if (Birth(browser) != t.Born || Birth(gpu) <= t.Born ||
-                        browser.SessionId != gpu.SessionId || !EdgeSurface.DirectChild(gpu, browser)) return false;
+                    long born,child,exit,kernel,user;
+                    if (browser.IsInvalid || gpu.IsInvalid ||
+                        !GetProcessTimes(browser,out born,out exit,out kernel,out user) ||
+                        !GetProcessTimes(gpu,out child,out exit,out kernel,out user) ||
+                        DateTime.FromFileTimeUtc(born).Ticks!=t.Born || child<=born ||
+                        !EdgeSurface.SameSession(t.Pid,pane.Item1) ||
+                        !EdgeSurface.DirectChild(gpu,pane.Item1,t.Pid))return false;
                     string image = EdgeSurface.Image(browser);
                     if (image == null || !string.Equals(image, EdgeSurface.Image(gpu), StringComparison.OrdinalIgnoreCase) ||
-                        !EdgeSurface.Trusted(image) || !EdgeSurface.GpuThread(gpu)) return RejectGuide("Signature or GPU");
-                    return EdgeSurface.SingleSurface(root,t.Pid,handle,gpu.Id,guide) &&
-                        !gpu.HasExited && !browser.HasExited && Current(t);
+                        !EdgeSurface.Trusted(image) || !EdgeSurface.GpuThread(pane.Item1)) return RejectGuide("Signature or GPU");
+                    return EdgeSurface.SingleSurface(root,t.Pid,handle,pane.Item1,guide) &&
+                        WaitForSingleObject(gpu,0)==WaitTimeout && WaitForSingleObject(browser,0)==WaitTimeout && Current(t);
                 }
             }
             catch (Exception) { return false; } // missing APIs, inaccessible or changing process/window
@@ -74,10 +84,10 @@ namespace AirPilot
                 public IntPtr ExitStatus, Peb, Affinity, Priority, Id, Parent;
             }
             [DllImport("ntdll.dll")]
-            static extern int NtQueryInformationProcess(IntPtr process, int kind, out ProcessInfo info, int size, out int returned);
-            [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
-            static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder image, ref int size);
+            static extern int NtQueryInformationProcess(SafeProcessHandle process,int kind,out ProcessInfo info,int size,out int returned);
             [DllImport("kernel32.dll")] static extern IntPtr OpenThread(uint access, bool inherit, int tid);
+            [DllImport("kernel32.dll")] static extern bool ProcessIdToSessionId(int pid,out uint session);
+            [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle,uint milliseconds);
             [DllImport("kernel32.dll")] static extern uint GetProcessIdOfThread(IntPtr thread);
             [DllImport("kernel32.dll")] static extern int GetThreadDescription(IntPtr thread, out IntPtr value);
             [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr value);
@@ -86,42 +96,56 @@ namespace AirPilot
             [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
             [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr hwnd, WindowVisitor visitor, IntPtr state);
 
-            internal static bool DirectChild(Process gpu, Process browser)
+            internal static bool DirectChild(SafeProcessHandle gpu,int pid,int parent)
             {
                 ProcessInfo info;
                 int size = Marshal.SizeOf(typeof(ProcessInfo)), n;
-                return NtQueryInformationProcess(gpu.Handle, 0, out info, size, out n) == 0 &&
-                    n == size && info.Id.ToInt64() == gpu.Id && info.Parent.ToInt64() == browser.Id;
+                return NtQueryInformationProcess(gpu,0,out info,size,out n)==0 &&
+                    n==size && info.Id.ToInt64()==pid && info.Parent.ToInt64()==parent;
             }
 
-            internal static string Image(Process process)
+            internal static string Image(SafeProcessHandle process)
             {
                 var path = new StringBuilder(1024);
                 int size = path.Capacity;
-                return QueryFullProcessImageName(process.Handle, 0, path, ref size) ? path.ToString() : null;
+                return QueryFullProcessImageName(process,0,path,ref size) && size>0 && size==path.Length ? path.ToString() : null;
             }
 
-            internal static bool GpuThread(Process gpu)
+            internal static bool SameSession(int browser,int gpu)
             {
-                // An additional marker, never sufficient on its own. No command
-                // lines, process memory or page data are inspected.
-                foreach (ProcessThread thread in gpu.Threads)
-                {
-                    var h = OpenThread(0x0800, false, thread.Id); // QUERY_LIMITED_INFORMATION
-                    if (h == IntPtr.Zero) continue;
-                    IntPtr value = IntPtr.Zero;
-                    try
-                    {
-                        // GetThreadDescription returns an HRESULT. Any SUCCEEDED
-                        // value is valid, including positive success codes.
-                        if (GetProcessIdOfThread(h) == gpu.Id && GetThreadDescription(h, out value) >= 0 &&
-                            value != IntPtr.Zero && Marshal.PtrToStringUni(value) == "CrGpuMain") return true;
-                    }
-                    finally
-                    {
-                        if (value != IntPtr.Zero) LocalFree(value);
-                        CloseHandle(h);
-                    }
+                uint first,second;
+                return ProcessIdToSessionId(browser,out first) && ProcessIdToSessionId(gpu,out second) && first==second;
+            }
+
+            static long lastGpuThread;
+            internal static bool LiveGpuThread(int pid,int tid)
+            {
+                const uint QueryLimited=0x0800,Synchronize=0x100000,WaitTimeout=258;
+                var h=OpenThread(QueryLimited|Synchronize,false,tid);
+                if(h==IntPtr.Zero)return false;
+                IntPtr value=IntPtr.Zero;
+                try {
+                    return GetProcessIdOfThread(h)==pid && GetThreadDescription(h,out value)>=0 &&
+                        value!=IntPtr.Zero && Marshal.PtrToStringUni(value)=="CrGpuMain" &&
+                        WaitForSingleObject(h,0)==WaitTimeout;
+                } finally {
+                    if(value!=IntPtr.Zero)LocalFree(value);
+                    CloseHandle(h);
+                }
+            }
+
+            internal static bool GpuThread(int pid)
+            {
+                // Process.Threads builds a machine-wide snapshot on .NET
+                // Framework. Remember one pair of IDs as a lookup hint only.
+                // Reopen the thread and validate owner, name and liveness.
+                long hint=Interlocked.Read(ref lastGpuThread);
+                if((hint>>32)==pid && LiveGpuThread(pid,unchecked((int)hint)))return true;
+                using(var gpu=Process.GetProcessById(pid))
+                foreach(ProcessThread thread in gpu.Threads) {
+                    if(!LiveGpuThread(pid,thread.Id))continue;
+                    Interlocked.Exchange(ref lastGpuThread,((long)pid<<32)|(uint)thread.Id);
+                    return true;
                 }
                 return false;
             }

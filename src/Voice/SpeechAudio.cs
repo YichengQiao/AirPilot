@@ -159,7 +159,7 @@ namespace AirPilot
         readonly MemoryStream speech = new MemoryStream();
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
-        bool speaking;
+        bool speaking, openingScroll;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst;
         readonly bool fastPreview;
         int nextPreview, quietPreview;
@@ -181,6 +181,7 @@ namespace AirPilot
             // Look for two matching directions early. Back off sooner when
             // the same local decoder also has to handle the final audio.
             scrollBurst = fastPreview && scrollControl ? SpeechAudio.BytesPerSecond * (shareDecoder ? 1 : 2) : 0;
+            openingScroll=scrollBurst>0;
             previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl && !shareDecoder ? 2 : 3) : 8) / 10;
             secondInterval=early?SpeechAudio.BytesPerSecond/5:previewInterval;
             quietPreview=firstPreview;
@@ -233,6 +234,7 @@ namespace AirPilot
                 emit(speech.ToArray());
                 speech.SetLength(0);
                 speaking = false;
+                openingScroll=false;
                 voiced = silence = 0;
                 nextPreview = quietPreview = firstPreview;
             }
@@ -245,10 +247,14 @@ namespace AirPilot
                 // Bound rolling work to the last six seconds. Add a short silent
                 // tail for the decoder without modifying the final utterance.
                 int length = (int)speech.Length;
-                int interval=length<scrollBurst?SpeechAudio.BytesPerSecond*3/20:
+                // Two additional hints in the opening second of a local
+                // scroll session. Even a quiet tail needs 100 ms of new PCM.
+                // Subsequent phrases retain the normal decoder workload.
+                bool opening=openingScroll && length<=SpeechAudio.BytesPerSecond;
+                int interval=opening?SpeechAudio.BytesPerSecond/10:length<scrollBurst?SpeechAudio.BytesPerSecond*3/20:
                     nextPreview==firstPreview?secondInterval:previewInterval;
                 nextPreview=length+interval;
-                quietPreview=length+interval/2;
+                quietPreview=opening?nextPreview:length+interval/2;
                 int count = Math.Min(length, 6 * SpeechAudio.BytesPerSecond);
                 var snapshot = new byte[count + SpeechAudio.BytesPerSecond * 3 / 10];
                 Buffer.BlockCopy(speech.GetBuffer(), length - count, snapshot, 0, count);

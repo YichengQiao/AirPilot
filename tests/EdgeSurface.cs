@@ -14,6 +14,44 @@ namespace AirPilot
 {
     public static partial class Desktop
     {
+        [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        [DllImport("kernel32.dll")] static extern IntPtr OpenThread(uint access,bool inherit,int tid);
+        [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr thread,uint milliseconds);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+        static extern int SetThreadDescription(IntPtr thread,string name);
+
+        internal static bool GpuHintRegression()
+        {
+            // Exercise the real OS lookup solely inside the test process.
+            // A hint must expire on a rename, another owner or thread exit.
+            int tid=0;
+            bool ok=false;
+            IntPtr held=IntPtr.Zero;
+            using(var own=Process.GetCurrentProcess()) {
+                if(!EdgeSurface.SameSession(own.Id,own.Id) || EdgeSurface.SameSession(own.Id,-1))return false;
+                var test=new Thread(()=>{
+                    tid=GetCurrentThreadId();
+                    var thread=GetCurrentThread();
+                    if(SetThreadDescription(thread,"CrGpuMain")<0 ||
+                        !EdgeSurface.GpuThread(own.Id) || !EdgeSurface.GpuThread(own.Id) ||
+                        EdgeSurface.LiveGpuThread(-1,tid) || SetThreadDescription(thread,"Renamed")<0 ||
+                        EdgeSurface.GpuThread(own.Id) || SetThreadDescription(thread,"CrGpuMain")<0)return;
+                    ok=EdgeSurface.GpuThread(own.Id);
+                    held=OpenThread(0x100800,false,tid);
+                });
+                test.Start();test.Join();
+                // Keep the terminated object alive so a stale ID cannot pass
+                // just because the OS already discarded its thread object.
+                if(held==IntPtr.Zero)return false;
+                try {
+                    return ok && WaitForSingleObject(held,2000)==0 &&
+                        !EdgeSurface.LiveGpuThread(own.Id,tid) && !EdgeSurface.GpuThread(own.Id);
+                } finally { CloseHandle(held); }
+            }
+        }
+
         internal static bool FragmentRegression()
         {
             int[] host={42,92,4,0,0,765}, expected={42,92,4,5,1,18}, relative={3,5,1,18};
@@ -73,6 +111,7 @@ namespace AirPilot
 
         static void Offline()
         {
+            Check(Desktop.GpuHintRegression(),"Stale or mismatched GPU thread or session accepted");
             Check(Desktop.FragmentRegression(),"Renderer, document or node mismatch accepted");
             Check(Desktop.GuideBoundsRegression(),"Guide clipping widened a whole-window approval");
             Check(Desktop.DriveOrigin("https://example.test:8443/private?query=x#target")=="https://example.test:8443","Origin");

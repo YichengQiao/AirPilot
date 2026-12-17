@@ -6,7 +6,7 @@ param(
     [ValidateRange(501,515)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
     [ValidateRange(701,722)][int[]]$DictationCase,
-    [ValidateRange(801,832)][int[]]$VoiceScrollCase,
+    [ValidateRange(801,834)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1007)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
@@ -49,7 +49,7 @@ if (($SwitchCase -contains 1301) -and !$Bilingual) {
     throw 'Spoken window switching requires -Bilingual with both local recognizers running.'
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
-    throw 'Voice scroll cases 817 through 832 require -PrivateDesktop.'
+    throw 'Voice scroll cases 817 through 834 require -PrivateDesktop.'
 }
 if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
     throw 'Dictation cases 719 through 722 require -PrivateDesktop.'
@@ -65,7 +65,7 @@ if ($PrivateDesktop) {
         !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase)) {
         throw 'Choose exactly one guide, dictation, handoff, revision, window switch or voice scroll group for the separate desktop.'
     }
-    if (!$Bilingual -and ($VoiceScrollCase | Where-Object { $_ -in 802,817,820,831,832 })) {
+    if (!$Bilingual -and ($VoiceScrollCase | Where-Object { $_ -in 802,817,820,831,832,834 })) {
         throw 'Spoken scrolling requires -Bilingual with both local recognizers running.'
     }
 }

@@ -31,6 +31,7 @@ namespace AirPilot
         partial void OnScrollVerified(int direction,double position);
         partial void BeforeScrollClaim(int direction);
         partial void OnScrollSent(int direction);
+        partial void OnScrollHeard(int phrase,string word,bool final);
         partial void OnSpokenScrollStop(int phrase,bool final);
 
         static string ScrollLabel(Desktop.ScrollRegion area)
@@ -54,6 +55,7 @@ namespace AirPilot
             var s=scrolling;
             if(s==null || !recording || !takeover.Armed || job==null || job.IsCancellationRequested)return;
             string word=ScrollSpeech.Control(text,!final);
+            OnScrollHeard(phrase,word,final);
             if(word=="stop") {
                 if(s.Motion.TryStop(phrase,final)) {
                     OnSpokenScrollStop(phrase,final);
@@ -163,7 +165,7 @@ namespace AirPilot
                 }
                 CheckScroll(chosen,stop);
                 CloseLiveAudio();
-                area=await LiveInputWork(token=>Desktop.ScrollStep(area,0,token),stop);
+                area=await LiveInputWork(token=>Desktop.ScrollStep(area,0,token,checkProvider:true),stop);
                 CheckScroll(chosen,stop);
                 await RunScroll(chosen,area,route,source);
             } finally {

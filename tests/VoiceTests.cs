@@ -703,14 +703,30 @@ internal static class VoiceTests
                 }
             },null,true,true,shareDecoder:shared)) {
                 for(int i=1;i<=52;i++) { sound[0]=(byte)i; detector.Add(sound); }
-                Check(snapshots.SequenceEqual(shared?new[]{10,13,16,19,22,28,34,40,46,52}:
-                    new[]{10,13,16,19,22,25,28,31,34,37,40,44,48,52}),"Scroll preview timing changed");
+                Check(snapshots.SequenceEqual(shared?new[]{10,12,14,16,18,20,22,28,34,40,46,52}:
+                    new[]{10,12,14,16,18,20,22,25,28,31,34,37,40,44,48,52}),"Scroll preview timing changed");
                 for(int i=0;i<13;i++)detector.Add(new byte[frame]);
                 Check(final!=null && final.Length==65*frame && final[51*frame]==52 &&
                     final.Skip(52*frame).All(b=>b==0),"Scroll previews changed the final PCM");
                 snapshots.Clear();
-                for(int i=1;i<=13;i++) { sound[0]=(byte)i; detector.Add(sound); }
-                Check(snapshots.SequenceEqual(new[]{10,13}),"New phrase inherited the previous cadence");
+                for(int i=1;i<=28;i++) { sound[0]=(byte)i; detector.Add(sound); }
+                Check(snapshots.SequenceEqual(shared?new[]{10,13,16,19,22,28}:new[]{10,13,16,19,22,25,28}),
+                    "Opening scroll samples repeated on a later phrase");
+            }
+            snapshots.Clear();
+            using(var detector=new SpeechSegments(true,a=>{},a=>snapshots.Add((a.Length-padding)/frame),
+                null,true,true,shareDecoder:shared)) {
+                for(int i=0;i<10;i++)detector.Add(sound);
+                detector.Add(new byte[frame]);
+                Check(snapshots.SequenceEqual(new[]{10}),"One quiet frame duplicated a scroll hint");
+                detector.Add(new byte[frame]);
+                Check(snapshots.SequenceEqual(new[]{10,12}),"Missing a fresh quiet scroll sample");
+            }
+            snapshots.Clear();
+            using(var detector=new SpeechSegments(true,a=>{},a=>snapshots.Add((a.Length-padding)/frame),
+                null,false,true,shareDecoder:shared)) {
+                for(int i=0;i<46;i++)detector.Add(sound);
+                Check(snapshots.SequenceEqual(new[]{14,30,46}),"Extra opening samples on a non-local decoder");
             }
         }
     }

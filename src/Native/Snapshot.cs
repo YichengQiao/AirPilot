@@ -329,12 +329,14 @@ namespace AirPilot
             shot.Target.Title = frame.Caption = caption.ToString();
             AutomationElement cached;
             OnTreeRead(target);
+            if(scrollRegions)OnScrollStage("request");
             try { cached=root.GetUpdatedCache(request); }
             catch (IndexOutOfRangeException ex)
             {
                 // Edge can replace the document while UIA is decoding the tree.
                 throw new InvalidOperationException("窗口正在更新，请重新预览。 Window is changing. Preview again.",ex);
             }
+            if(scrollRegions)OnScrollStage("cached");
             Walk(cached, shot, frame, 0, token);
             shot.Surface = string.Join("|", target.Pid, target.Born, target.Handle, frame.Class,
                 string.Join(",", frame.Root), string.Join("/", frame.Pages), frame.Caption);

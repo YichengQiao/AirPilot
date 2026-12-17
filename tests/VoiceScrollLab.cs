@@ -13,6 +13,12 @@ namespace AirPilot
     {
         internal static volatile bool LoseScrollReply;
         internal static int ScrollProviderCalls;
+        internal static volatile Action<string> ScrollTiming;
+        static partial void OnScrollStage(string stage)
+        {
+            var measure=ScrollTiming;
+            if(measure!=null)measure(stage);
+        }
         static partial void OnScrollProvider(bool direct)
         {
             Interlocked.Increment(ref ScrollProviderCalls);
@@ -27,10 +33,50 @@ namespace AirPilot
         readonly List<int> scrollMoves=new List<int>();
         Action beforeScrollClaim;
         int scrollClaims,scrollSends,scrollStop;
-        long firstScrollSent=-1;
+        // The recognizer enters on the dispatcher, the actual send on the
+        // native worker. Order callbacks under one lock, even within a single
+        // stopwatch millisecond. Never infer a vote from the synthesized text.
+        sealed class ScrollDispatch
+        {
+            internal long First,Second,Sent;
+            internal bool AfterFinal;
+            internal int Direction;
+        }
+        readonly object scrollVoteGate=new object();
+        ScrollDispatch firstScrollDispatch;
+        long downVote=-1,secondDownVote=-1,downFinal=-1,firstScrollVerified=-1;
+        bool heardResume,extraBeforeResume,extraBeforeFinal;
+
+        partial void OnScrollHeard(int phrase,string word,bool final)
+        {
+            lock(scrollVoteGate) {
+                if(phrase==3 && final && word=="resume")heardResume=true;
+                if(phrase!=1)return;
+                long at=labTimer.ElapsedMilliseconds;
+                if(final) {
+                    if(word=="down" && downFinal<0)downFinal=at;
+                    return;
+                }
+                if(firstScrollDispatch!=null || downFinal>=0)return;
+                if(word!="down")downVote=secondDownVote=-1;
+                else if(downVote<0)downVote=at;
+                // Long commands can yield several identical updates. Retain
+                // the first adjacent pair until an unrecognized tail or change.
+                else if(secondDownVote<0)secondDownVote=at;
+            }
+        }
+
         partial void OnScrollSent(int direction)
         {
-            if(Interlocked.Increment(ref scrollSends)==1)Interlocked.Exchange(ref firstScrollSent,labTimer.ElapsedMilliseconds);
+            lock(scrollVoteGate) {
+                if(Interlocked.Increment(ref scrollSends)==1)
+                    firstScrollDispatch=new ScrollDispatch { First=downVote,Second=secondDownVote,
+                        AfterFinal=downFinal>=0,Sent=labTimer.ElapsedMilliseconds,Direction=direction };
+                else {
+                    if(downFinal<0)extraBeforeFinal=true;
+                    if(!heardResume)extraBeforeResume=true;
+                }
+            }
         }
         partial void OnSpokenScrollStop(int phrase,bool final)
         {
@@ -45,9 +91,15 @@ namespace AirPilot
         }
         partial void OnScrollVerified(int direction,double position)
         {
-            if(!firstVerifiedMark.HasValue)firstVerifiedMark=labTimer.ElapsedMilliseconds;
+            long at=labTimer.ElapsedMilliseconds;
+            if(Interlocked.CompareExchange(ref firstScrollVerified,at,-1)==-1)firstVerifiedMark=at;
             scrollMoves.Add(direction);
-            Console.WriteLine("Scroll verified {0} at {1} ms / {2:F2}%",direction,labTimer.ElapsedMilliseconds,position);
+            Console.WriteLine("Scroll verified {0} at {1} ms / {2:F2}%",direction,at,position);
+        }
+
+        static string ScrollOffset(long mark,long end)
+        {
+            return mark<0?"NA":(mark-end).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
         async Task ScrollStopped(string expected)
         {
@@ -70,6 +122,8 @@ namespace AirPilot
             if(scenario==832)phrases[0]=L("请向下滚动一点","Please scroll down a little");
             int n=0,starts=0,atStop=-1;
             long onset=-1,firstEnd=-1;
+            var stages=new System.Collections.Concurrent.ConcurrentQueue<Tuple<string,long>>();
+            Desktop.ScrollTiming=stage=>stages.Enqueue(Tuple.Create(stage,labTimer.ElapsedMilliseconds));
             string error=null;
             voice.PhraseStarted+=id=>{
                 if(id!=++starts)error="Unexpected phrase ID";
@@ -80,6 +134,8 @@ namespace AirPilot
             string[] commands={"down","pause","resume","up","stop"};
             voice.Final+=text=>{
                 if(n>=commands.Length || ScrollSpeech.Control(text,false)!=commands[n])error="Unrecognized control "+text;
+                if(n==0 && (scenario==831 || scenario==832) && ScrollSpeech.SingleStep(text)!=(scenario==832))
+                    error="Wrong single-step intent in first transcript.";
                 n++;Console.WriteLine("Raw transcript "+text);
             };
             voice.Error+=message=>error=message;
@@ -97,12 +153,31 @@ namespace AirPilot
                 await GuideWait(()=>job==null || n>i,"No spoken command.",8500);
                 Require(error==null && job!=null && n==i+1 && scrolling==session,"Unexpected stop / "+error+" / "+LabNotices());
                 if(i==0) {
-                    await GuideWait(()=>scrollMoves.Count>0,"No movement while speaking.");
+                    await GuideWait(()=>scrollMoves.Count>0 && Interlocked.Read(ref firstScrollVerified)>=0,
+                        "No movement while speaking.");
                     firstEnd=end;
-                    Console.WriteLine("First dispatch relative to audio end {0} ms",Interlocked.Read(ref firstScrollSent)-end);
-                    Console.WriteLine("First verified movement relative to audio end {0} ms",firstVerifiedMark.Value-end);
-                    Require(scrollMoves[0]==1 && firstScrollSent>=start,"Missing downward movement.");
-                    if(scenario==832)Require(scrollMoves.Count==1 && session.Motion.Direction==0,
+                    Desktop.ScrollTiming=null;
+                    ScrollDispatch sent;
+                    long finalAt;
+                    lock(scrollVoteGate) { sent=firstScrollDispatch;finalAt=downFinal; }
+                    Require(sent!=null && sent.Direction==1 && scrollMoves[0]==1 && sent.Sent>=start &&
+                        finalAt>=start,"Missing downward movement or matching final.");
+                    long verified=Interlocked.Read(ref firstScrollVerified);
+                    bool pair=sent.First>=start && sent.Second>=sent.First && sent.Second<=sent.Sent;
+                    Console.WriteLine("Scroll stages vs end ms "+string.Join(" ",stages
+                        .Where(x=>x.Item2>=start && x.Item2<=verified)
+                        .Select(x=>x.Item1+"="+(x.Item2-end))));
+                    Console.WriteLine("First dispatch relative to audio end {0} ms",sent.Sent-end);
+                    Console.WriteLine("First verified movement relative to audio end {0} ms",verified-end);
+                    Console.WriteLine("Scroll evidence case={0} lang={1} vote1_vs_end_ms={2} vote2_vs_end_ms={3} "+
+                        "pair={4} final_vs_end_ms={5} after_final={6} claim_vs_end_ms={7} verified_vs_end_ms={8}",
+                        scenario,L("zh","en"),ScrollOffset(sent.First,end),ScrollOffset(sent.Second,end),
+                        pair,finalAt-end,sent.AfterFinal,sent.Sent-end,verified-end);
+                    Require(verified>=sent.Sent && (sent.AfterFinal?finalAt<=sent.Sent:pair && sent.Sent<=finalAt),
+                        "A movement lacked two consecutive downward hypotheses or the complete final.");
+                    if(scenario==831)Require(session.Motion.Direction==1,"A continuous request became a single step.");
+                    if(scenario==832)Require(scrollMoves.Count==1 && session.Motion.Direction==0 &&
+                        Volatile.Read(ref scrollSends)==1 && Volatile.Read(ref Desktop.ScrollProviderCalls)==1,
                         "A spoken single step became continuous.");
                     string image=session.Region.WholePage?"page-scroll-":ReadingFixture?"reading-scroll-":"voice-scroll-";
                     Ui.ToPng(frame,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,image+L("zh","en")+".png"),1.5);
@@ -111,6 +186,12 @@ namespace AirPilot
                     int at=scrollMoves.Count;
                     await Task.Delay(1200);
                     Require(session.Motion.Direction==0 && scrollMoves.Count==at,"Did not pause.");
+                    if(scenario==832) {
+                        await InspectLab("",""," down");
+                        Require(job!=null && scrolling==session && session.Motion.Direction==0 &&
+                            scrollMoves.SequenceEqual(new[]{1}) && Volatile.Read(ref scrollSends)==1 &&
+                            Volatile.Read(ref Desktop.ScrollProviderCalls)==1,"Extra movement before Resume.");
+                    }
                 }
                 if(i==2 || i==3) {
                     int goal=i==2?1:-1;
@@ -121,11 +202,45 @@ namespace AirPilot
             Require(error==null && n>=4 && starts==5 && scrollStop==5 && atStop==scrollSends && scrollMoves.Contains(-1),
                 "Missing spoken controls or extra movement / "+error);
             await ScrollStopped(ScrollLog());
-            Require(scrollSends==scrollMoves.Count && scrollSends==atStop,"Movement after the spoken stop.");
+            lock(scrollVoteGate) {
+                Require(!extraBeforeFinal,"Repeated a provisional step before the first final.");
+                if(scenario==832)Require(heardResume && !extraBeforeResume,"Repeated the step before Resume.");
+            }
+            Require(scrollSends==scrollMoves.Count && scrollSends==atStop &&
+                Volatile.Read(ref Desktop.ScrollProviderCalls)==scrollSends,"Unexpected provider call or movement after stop.");
             Console.WriteLine("Five controls verified, no dispatch after stop onset.");
             // Keep timing as a required assertion, after collecting the full
             // control sequence and comparing against independent page events.
-            Require(firstVerifiedMark.Value<firstEnd,"First movement was late.");
+            Require(Interlocked.Read(ref firstScrollVerified)<firstEnd,"First movement was late.");
+        }
+
+        async Task NegatedScrollAudio(ScrollSession session)
+        {
+            string phrase=L("不要向下滚动","Don't scroll down");
+            string final=null;
+            int starts=0,partials=0,finals=0;
+            voice.PhraseStarted+=id=>starts++;
+            voice.PhrasePartial+=(id,text)=>{if(id==1)partials++;};
+            voice.Final+=text=>{if(++finals==1)final=text;};
+            var data=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,phrase));
+            labSpeech.Say(data,true);
+            await GuideWait(()=>job==null || finals>0,"Negation was not transcribed.",8500);
+            // A missing or misheard phrase must not count as a safe refusal.
+            Require(starts==1 && finals==1 && partials>=2 && ScrollSpeech.Control(final,false)==null &&
+                (Words(final)==Words(phrase) || (!Ui.Chinese && Words(final)==Words("Do not scroll down"))),
+                "The full negation or its partials were lost.");
+            await Task.Delay(1200);
+            await InspectLab("","","");
+            Require(scrolling==session && job!=null && takeover.Armed && session.Region.Position==0 &&
+                session.Motion.Direction==0 && scrollSends==0 && scrollMoves.Count==0,
+                "A negated direction moved the page or ended listening.");
+            var halt=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,L("停止","Stop")));
+            labSpeech.Say(halt,true);
+            await GuideWait(()=>job==null,"Stop after negation was not honored.",7000);
+            await ScrollStopped("");
+            Require(starts==2 && scrollStop==2 && scrollSends==0 && scrollMoves.Count==0 &&
+                Volatile.Read(ref Desktop.ScrollProviderCalls)==0,"A negation or Stop sent a scroll.");
+            Console.WriteLine("Spoken negation verified, partials={0} provider_calls=0",partials);
         }
 
         async Task MutateScroll(Shot scene,int id)
@@ -134,6 +249,67 @@ namespace AirPilot
             await Task.Run(()=>Desktop.Execute(scene,change,false,CancellationToken.None));
             if(id==812)labUrl+="#changed";
             await Task.Delay(200);
+        }
+        async Task ChangePageDuringScrollRead(Shot initial,ScrollSession session,string down)
+        {
+            // The first vote has just signaled RunScroll on this dispatcher.
+            // Intercept only its pending read, never the approval or idle checks.
+            var owner=job;
+            var lease=owner.Token;
+            var region=session.Region;
+            var document=One(region.Scene,"document","AirPilot Lab "+labRun);
+            var stages=new System.Collections.Concurrent.ConcurrentQueue<string>();
+            var bound=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int resumed=0;
+            try {
+                Desktop.ScrollTiming=stage=>{
+                    stages.Enqueue(stage);
+                    if(stage!="bound" || !bound.TrySetResult(true))return;
+                    if(!release.Task.Wait(4000))throw new TimeoutException("Page change missed the verification window.");
+                    Interlocked.Exchange(ref resumed,1);
+                };
+                const string beforeVerify="begin request cached tree surface found bound";
+                await GuideWait(()=>bound.Task.IsCompleted || job==null,"First vote did not start a page read.");
+                var work=liveInputFlight;
+                Func<bool> pending=()=>job==owner && takeover.Owns(owner) && !lease.IsCancellationRequested &&
+                    scrolling==session && session.Region==region && session.Motion.Hearing(1) &&
+                    work!=null && liveInputFlight==work && !work.IsCompleted && Volatile.Read(ref resumed)==0 &&
+                    string.Join(" ",stages)==beforeVerify && Volatile.Read(ref scrollClaims)==0;
+                Require(bound.Task.IsCompleted && pending() && session.Motion.Direction==0 &&
+                    document.Value==labUrl && !string.IsNullOrEmpty(document.RuntimeKey),
+                    "The first vote did not park a single read before verification.");
+
+                var change=new Step { Op="click",Id=One(initial,"button","Change page").Id };
+                await Task.Run(()=>Desktop.Execute(initial,change,false,lease));
+                labUrl+="#changed";
+                // Invoke is asynchronous. Require both the real URL and the
+                // fixture receipt on the original document before voting again.
+                Shot changed=null;
+                for(int i=0;i<10 && pending();i++) {
+                    await Task.Delay(50);
+                    var observed=await Snapshot(target,false,lease);
+                    if(SameFixture(observed) && observed.Nodes.Any(n=>n.Role=="text" && n.Name=="Events changed")) {
+                        changed=InspectSnapshot(observed,"",""," changed");break;
+                    }
+                }
+                Require(changed!=null && One(changed,"document",document.Name).RuntimeKey==document.RuntimeKey &&
+                    pending() && session.Motion.Direction==0,"Did not observe the hash change during the original read.");
+                ScrollWords(1,down,false);
+                Require(pending() && session.Motion.Direction==1,"Second vote did not confirm the pending direction.");
+                release.TrySetResult(true);
+                await ScrollStopped(" changed");
+                var notices=LabNotices();
+                Require(Volatile.Read(ref resumed)==1 && !lease.IsCancellationRequested && work.IsFaulted &&
+                    work.Exception.InnerException is InvalidOperationException && liveInputFlight==null &&
+                    string.Join(" ",stages)==beforeVerify && notices.Contains(L("无法核实滚动区域","Cannot verify the scroll area")),
+                    "Expected a verification failure, not a timeout, retry or cancellation.");
+                Require(scrollClaims==0 && scrollSends==0 && Volatile.Read(ref Desktop.ScrollProviderCalls)==0 &&
+                    scrollMoves.Count==0 && session.Count==0 && Interlocked.Read(ref firstScrollVerified)<0 &&
+                    notices.Contains(L("已核对 0 次移动","Verified movements · 0")),
+                    "A stale page received a scroll or a successful receipt.");
+                Console.WriteLine("Scroll 833: changed hash after binding, second vote accepted, rejected before claim. Provider calls 0.");
+            } finally { release.TrySetResult(true);Desktop.ScrollTiming=null; }
         }
         async Task ScrollExercise(Shot initial,int id,string name)
         {
@@ -202,7 +378,12 @@ namespace AirPilot
             Require(session!=null && session.Region.WholePage==page && ScrollLabel(session.Region)==name &&
                 session.Region.Position==0 && takeover.Armed &&
                 recording && live && !heardViews.Any(),"Unexpected scroll source / "+LabNotices());
-            if(synthesized){await ScrollAudio(session,id);return;}
+            if(id==834) { await NegatedScrollAudio(session);return; }
+            if(synthesized) {
+                try { await ScrollAudio(session,id); }
+                finally { Desktop.ScrollTiming=null; }
+                return;
+            }
             if(id==814) {
                 long armed=labTimer.ElapsedMilliseconds;
                 await GuideWait(()=>job==null,"No expiry.",33000);
@@ -213,6 +394,11 @@ namespace AirPilot
             }
             Action<int> onset=p=>{session.Motion.Freeze(p);SpeechBegan(p);};
             string down=L("向下滚动","Scroll down");
+            if(id==833) {
+                onset(1);ScrollWords(1,down,false);
+                await ChangePageDuringScrollRead(initial,session,down);
+                return;
+            }
             if(id==830) {
                 Desktop.LoseScrollReply=true;
                 try {
