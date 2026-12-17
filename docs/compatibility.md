@@ -2,7 +2,7 @@
 
 On 17 December 2026, AirPilot passed **11 of 11** checks in Microsoft Edge 159.0.4402.55 and **7 of 7** in the open-source [simple-notepad editor](https://github.com/Lavertis/simple-notepad/tree/d61dfbb5d98a5c3fd9fef542807b5dd59e1e6a96). These results cover one Windows 11 x64 computer, build 26300.10253, with one display and a reported 120 DPI desktop setting (125%). The editor is a WinForms application with a native multiline text control. Microsoft’s packaged Notepad 11.2609.11.0 was left unopened because this test could not guarantee an isolated session.
 
-The run used synthetic English and Chinese text, the local command parser and background execution. It bypassed the cockpit and speech recognition. No microphone, model, live site or user document participated. The [practice workflows](../PLAN.md) cover the cockpit separately.
+The run used synthetic English and Chinese text, the local command parser and background execution. It bypassed the cockpit and speech recognition. No microphone, model, live site or user document participated. The [practice workflows](../tests/InteractiveTests.cs) cover the cockpit separately.
 
 ## Reproduce the checks
 

@@ -6,7 +6,7 @@
   <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.1.0/AirPilot-0.1.0-win-x64.zip"><strong>下载 v0.1.0 Windows x64 便携版</strong></a>
   &nbsp; · &nbsp; <a href="README.md">English</a>
   &nbsp; · &nbsp; <a href="#从源码运行">源码构建</a>
-  &nbsp; · &nbsp; <a href="PLAN.md">换机开发与路线图</a>
+  &nbsp; · &nbsp; <a href="docs/compatibility.md">兼容性实测</a>
 </p>
 
 **AirPilot 是一款 Windows 原生语音与屏幕助手。** 选中一个窗口，试试「在标题填入项目复盘，然后在备注填入周五上午十点，然后点击保存」。窗口里会出现三个编号，你可以逐项确认，也能随时叫停。练习便笺支持全程离线打字，无需注册或配置密钥。
@@ -73,6 +73,6 @@ cd AirPilot
 | [中英文语音](docs/voice.md) | 30 条合成语音有 27 条匹配。真人声和环境噪声仍需验证。 |
 | [模型规划](docs/models.md) | 本机视觉模型在两种布局下找到了指定色块，在中英文便笺里选对了保存按钮。云服务尚未逐家实测。 |
 
-想参与开发，可以从[换机步骤和开发计划](PLAN.md)开始。反馈兼容性时，请附 Windows 版本、应用版本、显示缩放、可公开的示例指令和实际结果。请勿上传个人截图、凭据或私密信息。
+反馈兼容性时，请附 Windows 版本、应用版本、显示缩放、可公开的示例指令和实际结果。请勿上传个人截图、凭据或私密信息。
 
 [MIT 许可](LICENSE) · AirPilot 是独立开发的 Windows 项目，灵感来自 [Freefall](https://github.com/walidboulanouar/freefall) 和 [OpenAI Skydive](https://openai.com/index/meet-skydive/)，与两者均无隶属关系。
