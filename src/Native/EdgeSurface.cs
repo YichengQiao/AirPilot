@@ -35,7 +35,7 @@ namespace AirPilot
 
         // A read-only local pointer can coexist with an unrelated translation
         // bubble. A crop or foreground plan still requires a popup-free window.
-        static bool VerifiedSurface(Target t,IList<Tuple<int,long>> panes,NativeRect? guide)
+        static bool VerifiedSurface(Target t,IList<Tuple<int,long>> panes,NativeRect? guide,Func<bool> togglePage=null)
         {
             try
             {
@@ -61,9 +61,22 @@ namespace AirPilot
                         !EdgeSurface.SameSession(t.Pid,pane.Item1) ||
                         !EdgeSurface.DirectChild(gpu,pane.Item1,t.Pid))return false;
                     string image = EdgeSurface.Image(browser);
-                    if (image == null || !string.Equals(image, EdgeSurface.Image(gpu), StringComparison.OrdinalIgnoreCase) ||
-                        !EdgeSurface.Trusted(image) || !EdgeSurface.GpuThread(pane.Item1)) return RejectGuide("Signature or GPU");
-                    return EdgeSurface.SingleSurface(root,t.Pid,handle,pane.Item1,guide) &&
+                    if (image == null || !string.Equals(image, EdgeSurface.Image(gpu), StringComparison.OrdinalIgnoreCase))
+                        return RejectGuide("Image or GPU");
+                    if(togglePage==null) {
+                        if(!EdgeSurface.Trusted(image))return RejectGuide("Signature");
+                    } else {
+                        // Only the path goes to a worker. Keep both live process
+                        // handles pinned and all UIA access on the original MTA
+                        // thread. Join the check even on cancellation or failure.
+                        var trust=System.Threading.Tasks.Task.Run(()=>EdgeSurface.Trusted(image));
+                        bool trusted,page;
+                        try { page=togglePage(); }
+                        finally { trusted=trust.GetAwaiter().GetResult(); }
+                        if(!trusted || !page)return RejectGuide("Checkbox signature or page");
+                    }
+                    if(!EdgeSurface.GpuThread(pane.Item1))return RejectGuide("Image or GPU");
+                    return EdgeSurface.SingleSurface(root,t.Pid,handle,pane.Item1,guide,togglePage!=null) &&
                         WaitForSingleObject(gpu,0)==WaitTimeout && WaitForSingleObject(browser,0)==WaitTimeout && Current(t);
                 }
             }
@@ -229,13 +242,14 @@ namespace AirPilot
                     GetAncestor(root, 3) == root && GetWindow(root, 4) == IntPtr.Zero; // GA_ROOTOWNER, GW_OWNER
             }
 
-            internal static bool SingleSurface(IntPtr root, int browser, IntPtr pane, int gpu,NativeRect? guide)
+            internal static bool SingleSurface(IntPtr root, int browser, IntPtr pane, int gpu,NativeRect? guide,bool strict=false)
             {
                 if (!TopLevel(root, browser) || GetAncestor(pane, 1) != root || GetAncestor(pane, 2) != root ||
                     !IsChild(root, pane) || !IsWindowVisible(pane) || WindowClass(pane) != "Intermediate D3D Window" ||
                     GetWindow(pane, 5) != IntPtr.Zero || Owner(pane) != gpu) return RejectGuide("Primary pane identity");
                 NativeRect a, b;
-                if (!GetWindowRect(root,out a) || !GetWindowRect(pane,out b) || !SurfaceBounds(a,b,guide))
+                if (!GetWindowRect(root,out a) || !GetWindowRect(pane,out b) || !SurfaceBounds(a,b,guide) ||
+                    (strict && !SurfaceBounds(a,b,null)))
                     return RejectGuide("Primary pane bounds");
                 bool valid = true, found = false;
                 int count = 0;
@@ -256,7 +270,7 @@ namespace AirPilot
                     if(!IsWindowVisible(window) ||
                         !EdgeOwnedPopup(root,window,GetWindow(window,4),GetAncestor(window,3)))return true;
                     NativeRect popup;
-                    if(!guide.HasValue || Owner(window)!=browser || !GetWindowRect(window,out popup))return RejectGuide("Foreign popup");
+                    if(strict || !guide.HasValue || Owner(window)!=browser || !GetWindowRect(window,out popup))return RejectGuide("Foreign popup");
                     var box=guide.Value;
                     return popup.Right<=box.Left || popup.Left>=box.Right ||
                         popup.Bottom<=box.Top || popup.Top>=box.Bottom;

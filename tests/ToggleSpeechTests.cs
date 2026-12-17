@@ -129,6 +129,86 @@ namespace AirPilot
             Check(single.Ready && single.Claim(),"A matching independent final was not sufficient");
         }
 
+        static void Ending(bool on)
+        {
+            string word=on?"Check this box.":"Uncheck this checkBOX.";
+            var s=new ToggleIntent(on);
+            s.Freeze(1);
+            // These are also plausible intermediate results for "bot".
+            foreach(int ms in new[]{725,750,775,800,825,825,725}) {
+                s.Hear(1,word,"Pin",false,ms*32);
+                Check(!s.Ready && !s.Claim(),"A clipped consonant was accepted");
+            }
+            s.Hear(1,"Check this bot.","Pin",false,850*32);
+            Check(s.Proposal==0 && !s.Claim(),"Correction kept a speculative read alive");
+            s.Hear(1,word,"Pin",false,850*32);
+            s.Hear(1,word,"Pin",false,875*32);
+            s.Hear(1,word,"Pin",false,975*32);
+            Check(!s.Claim(),"Stale or withdrawn progress joined the new votes");
+            s.Hear(1,word,"Pin",false,1000*32);
+            Check(s.Ready && s.Claim() && !s.Claim(),"Fresh ending did not authorize exactly once");
+            s=new ToggleIntent(on);
+            s.Freeze(1);
+            s.Hear(1,word,"Pin",false,800*32);
+            s.Hear(1,on?"Check Pin":"Uncheck Pin","Pin",false,825*32);
+            Check(!s.Claim(),"A different form bypassed a pending ending check");
+            s.Hear(1,word,"Pin",true,0);
+            Check(s.Claim(),"No confirmation by an independent complete phrase");
+        }
+
+        static void Prepare(bool on)
+        {
+            string cue=on?"勾选这个选。":"请取消勾选这个复选";
+            string complete=on?"勾选这个选项":"取消勾选这个复选框";
+            var s=new ToggleIntent(on);
+            s.Freeze(1);
+            foreach(string prefix in new[]{"勾选这个","勾选这个选手","不要动","Check this",
+                on?"取消勾选这个选":"勾选这个选"}) {
+                s.Hear(1,prefix,"Pin",false,3200);
+                Check(s.Proposal==0 && !s.Claim(),"Unrelated fragment triggered a read");
+            }
+            s.Hear(1,cue,"Pin",false,4000);
+            Check(s.Proposal==1 && s.PreparationDelay>0 && !s.Ready && !s.Claim(),"Cue authorized a click");
+            s.Hear(1,cue,"Pin",false,4800);
+            Check(s.Proposal==1 && !s.Claim(),"Repeated cue allowed another read");
+            s.Hear(1,complete,"Pin",false,5600);
+            Check(s.Proposal>1 && !s.Claim(),"Fragment was counted as a complete vote");
+            s.Hear(1,complete,"Pin",false,6400);
+            Check(s.PreparationDelay==0 && s.Claim(),"Two complete votes failed after the cue");
+            s=new ToggleIntent(on);
+            s.Freeze(1);
+            s.Hear(1,cue,"Pin",false,4000);
+            s.Hear(1,"","Pin",false,4000);
+            s.Hear(1,cue,"Pin",false,4800);
+            Check(s.Proposal==0 && !s.Claim(),"More than one speculative cue per phrase");
+            s=new ToggleIntent(on);
+            s.RequireFinal();s.Freeze(1);
+            s.Hear(1,cue,"Pin",false,4000);
+            Check(s.Proposal==0 && !s.Claim(),"Full-phrase preference admitted a partial read");
+        }
+
+        static void WholePhrase(bool on)
+        {
+            string word=on?"Check this box.":"取消勾选这个选项";
+            foreach(string finish in new[]{"match","extra","veto","opposite","new","empty"}) {
+                var s=new ToggleIntent(on);
+                Check(!s.FinalOnly,"Choice carried over from a previous review");
+                s.RequireFinal();
+                s.Freeze(1);
+                foreach(int ms in new[]{700,825,950}) {
+                    s.Hear(1,word,"Pin",false,ms*32);
+                    Check(s.FinalOnly && !s.Ready && s.Proposal==0 && !s.Claim(),"Premature full-phrase action");
+                }
+                if(finish=="veto")s.Hear(1,"Don't check","Pin",false,1000*32);
+                if(finish=="opposite")s.Hear(1,on?"Uncheck Pin":"Check Pin","Pin",false,1000*32);
+                if(finish=="new")s.Freeze(2);
+                s.Hear(1,finish=="empty"?null:finish=="extra"?(on?"Check this box office":"取消勾选这个选项卡"):word,
+                    "Pin",true,0);
+                Check((s.Proposal>0)==(finish=="match") && s.Claim()==(finish=="match") &&
+                    !s.Claim() && s.Ended,"Full-phrase decision was incorrect: "+finish);
+            }
+        }
+
         static void Races()
         {
             var s=new ToggleIntent(true);
@@ -150,7 +230,8 @@ namespace AirPilot
         static int Main()
         {
             try {
-                Grammar();Intent(true);Intent(false);Races();
+                Grammar();Intent(true);Intent(false);Ending(true);Ending(false);Prepare(true);Prepare(false);
+                WholePhrase(true);WholePhrase(false);Races();
                 Console.WriteLine("PASS voice toggle grammar and single-use intent ({0} checks)",checks);
                 return 0;
             } catch(Exception e) { Console.Error.WriteLine(e.Message);return 1; }

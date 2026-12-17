@@ -46,8 +46,7 @@ namespace AirPilot
         // proposed click even while the dispatcher or provider is stalled.
         void ObserveToggle(VoiceToggleSession s,int phrase,string text,bool final,int voiced)
         {
-            string word=ToggleSpeech.Control(text,s.Field.Name,!final);
-            s.Intent.Listen(phrase,word,final,voiced);
+            s.Intent.Hear(phrase,text,s.Field.Name,final,voiced);
             OnToggleHeard(phrase,text,final,voiced);
         }
 
@@ -139,9 +138,14 @@ namespace AirPilot
                 string hint=L("只听一句，最长 20 秒。可在说完前点击。移动鼠标或按键停止，已发出的点击无法撤回。",
                     "One phrase, up to 20 seconds. May click before you finish. Move or type to stop. A sent click cannot be undone.");
                 string yes=s.DesiredOn?L("允许语音勾选","Allow voice check"):L("允许语音取消勾选","Allow voice uncheck");
-                if(!await Ask(question,hint+"\n"+WindowId(chosen,origin)+"\n"+recognizer,yes,stop,liveInput:true)) {
+                var wait=new CheckBox { Name="WaitForToggleFinal", IsChecked=false, Foreground=Ui.B(Ui.Ink),
+                    Content=Ui.Wrap(L("等整句听清后再点击","Wait for the full phrase before clicking"),13,Ui.Ink),
+                    Margin=new Thickness(0,0,0,9) };
+                if(!await Ask(question,hint+"\n"+WindowId(chosen,origin)+"\n"+recognizer,yes,stop,
+                    liveInput:true,reviewOption:wait)) {
                     Notice(L("已取消，未操作复选框。","Canceled. The checkbox was left alone."));return;
                 }
+                if(wait.IsChecked!=false)s.Intent.RequireFinal();
                 CheckLiveTarget(chosen,stop);
                 CloseLiveAudio();
                 var binding=await LiveInputWork(token=>Desktop.CheckToggle(scene,field,token),stop);
@@ -165,7 +169,8 @@ namespace AirPilot
             group.Children.Add(Ui.LineUp(null,Ui.Btn(L("停止","Stop"),Stop,Ui.Line,Ui.Ink,29,10),s.State));
             group.Children.Add(Ui.Wrap(label,13,Ui.Violet).Margin(0,5,0,5));
             group.Children.Add(s.Words);
-            group.Children.Add(Ui.Wrap(L("仅一次 · 移动鼠标或按键停止","Once only · Move or type to stop"),12,Ui.Soft).Margin(0,6,0,0));
+            string timing=s.Intent.FinalOnly?L("听完整句后点击一次","Click once after the full phrase"):L("仅一次","Once only");
+            group.Children.Add(Ui.Wrap(timing+L(" · 移动鼠标或按键停止"," · Move or type to stop"),12,Ui.Soft).Margin(0,6,0,0));
             var card=Ui.Box(group,Ui.Panel,12,"#385653");
             card.Padding=new Thickness(13,9,13,12);
             feed.Children.Add(card.Margin(0,5,0,2));
@@ -182,6 +187,18 @@ namespace AirPilot
                     s.Signal=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                     int proposal=s.Intent.Proposal;
                     if(!s.Verified && proposal>inspected) {
+                        // Space out speculative reads before entering UIA.
+                        // Never wait on an already checked snapshot.
+                        int delay=s.Intent.PreparationDelay;
+                        if(delay>0) {
+                            await Task.Delay(delay,stop);
+                            CheckLiveTarget(chosen,stop);
+                            proposal=s.Intent.Proposal;
+                            if(proposal<=inspected) {
+                                if(s.Final || s.Intent.Ended)break;
+                                continue;
+                            }
+                        }
                         inspected=proposal;
                         s.State.Text=L("正在核对复选框","Checking checkbox");
                         var changed=await LiveInputWork(token=>Desktop.LiveToggle(binding,token,()=>{

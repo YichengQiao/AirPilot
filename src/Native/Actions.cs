@@ -48,10 +48,10 @@ namespace AirPilot
 
         // Use both the provider's ancestry and the native root. A second window of
         // the same application is not part of the approved target.
-        static bool SafeElement(AutomationElement e, Target t)
+        static bool SafeElement(AutomationElement e, Target t,int maxDepth=60)
         {
             CacheRequest request=null;
-            for (int depth = 0; e != null && depth <= 60; depth++)
+            for (int depth = 0; e != null && depth <= maxDepth; depth++)
             {
                 var c = depth==0 ? e.Current : e.Cached;
                 if (c.ProcessId != t.Pid || c.IsPassword) return false;

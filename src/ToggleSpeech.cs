@@ -90,6 +90,15 @@ namespace AirPilot
         const string Veto=@"\A(?:(?:不要|别|请勿|勿)(?:再)?(?:取消勾选|勾选|打开|关闭)"+
             @"|(?:don['’]?t|do +not|never) +(?:un[ -]?check|check|turn +(?:on|off))\b)";
 
+        internal static bool Approaching(string text,string expected)
+        {
+            if(string.IsNullOrEmpty(text) || text.Length>32)return false;
+            try {
+                string action=expected=="on"?"(?:勾选|打开)":"(?:取消勾选|关闭)";
+                return Exact(Clean(text),action+"(?:这个|此)(?:复)?选");
+            } catch(RegexMatchTimeoutException) { return false; }
+        }
+
         internal static string Control(string text,string name,bool partial)
         {
             if(string.IsNullOrWhiteSpace(text) || text.Length>192)return null;
@@ -118,14 +127,30 @@ namespace AirPilot
     {
         readonly object gate=new object();
         readonly string expected;
-        int lastVoiced,revision;
-        bool opened,candidate,ready,settled,ended,claimed;
+        int lastVoiced,firstVoiced,revision;
+        bool needsEnding,approaching;
+        // A short English /b/ ending can sound like "box" for several
+        // snapshots before the last consonant arrives. Count audio, never
+        // wall time, and invalidate the entire streak on a correction.
+        internal const int EndingBytes=125*32;
+        bool opened,candidate,ready,settled,ended,claimed,finalOnly;
 
         internal ToggleIntent(bool desiredOn) { expected=desiredOn?"on":"off"; }
+        internal bool FinalOnly { get { lock(gate)return finalOnly; } }
+        internal void RequireFinal()
+        {
+            lock(gate) {
+                if(opened || ended)throw new InvalidOperationException();
+                finalOnly=true;
+            }
+        }
         internal bool Ready { get { lock(gate)return ready; } }
-        // A first whole command can start a read-only UIA check. Only
-        // Claim may consume an advancing pair or a matching final.
-        internal int Proposal { get { lock(gate)return !ended && (candidate || ready)?revision:0; } }
+        // A likely ending can start one read-only inspection. Neither
+        // that cue nor a wall-clock delay can ever count as a vote.
+        internal int Proposal { get { lock(gate)return !ended && (approaching || candidate || ready)?revision:0; } }
+        internal int PreparationDelay {
+            get { lock(gate)return ready || ended?0:approaching?30:candidate && needsEnding?75:0; }
+        }
         internal bool Ended { get { lock(gate)return ended; } }
         internal bool Claimed { get { lock(gate)return claimed; } }
         void Retire() { ended=true;ready=false; }
@@ -137,7 +162,14 @@ namespace AirPilot
                 else if(!ended)opened=true;
             }
         }
-        internal void Listen(int phrase,string word,bool final,int voiced)
+        internal void Hear(int phrase,string text,string label,bool final,int voiced)
+        {
+            string word=ToggleSpeech.Control(text,label,!final);
+            bool near=word==null && !final && ToggleSpeech.Approaching(text,expected);
+            Listen(phrase,word,final,voiced,word==expected && !final &&
+                text.IndexOf("box",StringComparison.OrdinalIgnoreCase)>=0,near);
+        }
+        internal void Listen(int phrase,string word,bool final,int voiced,bool ending=false,bool near=false)
         {
             lock(gate) {
                 if(ended || !opened)return;
@@ -146,11 +178,22 @@ namespace AirPilot
                 }
                 if(settled)return;
                 if(final) { ready=settled=true;revision++;return; }
+                // Continue honoring stops and reversals during the phrase.
+                // The user opted out of every speculative provider check.
+                if(finalOnly)return;
                 bool fresh=voiced>lastVoiced;
                 if(fresh)lastVoiced=voiced;
-                if(word!=expected) { candidate=ready=false;return; }
+                if(word!=expected) {
+                    if(near && !approaching && fresh && revision==0) { approaching=true;revision++; }
+                    else if(!near)approaching=false;
+                    candidate=ready=false;
+                    return;
+                }
                 if(!fresh)return;
-                ready=candidate;
+                approaching=false;
+                if(!candidate) { firstVoiced=voiced;needsEnding=false; }
+                needsEnding|=ending;
+                ready=candidate && (!needsEnding || voiced-firstVoiced>=EndingBytes);
                 candidate=true;
                 revision++;
             }

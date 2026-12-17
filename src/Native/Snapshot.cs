@@ -40,6 +40,7 @@ namespace AirPilot
             public int SelectedBrowserTab;
             public bool Incomplete;
             public bool ArtworkOnly;
+            public bool ToggleOnly;
             public bool NoArtwork;
             public readonly List<Tuple<int,long>> Panes=new List<Tuple<int,long>>();
             public bool? VerifiedCompositor;
@@ -113,6 +114,20 @@ namespace AirPilot
             return node.W > 0 && node.H > 0;
         }
 
+        // A checkbox walk only needs HWND metadata for a possible foreign
+        // compositor. Match the fresh guard properties and the exact pane
+        // back to this capture before accepting its handle for verification.
+        static int TogglePaneHandle(AutomationElement pane,int pid)
+        {
+            var request=AncestorRequest(false);
+            request.Add(AutomationElement.ControlTypeProperty);
+            var fresh=pane.GetUpdatedCache(request);
+            var c=fresh.Cached;
+            if(c.IsPassword || c.ProcessId!=pid || c.ControlType!=ControlType.Pane ||
+                !fresh.GetRuntimeId().SequenceEqual(pane.GetRuntimeId()))return 0;
+            return c.NativeWindowHandle;
+        }
+
         static void Walk(AutomationElement e, Shot shot, Frame frame, int depth, CancellationToken token,
             bool inDocument=false)
         {
@@ -129,9 +144,11 @@ namespace AirPilot
                 // Never read the name, value, or descendants of a protected field.
                 // An embedded foreign process must not be included in an image.
                 shot.Sensitive = true;
-                if(c.IsPassword || c.ControlType!=ControlType.Pane || c.NativeWindowHandle==0)
-                    frame.NoArtwork=true;
-                else frame.Panes.Add(Tuple.Create(c.ProcessId,(long)c.NativeWindowHandle));
+                int handle=0;
+                if(!c.IsPassword && c.ControlType==ControlType.Pane)
+                    handle=frame.ToggleOnly?TogglePaneHandle(e,c.ProcessId):c.NativeWindowHandle;
+                if(handle==0)frame.NoArtwork=true;
+                else frame.Panes.Add(Tuple.Create(c.ProcessId,(long)handle));
                 return;
             }
             string role = Role(c.ControlType);
@@ -145,8 +162,11 @@ namespace AirPilot
                 frame.Matches.Add(e);
             // Two tabs can have the same title, field names, values and geometry.
             // Include the selected tab even when it has scrolled out of the tab strip.
-            bool selectedTab=c.ControlType == ControlType.TabItem &&
-                object.Equals(e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty, true), true);
+            // A checkbox check needs the selected tab, never selection state
+            // for every other row. Keep NotSupported distinct from true.
+            bool selectedTab=c.ControlType == ControlType.TabItem && object.Equals(frame.ToggleOnly ?
+                e.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty,true) :
+                e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true),true);
             if (selectedTab)
                 frame.Pages.Add("tab:" + string.Join(",", e.GetRuntimeId()));
             if (c.ControlType == ControlType.Document && !c.IsOffscreen)
@@ -154,7 +174,7 @@ namespace AirPilot
                 frame.Pages.Add("doc:" + string.Join(",", e.GetRuntimeId()));
                 inDocument=true;
             }
-            Node node = new Node { Role = role, Enabled = c.IsEnabled };
+            Node node = new Node { Role = role, Enabled = !frame.ToggleOnly && c.IsEnabled };
             bool visible=depth!=0 && role!="" && !c.IsOffscreen && Place(node,c.BoundingRectangle,shot);
             if(visible && frame.Scroll!=null) {
                 // A scroll token needs the active page and protected-branch
@@ -197,11 +217,18 @@ namespace AirPilot
                         shot.Sensitive = true;
                         return;
                     }
+                    // A checkbox snapshot never needs an editor's contents.
+                    // Keep the address of the read-only Edge document and
+                    // the editable/occlusion metadata of ordinary documents.
+                    if(frame.ToggleOnly && role=="document" && !ToggleDocument(e,shot.Target,edit,node,a)) {
+                        frame.NoArtwork=shot.Sensitive=true;
+                        return;
+                    }
                     // During image tracking only the document address is
                     // needed. Still visit every branch, check password status,
                     // protected names and edit styles, and keep all geometry.
-                    bool readValue=!frame.ArtworkOnly || (role=="document" &&
-                        (frame.Scroll==null || shot.Target.Name=="msedge"));
+                    bool readValue=!frame.ToggleOnly && (!frame.ArtworkOnly || (role=="document" &&
+                        (frame.Scroll==null || shot.Target.Name=="msedge")));
                     ValuePattern p = readValue?Pattern<ValuePattern>(e, ValuePattern.Pattern):null;
                     if (p != null && !e.Current.IsPassword)
                     {
@@ -229,6 +256,9 @@ namespace AirPilot
                 }
                 if (role == "checkbox" && !frame.ArtworkOnly)
                 {
+                    // Disabled siblings still count for overlap and duplicate
+                    // labels. Only the checkbox action needs an enabled bit.
+                    if(frame.ToggleOnly)node.Enabled=e.Current.IsEnabled;
                     TogglePattern p = Pattern<TogglePattern>(e, TogglePattern.Pattern);
                     if (p != null) node.Value = p.Current.ToggleState.ToString();
                 }
@@ -251,7 +281,7 @@ namespace AirPilot
                         frame.DocumentControls.Add(node.Id);
                     // Only controls admitted by this walk can bind raw input.
                     // Focus stays local to this frame.
-                    if(c.HasKeyboardFocus) {
+                    if(!frame.ToggleOnly && c.HasKeyboardFocus) {
                         if(frame.FocusedId!=0)frame.AmbiguousFocus=true;
                         frame.FocusedId=node.Id;
                     }
@@ -273,6 +303,31 @@ namespace AirPilot
             }
         }
 
+        static bool ToggleDocument(AutomationElement e,Target target,IntPtr edit,Node node,Anchor anchor)
+        {
+            var value=Pattern<ValuePattern>(e,ValuePattern.Pattern);
+            if(e.Current.IsPassword)return false;
+            bool writable=value!=null && !value.Current.IsReadOnly;
+            if(target.Name=="msedge") {
+                if(value==null || writable || edit!=IntPtr.Zero || e.Current.IsPassword)return false;
+                string address=value.Current.Value;
+                if(string.IsNullOrEmpty(address) || address.Length>512 || DriveOrigin(address)==null)return false;
+                node.Value=address;
+                anchor.ValueDigest=Digest(address);
+                return true;
+            }
+            if(edit!=IntPtr.Zero) {
+                // A classic multiline edit may have no ValuePattern. Never
+                // issue WM_GETTEXT or infer writability from a failed query.
+                int style=GetWindowLong(edit,-16);
+                if(style==0 || (style&0x800)!=0 || EditHandle(e,target)!=edit || ProtectedEdit(edit))return false;
+                writable=value==null || writable;
+            }
+            if(!writable || e.Current.IsPassword)return false;
+            node.Editable=true;
+            return true;
+        }
+
         // Window enumeration authorizes a specific source caption. Do this
         // check before UIA can materialize the source's fields, and again
         // after a potentially slow provider returns.
@@ -289,7 +344,7 @@ namespace AirPilot
         // Compiled away unless a test host measures access to the UIA subtree.
         static partial void OnTreeRead(Target target);
         static Shot ReadTree(Target target, CancellationToken token, string findButton=null,bool copySource=false,
-            bool artworkOnly=false,bool scrollRegions=false)
+            bool artworkOnly=false,bool scrollRegions=false,bool toggleOnly=false)
         {
             token.ThrowIfCancellationRequested();
             if (target == null) throw new InvalidOperationException("Select an application first.");
@@ -303,14 +358,16 @@ namespace AirPilot
             Guard(shot, token);
             var request = new CacheRequest { TreeScope = TreeScope.Subtree, TreeFilter = Automation.ControlViewCondition };
             request.Add(AutomationElement.ProcessIdProperty);
-            request.Add(AutomationElement.NativeWindowHandleProperty);
             request.Add(AutomationElement.IsPasswordProperty);
-            request.Add(AutomationElement.IsEnabledProperty);
-            request.Add(AutomationElement.HasKeyboardFocusProperty);
+            if(!toggleOnly) {
+                request.Add(AutomationElement.NativeWindowHandleProperty);
+                request.Add(AutomationElement.IsEnabledProperty);
+                request.Add(AutomationElement.HasKeyboardFocusProperty);
+            }
             request.Add(AutomationElement.IsOffscreenProperty);
             request.Add(AutomationElement.ControlTypeProperty);
             request.Add(AutomationElement.BoundingRectangleProperty);
-            request.Add(SelectionItemPattern.IsSelectedProperty);
+            if(!toggleOnly)request.Add(SelectionItemPattern.IsSelectedProperty);
             if(scrollRegions)request.Add(AutomationElement.IsScrollPatternAvailableProperty);
             IntPtr hwnd = new IntPtr(target.Handle);
             AutomationElement root = AutomationElement.FromHandle(hwnd);
@@ -319,6 +376,7 @@ namespace AirPilot
             Frame frame = Frames.GetOrCreateValue(shot);
             if(scrollRegions)frame.Scroll=new ScrollIndex();
             frame.ArtworkOnly=artworkOnly;
+            frame.ToggleOnly=toggleOnly;
             frame.FindButton=findButton;
             frame.Root = root.GetRuntimeId();
             frame.Class = WindowClass(hwnd);
@@ -330,6 +388,7 @@ namespace AirPilot
             AutomationElement cached;
             OnTreeRead(target);
             if(scrollRegions)OnScrollStage("request");
+            if(toggleOnly)OnToggleTiming("request");
             try { cached=root.GetUpdatedCache(request); }
             catch (IndexOutOfRangeException ex)
             {
@@ -337,6 +396,7 @@ namespace AirPilot
                 throw new InvalidOperationException("窗口正在更新，请重新预览。 Window is changing. Preview again.",ex);
             }
             if(scrollRegions)OnScrollStage("cached");
+            if(toggleOnly)OnToggleTiming("cached");
             Walk(cached, shot, frame, 0, token);
             shot.Surface = string.Join("|", target.Pid, target.Born, target.Handle, frame.Class,
                 string.Join(",", frame.Root), string.Join("/", frame.Pages), frame.Caption);

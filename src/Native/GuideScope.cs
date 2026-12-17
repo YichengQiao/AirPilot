@@ -100,45 +100,98 @@ namespace AirPilot
                 node.X<doc.X || node.Y<doc.Y || node.X+node.W>doc.X+doc.W || node.Y+node.H>doc.Y+doc.H)
                 return RejectGuide("Document address or bounds");
             if(scene.Sensitive) {
-                if(!edge || scene.Jpeg!=null || !GuideCompositor(scene.Target,frame,box,out pane))
+                if(!edge || scene.Jpeg!=null)return RejectGuide("Protected browser");
+                if(frame.ToggleOnly) {
+                    // One fresh proof must cover the entire renderer and this
+                    // box. A live checkbox cannot coexist with any popup.
+                    AutomationElement page=null;
+                    if(!VerifiedSurface(scene.Target,frame.Panes,box,
+                        ()=>GuideDocument(scene,frame,doc,anchor,stop,p=>page=p)))return RejectGuide("Checkbox surface");
+                    // The signature check can take longer than the ancestry
+                    // walk. Read the selected tab and URL only after joining.
+                    stop.ThrowIfCancellationRequested();
+                    pane=new IntPtr(frame.Panes.Single().Item2);
+                    return page!=null && GuideSelected(Reference(scene,frame.SelectedBrowserTab).Element) &&
+                        GuideAddress(page,Reference(scene,doc.Id));
+                } else if(!GuideCompositor(scene.Target,frame,box,out pane))
                     return RejectGuide("Drawing surface or browser popup");
             } else if(frame.Panes.Count!=0)return false;
             return GuideDocument(scene,frame,doc,anchor,stop);
         }
 
-        // Recheck only the tab and the control's actual document ancestry.
+        static bool GuideSelected(AutomationElement tab)
+        {
+            var selected=Pattern<SelectionItemPattern>(tab,SelectionItemPattern.Pattern);
+            return (selected!=null && selected.Current.IsSelected) || RejectGuide("Tab selection");
+        }
+
+        static bool GuideAddress(AutomationElement current,Anchor document)
+        {
+            var address=Pattern<ValuePattern>(current,ValuePattern.Pattern);
+            return (address!=null && address.Current.IsReadOnly && !current.Current.IsPassword &&
+                Digest(address.Current.Value).SequenceEqual(document.ValueDigest)) || RejectGuide("Document URL");
+        }
+
+        // The optional hand-off stays on this MTA thread inside GuidePage.
         // Capture callers must apply their own stricter compositor policy.
-        static bool GuideDocument(Shot scene,Frame frame,Node doc,Anchor anchor,CancellationToken stop)
+        static bool GuideDocument(Shot scene,Frame frame,Node doc,Anchor anchor,CancellationToken stop,
+            Action<AutomationElement> checkedPage=null)
         {
             stop.ThrowIfCancellationRequested();
             var tab=Reference(scene,frame.SelectedBrowserTab).Element;
             if(!SafeElement(tab,scene.Target))return RejectGuide("Tab ownership");
-            var selected=Pattern<SelectionItemPattern>(tab,SelectionItemPattern.Pattern);
-            if(selected==null || !selected.Current.IsSelected)return RejectGuide("Tab selection");
+            if(checkedPage==null && !GuideSelected(tab))return false;
             var document=Reference(scene,doc.Id);
             var current=anchor.Element;
             var request=AncestorRequest(true);
+            if(frame.ToggleOnly) {
+                // Include every HWND from the checkbox to the document in
+                // this same live raw-view walk. SafeElement continues from
+                // the document to the root with the remaining depth budget.
+                request.Add(AutomationElement.NativeWindowHandleProperty);
+                current=current.GetUpdatedCache(request);
+                var leaf=current.Cached;
+                if(leaf.ProcessId!=scene.Target.Pid || leaf.IsPassword || leaf.IsOffscreen ||
+                    leaf.ControlType!=ControlType.CheckBox || !current.GetRuntimeId().SequenceEqual(anchor.RuntimeId) ||
+                    (leaf.NativeWindowHandle!=0 && !Owned(new IntPtr(leaf.NativeWindowHandle),scene.Target)))
+                    return RejectGuide("Checkbox ownership");
+            }
             for(int depth=0;depth<60;depth++) {
                 stop.ThrowIfCancellationRequested();
                 current=TreeWalker.RawViewWalker.GetParent(current,request);
                 if(current==null)return RejectGuide("Missing control ancestor");
                 var c=current.Cached;
                 if(c.ProcessId!=scene.Target.Pid || c.IsPassword || c.IsOffscreen)return RejectGuide("Protected or hidden ancestor");
+                if(frame.ToggleOnly && c.NativeWindowHandle!=0 && !Owned(new IntPtr(c.NativeWindowHandle),scene.Target))
+                    return RejectGuide("Checkbox parent");
                 if(c.ControlType!=ControlType.Document)continue;
                 if(!current.GetRuntimeId().SequenceEqual(document.RuntimeId) || document.ValueDigest==null ||
-                    !SafeElement(current,scene.Target))return RejectGuide("Document identity");
-                var address=Pattern<ValuePattern>(current,ValuePattern.Pattern);
-                return (address!=null && address.Current.IsReadOnly && !current.Current.IsPassword &&
-                    Digest(address.Current.Value).SequenceEqual(document.ValueDigest)) || RejectGuide("Document URL");
+                    !SafeElement(current,scene.Target,frame.ToggleOnly?59-depth:60))return RejectGuide("Document identity");
+                if(checkedPage==null)return GuideAddress(current,document);
+                checkedPage(current);
+                return true;
             }
             return false;
         }
 
         static bool GuideBox(AutomationElement element,NativeRect box)
         {
-            var r=element.Current.BoundingRectangle;
+            return GuideBounds(element.Current.BoundingRectangle,box);
+        }
+
+        static bool GuideBounds(System.Windows.Rect r,NativeRect box)
+        {
             return !r.IsEmpty && Math.Floor(r.Left)==box.Left && Math.Floor(r.Top)==box.Top &&
                 Math.Ceiling(r.Right)==box.Right && Math.Ceiling(r.Bottom)==box.Bottom;
+        }
+
+        static bool FreshToggleBox(Shot scene,Anchor anchor,NativeRect box,CacheRequest fields)
+        {
+            var fresh=anchor.Element.GetUpdatedCache(fields);
+            var c=fresh.Cached;
+            return c.ProcessId==scene.Target.Pid && !c.IsPassword && c.IsEnabled && !c.IsOffscreen &&
+                c.ControlType==ControlType.CheckBox && fresh.GetRuntimeId().SequenceEqual(anchor.RuntimeId) &&
+                GuideBounds(c.BoundingRectangle,box);
         }
 
         static bool GuideTarget(Shot scene,int id,out Frame frame,out Node node,out Anchor anchor)
@@ -168,16 +221,28 @@ namespace AirPilot
             return box;
         }
 
-        static bool GuideControl(Shot scene,Node node,Anchor anchor,NativeRect box,IntPtr pane,CancellationToken stop)
+        static bool GuideControl(Shot scene,Node node,Anchor anchor,NativeRect box,IntPtr pane,CancellationToken stop,
+            bool branchVerified=false)
         {
             var center=new PointPx(box.Left+node.W/2,box.Top+node.H/2);
             if(!GuideClear(scene,box,center,pane,stop))return RejectGuide("Occlusion");
             var element=anchor.Element;
-            GuardElement(scene,element,stop);
-            var c=element.Current;
-            if(c.IsPassword || Role(c.ControlType)!=node.Role || !GuideBox(element,box) ||
-                !element.GetRuntimeId().SequenceEqual(anchor.RuntimeId) ||
-                (c.Name??"").Trim()!=node.Name)return false;
+            CacheRequest fields=null;
+            if(branchVerified) {
+                Guard(scene,stop);
+                // Refresh geometry and guards together on the one identified
+                // checkbox, then query its name only after the guards pass.
+                fields=AncestorRequest(true);
+                fields.Add(AutomationElement.IsEnabledProperty);
+                fields.Add(AutomationElement.BoundingRectangleProperty);
+                if(!FreshToggleBox(scene,anchor,box,fields))return false;
+            } else {
+                GuardElement(scene,element,stop);
+                var c=element.Current;
+                if(c.IsPassword || Role(c.ControlType)!=node.Role || !GuideBox(element,box) ||
+                    !element.GetRuntimeId().SequenceEqual(anchor.RuntimeId))return false;
+            }
+            if((element.Current.Name??"").Trim()!=node.Name)return false;
             var edit=EditHandle(element,scene.Target);
             if(edit!=IntPtr.Zero && ProtectedEdit(edit))return false;
             // Ask this element for a visible point. Do not resolve a
@@ -188,6 +253,7 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
             CheckCopySource(scene.Target);
             Guard(scene,stop);
+            if(branchVerified)return FreshToggleBox(scene,anchor,box,fields) && GuideClear(scene,box,center,pane,stop);
             return !element.Current.IsPassword && !element.Current.IsOffscreen && element.Current.IsEnabled &&
                 GuideBox(element,box) && GuideClear(scene,box,center,pane,stop);
         }
@@ -206,7 +272,8 @@ namespace AirPilot
                     var box=GuideRect(scene,node);
                     IntPtr pane;
                     if(!GuidePage(scene,frame,node,anchor,box,stop,out pane))return RejectGuide("Page");
-                    return GuideControl(scene,node,anchor,box,pane,stop);
+                    return GuideControl(scene,node,anchor,box,pane,stop,
+                        frame.ToggleOnly && scene.Target.Name=="msedge");
                 }
             }
             catch(OperationCanceledException) { throw; }

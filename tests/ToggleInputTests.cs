@@ -37,6 +37,7 @@ namespace AirPilot
         {
             internal readonly ToggleIntent Intent;
             internal readonly ConcurrentQueue<int> Progress=new ConcurrentQueue<int>();
+            internal readonly ConcurrentQueue<int> ReadyAt=new ConcurrentQueue<int>();
             internal int Starts,Closed,Finals,Invalid;
             internal Trial(VoiceInput input,CancellationToken stop,string name,bool on)
             {
@@ -46,9 +47,12 @@ namespace AirPilot
                     Interlocked.Increment(ref Starts);
                 },(id,text,final,voiced)=>{
                     if(id!=1 || (final?voiced!=0:voiced<=0 || Closed!=0))Interlocked.Increment(ref Invalid);
-                    Intent.Listen(id,ToggleSpeech.Control(text,name,!final),final,voiced);
+                    Intent.Hear(id,text,name,final,voiced);
                     if(final)Interlocked.Increment(ref Finals);
-                    else Progress.Enqueue(voiced);
+                    else {
+                        if(Intent.Ready)ReadyAt.Enqueue(voiced);
+                        Progress.Enqueue(voiced);
+                    }
                 },()=>{
                     Intent.Listen(1,null,false,0);
                     Interlocked.Increment(ref Closed);
@@ -68,9 +72,10 @@ namespace AirPilot
             internal readonly int First,Third;
             internal int Opened,Previews,Finals,FinalBytes,Foreign;
             internal Func<bool,int,string> Answer;
-            internal Lab(bool separate)
+            internal Func<bool,byte[],string> Inspect;
+            internal Lab(bool separate,bool quick=false)
             {
-                frameMs=separate?25:50;
+                frameMs=quick || separate?25:50;
                 First=separate?400:500;
                 Third=separate?575:700;
                 name=separate?"Pin":"置顶";
@@ -81,7 +86,7 @@ namespace AirPilot
                     (send,stop,live)=>Capture(send,stop,live,25)) {
                     Language=separate?"en-US":"zh-CN",Model=separate?"whisper-1":"sensevoice",
                     Endpoint=separate?"final":"sense",HintEndpoint=separate?"sense":null,
-                    WhisperPartials=true,Post=dispatch.Add
+                    WhisperPartials=true,LocalDictationPreviews=quick,Post=dispatch.Add
                 };
                 Input.RevokeInput=n=>{Interlocked.Increment(ref Foreign);return null;};
                 Input.DictationHalt=t=>{Interlocked.Increment(ref Foreign);return true;};
@@ -96,7 +101,8 @@ namespace AirPilot
                     if(url!=(preview || !separate?"sense":"final") || data.Contains((byte)77))
                         Interlocked.Increment(ref Foreign);
                     if(!preview)FinalBytes=data.Length;
-                    return Answer(preview,preview?Interlocked.Increment(ref Previews):Interlocked.Increment(ref Finals));
+                    int n=preview?Interlocked.Increment(ref Previews):Interlocked.Increment(ref Finals);
+                    return Inspect!=null?Inspect(preview,data):Answer(preview,n);
                 };
             }
             void Capture(Action<byte[]> send,Func<bool> stop,bool live,int ms)
@@ -118,6 +124,14 @@ namespace AirPilot
                 Check(ms%frameMs==0,"Invalid PCM duration");
                 var data=Enumerable.Repeat((byte)(quiet?0:60),frameMs*32).ToArray();
                 for(int i=0;i<ms;i+=frameMs)audio.Add(data);
+            }
+            internal void Feed(byte[] pcm,int from,int until)
+            {
+                for(int at=from;at<until;at+=frameMs) {
+                    var block=new byte[frameMs*32];
+                    Buffer.BlockCopy(pcm,at*32,block,0,block.Length);
+                    audio.Add(block);
+                }
             }
             internal void Cut(bool fail) { audio.Add(new byte[fail?1:0]); }
             internal Trial Begin(bool on=true,CancellationToken stop=default(CancellationToken))
@@ -306,9 +320,67 @@ namespace AirPilot
             }
         }
 
-        static void Restart(bool separate)
+        // Use the short-frame capture and the real bounded preview queue. Model
+        // replies are functions of the PCM prefix, never of wall time or call count.
+        static void Quick(bool english,bool bot=false)
         {
-            using(var h=new Lab(separate)) {
+            using(var h=new Lab(english,true)) {
+                const int speech=1150,quiet=650;
+                var pcm=new byte[(speech+quiet)*32];
+                // This almost silent lead would be trimmed by the scrolling
+                // path. Preserve the individual samples, even in the final.
+                for(int i=0;i<150*32;i+=2)pcm[i]=(byte)(1+i%7);
+                for(int i=150*32;i<speech*32;i++)pcm[i]=60;
+                string target=english?"Check this box.":"勾选这个选项。";
+                string final=bot?"Check this bot.":target;
+                var requested=new ConcurrentQueue<int>();
+                h.Inspect=(preview,data)=>{
+                    if(!preview) {
+                        if(!data.SequenceEqual(pcm))Interlocked.Increment(ref h.Foreign);
+                        return final;
+                    }
+                    int count=data.Length-100*32;
+                    if(count<=0 || count%800!=0 || !data.Take(count).SequenceEqual(pcm.Take(count)) ||
+                        data.Skip(count).Any(b=>b!=0))Interlocked.Increment(ref h.Foreign);
+                    requested.Enqueue(count);
+                    if(count<750*32)return english?"Check this":"勾选这个选";
+                    // A misleading ending can persist for 100 ms. A contrary
+                    // result must also reset the age of a later short streak.
+                    if(bot && count>850*32 && (count<975*32 || count>1025*32))return "Check this spot.";
+                    return target;
+                };
+                var t=h.Begin();
+                int sent=0;
+                for(int until=650;until<=speech;until+=50) {
+                    h.Feed(pcm,sent,until);
+                    sent=until;
+                    // Let the worker consume at least one fresh frame in each
+                    // window. Both 25 and 50 ms sampling can skip queued hints.
+                    Wait(()=>t.Progress.Any(v=>v>=(sent-25)*32),"Missing short-frame preview at "+sent);
+                }
+                var observed=t.Progress.Where(v=>v<=1100*32).ToArray();
+                Check(requested.Where(v=>v<=1100*32).SequenceEqual(observed) && h.Foreign==0 &&
+                    !h.Input.CaptureReleased && t.Closed==0 && h.UI.Count==0,"Quick prefix, padding or voiced offset changed");
+                var matches=observed.Where(v=>v>=750*32).ToArray();
+                Check(matches.Count(v=>v<=850*32)>=2,"Too few fresh frames to exercise the ending guard");
+                if(bot) {
+                    Check(t.ReadyAt.IsEmpty && !t.Intent.Ready && !t.Intent.Claim() && t.Intent.Proposal==0 &&
+                        !t.Intent.Ended,"A bot/spot correction left a live box proposal");
+                } else {
+                    var expected=english?matches.Where(v=>v-matches[0]>=125*32):matches.Skip(1);
+                    Check(expected.Any() && t.ReadyAt.Where(v=>v<=1100*32).SequenceEqual(expected) &&
+                        t.Intent.Claim() && !t.Intent.Claim(),"Wrong fresh-audio threshold while UI was blocked");
+                }
+                h.Feed(pcm,speech,speech+quiet);
+                h.Drain(t);
+                Check(h.Finals==1 && t.Finals==1 && h.FinalBytes==pcm.Length && h.UI.Contains("final1="+final) &&
+                    !t.Intent.Claim() && t.Intent.Claimed==!bot && t.Intent.Ended,"Quick final changed PCM or replayed a proposal");
+            }
+        }
+
+        static void Restart(bool separate,bool quick=false)
+        {
+            using(var h=new Lab(separate,quick)) {
                 var decoding=new ManualResetEventSlim();
                 var release=new ManualResetEventSlim();
                 Thread first=null;
@@ -328,7 +400,12 @@ namespace AirPilot
                     Check(decoding.Wait(3000),"No old final");
                     var current=h.Begin();
                     Wait(()=>h.Opened==2,"A pending final blocked a fresh capture");
-                    h.Pair(current);
+                    if(quick) {
+                        h.Feed(650);
+                        Wait(()=>current.Progress.Any(v=>v>=625*32),"No fresh short-frame capture");
+                        h.Feed(100);
+                        Wait(()=>current.Intent.Ready,"No short-frame pair after restart");
+                    } else h.Pair(current);
                     release.Set();
                     Check(first.Join(3000) && old.Finals==0 && old.Closed==1 && current.Intent.Ready,
                         "A late final crossed sessions");
@@ -348,8 +425,10 @@ namespace AirPilot
                     foreach(var kind in new[]{"match","empty","wrong","error"})Terminal(separate,kind);
                     foreach(var kind in new[]{"finish","cancel","token","eof","error"})Interrupt(separate,kind);
                     LateHint(separate);PrefixLimit(separate);ReplaceOpen(separate);Restart(separate);
+                    Quick(separate);Restart(separate,true);
                 }
-                Console.WriteLine("PASS 40 in-memory voice toggle cases, shared and independent recognizers");
+                Quick(true,true);
+                Console.WriteLine("PASS 45 in-memory voice toggle cases, shared and independent recognizers");
                 return 0;
             } catch(Exception e) { Console.Error.WriteLine(e.Message);return 1; }
         }

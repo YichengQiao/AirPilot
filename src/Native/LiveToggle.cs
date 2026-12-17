@@ -10,6 +10,7 @@ namespace AirPilot
     public static partial class Desktop
     {
         static partial void OnToggleStage(string stage);
+        static partial void OnToggleTiming(string stage);
 
         static InvalidOperationException ToggleChanged([System.Runtime.CompilerServices.CallerLineNumber] int line=0)
         {
@@ -94,11 +95,13 @@ namespace AirPilot
             var c=e.Cached;
             if(c.IsPassword)throw ToggleChanged();
             if(c.ProcessId!=shot.Target.Pid)return; // only the verified compositor is admitted
-            if(c.ControlType==ControlType.CheckBox) {
+            if(object.ReferenceEquals(e,selected)) {
+                // GuideVisible immediately checks this exact node's live
+                // ancestry, password state, name, geometry and runtime ID.
+                if(c.ControlType!=ControlType.CheckBox || ++matches!=1)throw ToggleChanged();
+            } else if(c.ControlType==ControlType.CheckBox) {
                 if(!SafeElement(e,shot.Target) || e.Current.IsPassword)throw ToggleChanged();
-                if(string.Equals(key,ToggleLabel(e.Current.Name),StringComparison.OrdinalIgnoreCase)) {
-                    if(!object.ReferenceEquals(e,selected) || ++matches!=1)throw ToggleChanged();
-                }
+                if(string.Equals(key,ToggleLabel(e.Current.Name),StringComparison.OrdinalIgnoreCase))throw ToggleChanged();
             }
             var children=e.CachedChildren;
             if(children!=null)foreach(AutomationElement child in children)
@@ -107,7 +110,9 @@ namespace AirPilot
 
         static Shot ReadToggle(Shot approved,Node field,string expected,CancellationToken stop)
         {
-            var now=ReadTree(approved.Target,stop,null,true);
+            OnToggleTiming("tree");
+            var now=ReadTree(approved.Target,stop,null,true,toggleOnly:true);
+            OnToggleTiming("attributes");
             Frame first,frame;
             if(!SameSurface(approved,now) || approved.Target.Name!=now.Target.Name ||
                 approved.Target.Handle!=now.Target.Handle || approved.Target.Pid!=now.Target.Pid ||
@@ -122,11 +127,12 @@ namespace AirPilot
             if(!ToggleCandidate(now,n))throw ToggleChanged();
             if(n.Value!=expected)throw ToggleChanged();
             if(!SameReference(Reference(approved,field.Id),Reference(now,n.Id)))throw ToggleChanged();
-            if(now.Sensitive && !BrowserCompositor(now.Target,frame.Panes))throw ToggleChanged();
+            if(!frame.ToggleOnly)throw ToggleChanged();
             var box=GuideRect(now,n);
             var monitor=MonitorFromPoint(new PointPx(box.Left,box.Top),0);
             if(monitor==IntPtr.Zero || monitor!=MonitorFromPoint(new PointPx(box.Right-1,box.Bottom-1),0))
                 throw ToggleChanged();
+            OnToggleTiming("surface");
             var element=Reference(now,n.Id).Element;
             var root=element;
             for(int depth=0;!root.GetRuntimeId().SequenceEqual(frame.Root);depth++) {
@@ -134,10 +140,13 @@ namespace AirPilot
             }
             int matches=0;
             CheckToggleNames(root,now,element,ToggleLabel(n.Name),stop,ref matches);
+            OnToggleTiming("names");
             if(matches!=1 || !GuideVisible(now,n.Id,stop))throw ToggleChanged();
+            OnToggleTiming("visible");
             var toggle=Pattern<TogglePattern>(element,TogglePattern.Pattern);
             if(toggle==null || element.Current.IsPassword || toggle.Current.ToggleState.ToString()!=expected)
                 throw ToggleChanged();
+            OnToggleTiming("state");
             stop.ThrowIfCancellationRequested();
             return now;
         }
@@ -171,6 +180,7 @@ namespace AirPilot
 
             internal ToggleBinding(Shot approved,Node original,CancellationToken stop)
             {
+                OnToggleTiming("preflight");
                 stop.ThrowIfCancellationRequested();
                 if(Thread.CurrentThread.GetApartmentState()!=ApartmentState.MTA ||
                     !ToggleCandidate(approved,original))throw ToggleChanged();
@@ -189,6 +199,7 @@ namespace AirPilot
                     send=pattern.Toggle;
                 }
                 if(send==null || !ready())throw ToggleChanged();
+                OnToggleTiming("bound");
                 stop.ThrowIfCancellationRequested();
             }
 
@@ -204,7 +215,8 @@ namespace AirPilot
                     var value=pattern.Current.ToggleState;
                     if(value==after)return;
                     if(value!=before)throw ToggleChanged();
-                    if(i<6 && elapsed.ElapsedMilliseconds<80 && stop.WaitHandle.WaitOne(5))
+                    // Allow one immediate reread before a coarse Windows wait.
+                    if(i>0 && i<6 && elapsed.ElapsedMilliseconds<80 && stop.WaitHandle.WaitOne(5))
                         stop.ThrowIfCancellationRequested();
                 }
                 throw ToggleChanged();
@@ -221,15 +233,18 @@ namespace AirPilot
                     using(new PhysicalPixels()) {
                         stop.ThrowIfCancellationRequested();
                         if(claim==null || Thread.CurrentThread.GetApartmentState()!=ApartmentState.MTA)throw ToggleChanged();
+                        OnToggleTiming("begin");
                         OnToggleStage("bound");
                         ReadToggle(scene,field,field.Value,stop);
                         if(!ready() || Volatile.Read(ref state)!=1)throw ToggleChanged();
+                        OnToggleTiming("ready");
                         stop.ThrowIfCancellationRequested();
                         bool allowed=claim();
                         stop.ThrowIfCancellationRequested();
                         if(!allowed) {
                             // Only a withdrawn speech hypothesis is recoverable.
                             // A later pair must pass every live check again.
+                            OnToggleTiming("withdrawn");
                             withdrawn=true;
                             return null;
                         }
@@ -237,9 +252,12 @@ namespace AirPilot
                         stop.ThrowIfCancellationRequested();
                         sent=true;
                         send();
+                        OnToggleTiming("sent");
                         OnToggleStage("sent");
                         AwaitEcho(stop);
+                        OnToggleTiming("echo");
                         ReadToggle(scene,field,after.ToString(),stop);
+                        OnToggleTiming("verified");
                         OnToggleStage("verified");
                         stop.ThrowIfCancellationRequested();
                         return Result(true,"Toggle verified");

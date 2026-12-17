@@ -52,6 +52,7 @@ namespace AirPilot
             public readonly List<Tuple<int,long>> Panes=new List<Tuple<int,long>>();
             public readonly List<string> Pages=new List<string>();
             public int SelectedBrowserTab;
+            public bool ToggleOnly;
             public readonly object Scroll=null;
             public readonly Anchor Box=new Anchor();
         }
@@ -61,8 +62,7 @@ namespace AirPilot
         static void OnGuideCheck(string reason) {}
         static byte[] Digest(string value) { return new byte[]{1}; }
         static bool TrailCandidate(Shot s,int id) { return s!=null && id==1 && complete; }
-        static bool BrowserCompositor(Target t,List<Tuple<int,long>> panes) { return compositor; }
-        static bool GuideVisible(Shot s,int id,CancellationToken stop) { return visible; }
+        static bool GuideVisible(Shot s,int id,CancellationToken stop) { return visible && (!s.Sensitive || compositor); }
         static NativeRect GuideRect(Shot s,Node n) { return new NativeRect { Left=n.X,Top=n.Y,Right=n.X+n.W,Bottom=n.Y+n.H }; }
         static IntPtr MonitorFromPoint(PointPx p,int flags) { return new IntPtr(monitor); }
         static bool SameSurface(Shot a,Shot b) { return a.Surface==b.Surface && a.Target.Title==b.Target.Title; }
@@ -117,13 +117,14 @@ namespace AirPilot
             }
             return s;
         }
-        static Shot ReadTree(Target target,CancellationToken stop,string findButton,bool copySource)
+        static Shot ReadTree(Target target,CancellationToken stop,string findButton,bool copySource,bool toggleOnly)
         {
             stop.ThrowIfCancellationRequested();
-            if(target.Handle!=9 || target.Pid!=7 || target.Born!=2 || findButton!=null || !copySource)
+            if(target.Handle!=9 || target.Pid!=7 || target.Born!=2 || findButton!=null || !copySource || !toggleOnly)
                 throw new Exception("Unexpected capture");
             reads++;
             var s=Snapshot();
+            Frames.GetOrCreateValue(s).ToggleOnly=toggleOnly;
             if(change!=null)change(s);
             return s;
         }
@@ -179,6 +180,14 @@ namespace AirPilot
                 "Confirm","Share personal data","Opt-in","上传数据","Stay signed in","诊断信息采集","Send","Pin\u200b","Pin…","Pin..."}) {
                 field.Name=name;Check(!ToggleCandidate(approved,field),"Unsafe label: "+name);
             }
+            Reset();
+            var editor=new Node { Id=2,Role="document",RuntimeKey="editor",Name="Body",X=50,Y=120,W=80,H=60 };
+            approved.Nodes.Add(editor);
+            Check(!ToggleCandidate(approved,field),"Unidentified document admitted");
+            editor.Editable=true;
+            Check(ToggleCandidate(approved,field),"Unrelated ordinary editor blocked");
+            editor.X=30;
+            Check(!ToggleCandidate(approved,field),"Overlapping editor admitted");
             foreach(var browser in new[]{false,true})foreach(var state in new[]{ToggleState.Off,ToggleState.On}) {
                 Reset(browser,state);
                 binding=CheckToggle(approved,field,lease.Token);
@@ -195,6 +204,8 @@ namespace AirPilot
                 s=>s.Nodes[0].Value="On",s=>s.Nodes[0].Value="Indeterminate",s=>s.Nodes[0].Value="",
                 s=>s.Nodes.Add(new Node { Id=8,RuntimeKey="other",Role="checkbox",Name="P-I-N" }),
                 s=>s.Nodes.Add(new Node { Id=8,RuntimeKey="other",Role="button",Name="Other",X=21,Y=141,W=5,H=6 }),
+                s=>s.Nodes.Add(new Node { Id=8,RuntimeKey="other",Role="document",Name="Other page" }),
+                s=>s.Nodes.Single(n=>n.Role=="document").ValueHash="changed",
                 s=>Reference(s,1).Element.IsPassword=true,
                 s=>Reference(s,1).Element.CachedParent.CachedChildren.Add(new AutomationElement { IsOffscreen=true,Name="PIN" }),
                 s=>Frames.GetOrCreateValue(s).Pages.Add("tab:tab2"),s=>Frames.GetOrCreateValue(s).Panes.Clear(),

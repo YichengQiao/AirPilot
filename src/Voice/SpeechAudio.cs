@@ -168,19 +168,20 @@ namespace AirPilot
         bool speaking, openingScroll;
         const int RollingBytes=6*SpeechAudio.BytesPerSecond, DictationBytes=12*SpeechAudio.BytesPerSecond;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst, fullPreviewInterval;
-        readonly bool fastPreview,shortFrames;
+        readonly bool fastPreview,shortFrames,quickToggle;
         int nextPreview, quietPreview, pairedHints;
 
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
               bool fastPreview = false, bool scrollControl = false, bool independentDictation = false,
-              bool shareDecoder = false, bool fullDictation = false, bool shortFrames = false)
+              bool shareDecoder = false, bool fullDictation = false, bool shortFrames = false, bool toggleControl = false)
         {
             this.live = live;
             this.emit = emit;
             this.preview = preview;
             if(started!=null)Started+=delegate { started(); };
             this.fastPreview = fastPreview;
-            this.shortFrames=shortFrames && fastPreview && scrollControl && !shareDecoder;
+            quickToggle=toggleControl && fastPreview && scrollControl && shortFrames;
+            this.shortFrames=quickToggle || (shortFrames && fastPreview && scrollControl && !shareDecoder);
             // The separate local hint decoder can overlap the first two
             // dictation hypotheses with the start of the phrase. Return to
             // normal cadence afterwards. Shared final decoders keep priority.
@@ -296,7 +297,14 @@ namespace AirPilot
                 bool opening=openingScroll && (length<SpeechAudio.BytesPerSecond ||
                     (length==SpeechAudio.BytesPerSecond && pairedHints==0));
                 int interval;
-                if(extended)interval=fullPreviewInterval;
+                bool quick=quickToggle && length<SpeechAudio.BytesPerSecond*2;
+                if(quick) {
+                    // Bound the burst. The queue retains only the latest
+                    // prefix, so a busy decoder never plays back a backlog.
+                    interval=SpeechAudio.BytesPerSecond/(length<SpeechAudio.BytesPerSecond*3/5 ||
+                        length>=SpeechAudio.BytesPerSecond*8/5?10:20);
+                }
+                else if(extended)interval=fullPreviewInterval;
                 else if(shortFrames && opening)interval=length<firstPreview?firstPreview-length:NextScrollSample(length);
                 else if(opening) {
                     // The independent decoder can check the next fresh
@@ -317,8 +325,8 @@ namespace AirPilot
                 if(opening)quietPreview=Math.Max(quietPreview,length+SpeechAudio.BytesPerSecond/10);
                 // Padding never changes the original PCM queued for Final.
                 int count = extended?length:Math.Min(length,RollingBytes);
-                if(shortFrames && opening)count-=QuietLead(speech.GetBuffer());
-                var snapshot = new byte[count + SpeechAudio.BytesPerSecond * (shortFrames && opening?7:6) / 20];
+                if(shortFrames && opening && !quick)count-=QuietLead(speech.GetBuffer());
+                var snapshot = new byte[count + SpeechAudio.BytesPerSecond * (quick?2:shortFrames && opening?7:6) / 20];
                 Buffer.BlockCopy(speech.GetBuffer(), length - count, snapshot, 0, count);
                 preview(snapshot);
             }

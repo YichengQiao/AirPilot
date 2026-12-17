@@ -502,7 +502,8 @@ namespace AirPilot
 
             // Capture on a separate worker so SAPI startup and local HTTP inference
             // do not drop the beginning of the next phrase.
-            bool QuickScroll { get { return Freeze!=null && hintEndpoint!=null && host.shortFrames!=null; } }
+            bool QuickToggle { get { return ToggleEvidence!=null && localDictationPreviews && host.shortFrames!=null; } }
+            bool ShortCapture { get { return QuickToggle || (Freeze!=null && hintEndpoint!=null && host.shortFrames!=null); } }
             Task Produce(Action<byte[]> send, Action end)
             {
                 return Task.Factory.StartNew(() =>
@@ -519,7 +520,7 @@ namespace AirPilot
                             if(DictationLimit>0 || Freeze!=null)deliver=data=>{
                                 if(!Finishing && !cancel.IsCancellationRequested)send(data);
                             };
-                            var capture=QuickScroll?host.shortFrames:host.record;
+                            var capture=ShortCapture?host.shortFrames:host.record;
                             capture(deliver,()=>Finishing || cancel.IsCancellationRequested,continuous);
                         } finally { host.captureSlot.Release(); }
                         if(DictationLimit>0) {
@@ -805,7 +806,8 @@ namespace AirPilot
                 using (detector = new SpeechSegments(continuous, closed, preview, null,
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
                     scrollControl:Freeze!=null,independentDictation:DictationLimit>0 && hintEndpoint!=null,
-                    shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews,shortFrames:QuickScroll))
+                    shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews,shortFrames:ShortCapture,
+                    toggleControl:QuickToggle))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     if(ToggleEvidence!=null)detector.PrefixLimitReached+=CloseHints;

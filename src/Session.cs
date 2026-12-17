@@ -416,7 +416,7 @@ namespace AirPilot
             return shortcuts!=null && shortcuts.Watch(true);
         }
         async Task<bool> Ask(string title,string details,string yes,CancellationToken token,LocalSequence group=null,
-            byte[] previewImage=null,bool drive=false,bool liveInput=false,CopyOffer offer=null)
+            byte[] previewImage=null,bool drive=false,bool liveInput=false,CopyOffer offer=null,CheckBox reviewOption=null)
         {
             token.ThrowIfCancellationRequested();
             // Review requires physical input. Keep the previous Drive lease
@@ -430,6 +430,7 @@ namespace AirPilot
             var info = new ScrollViewer { MaxHeight=100, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                 Content=Ui.Wrap(details,13,Ui.Ink) };
             row.Children.Add(info.Margin(0,5,0,10));
+            if(reviewOption!=null)row.Children.Add(reviewOption);
             bool ready=previewImage==null && !liveInput && offer==null;
             if(previewImage!=null)row.Children.Add(LocalPreview(previewImage).Margin(0,0,0,7));
             Action<bool> approve=allSteps=>{
@@ -443,6 +444,7 @@ namespace AirPilot
                 }
                 // Arm before the dispatcher can handle another keyboard/mouse
                 // event. A current audio onset may have raced the review.
+                if(reviewOption!=null)reviewOption.IsEnabled=false;
                 if(monitor)takeover.Arm(job);
                 if(sound!=voice.OnsetVersion || (offer!=null && !offer.Current) ||
                     token.IsCancellationRequested || !result.TrySetResult(true)) {
