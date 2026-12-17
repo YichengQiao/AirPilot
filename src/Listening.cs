@@ -130,6 +130,7 @@ namespace AirPilot
             internal GuideAnchor DraftAnchor;
             internal Desktop.SpeechView Original;
             internal ControlChoices Choices;
+            internal CopyOffer Copy;
             internal GuideSession Guide;
             internal FieldHint Early;
             internal TrailSession Trail;
@@ -177,7 +178,8 @@ namespace AirPilot
             if(detected==0)detected=System.Diagnostics.Stopwatch.GetTimestamp();
             var early=AdjacentHint(phrase,detected);
             var revision=TakeRevision(phrase);
-            var turn=new SpokenTurn { Phrase=phrase,Sequence=++dispatchSequence,Interrupted=job!=null || overlap };
+            var copy=overlap?null:PendingCopy(detected);
+            var turn=new SpokenTurn { Phrase=phrase,Sequence=++dispatchSequence,Interrupted=job!=null || overlap,Copy=copy };
             turn.Early=early;
             turn.Choices=TakeChoices();
             turn.Guide=overlap?null:CurrentGuide();

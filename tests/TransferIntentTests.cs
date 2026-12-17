@@ -6,7 +6,7 @@ namespace AirPilot
 {
     internal static class TransferIntentTests
     {
-        static int parsed, refused, guided, unrelated;
+        static int parsed, refused, guided, unrelated, redirects;
 
         static void Direction(string text,string source,string destination,TransferKind kind=TransferKind.Replace,
             bool outbound=false)
@@ -25,6 +25,73 @@ namespace AirPilot
             if(TransferRequest.Recognize(text,out request)!=local || request!=null ||
                 TransferRequest.CanClarifyCopy(text)!=picker)throw new Exception("Unexpected routing: "+text);
             if(picker)guided++;else if(local)refused++;else unrelated++;
+        }
+
+        static void RedirectCheck(string text,bool pending,bool intercepted,string expected=null)
+        {
+            string label;
+            if(TransferRequest.Redirect(text,out label,pending)!=intercepted || label!=expected)
+                throw new Exception("Wrong destination reply (pending="+pending+"): "+text+" => "+label);
+            redirects++;
+        }
+
+        static void DestinationReply(string text,string label)
+        {
+            RedirectCheck(text,true,true,label);
+            // After cancellation, the very same utterance cannot start a job.
+            RedirectCheck(text,false,true);
+        }
+
+        static void CheckRedirects()
+        {
+            foreach(var text in new[]{"改到标题","改成写到标题","改填标题","写到标题里",
+                "请改到标题。","请帮我改到标题字段！","改为写到标题输入框里","帮我改填到标题文本框"})
+                DestinationReply(text,"标题");
+            DestinationReply("改到项目编号","项目编号");
+            DestinationReply("改到周报","周报");
+            foreach(var text in new[]{"Use Title instead","Put it in Title instead","Copy to Title instead",
+                "Please use the Title field instead.","PUT IT INTO THE Title FIELD INSTEAD!",
+                "Copy it to the Title field instead.","Use the Title, instead."})
+                DestinationReply(text,"Title");
+            DestinationReply("use the Ticket ID field instead","Ticket ID");
+            DestinationReply("Put it in Case Notes instead.","Case Notes");
+
+            foreach(var text in new[] {
+                "改到","请别改到标题","不要写到标题里","不要改成写到标题","改到标题或备注","改到标题和备注",
+                "改到标题并提交","改到标题然后选择保存","点击保存然后改到标题","改到标题里再点一下保存",
+                "改到密码","改到地址栏","改到另一个窗口的标题","改到浏览器的标题","写到这里","写到那个字段里",
+                "改到标题？","改到字段","改到#2","写到里","改到 123","改到标\u200b题","改\u200b到标题",
+                "Do not use Title instead","Please don't put it in Title instead","Never copy to Title instead",
+                "Use Title or Notes instead","Use Title and save instead","Use Title instead then click Save",
+                "Click Save then use Title instead","Use Title instead of Notes","Copy to Title in another window instead",
+                "Use the browser instead","Put it in another window instead","Use this field instead","Use it instead",
+                "Use the field instead","Use the Title field field instead","Use Title instead?",
+                "Use Password instead","Use PIN instead","Use API key instead","Use #2 instead","Use 123 instead",
+                "Use Title\n instead","U\u200bse Title instead","U\0se Title instead","改\0到标题",
+                "Use T\u202eitle instead","Use "+new string('a',180)+" instead"
+            }) {
+                RedirectCheck(text,true,true);
+                RedirectCheck(text,false,true);
+            }
+            foreach(var text in new[]{"Use","Use Title","Put it","Put it in Title","Copy it","Copy to Title",
+                "改造标题。","改成写道标题。","改到十点","改到11点","请改到明天上午十点。","改到星期五"}) {
+                RedirectCheck(text,true,true);
+                RedirectCheck(text,false,false);
+            }
+            foreach(var text in new[] {
+                null,"","改成 Blue","改为周五","Change to Friday","改成“改到标题”","重复","切换窗口","Stop",
+                "标题输入框在哪里？","高亮标题","听写到标题","在这里填入周五","Type Blue here","Put Blue in this field",
+                "在标题填入改到备注","在标题填入“改到备注”","在备注填入「写到标题里」",
+                "Fill Notes with Use Title instead","Fill Notes with \"Use Title instead\"","Type Use Title instead",
+                "Fill Notes with \"Copy to Title instead\" then click Save","Change to Use Title instead",
+                "把代号复制到另一个窗口的备注","Copy Code to Notes in another window",
+                "把另一个窗口的标题复制到备注","Copy Title from another window to Notes",
+                "Put the plain text documents contents and notes in the browser.","From Body to Notes","从正文到备注"
+            }) {
+                RedirectCheck(text,false,false);
+                RedirectCheck(text,true,false);
+            }
+            Console.WriteLine("OK {0} destination reply checks with and without a pending copy.",redirects);
         }
 
         static int Main()
@@ -173,6 +240,7 @@ namespace AirPilot
                 "从代号到另一个窗口的备注","From Code to another window Notes"})
                 if(!TransferRequest.DirectionReply(text,out pair) || pair!=null)throw new Exception("Unsafe direction: "+text);
             Console.WriteLine("OK six protected field or external window direction checks.");
+            CheckRedirects();
         }
     }
 }

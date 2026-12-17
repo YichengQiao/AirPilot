@@ -143,6 +143,53 @@ namespace AirPilot
             return new TransferRequest { Source=source, Destination=dest, Kind=TransferKind.Replace, Outbound=true };
         }
 
+        const string RedirectZh=@"(?:改到|改(?:成|为)?(?:写|填|复制)到|改填|写到)";
+        const string RedirectEn=@"(?:use|put +it +(?:in|into)|copy +(?:it +)?to)";
+        const string TimeChange=@"\A改到 *(?:[0-9〇零一二两三四五六七八九十]+ *[点时:：]|今天|明天|后天|下周|(?:周|星期)[一二三四五六日天]|早上|上午|下午|晚上)";
+
+        static bool RedirectHint(string part,bool pending)
+        {
+            string s=StripPrefix(part);
+            if(QuotedValue(s))return false;
+            // Ambiguous homophones during a copy are never field names or
+            // fresh planner requests. Do not silently substitute 到 for 造/道.
+            if(pending && Match(s,@"\A(?:改造|改(?:成|为)?写道)").Success)return true;
+            // Preserve ordinary time corrections such as 改到十点.
+            if(!pending && Match(s,TimeChange).Success)return false;
+            if(Match(s,@"(?:\A|[，,。；;]|并且?|再|接着) *(?:(?:先|暂时)?(?:不要|别|禁止|勿|不|取消) *)?"+RedirectZh).Success)
+                return true;
+            if(!pending && !Match(s,@"\binstead\b").Success)return false;
+            if(pending && Match(s,@"\A(?:put|copy) +it\z").Success)return true;
+            return Match(s,@"(?:\A|[,;.]|\b(?:and|or|but) +) *(?:(?:do +not|don['’]t|never|not|instead) +)?"+
+                RedirectEn+@"\b").Success;
+        }
+
+        // A redirection can only rename the destination of a pending copy.
+        // A stale or unsafe reply stays local. Never interpret it as new text.
+        internal static bool Redirect(string text,out string label,bool pending)
+        {
+            label=null;
+            if(string.IsNullOrWhiteSpace(text))return false;
+            try {
+                string s=StripPrefix(text).TrimEnd('!','！').TrimEnd();
+                // Detect interrupted or hidden words, but parse only the original.
+                string route=Regex.Replace(s,@"\s+"," ",RegexOptions.None,TimeSpan.FromMilliseconds(100));
+                route=Regex.Replace(route,@"[\p{Cc}\p{Cf}]","",RegexOptions.None,TimeSpan.FromMilliseconds(100));
+                var parts=Local.Commands(route);
+                if(!parts.Any(p=>RedirectHint(p,pending)))return false;
+                if(!pending || parts.Length!=1 || !DictationLine.VisibleLine(text,160) || Match(s,TimeChange).Success)return true;
+                var m=Match(s,@"\A(?:"+RedirectZh+@" *(?<name>"+Label+@") *(?:字段|输入框|文本框)?(?:里面|里|中|内)?|"+
+                    RedirectEn+@" +(?:the +)?(?<name>"+Label+@")(?: +field)?,? +instead)\z");
+                if(!m.Success)return true;
+                string name=m.Groups["name"].Value.Trim();
+                if(!OutboundField(name) || Match(name.Replace('_',' '),@"\A[这那里中内]\z|字段|输入框|文本框|这儿|那儿|此处|里面|改填|还是|顺便|接着|按下|"+
+                    @"\b(?:fields?|pin|use|switch|toggle|highlight|please|rather|than|next|both|only)\b").Success)
+                    return true;
+                label=name;
+                return true;
+            } catch(RegexMatchTimeoutException) { return true; }
+        }
+
         // An unclear spoken copy can open a picker. It never supplies a
         // source, destination, value or action to the ordinary parser.
         internal static bool CanClarifyCopy(string text)

@@ -1,5 +1,5 @@
 // One private Edge source and two separate WPF processes with identical titles.
-// 1312 synthesizes the command. 1320 injects just two voiced frames at dispatch.
+// 1312 and 1321 synthesize commands. 1320 injects just two voiced frames at dispatch.
 // Other cases deliver command callbacks over a silent test capture.
 using System;
 using System.Diagnostics;
@@ -26,17 +26,20 @@ namespace AirPilot
     // or a Save followed by an edit. Return the child's independent observation.
     internal static class CopyPractice
     {
-        internal const int Draft=60,Copied=61,UserEdit=62;
+        internal const int Draft=60,Copied=61,UserEdit=62,Unexpected=63,TitleCopy=64,TitleEdit=65;
         internal static int Run(Application app,Practice note)
         {
             int result=Draft;
             note.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler((sender,e)=>{
                 var box=e.OriginalSource as TextBox;
-                if(result!=Draft || box==null || AutomationProperties.GetName(box)!=Ui.L("备注","Notes"))result=63;
-                else result=box.Text=="K7"?Copied:box.Text=="Delta 42"?UserEdit:63;
+                string name=box==null?null:AutomationProperties.GetName(box);
+                if(result!=Draft || box==null)result=Unexpected;
+                else if(name==Ui.L("备注","Notes"))result=box.Text=="K7"?Copied:box.Text=="Delta 42"?UserEdit:Unexpected;
+                else if(name==Ui.L("标题","Title"))result=box.Text=="K7"?TitleCopy:box.Text=="Delta 42"?TitleEdit:Unexpected;
+                else result=Unexpected;
             }),true);
-            note.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,e)=>result=63),true);
-            return app.Run(note)==0?result:63;
+            note.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,e)=>result=Unexpected),true);
+            return app.Run(note)==0?result:Unexpected;
         }
     }
 
@@ -62,7 +65,7 @@ namespace AirPilot
                 Elements(row).OfType<TextBlock>().Any(t=>t.Text.Contains(WindowId(window)) && t.Text.Contains(window.Title));
         }
 
-        async Task BeginCopySpeech(SpokenRun run,bool spoken,bool changeDuringSpeech=false)
+        async Task BeginCopySpeech(SpokenRun run,bool spoken,bool changeDuringSpeech=false,string reply=null)
         {
             string prompt=L("把代号复制到另一个窗口的备注","Copy Code to Notes in another window");
             if(!spoken) {
@@ -97,13 +100,14 @@ namespace AirPilot
             var pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,prompt));
             int version=voice.OnsetVersion;
             voice.PhraseStarted+=id=>{
-                if(++run.Starts!=1 || id!=1)run.Error="Unexpected onset.";
+                if(++run.Starts!=id || id!=run.Finals+1 || id>(reply==null?1:2))run.Error="Unexpected onset.";
                 run.Onset=labTimer.ElapsedMilliseconds;
             };
             voice.PhraseReady+=(id,text)=>{
                 run.Final=labTimer.ElapsedMilliseconds;
                 Console.WriteLine("Copy transcript [{0}]",text);
-                if(++run.Finals!=1 || id!=1 || Words(text)!=Words(prompt))run.Error="Unexpected copy transcript.";
+                if(++run.Finals!=id || id!=run.Starts || Words(text)!=Words(id==1?prompt:reply))
+                    run.Error="Unexpected copy transcript.";
             };
             voice.PhraseMissed+=id=>run.Error="Missing copy phrase.";
             voice.Error+=error=>run.Error=error;
@@ -133,19 +137,20 @@ namespace AirPilot
             throw new Exception("The reviewed source value did not change.");
         }
 
-        async Task CheckCopyReview(Target browser,Target spare,Target chosen,long end)
+        async Task CheckCopyReview(Target browser,Target spare,Target chosen,long end,bool title=false)
         {
             await WaitLab();
             Require(job!=null && decision!=null && !decision.Task.IsCompleted && target==browser &&
                 !takeover.Armed && approvals==0 && recording && live,"No independent copy review / "+LabNotices());
-            firstReview=labTimer.ElapsedMilliseconds-end;
+            if(!title)firstReview=labTimer.ElapsedMilliseconds-end;
             var run=SteeringApproval();
             var consent=decision;
             var card=((FrameworkElement)run.Parent).Parent;
             var review=string.Join("\n",Elements(card).OfType<TextBlock>().Select(t=>t.Text)).Replace("\r","");
             Require(GroupButton()==null && !review.Contains(WindowId(spare)) &&
+                review.Contains(title?L("改填备注","Use Notes instead"):CopyTitleReply()) &&
                 review.Contains(L("从 ","From ")+WindowId(browser)+" · "+L("代号","Code")) &&
-                review.Contains(L("到 ","To ")+WindowId(chosen)+" · "+L("备注","Notes")) &&
+                review.Contains(L("到 ","To ")+WindowId(chosen)+" · "+(title?L("标题","Title"):L("备注","Notes"))) &&
                 review.Split('\n').Contains("K7") && review.Contains(L("写入后的完整内容","Full result")+"\nK7"),
                 "Incomplete or misdirected copy review / "+review);
             if(!run.IsEnabled) {
@@ -300,14 +305,18 @@ namespace AirPilot
                     }
                     await InspectPractice(first,"","");
                     await InspectPractice(second,"","");
-                    availableWindows=()=>SwitchWindows(browser,first,second)
-                        .OrderBy(t=>t.Handle==browser.Handle?0:t.Handle==first.Handle?1:2).ToList();
+                    int enumerations=0;
+                    availableWindows=()=>{
+                        Interlocked.Increment(ref enumerations);
+                        return SwitchWindows(browser,first,second)
+                            .OrderBy(t=>t.Handle==browser.Handle?0:t.Handle==first.Handle?1:2).ToList();
+                    };
                     int spareReads=0,chosenReads=0;
                     Desktop.CopyLabRead=t=>{
                         if(t.Pid==first.Pid)Interlocked.Increment(ref spareReads);
                         if(t.Pid==second.Pid)Interlocked.Increment(ref chosenReads);
                     };
-                    await BeginCopySpeech(run,id==1312);
+                    await BeginCopySpeech(run,id==1312 || id==1321,reply:id==1321?CopyTitleReply():null);
                     int generation=voiceGeneration;
                     await GuideWait(()=>CopyWindowRows().Length>0 || job==null || decision!=null,
                         "Missing destination choice.",8500);
@@ -329,6 +338,11 @@ namespace AirPilot
                     var before=await InspectLab("","","");
                     await InspectPractice(first,"","");
                     var scene=await InspectPractice(second,"","");
+                    if(id>=1321) {
+                        await CopyRevisionLab(id,run,browser,first,second,left,right,rows,before,scene,generation);
+                        Require(Volatile.Read(ref enumerations)==1,"A correction enumerated windows again.");
+                        return;
+                    }
                     if(id==1313)await ChangeCopyCode(before);
                     if(id==1314) {
                         CheckCopyExit(right,CopyPractice.Draft);

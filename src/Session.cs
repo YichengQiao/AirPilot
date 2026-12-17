@@ -375,7 +375,7 @@ namespace AirPilot
             return shortcuts!=null && shortcuts.Watch(true);
         }
         async Task<bool> Ask(string title,string details,string yes,CancellationToken token,LocalSequence group=null,
-            byte[] previewImage=null,bool drive=false,bool liveInput=false,bool delayApproval=false)
+            byte[] previewImage=null,bool drive=false,bool liveInput=false,CopyOffer offer=null)
         {
             token.ThrowIfCancellationRequested();
             // Review requires physical input. Keep the previous Drive lease
@@ -389,7 +389,7 @@ namespace AirPilot
             var info = new ScrollViewer { MaxHeight=100, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                 Content=Ui.Wrap(details,13,Ui.Ink) };
             row.Children.Add(info.Margin(0,5,0,10));
-            bool ready=previewImage==null && !liveInput && !delayApproval;
+            bool ready=previewImage==null && !liveInput && offer==null;
             if(previewImage!=null)row.Children.Add(LocalPreview(previewImage).Margin(0,0,0,7));
             Action<bool> approve=allSteps=>{
                 if(!ready || decision!=result || result.Task.IsCompleted || token.IsCancellationRequested ||
@@ -403,7 +403,8 @@ namespace AirPilot
                 // Arm before the dispatcher can handle another keyboard/mouse
                 // event. A current audio onset may have raced the review.
                 if(monitor)takeover.Arm(job);
-                if(sound!=voice.OnsetVersion || token.IsCancellationRequested || !result.TrySetResult(true)) {
+                if(sound!=voice.OnsetVersion || (offer!=null && !offer.Current) ||
+                    token.IsCancellationRequested || !result.TrySetResult(true)) {
                     if(monitor)takeover.Disarm();
                     result.TrySetResult(false);
                     return;
@@ -419,6 +420,7 @@ namespace AirPilot
             if(!ready) {
                 accept.IsEnabled=false;
                 accept.Loaded+=async delegate {
+                    if(offer!=null && decision==result && !token.IsCancellationRequested)offer.Loaded();
                     // A double-click on the previous choice must not also
                     // authorize a cross-window write, live input or sharing.
                     await Task.Delay(Math.Max(600,System.Windows.Forms.SystemInformation.DoubleClickTime));
@@ -454,7 +456,7 @@ namespace AirPilot
             card.Padding=new Thickness(13,10,13,12);
             feed.Children.Add(card.Margin(0,4,0,3)); Bottom();
             try {
-                var winner=await Task.WhenAny(result.Task,Task.Delay(60000,token));
+                var winner=await Task.WhenAny(result.Task,Task.Delay(offer==null?60000:offer.RemainingMs,token));
                 token.ThrowIfCancellationRequested();
                 return winner==result.Task && await result.Task;
             } finally {
@@ -477,6 +479,11 @@ namespace AirPilot
             hintGeneration++;
             if(Local.StopWord(request)){Stop();return;}
             bool fresh=guided==null && previewed==null && selectedId==0 && dictationId==0 && scrollTarget==null;
+            // A spoken correction belongs to the approval visible when that
+            // phrase started. Never attach a late final to a newer review.
+            var copy=!fresh?null:spoken!=null?spoken.Copy:PendingSpeech?null:PendingCopy();
+            string destination=null;
+            bool redirect=fresh && TransferRequest.Redirect(request,out destination,copy!=null);
             var activeTrail=CurrentTrail();
             if(spoken!=null && (spoken.Trail!=activeTrail || (activeTrail!=null &&
                 spoken.TrailRevision!=activeTrail.Plan.Revision)))activeTrail=null;
@@ -500,18 +507,18 @@ namespace AirPilot
             int rank=0;
             TransferRequest direction=null;
             TrailRequest walkthrough=null;
-            bool tour=fresh && TrailRequest.Parse(request,out walkthrough,spoken!=null);
+            bool tour=fresh && !redirect && TrailRequest.Parse(request,out walkthrough,spoken!=null);
             bool awaitingPair=available!=null && available.CopyQuestion;
-            bool pair=!tour && TransferRequest.DirectionReply(request,out direction,awaitingPair);
-            bool answer=!tour && selectedId==0 && ControlChoices.Parse(request,available,out rank);
+            bool pair=!redirect && !tour && TransferRequest.DirectionReply(request,out direction,awaitingPair);
+            bool answer=!redirect && !tour && selectedId==0 && ControlChoices.Parse(request,available,out rank);
             VisualRequest visual=null;
             string dictateName=null;
-            bool dictate=dictationId!=0 || (!tour && guided==null && !answer && !pair && selectedId==0 &&
+            bool dictate=dictationId!=0 || (!redirect && !tour && guided==null && !answer && !pair && selectedId==0 &&
                 DictationText.Parse(request,out dictateName));
             string areaName=scrollTarget==null?null:scrollTarget.Name;
-            bool scroll=scrollTarget!=null || (!tour && !dictate && guided==null && !answer && !pair && selectedId==0 &&
+            bool scroll=scrollTarget!=null || (!redirect && !tour && !dictate && guided==null && !answer && !pair && selectedId==0 &&
                 ScrollSpeech.Parse(request,out areaName));
-            bool liveRequest=dictate || scroll || tour;
+            bool liveRequest=dictate || scroll || tour || redirect;
             bool picture=!liveRequest && guided==null && !answer && !pair && selectedId==0 && VisualRequest.Parse(request,out visual);
             Step intent;
             if(!liveRequest && !picture && guided==null && !answer && !pair && selectedId==0 && GuideReply.TryParse(request,out intent)) {
@@ -624,6 +631,10 @@ namespace AirPilot
                 source.Token.ThrowIfCancellationRequested();
                 if(heard!=null && onset==null) {
                     Notice(L("开口时未能核实所选窗口，请重新说一次。","Could not verify the window when speech began. Please repeat."),true);
+                    return;
+                }
+                if(redirect) {
+                    await RedirectCopy(copy,destination,actual,onset,source.Token);
                     return;
                 }
                 if(tour) {

@@ -54,7 +54,7 @@ namespace AirPilot
             }
         }
 
-        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1320; }
+        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1332; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=722; }
         internal static bool IsScrollCase(int test) { return test>=801 && test<=836; }
         internal static bool IsSpokenScroll(int test)
@@ -100,7 +100,7 @@ namespace AirPilot
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
                 ((test==720 || test==721 || IsSpokenScroll(test) || test==1109 || test==1211 ||
-                  test==1301 || test==1312) && !bilingual) ||
+                  test==1301 || test==1312 || test==1321) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test>=501 && test<=515 || IsDictationCase(test) || IsScrollCase(test) ||
