@@ -99,3 +99,7 @@ word-last-zh	zh	710	PASS	516	4797	1	0	Events notes	2469	NA	NA	NA	NA	NA	NA	NA	NA	
 word-last-zh	zh	711	PASS	638	2814	1	0	Events notes	2658	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA
 word-last-zh	zh	712	PASS	560	3535	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA
 word-last-zh	zh	714	PASS	454	36641	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	35003	NA
+brief-dict	zh	701	PASS	291	7844	1	0	Events notes notes notes notes notes notes notes notes notes notes notes notes notes notes	2498	5400	1271	-4129	1217	654	863	862	5	258	15	130	1	14	0	13	NA	NA
+brief-dict	zh	713	PASS	2313	9892	1	0	Events notes notes notes notes notes notes notes notes notes notes notes notes notes	4527	5400	1305	-4095	1270	653	893	860	3	269	63	110	0	13	0	12	NA	NA
+brief-dict	en	701	PASS	267	7017	1	0	Events notes notes notes notes notes	2297	4150	1099	-3051	1669	654	1236	664	5	236	68	125	1	5	0	4	NA	NA
+brief-dict	en	713	PASS	2836	9794	1	0	Events notes notes notes notes notes	4808	4150	1059	-3091	1895	652	1490	654	3	211	63	127	1	5	0	4	NA	NA

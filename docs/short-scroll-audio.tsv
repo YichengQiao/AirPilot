@@ -1,0 +1,49 @@
+language	phrase	audio_ms	expected	quiet_tail_ms	samples	first_direction_ms	second_50_ms	second_100_ms	second_100_shifted_ms	wrong_directions
+zh	向下滚动	1000	down	300	15	700	750	800	850	0
+zh	向下滚动	1000	down	150	15	700	750	800	850	0
+zh	向下滚动	1000	down	50	15	700	750	800	850	0
+zh	向下滚动	1000	down	0	15	700	750	800	850	0
+en	Scroll down	1000	down	300	15	700	750	800	850	0
+en	Scroll down	1000	down	150	15	700	750	800	850	0
+en	Scroll down	1000	down	50	15	700	750	800	850	0
+en	Scroll down	1000	down	0	15	700	750	800	850	0
+zh	请向下滚动一点	1700	down	300	29	1000	1050	1100	1150	0
+zh	请向下滚动一点	1700	down	150	29	1000	1050	1100	1150	0
+zh	请向下滚动一点	1700	down	50	29	1000	1050	1100	1150	0
+zh	请向下滚动一点	1700	down	0	29	1000	1050	1100	1150	0
+en	Please scroll down a little	1500	down	300	25	850	900	1000	950	0
+en	Please scroll down a little	1500	down	150	25	850	900	1000	950	0
+en	Please scroll down a little	1500	down	50	25	850	900	1000	950	0
+en	Please scroll down a little	1500	down	0	25	850	900	1000	950	0
+zh	向上滚动	1000	up	300	15	700	750	800	850	0
+zh	向上滚动	1000	up	150	15	700	750	800	850	0
+zh	向上滚动	1000	up	50	15	700	750	800	850	0
+zh	向上滚动	1000	up	0	15	700	750	800	850	0
+en	Scroll up	750	up	300	10	600	650	700	750	0
+en	Scroll up	750	up	150	10	650	700	800	750	0
+en	Scroll up	750	up	50	10	700	750	800	850	0
+en	Scroll up	750	up	0	10	700	750	800	850	0
+zh	往下滚动页面	1450	down	300	24	700	750	800	850	0
+zh	往下滚动页面	1450	down	150	24	750	800	900	850	0
+zh	往下滚动页面	1450	down	50	24	750	800	900	850	0
+zh	往下滚动页面	1450	down	0	24	750	800	900	850	0
+en	Scroll down the page	1400	down	300	23	700	750	800	850	0
+en	Scroll down the page	1400	down	150	23	700	750	800	1150	0
+en	Scroll down the page	1400	down	50	23	700	750	800	850	0
+en	Scroll down the page	1400	down	0	23	700	750	800	850	0
+zh	请往上滚一点	1500	up	300	25	1050	1100	1400	1150	0
+zh	请往上滚一点	1500	up	150	25	1050	1100	1500	1450	0
+zh	请往上滚一点	1500	up	50	25	1050	1100	1400	1350	0
+zh	请往上滚一点	1500	up	0	25	1050	1300	1400	1350	0
+en	Please scroll up a bit	1300	up	300	21	800	850	900	950	0
+en	Please scroll up a bit	1300	up	150	21	850	900	1000	950	0
+en	Please scroll up a bit	1300	up	50	21	850	900	1000	950	0
+en	Please scroll up a bit	1300	up	0	21	900	950	1000	1050	0
+zh	不要向下滚动	1400	-	300	23	NA	NA	NA	NA	0
+zh	不要向下滚动	1400	-	150	23	NA	NA	NA	NA	0
+zh	不要向下滚动	1400	-	50	23	NA	NA	NA	NA	0
+zh	不要向下滚动	1400	-	0	23	NA	NA	NA	NA	0
+en	Don't scroll down	1150	-	300	18	NA	NA	NA	NA	0
+en	Don't scroll down	1150	-	150	18	NA	NA	NA	NA	0
+en	Don't scroll down	1150	-	50	18	NA	NA	NA	NA	0
+en	Don't scroll down	1150	-	0	18	NA	NA	NA	NA	0

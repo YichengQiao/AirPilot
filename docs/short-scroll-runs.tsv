@@ -1,0 +1,86 @@
+phase	batch	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	first_claim_vs_end_ms	first_readback_vs_end_ms	five_controls_verified	stop_phrase	quiet_expiry_ms	step_ms	failure	edge_provider_calls	client_calls	audio_duration_ms	first_vote_ms	second_vote_ms	pair	first_final_ms	after_final	provider_return_ms	first_echo_ms	first_native_verify_ms	first_preflight_ms	surface_ms	bind_ms	attempts	negative_partials	stages_vs_end_ms
+baseline	brief-baseline	zh	831	FAIL	475	12156	1	0	Events down down down up up	2561	56	120	yes	5	NA	NA	late	5	0	1000	NA	NA	NA	NA	NA	56	96	118	180	55	44	1	NA	begin=-125 request=-122 cached=-94 tree=-80 surface=-25 found=-14 bound=30 ready=55 sent=56 echo=96 verified=118
+baseline	brief-baseline	zh	832	PASS	360	12751	1	0	Events down down down up up	2950	-195	-144	yes	5	NA	NA	NA	5	0	1700	NA	NA	NA	NA	NA	-194	-167	-145	178	50	41	2	NA	begin=-620 request=-614 cached=-579 tree=-568 surface=-518 found=-506 bound=-465 ready=-442 begin=-324 request=-321 cached=-293 tree=-286 surface=-235 found=-225 bound=-217 ready=-196 sent=-194 echo=-167 verified=-145
+baseline	brief-baseline	en	831	FAIL	391	13753	1	0	Events down down down up up	2491	-20	49	yes	5	NA	NA	late	5	0	1000	NA	NA	NA	NA	NA	-20	20	48	198	65	48	1	NA	begin=-220 request=-217 cached=-180 tree=-171 surface=-106 found=-94 bound=-46 ready=-22 sent=-20 echo=20 verified=48
+baseline	brief-baseline	en	832	PASS	463	14444	1	0	Events down down down up up	2751	-345	-277	yes	5	NA	NA	NA	5	0	1500	NA	NA	NA	NA	NA	-345	-306	-278	220	85	53	1	NA	begin=-567 request=-564 cached=-533 tree=-523 surface=-438 found=-425 bound=-372 ready=-347 sent=-345 echo=-306 verified=-278
+lookup	brief-gpu	zh	831	FAIL	441	12085	1	0	Events down down down up up	2652	147	181	yes	5	NA	NA	late	5	0	1000	-124	18	True	879	False	147	155	180	129	34	27	2	NA	begin=-122 request=-120 cached=-91 tree=-82 surface=-48 found=-39 bound=-12 ready=7 begin=19 request=22 cached=51 tree=60 surface=96 found=109 bound=119 ready=146 sent=147 echo=155 verified=180
+lookup	brief-gpu	zh	832	PASS	323	12665	1	0	Events down down down up up	2864	-231	-189	yes	5	NA	NA	NA	5	0	1700	-632	-333	True	900	False	-230	-210	-190	143	37	27	2	NA	begin=-630 request=-625 cached=-595 tree=-586 surface=-549 found=-539 bound=-512 ready=-487 begin=-332 request=-329 cached=-305 tree=-298 surface=-268 found=-260 bound=-251 ready=-232 sent=-230 echo=-210 verified=-190
+lookup	brief-gpu	en	831	FAIL	303	13616	1	0	Events down down down up up	2432	-56	20	yes	5	NA	NA	late	5	0	1000	-218	-67	True	1264	False	-55	-10	19	159	51	28	1	NA	begin=-216 request=-210 cached=-182 tree=-172 surface=-121 found=-110 bound=-82 ready=-57 sent=-55 echo=-10 verified=19
+lookup	brief-gpu	en	832	PASS	363	14338	1	0	Events down down down up up	2663	-280	-230	yes	5	NA	NA	NA	5	0	1500	-576	-416	True	1267	False	-279	-261	-231	137	35	24	2	NA	begin=-574 request=-572 cached=-544 tree=-534 surface=-499 found=-487 bound=-463 ready=-437 begin=-413 request=-410 cached=-377 tree=-367 surface=-329 found=-316 bound=-304 ready=-280 sent=-279 echo=-261 verified=-231
+sampling	brief-joint	zh	831	FAIL	360	11992	1	0	Events down down down up up	2404	-60	13	yes	5	NA	NA	late	5	0	1000	-224	-117	True	864	False	-60	-15	12	160	39	32	1	NA	begin=-222 request=-218 cached=-182 tree=-172 surface=-133 found=-120 bound=-88 ready=-62 sent=-60 echo=-15 verified=12
+sampling	brief-joint	zh	832	PASS	328	12726	1	0	Events down down down up up	2836	-224	-183	yes	5	NA	NA	NA	5	0	1700	-631	-320	True	881	False	-224	-202	-184	146	39	23	2	NA	begin=-629 request=-626 cached=-586 tree=-578 surface=-539 found=-528 bound=-505 ready=-483 begin=-318 request=-317 cached=-291 tree=-286 surface=-260 found=-251 bound=-241 ready=-224 sent=-224 echo=-202 verified=-184
+sampling	brief-joint	en	831	PASS	331	13576	1	0	Events down down down up up	2353	-65	-2	yes	5	NA	NA	NA	5	0	1000	-218	-115	True	1286	False	-65	-27	-3	148	42	26	1	NA	begin=-215 request=-212 cached=-180 tree=-173 surface=-131 found=-118 bound=-92 ready=-67 sent=-65 echo=-27 verified=-3
+sampling	brief-joint	en	832	PASS	405	14173	1	0	Events down down down up up	2604	-367	-329	yes	5	NA	NA	NA	5	0	1500	-519	-423	True	1271	False	-366	-353	-330	148	36	31	1	NA	begin=-517 request=-514 cached=-486 tree=-475 surface=-439 found=-425 bound=-394 ready=-369 sent=-366 echo=-353 verified=-330
+short	brief-pinned	zh	831	PASS	328	11888	1	0	Events down down down up up	2270	-104	-73	yes	5	NA	NA	NA	5	0	1000	-237	-129	True	854	False	-103	-96	-74	128	21	29	1	NA	begin=-234 request=-231 cached=-204 tree=-194 surface=-173 found=-161 bound=-132 ready=-106 sent=-103 echo=-96 verified=-74
+short	brief-pinned	zh	832	PASS	430	13001	1	0	Events down down down up up	3031	-232	-171	yes	5	NA	NA	NA	5	0	1700	-622	-326	True	1191	False	-231	-210	-173	92	12	19	2	NA	begin=-620 request=-618 cached=-589 tree=-584 surface=-572 found=-563 bound=-544 ready=-528 begin=-325 request=-322 cached=-294 tree=-286 surface=-275 found=-263 bound=-251 ready=-232 sent=-231 echo=-210 verified=-173
+short	brief-pinned	en	831	PASS	390	13705	1	0	Events down down down up up	2350	-99	-56	yes	5	NA	NA	NA	5	0	1000	-226	-128	True	1304	False	-99	-84	-57	123	13	32	1	NA	begin=-224 request=-221 cached=-191 tree=-182 surface=-169 found=-161 bound=-129 ready=-101 sent=-99 echo=-84 verified=-57
+short	brief-pinned	en	832	PASS	428	14342	1	0	Events down down down up up	2600	-397	-354	yes	5	NA	NA	NA	5	0	1500	-527	-411	True	1285	False	-397	-378	-355	126	13	27	1	NA	begin=-525 request=-521 cached=-492 tree=-482 surface=-469 found=-454 bound=-427 ready=-399 sent=-397 echo=-378 verified=-355
+reverse	brief-reverse	zh	832	PASS	375	12736	1	0	Events down down down up up	3001	-207	-167	yes	5	NA	NA	NA	5	0	1700	-630	-311	True	890	False	-206	-191	-168	132	15	31	2	NA	begin=-627 request=-624 cached=-589 tree=-579 surface=-564 found=-554 bound=-523 ready=-495 begin=-310 request=-308 cached=-280 tree=-270 surface=-252 found=-237 bound=-226 ready=-207 sent=-206 echo=-191 verified=-168
+reverse	brief-reverse	zh	831	PASS	332	11906	1	0	Events down down down up up	2306	-83	-36	yes	5	NA	NA	NA	5	0	1000	-221	-128	True	859	False	-83	-65	-37	133	17	33	1	NA	begin=-218 request=-216 cached=-187 tree=-173 surface=-156 found=-143 bound=-110 ready=-85 sent=-83 echo=-65 verified=-37
+reverse	brief-reverse	en	832	PASS	376	14194	1	0	Events down down down up up	2637	-317	-275	yes	5	NA	NA	NA	5	0	1500	-534	-418	True	1292	False	-316	-297	-276	100	9	29	2	NA	begin=-532 request=-529 cached=-509 tree=-504 surface=-495 found=-486 bound=-457 ready=-432 begin=-417 request=-414 cached=-388 tree=-379 surface=-367 found=-356 bound=-343 ready=-318 sent=-316 echo=-297 verified=-276
+reverse	brief-reverse	en	831	PASS	320	13627	1	0	Events down down down up up	2294	-87	-36	yes	5	NA	NA	NA	5	0	1000	-226	-116	True	1287	False	-87	-61	-37	134	17	31	1	NA	begin=-223 request=-220 cached=-187 tree=-172 surface=-155 found=-145 bound=-114 ready=-89 sent=-87 echo=-61 verified=-37
+long	brief-long	zh	820	PASS	428	14348	1	0	Events down down down up up	2529	-2252	-2212	yes	5	NA	NA	NA	5	0	3250	-2379	-2277	True	946	False	-2251	-2241	-2213	123	12	28	1	NA	begin=-2377 request=-2374 cached=-2347 tree=-2338 surface=-2326 found=-2312 bound=-2284 ready=-2254 sent=-2251 echo=-2241 verified=-2213
+long	brief-long	zh	817	PASS	400	14274	1	0	Events down down down up up	2453	-2230	-2181	yes	5	NA	NA	NA	5	0	3250	-2381	-2271	True	923	False	-2229	-2211	-2183	148	13	50	1	NA	begin=-2379 request=-2376 cached=-2349 tree=-2341 surface=-2328 found=-2314 bound=-2264 ready=-2231 sent=-2229 echo=-2211 verified=-2183
+long	brief-long	zh	802	PASS	366	14321	1	0	Events down down down up up	2594	-2172	-2119	yes	5	NA	NA	NA	5	0	3250	-2379	-2282	True	934	False	-2172	-2144	-2120	203	22	86	1	NA	begin=-2377 request=-2374 cached=-2339 tree=-2324 surface=-2302 found=-2290 bound=-2204 ready=-2174 sent=-2172 echo=-2144 verified=-2120
+long	brief-long	en	820	PASS	389	14719	1	0	Events down down down up up	2375	-1009	-968	yes	5	NA	NA	NA	5	0	1900	-1140	-1025	True	1359	False	-1009	-994	-969	127	15	29	1	NA	begin=-1138 request=-1136 cached=-1106 tree=-1096 surface=-1081 found=-1066 bound=-1037 ready=-1011 sent=-1009 echo=-994 verified=-969
+long	brief-long	en	817	PASS	486	14809	1	0	Events down down down up up	2477	-975	-921	yes	5	NA	NA	NA	5	0	1900	-1125	-1030	True	1332	False	-974	-954	-922	145	16	49	1	NA	begin=-1122 request=-1119 cached=-1087 tree=-1081 surface=-1065 found=-1052 bound=-1003 ready=-977 sent=-974 echo=-954 verified=-922
+long	brief-long	en	802	PASS	435	14951	1	0	Events down down down up up	2629	-943	-898	yes	5	NA	NA	NA	5	0	1900	-1135	-1030	True	1301	False	-942	-928	-899	188	16	83	1	NA	begin=-1132 request=-1129 cached=-1095 tree=-1082 surface=-1066 found=-1055 bound=-972 ready=-944 sent=-942 echo=-928 verified=-899
+change	brief-switch	zh	833	PASS	354	3655	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+negation	brief-extra	zh	834	PASS	357	5529	1	0	Events	NA	NA	NA	NA	2	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	9	NA
+negation	brief-extra	en	834	PASS	285	5732	1	0	Events	NA	NA	NA	NA	2	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	9	NA
+control	short-end-zh	zh	833	PASS	280	3560	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	801	PASS	NA	1025	0	0	Events down down up	NA	NA	NA	NA	NA	NA	84,63,150,179,191	NA	3	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	803	PASS	763	897	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	804	PASS	650	7080	1	0	Events down down down down up	2063	NA	NA	NA	7	NA	NA	NA	5	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	805	PASS	683	3160	1	0	Events down	2018	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	806	PASS	663	3188	1	0	Events down	2009	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	807	PASS	669	4441	1	0	Events down	2056	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	808	PASS	704	4495	1	0	Events down	2016	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	809	PASS	685	3871	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	810	PASS	669	6292	1	0	Events down changed down	1965	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	811	PASS	561	6275	1	0	Events down changed	1930	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	812	PASS	620	6334	1	0	Events down changed	1914	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	813	PASS	554	6226	1	0	Events down changed	1852	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	814	PASS	603	31649	1	0	Events	NA	NA	NA	NA	NA	30150	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	815	PASS	628	6821	1	0	Events down down down down up	1802	NA	NA	NA	7	NA	NA	NA	5	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	816	PASS	729	3160	1	0	Events down	2006	NA	NA	NA	1	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	818	PASS	339	2227	1	0	Events down up	1286	NA	NA	NA	4	NA	NA	NA	2	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	819	PASS	388	2429	1	0	Events down up	1490	NA	NA	NA	4	NA	NA	NA	2	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	821	PASS	517	2599	1	0	Events listdown listup	1568	NA	NA	NA	4	NA	NA	NA	2	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	822	PASS	NA	183	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	823	PASS	372	3636	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	824	PASS	414	3645	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	825	PASS	620	1789	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	826	PASS	494	2195	1	0	Events	NA	NA	NA	NA	1	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	827	PASS	480	2436	1	0	Events down up	1492	NA	NA	NA	4	NA	NA	NA	2	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	828	PASS	532	1782	1	0	Events down	1608	NA	NA	NA	2	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	829	PASS	600	2346	1	0	Events	NA	NA	NA	NA	2	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-zh	zh	830	PASS	708	1924	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	833	PASS	426	3655	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	801	PASS	NA	1153	0	0	Events down down up	NA	NA	NA	NA	NA	NA	86,84,138,162,189	NA	3	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	803	PASS	1004	1169	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	804	PASS	662	6912	1	0	Events down down down down up	1947	NA	NA	NA	7	NA	NA	NA	5	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	805	PASS	405	2765	1	0	Events down	1625	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	806	PASS	474	2862	1	0	Events down	1693	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	807	PASS	500	4143	1	0	Events down	1780	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	808	PASS	454	4146	1	0	Events down	1683	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	809	PASS	572	3719	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	810	PASS	510	6150	1	0	Events down changed down	1786	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	811	PASS	560	6272	1	0	Events down changed	1896	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	812	PASS	476	6108	1	0	Events down changed	1761	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	813	PASS	526	6084	1	0	Events down changed	1773	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	814	PASS	569	31511	1	0	Events	NA	NA	NA	NA	NA	30119	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	815	PASS	426	6697	1	0	Events down down down down up	1660	NA	NA	NA	7	NA	NA	NA	5	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	816	PASS	439	2836	1	0	Events down	1640	NA	NA	NA	1	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	818	PASS	431	2407	1	0	Events down up	1429	NA	NA	NA	4	NA	NA	NA	2	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	819	PASS	304	2249	1	0	Events down up	1386	NA	NA	NA	4	NA	NA	NA	2	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	821	PASS	437	2394	1	0	Events listdown listup	1508	NA	NA	NA	4	NA	NA	NA	2	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	822	PASS	NA	164	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	823	PASS	470	3655	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	824	PASS	462	3623	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	825	PASS	475	1535	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	826	PASS	524	2202	1	0	Events	NA	NA	NA	NA	1	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	827	PASS	292	2155	1	0	Events down up	1271	NA	NA	NA	4	NA	NA	NA	2	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	828	PASS	547	1739	1	0	Events down	1589	NA	NA	NA	2	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	829	PASS	648	2310	1	0	Events	NA	NA	NA	NA	2	NA	NA	NA	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+control	short-end-en	en	830	PASS	566	1679	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA

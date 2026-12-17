@@ -34,7 +34,7 @@ A new phrase pauses movement while AirPilot listens. An unclear phrase leaves it
 
 Two matching interim directions can move the area by half a view before you finish. A scroll already sent to Windows can finish after you pause or stop. A later correction cannot undo it. Scrolling can load more content. A change in page, area or scroll position can end the session. AirPilot uses the app’s accessibility controls. It does not click, type, capture images, send these words to the planner or save them in command history.
 
-Short phrases can finish before the page moves. On the [local Edge test](parity.md#edge-语音滚动的响应时间), “Scroll down” took another 196 ms to verify. “Please scroll down a little” took another 1.77 seconds. If the result is unclear, say “Pause” or “Stop” before trying again.
+On two [local Edge runs](parity.md#短句滚动与否定口令), AirPilot verified movement 36–56 ms before the end of the synthesized “Scroll down” and 275–354 ms before the end of “Please scroll down a little”. Your voice, the page and CPU load can change the timing. A short command can finish before the page moves. If the result is unclear, say “Pause” or “Stop” before trying again.
 
 ### Dictate one phrase
 
@@ -44,7 +44,7 @@ The panel shows tentative words as you speak. Two consecutive transcripts must a
 
 Dictated content is treated literally. A phrase like “Click Save” becomes text. Stop and cancel commands are reserved. A later “Change to Monday” requires a new approval.
 
-Only use ordinary fields where temporary text is acceptable. A website or app can react to each draft or save it. **Edge may receive more drafts as you speak** because AirPilot can now write directly through a verified accessibility provider. If AirPilot cannot verify that provider on a page with a separate graphics process, dictation stops. Check the field before trying again. AirPilot never repeats an uncertain write.
+Only use ordinary fields where temporary text is acceptable. A website or app can react to each draft or save it. **A single sentence can trigger many edits.** One 5.4-second Chinese sample produced 13 drafts and a final edit in Edge. If AirPilot cannot verify the accessibility provider on a page with a separate graphics process, dictation stops. Check the field before trying again. AirPilot never repeats an uncertain write.
 
 The microphone and editing permission expire after 35 seconds. With the local services, roughly 650 ms of silence or 25 seconds of speech closes the phrase. A long pause can therefore finish a sentence early. Keep the window and field visible. Moving the pointer, typing or pressing **Stop dictation** cancels subsequent work. AirPilot does not undo text already sent. Review any partial or unverified result before continuing.
 
@@ -162,7 +162,7 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 连续两次识别到一致方向时，程序可在说完前先移动半屏。临时转写可能听错。已发给系统的滚动无法撤回，可能在暂停或停止后才生效。滚动可能触发网页加载。换页、区域改变或外部滚动都可能结束本次授权。此模式只通过应用提供的无障碍接口滚动，不点击、不输入、不截图，也不会将滚动口令交给规划模型或写入指令历史。
 
-短句可能说完才滚动。[本机 Edge 实测](parity.md#edge-语音滚动的响应时间)中，「向下滚动」在说完后 234 毫秒核实移动，「请向下滚动一点」只提前了 35 毫秒。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
+两轮[本机 Edge 合成语音实测](parity.md#短句滚动与否定口令)中，「向下滚动」在说完前 36–73 毫秒核实移动，「请向下滚动一点」提前了 167–171 毫秒。口音、页面和电脑负载都会影响速度，短句仍可能说完才滚动。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
 
 ## 实时听写一句
 
@@ -171,7 +171,7 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 3. 面板显示临时转写。相邻两次识别开头一致的部分可先写入。收音结束后，尚未发出的草稿会跳过。已经发出的草稿要先读回核对，才能用整句修正。字段被手动改过或读回不符时，听写会停止。短句可能只写一次。
 4. 「点击保存」会作为正文写入，不会触发按钮。停止、取消等口令保留。完成后输入「改成周一例会」会重新请求批准。
 
-目标应用可读取每一版草稿，也可能自动保存或触发响应。**Edge 写入变快后，页面可能收到更多中间草稿。** 请仅在能接受临时内容的普通空白字段使用，不要在付款、密码或其他私密页面使用。
+目标应用可读取每一版草稿，也可能自动保存或触发响应。**一句话可能触发多次编辑。** 本机一段 5.4 秒的中文合成语音在 Edge 里写入了 13 次草稿和 1 次终稿。请仅在能接受临时内容的普通空白字段使用，不要在付款、密码或其他私密页面使用。
 
 对带独立图形进程的 Edge 页面，AirPilot 会在开始录音前和每次写入前核实浏览器的辅助功能接口。无法核实时会停止。移动鼠标、按键或点「停止听写」也会停止后续写入，已写文字保留。已发出的系统调用可能在停止后才完成。写入结果不明时不会自动重试，请先检查字段。
 
