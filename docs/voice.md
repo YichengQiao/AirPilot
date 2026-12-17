@@ -34,6 +34,8 @@ A new phrase pauses movement while AirPilot listens. An unclear phrase leaves it
 
 Two matching interim directions can move the area by half a view before you finish. A scroll already sent to Windows can finish after you pause or stop. A later correction cannot undo it. Scrolling can load more content. A change in page, area or scroll position can end the session. AirPilot uses the app’s accessibility controls. It does not click, type, capture images, send these words to the planner or save them in command history.
 
+Short phrases can finish before the page moves. On the [local Edge test](parity.md#edge-语音滚动的响应时间), “Scroll down” took another 196 ms to verify. “Please scroll down a little” took another 1.77 seconds. If the result is unclear, say “Pause” or “Stop” before trying again.
+
 ### Dictate one phrase
 
 Try an empty **Notes** field in the practice note. In Background, type “Dictate into Notes” or use the voice menu and choose **Dictate into an empty field**. In Preview or Guide, use **Review in Background** first. Check the outlined field, application and recognizer. Select **Dictate one phrase** and wait for **Speak now**. Try “Tomorrow morning we will review the new project plan and prepare the meeting notes.” You can also request dictation from hands-free mode. Approval ends that command session and starts a separate recording for the text. The microphone closes after one phrase. Start hands-free listening again for more spoken commands.
@@ -157,6 +159,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 检测到新一句的声音时，程序先暂停后续移动。没听清会保持暂停。暂停期间麦克风仍开着，计入 30 秒上限。说「停止」「别动」或连说「停，停」均可退出。也可以点「结束滚动」、移动鼠标、按键或连按两次 Esc。
 
 连续两次识别到一致方向时，程序可在说完前先移动半屏。临时转写可能听错。已发给系统的滚动无法撤回，可能在暂停或停止后才生效。滚动可能触发网页加载。换页、区域改变或外部滚动都可能结束本次授权。此模式只通过应用提供的无障碍接口滚动，不点击、不输入、不截图，也不会将滚动口令交给规划模型或写入指令历史。
+
+短句可能说完才滚动。[本机 Edge 实测](parity.md#edge-语音滚动的响应时间)中，「向下滚动」在说完后 234 毫秒核实移动，「请向下滚动一点」只提前了 35 毫秒。看不清是否生效时，先说「暂停」或「停止」，再决定是否重试。
 
 ## 实时听写一句
 

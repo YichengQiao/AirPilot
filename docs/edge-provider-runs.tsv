@@ -1,0 +1,115 @@
+phase	batch	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	first_dispatch_vs_end_ms	first_readback_vs_end_ms	five_controls_verified	stop_phrase	quiet_expiry_ms	step_ms	failure	edge_provider_calls	client_calls	audio_duration_ms
+diagnostic	focus-probe-a	zh	801	PASS	NA	8691	0	0	Events down down up	NA	NA	NA	NA	NA	NA	476,283,2528,2488,2371	NA	NA	NA	NA
+diagnostic	focus-probe-b	zh	801	PASS	NA	8500	0	0	Events down down up	NA	NA	NA	NA	NA	NA	543,158,2577,2337,2288	NA	NA	NA	NA
+diagnostic	focus-probe-c	zh	801	PASS	NA	7220	0	0	Events down down up	NA	NA	NA	NA	NA	NA	199,82,2152,2202,2204	NA	NA	NA	NA
+diagnostic	focus-probe-d	zh	801	PASS	NA	7291	0	0	Events down down up	NA	NA	NA	NA	NA	NA	241,112,2165,2205,2195	NA	NA	NA	NA
+diagnostic	focus-probe-e	zh	801	PASS	NA	7253	0	0	Events down down up	NA	NA	NA	NA	NA	NA	188,89,2158,2202,2203	NA	NA	NA	NA
+prototype	focus-probe-f	zh	801	PASS	NA	1332	0	0	Events down down up	NA	NA	NA	NA	NA	NA	109,92,231,293,221	NA	NA	NA	NA
+prototype	focus-raw-controls	zh	818	PASS	554	2582	1	0	Events down up	1620	NA	NA	NA	4	NA	NA	NA	NA	NA	NA
+prototype	focus-raw-controls	zh	819	PASS	501	2590	1	0	Events down up	1658	NA	NA	NA	4	NA	NA	NA	NA	NA	NA
+prototype	focus-raw-controls	zh	821	PASS	438	2466	1	0	Events listdown listup	1577	NA	NA	NA	4	NA	NA	NA	NA	NA	NA
+prototype	focus-raw-controls	zh	815	PASS	503	7057	1	0	Events down down down down up	1860	NA	NA	NA	7	NA	NA	NA	NA	NA	NA
+prototype	focus-raw-controls	zh	825	PASS	609	1868	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+prototype	focus-raw-controls	zh	826	PASS	641	2367	1	0	Events	NA	NA	NA	NA	1	NA	NA	NA	NA	NA	NA
+prototype	focus-raw-voice	zh	820	FAIL	484	14911	1	0	Events down down down up up	5455	385	447	yes	5	NA	NA	late	NA	NA	3250
+prototype	focus-raw-voice	zh	817	PASS	610	15238	1	0	Events down down down up up	3977	-1179	-1112	yes	5	NA	NA	NA	NA	NA	3250
+prototype	focus-raw-voice	zh	802	PASS	546	14753	1	0	Events down down down up up	3754	-1150	-1083	yes	5	NA	NA	NA	NA	NA	3250
+prototype	focus-raw-voice	en	820	FAIL	440	16066	1	0	Events down down down up up	3791	233	301	yes	5	NA	NA	late	NA	NA	1900
+prototype	focus-raw-voice	en	817	FAIL	669	16267	1	0	Events down down down up up	3994	347	416	yes	5	NA	NA	late	NA	NA	1900
+prototype	focus-raw-voice	en	802	FAIL	662	15495	1	0	Events down down down up up	4033	257	331	yes	5	NA	NA	late	NA	NA	1900
+trial	focus-first	zh	801	PASS	NA	1274	0	0	Events down down up	NA	NA	NA	NA	NA	NA	138,110,209,240,192	NA	3	0	NA
+trial	focus-first	zh	818	PASS	495	2516	1	0	Events down up	1644	NA	NA	NA	4	NA	NA	NA	2	0	NA
+trial	focus-voice-a	zh	820	FAIL	395	14691	1	0	Events down down down up up	5836	1120	1176	yes	5	NA	NA	late	5	0	3250
+trial	focus-voice-a	zh	817	FAIL	539	14813	1	0	Events down down down up up	5981	1102	1159	yes	5	NA	NA	late	5	0	3250
+trial	focus-voice-a	zh	802	FAIL	559	14875	1	0	Events down down down up up	6018	1069	1132	yes	5	NA	NA	late	5	0	3250
+trial	focus-voice-a	en	820	FAIL	439	15011	1	0	Events down down down up up	3611	156	211	yes	5	NA	NA	late	5	0	1900
+trial	focus-voice-a	en	817	FAIL	528	14983	1	0	Events down down down up up	3709	195	264	yes	5	NA	NA	late	5	0	1900
+trial	focus-voice-a	en	802	FAIL	506	14994	1	0	Events down down down up up	3685	196	228	yes	5	NA	NA	late	5	0	1900
+trial	focus-second	zh	801	PASS	NA	1448	0	0	Events down down up	NA	NA	NA	NA	NA	NA	136,103,244,290,249	NA	3	0	NA
+trial	focus-voice-b	zh	820	PASS	562	15044	1	0	Events down down down up up	3003	-2033	-1957	yes	5	NA	NA	NA	5	0	3250
+trial	focus-voice-b	zh	817	FAIL	737	15653	1	0	Events down down down up up	6357	1223	1286	yes	5	NA	NA	late	5	0	3250
+trial	focus-voice-b	zh	802	PASS	768	15426	1	0	Events down down down up up	3349	-1963	-1902	yes	5	NA	NA	NA	5	0	3250
+trial	focus-voice-b	en	820	FAIL	651	17055	1	0	Events down down down up up	3848	-8	61	yes	5	NA	NA	late	5	0	1900
+trial	focus-voice-b	en	817	FAIL	671	16334	1	0	Events down down down up up	3842	60	141	yes	5	NA	NA	late	5	0	1900
+trial	focus-voice-b	en	802	FAIL	654	16274	1	0	Events down down down up up	3827	-1	76	yes	5	NA	NA	late	5	0	1900
+trial	focus-axis-a	zh	827	PASS	695	2807	1	0	Events down up	1958	NA	NA	NA	4	NA	NA	NA	2	0	NA
+trial	focus-voice-c	zh	820	PASS	549	15100	1	0	Events down down down up up	3109	-2087	-2019	yes	5	NA	NA	NA	5	0	3250
+trial	focus-voice-c	zh	817	FAIL	758	15571	1	0	Events down down down up up	6437	1208	1282	yes	5	NA	NA	late	5	0	3250
+trial	focus-voice-c	zh	802	FAIL	790	15675	1	0	Events down down down up up	6511	1255	1314	yes	5	NA	NA	late	5	0	3250
+trial	focus-voice-c	en	820	PASS	795	16376	1	0	Events down down down up up	3480	-485	-418	yes	5	NA	NA	NA	5	0	1900
+trial	focus-voice-c	en	817	PASS	804	16182	1	0	Events down down down up up	3474	-450	-374	yes	5	NA	NA	NA	5	0	1900
+trial	focus-voice-c	en	802	PASS	766	16526	1	0	Events down down down up up	3465	-488	-427	yes	5	NA	NA	NA	5	0	1900
+audio	focus-voice-d	zh	820	PASS	707	15310	1	0	Events down down down up up	3208	-2063	-1995	yes	5	NA	NA	NA	5	0	3250
+audio	focus-voice-d	zh	817	PASS	813	15275	1	0	Events down down down up up	3240	-1991	-1929	yes	5	NA	NA	NA	5	0	3250
+audio	focus-voice-d	zh	802	PASS	766	15370	1	0	Events down down down up up	3366	-1966	-1902	yes	5	NA	NA	NA	5	0	3250
+audio	focus-voice-d	en	820	PASS	549	15984	1	0	Events down down down up up	3297	-462	-390	yes	5	NA	NA	NA	5	0	1900
+audio	focus-voice-d	en	817	PASS	627	15784	1	0	Events down down down up up	3375	-397	-336	yes	5	NA	NA	NA	5	0	1900
+audio	focus-voice-d	en	802	PASS	830	16146	1	0	Events down down down up up	3560	-446	-373	yes	5	NA	NA	NA	5	0	1900
+trial	focus-interrupt	zh	828	PASS	742	2203	1	0	Events down	2003	NA	NA	NA	2	NA	NA	NA	1	0	NA
+trial	focus-interrupt	zh	829	PASS	740	2594	1	0	Events	NA	NA	NA	NA	2	NA	NA	NA	0	0	NA
+trial	focus-interrupt	zh	830	PASS	751	2127	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+trial	focus-interrupt	zh	827	PASS	522	2604	1	0	Events down up	1738	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-zh	zh	818	PASS	492	2649	1	0	Events down up	1740	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-zh	zh	819	PASS	821	3174	1	0	Events down up	2229	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-zh	zh	821	PASS	915	3396	1	0	Events listdown listup	2389	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-zh	zh	822	PASS	NA	356	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-zh	zh	823	PASS	935	4343	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-zh	zh	824	PASS	899	4272	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-zh	zh	825	PASS	1073	2715	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-zh	zh	826	PASS	901	2690	1	0	Events	NA	NA	NA	NA	1	NA	NA	NA	0	0	NA
+final	focus-final-zh	zh	827	PASS	956	3312	1	0	Events down up	2421	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-zh	zh	828	PASS	795	2540	1	0	Events down	2359	NA	NA	NA	2	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	829	PASS	962	3065	1	0	Events	NA	NA	NA	NA	2	NA	NA	NA	0	0	NA
+final	focus-final-zh	zh	830	PASS	1065	2615	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	801	PASS	NA	2295	0	0	Events down down up	NA	NA	NA	NA	NA	NA	268,256,472,457,342	NA	3	0	NA
+final	focus-final-zh	zh	803	PASS	1427	1605	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-zh	zh	804	PASS	1142	8048	1	0	Events down down down down up	2475	NA	NA	NA	7	NA	NA	NA	5	0	NA
+final	focus-final-zh	zh	805	PASS	1208	3722	1	0	Events down	2545	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	806	PASS	879	3734	1	0	Events down	2531	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	807	PASS	850	4799	1	0	Events down	2346	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	808	PASS	1209	5130	1	0	Events down	2639	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	809	PASS	1170	4482	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-zh	zh	810	PASS	1285	7224	1	0	Events down changed down	2685	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	811	PASS	1081	6816	1	0	Events down changed	2345	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	812	PASS	1169	6989	1	0	Events down changed	2564	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	813	PASS	1079	7055	1	0	Events down changed	2436	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	815	PASS	975	7734	1	0	Events down down down down up	2385	NA	NA	NA	7	NA	NA	NA	5	0	NA
+final	focus-final-zh	zh	816	PASS	1272	3740	1	0	Events down	2556	NA	NA	NA	1	NA	NA	NA	1	0	NA
+final	focus-final-zh	zh	814	PASS	1239	32384	1	0	Events	NA	NA	NA	NA	NA	30163	NA	NA	0	0	NA
+final	focus-final-en	en	818	PASS	994	3289	1	0	Events down up	2417	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-en	en	819	PASS	791	3053	1	0	Events down up	2183	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-en	en	821	PASS	1025	3609	1	0	Events listdown listup	2618	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-en	en	822	PASS	NA	317	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-en	en	823	PASS	856	4198	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-en	en	824	PASS	900	4185	1	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-en	en	825	PASS	972	2579	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-en	en	826	PASS	974	2794	1	0	Events	NA	NA	NA	NA	1	NA	NA	NA	0	0	NA
+final	focus-final-en	en	827	PASS	836	3077	1	0	Events down up	2195	NA	NA	NA	4	NA	NA	NA	2	0	NA
+final	focus-final-en	en	828	PASS	1092	2818	1	0	Events down	2641	NA	NA	NA	2	NA	NA	NA	1	0	NA
+final	focus-final-en	en	829	PASS	859	3166	1	0	Events	NA	NA	NA	NA	2	NA	NA	NA	0	0	NA
+final	focus-final-en	en	830	PASS	1189	2815	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	801	PASS	NA	2219	0	0	Events down down up	NA	NA	NA	NA	NA	NA	264,268,556,345,289	NA	3	0	NA
+final	focus-final-en	en	803	PASS	1302	1456	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-en	en	804	PASS	1185	8391	1	0	Events down down down down up	2639	NA	NA	NA	7	NA	NA	NA	5	0	NA
+final	focus-final-en	en	805	PASS	962	3671	1	0	Events down	2461	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	806	PASS	790	3323	1	0	Events down	2135	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	807	PASS	733	4433	1	0	Events down	2036	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	808	PASS	780	4759	1	0	Events down	2220	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	809	PASS	675	3948	1	0	Events changed down	NA	NA	NA	NA	NA	NA	NA	NA	0	0	NA
+final	focus-final-en	en	810	PASS	1235	7208	1	0	Events down changed down	2645	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	811	PASS	1214	7262	1	0	Events down changed	2693	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	812	PASS	1044	6922	1	0	Events down changed	2527	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	813	PASS	1386	7600	1	0	Events down changed	2924	NA	NA	NA	NA	NA	NA	NA	1	0	NA
+final	focus-final-en	en	815	PASS	1161	8037	1	0	Events down down down down up	2611	NA	NA	NA	7	NA	NA	NA	5	0	NA
+final	focus-final-en	en	816	PASS	933	3425	1	0	Events down	2271	NA	NA	NA	1	NA	NA	NA	1	0	NA
+final	focus-final-en	en	814	PASS	844	31858	1	0	Events	NA	NA	NA	NA	NA	30125	NA	NA	0	0	NA
+repeat	focus-repeat	zh	802	PASS	624	15152	1	0	Events down down down up up	3125	-2018	-1960	yes	5	NA	NA	NA	5	0	3250
+repeat	focus-repeat	zh	817	PASS	667	15024	1	0	Events down down down up up	3133	-1951	-1884	yes	5	NA	NA	NA	5	0	3250
+repeat	focus-repeat	zh	820	PASS	814	15149	1	0	Events down down down up up	3237	-1983	-1909	yes	5	NA	NA	NA	5	0	3250
+repeat	focus-repeat	en	802	PASS	661	16446	1	0	Events down down down up up	3432	-449	-384	yes	5	NA	NA	NA	5	0	1900
+repeat	focus-repeat	en	817	PASS	664	15760	1	0	Events down down down up up	3311	-436	-368	yes	5	NA	NA	NA	5	0	1900
+repeat	focus-repeat	en	820	PASS	645	16037	1	0	Events down down down up up	3402	-475	-408	yes	5	NA	NA	NA	5	0	1900
+brief	focus-brief	zh	831	FAIL	579	12717	1	0	Events down down down up up	2919	165	234	yes	5	NA	NA	late	5	0	1000
+brief	focus-brief	zh	832	PASS	753	13663	1	0	Events down down down up up	3509	-103	-35	yes	5	NA	NA	NA	5	0	1700
+brief	focus-brief	en	831	FAIL	854	15491	1	0	Events down down down up up	3182	134	196	yes	5	NA	NA	late	5	0	1000
+brief	focus-brief	en	832	FAIL	600	15815	1	0	Events down down down up up	5082	1706	1766	yes	5	NA	NA	late	5	0	1500
