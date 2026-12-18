@@ -203,7 +203,7 @@ namespace AirPilot
             var copy=overlap?null:PendingCopy(detected);
             var turn=new SpokenTurn { Phrase=phrase,Sequence=++dispatchSequence,Interrupted=job!=null || overlap,Copy=copy };
             turn.Early=early;
-            turn.Choices=TakeChoices();
+            turn.Choices=TakeChoices(detected);
             turn.Guide=overlap?null:CurrentGuide();
             if(turn.Guide!=null && (overlay.FollowingPaintedAt==0 || overlay.FollowingPaintedAt>detected))
                 turn.Guide=null;
@@ -431,9 +431,15 @@ namespace AirPilot
             await Task.Yield(); // publish speechRead before even a synchronous failure
             try {
                 if(stop.IsCancellationRequested || target!=window)return null;
+                var numbered=PendingSpeech?spokenTurn.Choices:null;
                 var link=calc;
                 var shot=link!=null && link.Owns(window) ? await link.View(stop) :
                     await Task.Run(()=>Desktop.Capture(window,false,stop),stop);
+                if(stop.IsCancellationRequested || target!=window)return null;
+                // Remember an observed obstruction through a delayed final,
+                // even if the covering window subsequently moves away.
+                if(numbered!=null && !numbered.CopyQuestion && !numbered.Obscured &&
+                    !await Task.Run(()=>Desktop.ChoicesVisible(shot,numbered,stop),stop))numbered.Obscured=true;
                 if(stop.IsCancellationRequested || target!=window)return null;
                 // Check the second onset even if its final has already arrived.
                 // Later removal of a covering window cannot revive this hint.

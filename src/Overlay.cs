@@ -24,6 +24,7 @@ namespace AirPilot
         internal long EditPaintedAt { get; private set; }
         internal long FollowingPaintedAt { get; private set; }
         internal bool Numbered { get; private set; }
+        internal long NumberedPaintedAt { get; private set; }
         internal bool Following { get; private set; }
         internal bool Picture { get; private set; }
         internal bool Painted { get; private set; }
@@ -92,17 +93,16 @@ namespace AirPilot
             Painted=false;
             InvalidateVisual();
         }
-        internal static Overlay Choices(Shot scene,int[] ids)
+        internal static Overlay Choices(Shot scene,int[] ids,int duration)
         {
             // Only the boxes are needed by the renderer. Keep the original UIA
             // tree, field values and any image out of the numbered overlay.
-            var boxes=new Shot { Target=scene.Target, Left=scene.Left,Top=scene.Top,
-                Width=scene.Width,Height=scene.Height };
+            var boxes=Outline(scene);
             for(int i=0;i<Math.Min(ids.Length,12);i++) {
                 var n=Rules.Bound(scene,new Step {Id=ids[i]});
                 boxes.Nodes.Add(new Node {Id=i+1,X=n.X,Y=n.Y,W=n.W,H=n.H});
             }
-            return new Overlay(boxes,new Step(),"",8500) { Numbered=true };
+            return new Overlay(boxes,new Step(),"",duration) { Numbered=true };
         }
         // A temporary speech pointer only needs a rectangle for drawing and
         // identity digests for invalidation. Do not retain the UIA tree,
@@ -214,6 +214,7 @@ namespace AirPilot
             }
             if(Numbered) {
                 DrawChoices(dc,dpi,sx,sy);
+                if(NumberedPaintedAt==0)NumberedPaintedAt=System.Diagnostics.Stopwatch.GetTimestamp();
                 Painted=true;
                 return;
             }

@@ -19,7 +19,10 @@ namespace AirPilot
         internal bool Horizontal, Vertical, Spoken, CopyQuestion;
         internal TransferRequest Direction;
         internal readonly Stopwatch Age=Stopwatch.StartNew();
-        internal bool Active { get { return Age.ElapsedMilliseconds<60000; } }
+        internal int RemainingMs { get { return (int)Math.Max(0,60000-Age.ElapsedMilliseconds); } }
+        internal bool Active { get { return RemainingMs>0; } }
+        internal volatile bool Obscured;
+        internal int AnswerSound;
 
         static readonly string[] English={ "first","second","third","fourth","fifth","sixth",
             "seventh","eighth","ninth","tenth","eleventh","twelfth" };
@@ -67,14 +70,48 @@ namespace AirPilot
         }
     }
 
+    public static partial class Desktop
+    {
+        // Edge may update the selected tab's accessibility status between
+        // Preview and Background. Apply the same tab normalization as the
+        // original choice, with the exact window, page and target still bound.
+        internal static bool ChoicePreviewBound(Shot preview,Shot current,ControlChoices choices,int selected)
+        {
+            return selected>0 && SameSurface(preview,current) &&
+                Rules.StillBound(preview,current,new Step { Id=selected }) &&
+                choices.Stamp==ChoiceStamp(preview) && choices.Stamp==ChoiceStamp(current);
+        }
+
+        // A covering window need not change a single UIA property. Check the
+        // complete displayed group, even when the selected item is still clear.
+        internal static bool ChoicesVisible(Shot scene,ControlChoices list,CancellationToken stop,int selected=0)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(list.CopyQuestion || list.Obscured || !list.Active || !CompleteControlTree(scene) ||
+                list.Stamp!=ChoiceStamp(scene))return false;
+            bool found=selected==0;
+            foreach(int id in list.Ids.Take(12)) {
+                if(id==selected)found=true;
+                else if(!GuideVisible(scene,id,stop))return false;
+            }
+            // Leave the chosen target until last on the native dispatch path.
+            return found && (selected==0 || GuideVisible(scene,selected,stop)) && !list.Obscured && list.Active;
+        }
+    }
+
     internal sealed partial class Cockpit
     {
         ControlChoices choicesPending;
         StackPanel choicePanel;
         CancellationTokenSource choicesLifetime;
-        ControlChoices TakeChoices()
+        ControlChoices TakeChoices(long detected=0)
         {
             var choices=choicesPending;
+            if(choices!=null && !choices.CopyQuestion) {
+                if(overlay==null || !overlay.Numbered || !overlay.InPlace || overlay.NumberedPaintedAt==0 ||
+                    (detected!=0 && overlay.NumberedPaintedAt>detected))choices=null;
+                else choices.AnswerSound=voice.OnsetVersion;
+            }
             choicesPending=null;
             var lifetime=choicesLifetime;
             choicesLifetime=null;
@@ -88,28 +125,25 @@ namespace AirPilot
             }
             return choices;
         }
-        async void ObserveChoices(ControlChoices list,Target window)
+        void ChoicesChanged()
+        {
+            Notice(L("候选目标已变化、被遮挡或已过期。请确认目标可见后重新发出指令。",
+                "Choices changed, are covered or have expired. Clear the view and repeat the request."),true);
+        }
+        async void ObserveChoices(ControlChoices list,Target window,Overlay layer)
         {
             var life=choicesLifetime=new CancellationTokenSource();
             var token=life.Token;
             try {
-                // Check only the shared window, only while the numbers are on
-                // screen. A selection after that still needs a fresh full read.
-                while(list.Active && choicesPending==list && overlay!=null && overlay.Numbered) {
-                    await Task.Delay(700,token);
-                    if(quitting || choicesPending!=list || overlay==null || !overlay.Numbered)break;
+                while(list.Active && choicesPending==list && overlay==layer) {
+                    await Task.Delay(Math.Min(700,list.RemainingMs),token);
+                    if(quitting || choicesPending!=list || overlay!=layer || !layer.InPlace || !list.Active)break;
                     var now=await Snapshot(window,false,token);
-                    if(choicesPending!=list || token.IsCancellationRequested)return;
-                    if(Desktop.ChoiceStamp(now)!=list.Stamp) {
-                        TakeChoices();
-                        Notice(L("候选目标已变化，请重新发出指令。","Choices changed. Repeat the request."),true);
-                        return;
-                    }
+                    if(!await Task.Run(()=>Desktop.ChoicesVisible(now,list,token),token))break;
                 }
-                await Task.Delay((int)Math.Max(0,60000-list.Age.ElapsedMilliseconds),token);
-                if(!quitting && choicesPending==list) {
+                if(!quitting && choicesPending==list && !token.IsCancellationRequested) {
                     TakeChoices();
-                    Notice(L("选择已过期，请重新发出指令。","Choices expired. Repeat the request."));
+                    ChoicesChanged();
                 }
             } catch(OperationCanceledException) {
             } catch(Exception) {
@@ -122,7 +156,8 @@ namespace AirPilot
                 life.Dispose();
             }
         }
-        void Clarify(Shot scene,string request,List<Step> options,string actionMode,Desktop.SpeechView onset)
+        async Task Clarify(Shot scene,string request,List<Step> options,string actionMode,Desktop.SpeechView onset,
+            CancellationToken stop)
         {
             previous=null;
             string stamp=Desktop.ChoiceStamp(scene);
@@ -137,7 +172,35 @@ namespace AirPilot
             var list=new ControlChoices { Stamp=stamp, Request=request, Mode=actionMode, Spoken=onset!=null,
                 Ids=ordered.Select(n=>n.Id).ToArray(), Horizontal=row && a.X+a.W<=b.X,
                 Vertical=!row && a.Y+a.H<=b.Y && Math.Abs(a.X-b.X)<Math.Min(a.W,b.W)/2.0 };
-            choicesPending=list;
+            var window=target;
+            int sound=voice.OnsetVersion;
+            var boxes=ordered.Take(12).ToArray();
+            int x=boxes.Min(n=>n.X),y=boxes.Min(n=>n.Y);
+            MakeRoom(scene,new Node { X=x,Y=y,W=boxes.Max(n=>n.X+n.W)-x,H=boxes.Max(n=>n.Y+n.H)-y });
+            if(!await Task.Run(()=>Desktop.ChoicesVisible(scene,list,stop),stop)) {
+                stop.ThrowIfCancellationRequested();
+                ChoicesChanged();
+                return;
+            }
+            stop.ThrowIfCancellationRequested();
+            if(target!=window || voice.OnsetVersion!=sound)throw new OperationCanceledException(stop);
+            var layer=Overlay.Choices(scene,list.Ids,list.RemainingMs);
+            ShowLayer(layer);
+            try {
+                // A spoken answer can start before the first WPF render.
+                var wait=Stopwatch.StartNew();
+                while(overlay==layer && !layer.Painted && wait.ElapsedMilliseconds<2000)
+                    await Task.Delay(16,stop);
+                stop.ThrowIfCancellationRequested();
+                if(target!=window || voice.OnsetVersion!=sound)throw new OperationCanceledException(stop);
+                if(overlay!=layer || !layer.Painted || !layer.InPlace || !list.Active) {
+                    ChoicesChanged();
+                    return;
+                }
+                choicesPending=list;
+            } finally {
+                if(choicesPending!=list && overlay==layer)Unmark();
+            }
             Notice(L("没有找到唯一匹配的控件。","No unique local match."),true);
             choicePanel=new StackPanel();
             string direction=row?L("从左到右","Left to right"):L("从上到下","Top to bottom");
@@ -149,7 +212,8 @@ namespace AirPilot
                 string label=rank+"     "+field.Name+"   ·   #"+field.Id;
                 var pick=Ui.Btn(Ui.LineUp(null,Ui.Txt(L("选择","Select"),12,Ui.Mint).Margin(8,0,0,0),
                     Ui.Txt(label)),delegate {
-                        if(job!=null || choicesPending!=list || (recording && !live) || input.Text.Length!=0)return;
+                        if(job!=null || choicesPending!=list || (recording && !live) || input.Text.Length!=0 ||
+                            voice.OnsetVersion!=sound || PendingSpeech)return;
                         Dispatch(L("选第"+rank+"个","Option "+rank));
                     },Ui.Panel,Ui.Ink,36,12,label);
                 pick.HorizontalContentAlignment=HorizontalAlignment.Stretch;
@@ -158,8 +222,7 @@ namespace AirPilot
             feed.Children.Add(choicePanel);
             if(choices.Count>12)Notice(L("仅列出前 12 项，请补充控件名称。","First 12 shown. Please narrow the name."));
             Bottom();
-            ShowLayer(Overlay.Choices(scene,list.Ids));
-            ObserveChoices(list,target);
+            ObserveChoices(list,window,layer);
         }
     }
 }
