@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Speech.AudioFormat;
@@ -15,11 +16,12 @@ namespace AirPilot
     // supply a FIFO dispatcher that runs callbacks on the Start/Cancel thread.
     public sealed partial class VoiceInput : IDisposable
     {
-        // Implemented only in the isolated browser lab. No audio or text
-        // crosses this probe. Other builds omit the calls and their arguments.
+        // Implemented only in isolated tests. No audio or text crosses these
+        // probes. Other builds omit the calls and their arguments.
         partial void OnToggleTransport(Session source,string stage,int voiced,int bytes);
         partial void OnPredecodeCompleted();
         partial void OnPredecodeCompared(int phrase,bool attempted,bool identical);
+        partial void OnHintSkipped(int phrase);
         public string Language { get; set; }
         public string Endpoint { get; set; }
         public string Key { get; set; }
@@ -44,6 +46,7 @@ namespace AirPilot
         // (for example, Windows speech recognition).
         internal int ScrollVoiced { get; private set; }
         internal event Action<int,string> PhraseReady;
+        internal event Action<int> CommandSegmentClosed;
         internal event Action<int> DictationSegmentClosed;
         internal event Action DictationCaptured;
         internal Action<Action> Post { get; set; }
@@ -53,12 +56,21 @@ namespace AirPilot
         internal Func<string,bool> DictationHalt { get; set; }
         int onsetVersion;
         internal int OnsetVersion { get { return Volatile.Read(ref onsetVersion); } }
+        // Poll from the UI. Audio frames never enqueue dispatcher work.
+        internal int CommandLevel
+        {
+            get {
+                var session=Volatile.Read(ref active);
+                if(session==null || !session.Commands)return 0;
+                int level=session.RecentLevel;
+                return session.Finishing || session.Canceled || session!=Volatile.Read(ref active) ? 0 : level;
+            }
+        }
         // The dispatcher may be delivering the preceding phrase after the
         // audio thread has already observed the user's next interruption.
         bool CommandCurrent(int phrase)
         {
-            return !disposed && active!=null && active.Continuous && active.DictationLimit==0 &&
-                active.Freeze==null && !active.Canceled && !active.Finishing &&
+            return !disposed && active!=null && active.Commands && !active.Canceled && !active.Finishing &&
                 (phrase==0 || (active.LatestPhrase==phrase && !active.Retired(phrase)));
         }
         internal bool CommandSession(int phrase=0)
@@ -408,6 +420,23 @@ namespace AirPilot
             readonly VoiceInput host;
             readonly bool continuous, whisperPartials, localDictationPreviews, anticipateSilence;
             internal bool Continuous { get { return continuous; } }
+            internal bool Commands { get { return continuous && DictationLimit==0 && Freeze==null; } }
+            int level;
+            long levelAt;
+            internal int RecentLevel
+            {
+                get {
+                    long at=Volatile.Read(ref levelAt);
+                    return at==0 || Stopwatch.GetTimestamp()-at>Stopwatch.Frequency/4 ? 0 : Volatile.Read(ref level);
+                }
+            }
+            void Measure(long power)
+            {
+                // Map -60..0 dBFS to 0..100. Retain no samples or history.
+                double db=power==0 ? -60 : 10*Math.Log10(power/1073741824.0);
+                Volatile.Write(ref level,(int)Math.Round(Math.Max(0,db+60)*100/60));
+                Volatile.Write(ref levelAt,Stopwatch.GetTimestamp());
+            }
             internal int LatestPhrase;
             internal volatile int RetiredThrough;
             internal bool Retired(int phrase) { return phrase>0 && phrase<=RetiredThrough; }
@@ -552,7 +581,10 @@ namespace AirPilot
                             };
                             var capture=ShortCapture?host.shortFrames:host.record;
                             capture(deliver,()=>Finishing || cancel.IsCancellationRequested,continuous);
-                        } finally { host.captureSlot.Release(); }
+                        } finally {
+                            Volatile.Write(ref levelAt,0);
+                            host.captureSlot.Release();
+                        }
                         if(DictationLimit>0) {
                             var captured=host.DictationCaptured;
                             if(captured!=null && !cancel.IsCancellationRequested)
@@ -583,7 +615,9 @@ namespace AirPilot
                 using (var pipe = new SpeechStream())
                 using (var done = new ManualResetEvent(false))
                 {
-                    Task input = Produce(pipe.Add, pipe.End);
+                    Action<byte[]> feed=pipe.Add;
+                    if(Commands)feed=pcm=>{ Measure(SpeechAudio.MeanSquare(pcm));pipe.Add(pcm); };
+                    Task input = Produce(feed, pipe.End);
                     try
                     {
                         using (var engine = new SpeechRecognitionEngine(rec))
@@ -789,7 +823,12 @@ namespace AirPilot
             int failedHintSegment = -1;
             bool Hint(WhisperQueue segments, LoopbackWhisper recognizer, byte[] chunk, int id,int voiced)
             {
-                if (Finishing || HintsClosed || id==failedHintSegment || !segments.Current(id)) return true;
+                if (Finishing || HintsClosed) return true;
+                if (id==failedHintSegment) {
+                    host.OnHintSkipped(id+1);
+                    return true;
+                }
+                if (!segments.Current(id)) return true;
                 string hint;
                 try {
                     host.OnToggleTransport(this,"begin",voiced,chunk.Length);
@@ -799,9 +838,9 @@ namespace AirPilot
                 }
                 catch (VoiceProblem) {
                     host.OnToggleTransport(this,"error",voiced,chunk.Length);
-                    // Skip all remaining snapshots of this phrase. Only new
-                    // speech in the next approved phrase can resume previews.
-                    if(Paired) { failedHintSegment=id;return true; }
+                    // Skip the rest of this phrase, but keep the decoder
+                    // available for the next command or approved phrase.
+                    if(Paired || Commands) { failedHintSegment=id;return true; }
                     // This decoder will stop producing hints. Do not leave an
                     // unclaimed pair live while the final decoder is working.
                     if(Freeze!=null && segments.Current(id))host.Preview(this,id+1,"",()=>segments.Current(id),voiced);
@@ -844,6 +883,13 @@ namespace AirPilot
                         int number=ClosedSegments=started;
                         var ended=host.DictationSegmentClosed;
                         if(ended!=null)host.Notify(this,_=>ended(number),"");
+                    } else if(Commands) {
+                        int number=started;
+                        var ended=host.CommandSegmentClosed;
+                        if(ended!=null)host.Notify(this,_=>{
+                            lock(host.gate)if(host.active!=this || !host.CommandCurrent(number))return;
+                            ended(number);
+                        },"");
                     }
                     segments.Final(data);
                 };
@@ -854,6 +900,7 @@ namespace AirPilot
                     toggleControl:QuickToggle))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
+                    if(Commands)detector.FramePower+=Measure;
                     if(anticipateSilence)detector.QuietTail+=segments.Anticipate;
                     if(ToggleEvidence!=null)detector.PrefixLimitReached+=CloseHints;
                     Task input = Produce(detector.Add, segments.End);

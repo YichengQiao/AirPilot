@@ -125,7 +125,7 @@ namespace AirPilot
         sealed class SpokenTurn
         {
             internal int Phrase,Sequence;
-            internal bool Interrupted,RevisingWrite,RevisingPreview,CancelPrefix;
+            internal bool Interrupted,RevisingWrite,RevisingPreview,CancelPrefix,Typed;
             internal Step Draft;
             internal ValueReply Value;
             internal GuideAnchor DraftAnchor;
@@ -139,6 +139,7 @@ namespace AirPilot
             internal int PictureId;
         }
         SpokenTurn spokenTurn;
+        long draftChangedAt;
         bool PendingSpeech { get { return spokenTurn!=null && spokenTurn.Sequence==dispatchSequence; } }
         bool DraftAvailable { get { return job!=null && !job.IsCancellationRequested && decision!=null &&
             !decision.Task.IsCompleted && reviewing!=null && proposal!=null && proposal.Op=="set"; } }
@@ -152,6 +153,7 @@ namespace AirPilot
 
         void EndListeningViews()
         {
+            ClearCommandCaption();
             RetireSpokenPreview();
             ClearRevisions();
             latestHint=null;
@@ -170,6 +172,7 @@ namespace AirPilot
             if(scrolling!=null) { ScrollHearing(phrase);return; }
             if(dictation!=null) { DictationBegan(phrase);return; }
             if(PendingSpeech && spokenTurn.CancelPrefix) { Stop();return; }
+            ClearCommandCaption();
             bool overlap=PendingSpeech;
             if(detected==0)detected=System.Diagnostics.Stopwatch.GetTimestamp();
             var preview=RetireSpokenPreview(phrase,detected);
@@ -210,10 +213,13 @@ namespace AirPilot
             latestHint=null;
             hintGeneration++;
             ClearSpeechHint();
-            if(target==null || input.Text.Length>0)return;
+            // An onset can be queued behind a whole type-and-erase operation.
+            // Compare with the first voiced frame, not callback delivery time.
+            if(target==null || input.Text.Length>0 || detected<=draftChangedAt)return;
             if(listeningViews!=null && listeningViews.IsCancellationRequested)EndListeningViews();
             if(listeningViews==null)listeningViews=new CancellationTokenSource();
             spokenTurn=turn;
+            BeginCommandCaption(turn);
             while(heardViews.Count>=5)DropSpeechView(heardViews.Keys.Min());
             heardViews[phrase]=ReadAtOnset(target,listeningViews.Token,early);
             ExpireView(phrase,listeningViews.Token);
@@ -229,6 +235,7 @@ namespace AirPilot
         {
             if(!recording || !live || LiveInputActive || quitting || string.IsNullOrWhiteSpace(text))return;
             bool current=PendingSpeech && spokenTurn.Phrase==phrase;
+            if(current)CaptionWords(phrase,text);
             if(Local.StopWord(text)) {
                 if(!current || text.Trim().TrimEnd('。','！','!','.')!="取消" || input.Text.Length!=0 ||
                     !voice.CommandSession(phrase)) { Stop();return; }
@@ -242,7 +249,7 @@ namespace AirPilot
                 ExpireCancelPrefix(spokenTurn);
                 return;
             }
-            if(!current)return;
+            if(!current || spokenTurn.Typed)return;
             if(spokenTurn.CancelPrefix && !CheckboxRequest.UncheckAfterCancel(text)) {
                 ClearSpeechHint();
                 latestHint=null;
@@ -302,14 +309,16 @@ namespace AirPilot
                 return;
             }
             var label=fieldHint;
-            bool promote=PendingSpeech && turn.Phrase==phrase && input.Text.Length==0 && job==null &&
+            bool promote=PendingSpeech && !turn.Typed && turn.Phrase==phrase && input.Text.Length==0 && job==null &&
                 VisibleHint(label,System.Diagnostics.Stopwatch.GetTimestamp()) && label.Phrase==phrase &&
                 SpokenField.Names(text,label.NameStamp);
             var heard=TakeSpeechView(phrase,promote);
             // A newer onset, even if it was unclear, or a typed submission
             // supersedes a slow final. Never dispatch it or save it in history.
             if(heard==null || turn==null || turn.Phrase!=phrase || turn.Sequence!=dispatchSequence)return;
-            if(input.Text.Length!=0) {
+            // Clearing a draft must not re-enable a pending spoken request.
+            if(turn.Typed || input.Text.Length!=0) {
+                previous=null;
                 status.Text=L("正在键入 · 已忽略语音","Typing · speech ignored");
                 return;
             }
@@ -447,6 +456,7 @@ namespace AirPilot
         {
             if(!heardViews.Remove(phrase))return false;
             if(spokenTurn!=null && spokenTurn.Phrase==phrase) {
+                ClearCommandCaption();
                 if(!delivered && PendingSpeech)previous=null;
                 latestHint=null;
                 spokenTurn=null;

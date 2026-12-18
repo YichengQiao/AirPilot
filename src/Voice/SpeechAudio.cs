@@ -14,6 +14,17 @@ namespace AirPilot
         internal const int BytesPerSecond = 32000;
         internal const int MaxSeconds = 60;
 
+        internal static long MeanSquare(byte[] pcm)
+        {
+            long energy = 0;
+            for (int i = 0; i < pcm.Length - 1; i += 2)
+            {
+                int v = (short)(pcm[i] | pcm[i + 1] << 8);
+                energy += v * v;
+            }
+            return pcm.Length < 2 ? 0 : energy / (pcm.Length / 2);
+        }
+
         static VoiceProblem WaveError()
         {
             return new VoiceProblem("WAV · 16-bit PCM mono/stereo, 8–96 kHz, ≤60s · 请使用 60 秒以内的 PCM 音频");
@@ -155,6 +166,7 @@ namespace AirPilot
         readonly bool live;
         readonly Action<byte[]> emit, preview;
         internal event Action<long> Started;
+        internal event Action<long> FramePower;
         // A noise gate can supply digital silence after speech. This copy
         // never closes the phrase. Only the real 650 ms boundary can do so.
         internal event Action<byte[]> QuietTail;
@@ -232,13 +244,10 @@ namespace AirPilot
         }
         internal void AddAt(byte[] pcm,long receivedAt)
         {
-            long energy = 0;
-            for (int i = 0; i < pcm.Length - 1; i += 2)
-            {
-                int v = (short)(pcm[i] | pcm[i + 1] << 8);
-                energy += v * v;
-            }
-            bool loud = pcm.Length >= 2 && energy / (pcm.Length / 2) >= 180 * 180;
+            long power = SpeechAudio.MeanSquare(pcm);
+            var measured = FramePower;
+            if (measured != null) measured(power);
+            bool loud = power >= 180 * 180;
             if (!live)
             {
                 speech.Write(pcm, 0, pcm.Length);

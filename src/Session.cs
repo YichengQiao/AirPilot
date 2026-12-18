@@ -47,6 +47,8 @@ namespace AirPilot
         }
         void BindVoice()
         {
+            // Build() can run again after settings are saved. Bind only once.
+            speechMeter.Tick+=UpdateSpeechMeter;
             voice.Post = UI;
             voice.RevokeInput=RevokeForSpeech;
             voice.DictationHalt=DictationText.IsHalt;
@@ -58,6 +60,7 @@ namespace AirPilot
             voice.PhrasePartial += (id,text)=>ScrollWords(id,text,false);
             voice.PhrasePartial += (id,text)=>ShowToggleWords(id,text,false);
             voice.PhrasePartial += CommandPartial;
+            voice.CommandSegmentClosed+=CommandTranscribing;
             voice.DictationSegmentClosed+=DictationClosed;
             voice.DictationCaptured+=delegate {
                 if(toggling!=null) {
@@ -121,7 +124,6 @@ namespace AirPilot
             if(input.Text.Length!=0 || !live || string.IsNullOrWhiteSpace(text))return;
             if(Local.StopWord(text)) { Stop();return; }
             takeover.Interrupt();
-            status.Text=L("聆听中 · ","Hearing · ")+Short(text,32);
             if(!PendingSpeech || job!=null || tracking!=null || trail!=null || watchingPicture!=null ||
                 target==null || (calc!=null && calc.Owns(target)))return;
             if(latestHint!=null && HintCurrent(latestHint) &&

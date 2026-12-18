@@ -132,7 +132,17 @@ namespace AirPilot
                 if(e.Key==Key.Enter && Keyboard.Modifiers!=ModifierKeys.Shift) { e.Handled=true; Submit(true); }
             };
             input.TextChanged += delegate {
-                if(input.Text.Length!=0)RetireSpokenPreview();
+                if(ListeningForCommands)draftChangedAt=Stopwatch.GetTimestamp();
+                if(input.Text.Length!=0) {
+                    RetireSpokenPreview();
+                    if(PendingSpeech && !spokenTurn.Typed) {
+                        spokenTurn.Typed=true;
+                        ClearCommandCaption();
+                        latestHint=null;
+                        hintGeneration++;
+                        ClearSpeechHint();
+                    }
+                }
                 if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
                 if(send!=null)RefreshSend();
                 if(windowSwitch!=null && input.Text.Length!=0)HidePicker();
@@ -140,7 +150,9 @@ namespace AirPilot
             placeholder=Ui.Txt(L("想让我做什么？","What would you like to do?"),14,Ui.Muted).Margin(2,0,0,0);
             placeholder.IsHitTestVisible=false;
             var edit=new Grid(); edit.Children.Add(input); edit.Children.Add(placeholder);
-            var composer=new StackPanel(); composer.Children.Add(edit.Margin(12,8,12,6));
+            var composer=new StackPanel();
+            composer.Children.Add(BuildSpeechStrip());
+            composer.Children.Add(edit.Margin(12,8,12,6));
             modelName=Ui.Txt("",12,Ui.Soft);
             var provider=Ui.Btn(Ui.Row(Ui.Icon("\uEA86",14,Ui.Violet).Margin(0,0,7,0),modelName,Ui.Icon("\uE70D",10,Ui.Soft).Margin(8,0,0,0)),
                 Configure,Ui.Clear,Ui.Soft,32,6,L("模型与设置","Model settings"));
@@ -232,7 +244,7 @@ namespace AirPilot
             bool busy=job!=null;
             placeholder.Text=dictation!=null ? L("按停止结束听写，保留已写内容","Stop dictation to keep the current text") :
                 busy ? L("输入新指令，按 Enter 改口","Type a correction and press Enter") :
-                live ? L("正在聆听，也可以打字","Listening · you can also type") : L("想让我做什么？","What would you like to do?");
+                live ? L("也可键入指令，按 Enter 发送","Or type a command and press Enter") : L("想让我做什么？","What would you like to do?");
             ShowTargetName(target);
             bool canSwitch=recording && live && !LiveInputActive && !heldMic;
             targetButton.IsHitTestVisible=(!busy && !recording) || canSwitch;
@@ -255,6 +267,7 @@ namespace AirPilot
                 watchingPicture!=null?(recording?L("跟踪图片中 · 正在聆听","Tracking picture · Listening"):
                 L("正在本机跟踪图片","Tracking picture locally")):
                 recording && windowPair!=null?L("正在聆听 · 已配对两个窗口","Listening · Two windows paired"):
+                ListeningForCommands && mode=="preview"?L("语音已开启 · 仅预览","Voice on · Preview only"):
                 recording?L("正在聆听","Listening"):busy?L("按停止可随时中断","Stop at any time"):
                 target==null?L("尚未共享窗口","No window shared"):L("仅限所选窗口","Selected window only");
             RefreshListeningControls();
@@ -345,6 +358,7 @@ namespace AirPilot
             if(job!=null)return;
             if(id!=mode) {
                 dispatchSequence++;
+                ClearCommandCaption();
                 TakeChoices();
                 if(spokenTurn!=null)spokenTurn.Choices=null;
             }
@@ -420,6 +434,11 @@ namespace AirPilot
             bool expanding=compact && !on;
             compact=on;
             page.Visibility=on?Visibility.Collapsed:Visibility.Visible;
+            // Reserve a full caption row without moving the stop controls
+            // between utterances or growing a compact panel off screen.
+            header.Margin(16,on?5:12,16,0);
+            targetPanel.Margin(0,on?5:13,0,on?5:10);
+            modes.Root.Margin(0,0,0,on?0:8);
             input.MaxHeight=on?26:70;
             if(on)Height=320;
             else if(expanding)ExpandPanel();

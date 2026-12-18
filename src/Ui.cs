@@ -185,7 +185,7 @@ namespace AirPilot
             return new Image { Stretch = Stretch.Fill, Source = new DrawingImage(group) };
         }
 
-        public static void ToPng(FrameworkElement element, string path, double scale = 1)
+        internal static BitmapSource Snapshot(FrameworkElement element, double scale)
         {
             element.UpdateLayout();
             int w = (int)Math.Ceiling(element.ActualWidth*scale);
@@ -199,6 +199,12 @@ namespace AirPilot
             }
             var bmp = new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
             bmp.Render(drawing);
+            bmp.Freeze();
+            return bmp;
+        }
+        public static void ToPng(FrameworkElement element, string path, double scale = 1)
+        {
+            var bmp=Snapshot(element,scale);
             var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bmp));
             using (var s = File.Create(path)) png.Save(s);
         }

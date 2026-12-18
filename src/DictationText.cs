@@ -137,7 +137,7 @@ namespace AirPilot
 
         // Framework StringInfo groups surrogate pairs and combining marks but
         // predates emoji modifiers, variation sequences and paired flag letters.
-        static bool[] Boundaries(string s)
+        internal static bool[] Boundaries(string s)
         {
             var cuts=new bool[s.Length+1];
             int regional=0;
