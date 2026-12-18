@@ -23,6 +23,8 @@ Try “Fill Notes with Red” in Background. Before confirming, say “Drop this
 
 Speech onset can interrupt work before recognition finishes. Only a complete, standalone phrase counts as a task control. A phrase entered as a field value or spoken during dedicated dictation stays text. Completed edits stay in place, and an action already sent may finish. Check the target before retrying.
 
+For a short fill or append in Background, check the selected Edge tab and the exact replacement on the approval card. AirPilot can edit a supported field even when a different window is in front. It checks the current page and old value again before sending the change. If it reports that the write was sent but could not be verified, inspect the field before trying again. AirPilot stops the remaining steps, including Save.
+
 ### Switch windows while listening
 
 During hands-free listening, click the window name at the top of the panel. You can also say or type “Switch windows” on its own. Finish any draft in the prompt first. If an action is running, stop it before switching. Opening the window list turns off the microphone and cancels any pending approval.
@@ -65,7 +67,7 @@ To approve one direction **before** speaking, use [Voice toggle](#voice-toggle).
 
 **If you might change your mind mid-sentence, select “Wait for the full phrase before clicking” before you approve.** The choice applies to this request only. AirPilot waits for a complete match and leaves the box alone if it hears “Check this box and save”. It can still stop early on a cancellation or a command in the opposite direction. Windows speech recognition always waits for the final transcript.
 
-By default, the bilingual launcher can act while you speak. Only approve a change you are comfortable making immediately. A longer phrase may start with a valid command and a recognizer can mishear a similar word. AirPilot listens for one phrase for up to 20 seconds. It requires a matching final or successive complete matches with new voiced audio. For “box” or “checkbox”, the matching previews must span at least 125 ms of audio progress. This reduced a “bot” / “box” error in the [local trials](parity.md#语音开关的点击与核实). Short phrases can finish before verification.
+By default, the bilingual launcher can act while you speak. Only approve a change you are comfortable making immediately. A longer phrase may start with a valid command and a recognizer can mishear a similar word. AirPilot listens for one phrase for up to 20 seconds. It requires a matching final or successive complete matches with new voiced audio. For “box”, “checkbox” or “选项”, the last voiced frames in the matching previews must end at least 125 ms apart. Silence and repeated copies of the same audio do not count. A conflicting preview breaks the streak. This caught some [similar-sounding words in local trials](parity.md#语音开关的近音误识别). Short phrases can finish before verification.
 
 Move the pointer, type or press **Stop** to interrupt. If the check state, page or target no longer matches at the last check, AirPilot stops. A click already sent cannot be recalled. If the final differs or the result is uncertain, check the page yourself. AirPilot will neither undo the click nor try it again.
 
@@ -215,6 +217,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 点「停止任务」不会清空未发送的草稿。草稿还在时，先发送或清空再说下一条。程序在检测到开口时就能中断上一条指令，等整句转写完成后才判断是否为放弃口令。「在备注填入放弃当前任务」中的口令会作为字段值处理，专门听写时也会保留原文。已经发出的操作可能完成，请核对目标窗口再重试。
 
+在「后台」填入或追加短文本时，请先确认 Edge 选中的标签页，再核对卡片上的字段和文字。即使另一个窗口挡在前面，程序也能更新符合条件的字段。发送前会再次检查页面和原值。若提示已发送但无法核实，后续步骤（包括保存）会停止。请先查看字段，避免重复追加。
+
 ## 持续聆听时切换窗口
 
 在「持续聆听」中，点击面板顶部的窗口名，也可以单独说出或键入「切换窗口」。如果输入框里有草稿，请先处理。若有操作正在执行，请先停止。打开窗口列表时，麦克风会关闭，待确认的操作会取消。
@@ -259,7 +263,7 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 **如果可能说到一半改口，请在批准前勾选「等整句听清后再点击」。** 这个选择只对本次生效。整句匹配才会点击，听到「勾选这个选项并保存」就保持原状。听到停止或反向口令仍可提前中止。Windows 系统识别器始终等到整句转写完成。
 
-双语启动器默认可以边说边点。请只批准可以立即生效的操作。「勾选这个选项卡」的前半句已经是有效口令，识别器也可能听错近音词。每次只听一句，最长 20 秒。整句匹配，或连续两次识别出完整口令且有新的有声片段时，可以执行。英文口令含 “box” 或 “checkbox” 时，首次匹配后还要听到至少 125 毫秒之后的新声音，且期间不能出现冲突。[本机实测](parity.md#语音开关的点击与核实)中，这项检查拦住了把 “bot” 听成 “box” 的误操作。短口令有时会在状态核实前说完。
+双语启动器默认可以边说边点。请只批准可以立即生效的操作。「勾选这个选项卡」的前半句已经是有效口令，识别器也可能听错近音词。每次只听一句，最长 20 秒。整句匹配，或连续识别出至少两次完整口令且有新的有声片段时，可以执行。口令含「选项」、“box” 或 “checkbox” 时，连续匹配中首尾两次识别的有声帧结束位置要相隔至少 125 毫秒。静音和重复识别同一段声音不计入，识别结果中途不匹配就重新计数。[本机实测](parity.md#语音开关的近音误识别)中，这项检查拦住了把「选集」听成「选项」的两次误操作。短口令有时会在状态核实前说完。
 
 移动鼠标、按键或点「停止」可以中断。点击前复核发现状态、页面或目标发生变化时会停止。已发出的点击无法撤回。整句与操作不符或结果无法核实时，请自行查看页面，程序不会自动反向操作或重试。
 
