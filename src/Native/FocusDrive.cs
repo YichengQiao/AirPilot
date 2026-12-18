@@ -94,13 +94,13 @@ namespace AirPilot
         // Only the first step may bring a window forward. Later steps must
         // find the last verified field still focused, even between steps.
         internal static Receipt ExecuteFocused(Shot shot,Step step,int previousId,CancellationToken token,
-            Func<Shot,string,bool> approved,Action sending)
+            Func<Shot,string,bool> approved,Action sending,Action authorize)
         {
             using(new PhysicalPixels()) {
                 Guard(shot,token);
                 Rules.Validate(shot,step);
                 var n=Rules.Bound(shot,step);
-                if(approved==null || sending==null || !DriveScope(shot,step.Id) || n==null || !n.Enabled ||
+                if(approved==null || sending==null || authorize==null || !DriveScope(shot,step.Id) || n==null || !n.Enabled ||
                     string.IsNullOrWhiteSpace(n.Name) || SecretLabel.IsMatch(n.Name) || Rules.Restricted(step,n) ||
                     !approved(shot,null))throw new InvalidOperationException("Unapproved Drive step.");
                 if(previousId==0) {
@@ -109,6 +109,7 @@ namespace AirPilot
                     var front=GetForegroundWindow();
                     if(front.ToInt64()!=shot.Target.Handle && Owner(front)!=Self)
                         throw new InvalidOperationException("前台窗口已改变。 Another window is in focus.");
+                    authorize();
                     Activate(shot,token);
                 }
                 DriveReady(shot,token);
@@ -122,6 +123,7 @@ namespace AirPilot
                     if(!HitsControl(now,n,At(now,n.X+n.W/2,n.Y+n.H/2),token))
                         throw new InvalidOperationException("按钮被遮挡或已改变，已停止。 Button covered or changed. Stopped.");
                     BeforeFocusChange(now,n,anchor.Element,previousId,token);
+                    authorize();
                     BeforeMutation(sending,token);
                     invoke.Invoke();
                     return Result(false,"Invoked once. Check the app for the result.");
@@ -134,6 +136,7 @@ namespace AirPilot
                 GuardElement(now,anchor.Element,token);
                 WritableValue(anchor.Element,"");
                 BeforeFocusChange(now,n,anchor.Element,previousId,token);
+                authorize();
                 anchor.Element.SetFocus();
                 Pause(35,token);
                 string prefix="";
@@ -146,6 +149,7 @@ namespace AirPilot
                     if(!anchor.Element.Current.HasKeyboardFocus || anchor.Element.Current.IsPassword)
                         throw new InvalidOperationException("Keyboard focus changed. Stopped.");
                     DriveReady(now,token);
+                    authorize();
                     BeforeMutation(sending,token);
                     Send(token,batch);
                     // A delayed echo may be read again, never typed again.

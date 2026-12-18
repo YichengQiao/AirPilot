@@ -130,7 +130,7 @@ namespace AirPilot
             return false;
         }
 
-        static void BeforeButtonDown(Shot approved,Step step,PointPx point,CancellationToken token)
+        static void BeforeButtonDown(Shot approved,Step step,PointPx point,CancellationToken token,PointerSpeed speed)
         {
             // Hover and the first half of a double-click can replace the target
             // inside the same HWND. Revalidate after the wait, before each down.
@@ -142,11 +142,15 @@ namespace AirPilot
             if(found==null)CheckPixels(approved,step,token);
             else if(!HitsControl(now,found,point,token))
                 throw new InvalidOperationException("The pointer no longer hits the selected control.");
+            // A floating window can cover the drop site during the approach
+            // without appearing in a capture of the selected window.
+            if(step.Op=="drag")
+                foreach(var p in DragPath(point,At(now,step.X2,step.Y2),DragSteps(speed)))
+                    CheckPoint(now,p,token);
             Guard(now,token);
             CheckPoint(now,point,token);
             RequireCursor(point);
-            if(GetAsyncKeyState(1)<0 || GetAsyncKeyState(2)<0)
-                throw new InvalidOperationException("Release mouse buttons first.");
+            CheckButtons(false);
         }
 
         static void PointerButtons(Step step,Action check,Action drag,CancellationToken token,uint doubleClickTime)

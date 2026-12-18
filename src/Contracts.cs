@@ -2,6 +2,8 @@ using System.Collections.Generic;
 
 namespace AirPilot
 {
+    public enum PointerSpeed { Fast, Normal, Slow }
+
     public sealed class Target
     {
         public long Handle, Born;

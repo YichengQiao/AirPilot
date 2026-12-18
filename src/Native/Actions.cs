@@ -309,7 +309,7 @@ namespace AirPilot
             return GetScrollInfo(hwnd, 1, ref info) && info.Max > info.Min ? (int?)info.Pos : null;
         }
 
-        static Receipt Wheel(Shot shot, Step step, Node n, CancellationToken stop)
+        static Receipt Wheel(Shot shot, Step step, Node n, CancellationToken stop,Action authorize)
         {
             int x = n != null ? n.X + n.W / 2 : step.X < 0 ? shot.Width / 2 : step.X;
             int y = n != null ? n.Y + n.H / 2 : step.Y < 0 ? shot.Height / 2 : step.Y;
@@ -324,8 +324,10 @@ namespace AirPilot
             int delta = checked(step.Amount * -120);
             IntPtr position = new IntPtr((screen.Y << 16) | (screen.X & 0xffff));
             Guard(shot, stop);
-            if (!Owned(handle, shot.Target) || ScrollWindow(shot, screen) != handle ||
-                !PostMessage(handle, 0x020A, new IntPtr(delta << 16), position))
+            if (!Owned(handle, shot.Target) || ScrollWindow(shot, screen) != handle)
+                throw new InvalidOperationException("Scroll target changed.");
+            BeforeMutation(authorize,stop);
+            if (!PostMessage(handle, 0x020A, new IntPtr(delta << 16), position))
                 throw new InvalidOperationException("Scroll could not be posted to this window.");
             if (before.HasValue)
             {
@@ -348,13 +350,15 @@ namespace AirPilot
         }
 
         internal static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
-            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null,Func<bool> editAllowed=null)
+            Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null,Func<bool> editAllowed=null,
+            PointerSpeed mouseSpeed=PointerSpeed.Fast,Action authorizeDrive=null)
         {
-            return Execute(shot,step,drive,token,stillApproved,listItem,sending,false,editAllowed);
+            return Execute(shot,step,drive,token,stillApproved,listItem,sending,false,editAllowed,mouseSpeed,authorizeDrive);
         }
 
         static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
-            Func<Shot,bool> stillApproved,ListItem listItem,Action sending,bool requireValuePattern,Func<bool> editAllowed=null)
+            Func<Shot,bool> stillApproved,ListItem listItem,Action sending,bool requireValuePattern,Func<bool> editAllowed=null,
+            PointerSpeed mouseSpeed=PointerSpeed.Fast,Action authorizeDrive=null)
         {
             if(requireValuePattern && (drive || step.Op!="set" || stillApproved==null || listItem!=null || sending==null))
                 throw DictationStopped();
@@ -389,7 +393,7 @@ namespace AirPilot
                         throw new InvalidOperationException("The control changed. Preview again.");
                     GuardElement(now, anchor.Element, token);
                 }
-                if (step.Op == "scroll") return Wheel(now, step, node, token);
+                if (step.Op == "scroll") return Wheel(now, step, node, token,authorizeDrive);
                 if (step.Op == "set" || step.Op == "append") return Edit(drive?null:shot,now,anchor,step,token,sending,requireValuePattern,editAllowed);
                 if ((step.Op == "click" || step.Op == "toggle") && node != null)
                 {
@@ -401,8 +405,10 @@ namespace AirPilot
                 if (step.Op == "focus" || (node != null && node.Editable && step.Op == "click"))
                 {
                     if (node == null) throw new InvalidOperationException("Choose a control to focus.");
+                    if(authorizeDrive!=null)authorizeDrive();
                     Activate(now, token);
                     GuardElement(now, anchor.Element, token);
+                    if(authorizeDrive!=null)authorizeDrive();
                     anchor.Element.SetFocus();
                     Pause(60, token);
                     return anchor.Element.Current.HasKeyboardFocus ? Result(true, "Focus verified") :
@@ -410,7 +416,7 @@ namespace AirPilot
                 }
                 if (now.Sensitive)
                     throw new InvalidOperationException("Protected window. Use a named control.");
-                return Drive(shot, step, node, token);
+                return Drive(shot, step, node, token,mouseSpeed,authorizeDrive);
             }
         }
     }

@@ -153,6 +153,7 @@ namespace AirPilot
             BindingChecks();
             TextChecks();
             PointerChecks();
+            PointerMotionChecks();
             Console.WriteLine("PASS synthetic Drive guards. No windows, hooks or system input.");
         }
     }

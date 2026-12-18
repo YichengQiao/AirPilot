@@ -8,6 +8,8 @@ using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Automation;
+using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace AirPilot
@@ -17,6 +19,7 @@ namespace AirPilot
         public bool Chinese = System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("zh");
         public string Provider = "local", Locale = "", SpeechEndpoint = "", SpeechModel = "whisper-1", SpeechKey = "";
         public bool Speak, Review = true, KeepHistory, AllowBridge, PreferWindowsSpeech;
+        public PointerSpeed MouseSpeed = PointerSpeed.Fast;
         public Dictionary<string,ModelConfig> Profiles = new Dictionary<string,ModelConfig>();
         public List<string> History = new List<string>();
         public List<string> Pins = new List<string>();
@@ -57,12 +60,26 @@ namespace AirPilot
             draft.Pins = new List<string>(Pins);
             return draft;
         }
+        internal static Preferences FromJson(string json)
+        {
+            var serializer=new JavaScriptSerializer();
+            var fields=serializer.Deserialize<Dictionary<string,object>>(json);
+            // Old settings have no entry. Reject malformed or ambiguous values
+            // without discarding unrelated settings or changing their format.
+            var keys=fields.Keys.Where(k=>string.Equals(k,"MouseSpeed",StringComparison.OrdinalIgnoreCase)).ToArray();
+            object value=keys.Length==1?fields[keys[0]]:null;
+            foreach(var key in keys)fields.Remove(key);
+            var result=serializer.ConvertToType<Preferences>(fields);
+            if(keys.Length>0)result.MouseSpeed=value is int && Enum.IsDefined(typeof(PointerSpeed),value)
+                ? (PointerSpeed)(int)value : PointerSpeed.Slow;
+            return result;
+        }
         internal static Preferences Read()
         {
             if (!Isolated && File.Exists(PathName)) {
                 try {
                     var bytes = ProtectedData.Unprotect(File.ReadAllBytes(PathName),null,DataProtectionScope.CurrentUser);
-                    return new JavaScriptSerializer().Deserialize<Preferences>(Encoding.UTF8.GetString(bytes));
+                    return FromJson(Encoding.UTF8.GetString(bytes));
                 } catch { throw new InvalidDataException("Could not unlock AirPilot settings. " + PathName); }
             }
             return new Preferences();
@@ -97,6 +114,14 @@ namespace AirPilot
         readonly StackPanel connection = new StackPanel();
         readonly CheckBox image, speak, review, history, bridge, preferWindows;
         readonly TextBlock error = Ui.Wrap("",12,"#FFA999");
+        readonly ComboBox speed = new ComboBox();
+        readonly Grid speedTrack = new Grid { Height=44,Margin=new Thickness(13,0,24,0) };
+        readonly TranslateTransform speedPosition = new TranslateTransform();
+        readonly ScaleTransform speedProgress = new ScaleTransform(0,1);
+        readonly TextBlock speedTiming = Ui.Txt("",12,Ui.Soft), speedPhase = Ui.Txt("",12,Ui.Mint,true);
+        readonly DispatcherTimer speedTimer = new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(16) };
+        readonly System.Diagnostics.Stopwatch speedClock = new System.Diagnostics.Stopwatch();
+        Button previewSpeed;
         readonly string[] ids = {"local","openai","anthropic","gemini","openrouter","ollama","lmstudio","compatible"};
         string L(string z,string e) { return Ui.L(z,e); }
         static PasswordBox Secret(string name)
@@ -215,6 +240,7 @@ namespace AirPilot
             Field(list,L("语音模型","Transcription model"),asrModel);
             Field(list,L("本地语音密钥 · 可选","Local speech token · optional"),asrKey);
             Heading(L("操作与记录","Control & history"));
+            AddPointerSpeed(p.MouseSpeed);
             review = Choice(L("执行前逐步确认","Review each step before acting"),p.Review);
             history = Choice(L("在本机加密保留最近 30 条请求","Keep 30 recent requests encrypted on this PC"),p.KeepHistory);
             bridge = Choice(L("允许本机 MCP 请求进入审批队列","Allow local MCP proposals for manual review"),p.AllowBridge);
@@ -223,6 +249,97 @@ namespace AirPilot
             list.Children.Add(history); list.Children.Add(bridge);
             list.Children.Add(Ui.Wrap(L("快捷键   Ctrl + Alt + Space 唤起窗口。按住 Ctrl + Alt + V 说话。连续按两次 Esc 停止。","Ctrl + Alt + Space shows AirPilot. Hold Ctrl + Alt + V to speak. Double Esc stops."),12,Ui.Soft).Margin(0,10,0,0));
             PreviewKeyDown += (s,e) => { if(e.Key==System.Windows.Input.Key.Escape) Close(); };
+        }
+        PointerSpeed SelectedSpeed
+        {
+            get { return speed.SelectedIndex==0?PointerSpeed.Fast:speed.SelectedIndex==1?PointerSpeed.Normal:PointerSpeed.Slow; }
+        }
+        void AddPointerSpeed(PointerSpeed initial)
+        {
+            string label=L("接管时的鼠标速度","Mouse speed in Drive");
+            list.Children.Add(Ui.Txt(label,12,Ui.Soft,true).Margin(0,8,0,5));
+            Identify(speed,"PointerSpeed");
+            AutomationProperties.SetName(speed,label);
+            speed.ItemsSource=new[]{L("快","Fast"),L("常规","Normal"),L("慢","Slow")};
+            speed.SelectedIndex=initial==PointerSpeed.Fast?0:initial==PointerSpeed.Normal?1:2;
+            speed.Height=33;speed.FontSize=13;speed.Foreground=Ui.B(Ui.Ground);
+            string play=L("预览速度","Preview speed");
+            previewSpeed=Ui.Btn(play,PlaySpeed,Ui.Panel,Ui.Violet,33,13,play);
+            Identify(previewSpeed,"PreviewPointerSpeed");
+            list.Children.Add(Ui.LineUp(null,previewSpeed.Margin(9,0,0,0),speed));
+
+            Identify(speedTrack,"PointerSpeedTrack");
+            speedTrack.Children.Add(new Border { Background=Ui.B(Ui.Line),Height=2 });
+            speedTrack.Children.Add(new Border { Background=Ui.Gradient(Ui.Violet,Ui.Mint,0),Height=2,
+                RenderTransform=speedProgress });
+            speedTrack.Children.Add(new Border { Width=8,Height=8,CornerRadius=new CornerRadius(4),
+                HorizontalAlignment=HorizontalAlignment.Left,Background=Ui.B(Ui.Violet),Margin=new Thickness(-4,0,0,0) });
+            speedTrack.Children.Add(new Border { Width=16,Height=16,CornerRadius=new CornerRadius(8),
+                HorizontalAlignment=HorizontalAlignment.Right,BorderBrush=Ui.B(Ui.Mint),BorderThickness=new Thickness(2),
+                Margin=new Thickness(0,0,-8,0) });
+            var icon=new System.Windows.Shapes.Path { Data=Geometry.Parse("M 1,1 L 16,13 10,13 13,20 9,22 6,14 1,18 Z"),
+                Fill=Ui.B(Ui.Ink),Stroke=Ui.B(Ui.Ground),StrokeThickness=1.5,StrokeLineJoin=PenLineJoin.Round,
+                HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
+                IsHitTestVisible=false,RenderTransform=speedPosition,Margin=new Thickness(-1,20,0,0) };
+            Identify(icon,"PointerSpeedIcon");
+            speedTrack.Children.Add(icon);
+            speedTrack.SizeChanged+=delegate { speedPosition.X=speedTrack.ActualWidth*speedProgress.ScaleX; };
+            Identify(speedPhase,"PointerSpeedPhase");
+            Identify(speedTiming,"PointerSpeedTiming");
+            speedTiming.TextWrapping=TextWrapping.Wrap;
+            speedTiming.TextTrimming=TextTrimming.None;
+            var panel=new StackPanel();
+            panel.Children.Add(speedTrack);
+            panel.Children.Add(Ui.LineUp(null,speedPhase,speedTiming).Margin(9,2,9,7));
+            list.Children.Add(Ui.Box(panel,"#111420",10,Ui.Line).Margin(0,7,0,6));
+            var help=Ui.Wrap(L("仅影响接管时移到点击位置、按下前停留和拖动。快档保留原节奏。系统鼠标设置和后台操作不变。移动鼠标或按键可打断接管。",
+                "In Drive, this sets movement speed, the pause before a click and drag speed. Fast keeps the original timing. System mouse settings and background actions stay unchanged. Move the mouse or press a key to interrupt."),12,Ui.Muted);
+            Identify(help,"PointerSpeedHelp");
+            list.Children.Add(help);
+            speed.SelectionChanged+=delegate { ResetSpeed(); };
+            Closed+=delegate { StopSpeed(); };
+            ResetSpeed();
+        }
+        // The illustration scales a fixed example onto the settings panel.
+        // Only the two WPF transforms move. No cursor state or input is used.
+        const double PreviewPixels=720;
+        internal bool SpeedPreviewRunning { get { return speedTimer.IsEnabled; } }
+        void ResetSpeed()
+        {
+            StopSpeed();
+            speedProgress.ScaleX=speedPosition.X=0;
+            speedPhase.Text=L("待预览","Ready");
+            speedTiming.Text=PreviewPixels+" px  ·  "+L("移动 ","Move ")+PointerPace.TravelMs(SelectedSpeed,PreviewPixels)+
+                " ms  ·  "+L("停留 ","Pause ")+PointerPace.HoverMs(SelectedSpeed)+" ms";
+            AutomationProperties.SetHelpText(previewSpeed,L("只在此面板演示。","Preview only on this panel. ")+speedTiming.Text);
+        }
+        void StopSpeed()
+        {
+            speedTimer.Stop();
+            speedTimer.Tick-=SpeedFrame;
+            speedClock.Reset();
+            previewSpeed.IsEnabled=true;
+        }
+        void PlaySpeed()
+        {
+            if(SpeedPreviewRunning || !IsVisible)return;
+            previewSpeed.IsEnabled=false;
+            speedClock.Restart();
+            speedTimer.Tick+=SpeedFrame;
+            speedTimer.Start();
+            SpeedFrame(null,EventArgs.Empty);
+        }
+        void SpeedFrame(object sender,EventArgs args)
+        {
+            int travel=PointerPace.TravelMs(SelectedSpeed,PreviewPixels);
+            long ms=speedClock.ElapsedMilliseconds;
+            double progress=ms>=travel?1:PointerPace.Progress((double)ms/travel);
+            speedProgress.ScaleX=progress;
+            speedPosition.X=speedTrack.ActualWidth*progress;
+            if(ms>=travel+PointerPace.HoverMs(SelectedSpeed)) {
+                StopSpeed();
+                speedPhase.Text=L("已到达","Done");
+            } else speedPhase.Text=ms<travel?L("移动中","Moving"):L("停留中","Pausing");
         }
         // Switching providers and clearing a destination must also discard
         // undo history. Undo remains available while editing the same draft.
@@ -317,6 +434,7 @@ namespace AirPilot
                 prefs.SetSpeechService(endpoint,asrModel.Text.Trim(),asrKey.Password,preferWindows.IsChecked==true);
                 prefs.Locale = speech.SelectedIndex == 0 ? "zh-CN" : "en-US";
                 prefs.Chinese = language.SelectedIndex == 0; prefs.Speak = speak.IsChecked == true;
+                prefs.MouseSpeed=SelectedSpeed;
                 if(prefs.Bilingual)prefs.SelectLocalVoice(speech.SelectedIndex==0);
                 prefs.Review = review.IsChecked == true; prefs.KeepHistory = history.IsChecked == true;
                 prefs.AllowBridge = bridge.IsChecked == true;

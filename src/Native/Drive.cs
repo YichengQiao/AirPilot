@@ -29,6 +29,8 @@ namespace AirPilot
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PointPx point);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(PointPx point, uint flags);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out PointPx point);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window,out NativeRect rect);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window,ref PointPx point);
         [DllImport("user32.dll")] static extern uint GetDoubleClickTime();
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int n);
 #if !AIRPILOT_DRIVE_LAB
@@ -141,7 +143,7 @@ namespace AirPilot
                 .Concat(keys.AsEnumerable().Reverse().Select(k => Key(k, true, false))).ToArray();
         }
 
-        static void Keyboard(Shot shot, Step step, CancellationToken token)
+        static void Keyboard(Shot shot, Step step, CancellationToken token,Action authorize)
         {
             var current=ReadTree(shot.Target,token);
             if(!DriveBinding(shot,current,step))
@@ -151,10 +153,11 @@ namespace AirPilot
             {
                 var chord = Chord(step.Text);
                 CheckKeyboardTarget(shot,step,bound,true,token);
+                authorize();
                 Send(token, chord);
                 return;
             }
-            SendText(step.Text,full=>CheckKeyboardTarget(shot,step,bound,full,token),token);
+            SendText(step.Text,full=>{ CheckKeyboardTarget(shot,step,bound,full,token);authorize(); },token);
         }
 
         static void CheckPoint(Shot shot, PointPx point, CancellationToken token)
@@ -183,11 +186,15 @@ namespace AirPilot
             return (int)((relative * 65536 + 32768) / extent);
         }
 
-        static void Move(Shot shot, PointPx point, CancellationToken token)
+        static void Move(Shot shot, PointPx previous, PointPx point,bool held,CancellationToken token,Action authorize)
         {
+            Guard(shot,token);
             CheckPoint(shot, point, token);
             int x = Absolute(point.X, GetSystemMetrics(76), GetSystemMetrics(78));
             int y = Absolute(point.Y, GetSystemMetrics(77), GetSystemMetrics(79));
+            RequireCursor(previous);
+            CheckButtons(held);
+            authorize();
             Send(token, Mouse(0xC001, x, y)); // absolute, virtual desktop, move
         }
 
@@ -198,57 +205,65 @@ namespace AirPilot
                 throw new InvalidOperationException("Pointer moved. Stopped.");
         }
 
-        static IEnumerable<PointPx> DragPath(PointPx start, PointPx end)
+        static void CheckButtons(bool held)
         {
-            for (int i = 1; i <= 20; i++)
-                yield return new PointPx(start.X + (end.X - start.X) * i / 20,
-                    start.Y + (end.Y - start.Y) * i / 20);
+            if((GetAsyncKeyState(1)<0)!=held || GetAsyncKeyState(2)<0 || GetAsyncKeyState(4)<0 ||
+                GetAsyncKeyState(5)<0 || GetAsyncKeyState(6)<0)
+                throw new InvalidOperationException("Mouse button state changed. Stopped.");
         }
 
-        static void Pointer(Shot shot, Step step, Node node, CancellationToken token)
+        static NativeRect PointerClient(Shot shot)
+        {
+            NativeRect client;
+            var handle=new IntPtr(shot.Target.Handle);
+            if(!GetClientRect(handle,out client))return new NativeRect();
+            var a=new PointPx(client.Left,client.Top);
+            var b=new PointPx(client.Right,client.Bottom);
+            if(!ClientToScreen(handle,ref a) || !ClientToScreen(handle,ref b))return new NativeRect();
+            return new NativeRect { Left=Math.Min(a.X,b.X),Top=Math.Min(a.Y,b.Y),
+                Right=Math.Max(a.X,b.X),Bottom=Math.Max(a.Y,b.Y) };
+        }
+
+        static void Pointer(Shot shot, Step step, Node node, CancellationToken token,PointerSpeed speed,Action authorize)
         {
             PointPx start = node == null ? At(shot, step.X, step.Y) :
                 At(shot, node.X + node.W / 2, node.Y + node.H / 2);
             bool drag = step.Op == "drag";
             PointPx end = drag ? At(shot, step.X2, step.Y2) : start;
-            if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0)
-                throw new InvalidOperationException("Release mouse buttons first.");
+            CheckButtons(false);
+            PointPx origin;
+            if(!GetCursorPos(out origin))throw new InvalidOperationException("Pointer unavailable. Stopped.");
             if (node == null) {
                 if(!DriveBinding(shot,ReadTree(shot.Target,token),step))
                     throw new InvalidOperationException("The window changed. Preview again.");
                 CheckPixels(shot, step, token);
             }
-            // Refuse a broken route before pressing the button. Recheck each
-            // destination during the drag in case a window or display changed.
-            if (drag)
-                foreach (var point in DragPath(start, end)) CheckPoint(shot, point, token);
-            Move(shot, start, token);
-            Pause(35, token);
-            PointerButtons(step,()=>BeforeButtonDown(shot,step,start,token),delegate {
-                var previous = start;
-                foreach (var point in DragPath(start, end))
-                {
-                    Pause(12, token);
-                    Guard(shot, token);
-                    RequireCursor(previous);
-                    Move(shot, point, token);
-                    previous = point;
-                }
-                Pause(12, token);
-                RequireCursor(end);
-            },token,step.Op=="double"?GetDoubleClickTime():0);
+            var client=speed==PointerSpeed.Fast?new NativeRect():PointerClient(shot);
+            RunPointer(step,origin,start,end,client,speed,
+                p=>CheckPoint(shot,p,token),
+                (previous,p,held)=>Move(shot,previous,p,held,token,authorize),
+                ()=>BeforeButtonDown(shot,step,start,token,speed),
+                p=>{ Guard(shot,token);CheckPoint(shot,p,token);RequireCursor(p);CheckButtons(true); },
+                speed==PointerSpeed.Fast?new Action<int>(ms=>Pause(ms,token)):PointerWait(token),
+                authorize,token,step.Op=="double"?GetDoubleClickTime():0);
         }
 
-        static Receipt Drive(Shot shot, Step step, Node node, CancellationToken token)
+        static Receipt Drive(Shot shot, Step step, Node node, CancellationToken token,PointerSpeed speed,Action authorize)
         {
             if((step.Op=="type" || step.Op=="keys") && !WindowShortcut(step) && DriveFocus(shot,step)==null)
                 throw new InvalidOperationException("No verified keyboard target. Choose a named control.");
+            if(authorize==null)authorize=token.ThrowIfCancellationRequested;
+            authorize();
+#if AIRPILOT_POINTER_LAB
+            return LabPointer(shot,step,node,token,speed,authorize);
+#else
             Activate(shot, token);
-            if (step.Op == "keys" || step.Op == "type") Keyboard(shot, step, token);
+            if (step.Op == "keys" || step.Op == "type") Keyboard(shot, step, token,authorize);
             else if (step.Op == "click" || step.Op == "double" || step.Op == "drag")
-                Pointer(shot, step, node, token);
+                Pointer(shot, step, node, token,speed,authorize);
             else throw new InvalidOperationException("Unsupported foreground action.");
             return Result(false, "Input dispatched. Verify the result in the selected window.");
+#endif
         }
     }
 }

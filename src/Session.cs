@@ -879,6 +879,18 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
             return await work;
         }
+        // Audio and physical takeover revoke ownership before the asynchronous
+        // cancellation callback runs. Do not rely solely on a live token.
+        Action DriveAuthority(CancellationTokenSource owner,CancellationToken stop,int sound,bool listening,int phrase)
+        {
+            bool matches=owner!=null && owner.Token==stop;
+            return delegate {
+                if(!matches || stop.IsCancellationRequested || !takeover.Owns(owner) ||
+                    (listening && !voice.CommandSession(phrase)) || voice.OnsetVersion!=sound)
+                    throw new OperationCanceledException(stop);
+            };
+        }
+
         internal async Task ProcessTask(Target chosen,string request,string actionMode,CancellationToken stop,Shot previewed=null,
             Shot original=null, Step correction=null,int selectedId=0,Desktop.SpeechView onset=null,
             Desktop.SpeechView pending=null,ControlChoices choices=null,GuidedRequest guided=null,VisualRequest visual=null,
@@ -890,6 +902,7 @@ namespace AirPilot
             bool revisingPreview=preview && guided!=null && guided.RevisingPreview;
             bool requireReview=previewed!=null || choices!=null || guided!=null;
             var config=Planner.Snapshot(prefs.Profile());
+            var mouseSpeed=prefs.MouseSpeed;
             var log=new StringBuilder();
             string prior="";
             bool model=false;
@@ -899,6 +912,7 @@ namespace AirPilot
             Step[] plan=null;
             LocalSequence group=null;
             int approvalSound=0;
+            Action sequenceAuthority=null;
             TextBlock[] progressRows=null;
             Border progressPanel=null;
             for(int turn=0;turn<12;turn++) {
@@ -1193,7 +1207,14 @@ namespace AirPilot
                 if(!driving && Rules.RequiresDrive(step)) {
                     Notice(L("此操作需要接管模式。请切换后重新确认。","This action requires Drive. Switch modes and review again."),true);return;
                 }
+                if(driving && scene.Sensitive && step.Op=="double") {
+                    Notice(L("无法核实整个窗口，已阻止双击。请手动双击，或使用指引模式定位控件。",
+                        "Could not verify the entire window. Double-click blocked. Use Guide to locate the control or double-click it yourself."),true);
+                    return;
+                }
                 int reviewSound=voice.OnsetVersion;
+                var reviewOwner=job;
+                bool reviewListening=recording && live;
                 if(valueReply!=null && !ValueReplyCurrent(valueReply))throw new OperationCanceledException(stop);
                 if ((group==null || !group.Approved) && (requireReview || model || prefs.Review || driving || step.Op!="scroll")) {
                     string progress=plan!=null ? (turn+1)+" / "+plan.Length+"   " :
@@ -1214,6 +1235,13 @@ namespace AirPilot
                             if(group!=null)progressPanel.Visibility=Visibility.Collapsed;
                             string details=group==null ? action+(model && step.Why.Length>0?"\n"+step.Why:"") :
                                 string.Join("\n",plan.Select((s,i)=>(i+1)+"    "+Description(scene,s)));
+                            if(driving && guided==null && group==null &&
+                                (step.Op=="double" || step.Op=="drag" || (step.Op=="click" && step.Id==0))) {
+                                string rate=mouseSpeed==PointerSpeed.Fast?L("快","Fast"):
+                                    mouseSpeed==PointerSpeed.Normal?L("常规","Normal"):L("慢","Slow");
+                                details+="\n"+L("鼠标速度 · ","Mouse speed · ")+rate+
+                                    L("。移动鼠标或按键可中断。",". Move the mouse or press a key to stop.");
+                            }
                             accept=await Ask(progress+(driving?L("接管","Drive"):L("后台","Background"))+"  ·  "+scope,
                                 details,driving?L("允许接管一次","Allow Drive once"):L("确认执行","Run once"),stop,
                                 group,null,driving,valueChoice:valueChoice);
@@ -1232,6 +1260,8 @@ namespace AirPilot
                     if(!accept) {previous=null;Notice(L("已取消本步。","Step canceled."));return;}
                     if(group!=null && !group.Approved)group=null;
                     if(group!=null)approvalSound=reviewSound;
+                    if(group!=null && group.Foreground)
+                        sequenceAuthority=DriveAuthority(reviewOwner,stop,reviewSound,reviewListening,spokenPhrase);
                 }
                 stop.ThrowIfCancellationRequested();
                 if((driving || group!=null) && !takeover.Armed)throw new OperationCanceledException(stop);
@@ -1265,7 +1295,7 @@ namespace AirPilot
                         // its worker before activating or changing focus.
                         receipt=await Task.Run(()=>Desktop.ExecuteFocused(scene,step,index==0?0:plan[index-1].Id,stop,
                             (s,prefix)=>group.MatchesStep(step,index) && (prefix==null?group.Matches(s,index):
-                                group.MatchesPartial(s,index,prefix)),progress.Sending),stop);
+                                group.MatchesPartial(s,index,prefix)),progress.Sending,sequenceAuthority),stop);
                         progress.Finish(receipt.Verified);
                     } else {
                         var current=await Snapshot(chosen,false,stop);
@@ -1292,7 +1322,19 @@ namespace AirPilot
                                 else if(guided!=null)
                                     signal=()=>{ if(voice.OnsetVersion!=reviewSound)throw new OperationCanceledException(stop); };
                             }
-                            receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving && guided==null,stop,guard,listItem,signal,editAllowed),stop);
+                            bool drive=driving && guided==null;
+                            Action authority=drive?DriveAuthority(reviewOwner,stop,reviewSound,reviewListening,spokenPhrase):null;
+                            if(drive) {
+                                signal=authority;
+                                // Classic edits can block while selecting text. Recheck
+                                // the same authority after selection as well as before it.
+                                if(step.Op=="set" || step.Op=="append") {
+                                    var allowed=editAllowed;
+                                    editAllowed=()=>{ authority();return allowed==null || allowed(); };
+                                }
+                            }
+                            receipt=await Task.Run(()=>Desktop.Execute(scene,step,drive,stop,guard,listItem,signal,
+                                editAllowed,mouseSpeed,authority),stop);
                         }
                     }
                 } finally {
