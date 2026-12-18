@@ -25,6 +25,12 @@ namespace AirPilot
     public sealed partial class VoiceInput
     {
         internal Action PredecodeCompletedProbe;
+        internal Action<int> QuietOfferProbe;
+        partial void TraceQuietTail(SpeechSegments detector,Func<int> number)
+        {
+            var observe=QuietOfferProbe;
+            if(observe!=null)detector.QuietTail+=_=>observe(number());
+        }
         internal Action<int> HintSkippedProbe;
         partial void OnHintSkipped(int phrase)
         {
@@ -1658,9 +1664,197 @@ internal static partial class VoiceTests
         }
     }
 
+    enum PortableTail { Exact, LastByte, Cancel, NoGrant, NoPartials, Resumed }
+
+    static void PortablePredecode(string language,PortableTail kind)
+    {
+        const int frame=1600;
+        bool granted=kind!=PortableTail.NoGrant,partials=kind!=PortableTail.NoPartials;
+        bool predict=granted && partials,resume=kind==PortableTail.Resumed,cancel=kind==PortableTail.Cancel;
+        string label=language+" "+kind;
+        // One real, nonzero quiet block before the first sound. Only the
+        // authorized English route fills the missing three pre-roll blocks.
+        var lead=new byte[language=="en-US" && granted?3*frame:0];
+        var opening=PauseFrames(-1,6);
+        var first=lead.Concat(opening).Concat(new byte[13*frame]).ToArray();
+        var continuation=resume?new byte[4*frame].Concat(PauseFrames(7)).ToArray():new byte[0];
+        var captured=opening.Concat(continuation).Concat(new byte[13*frame]).ToArray();
+        if(kind==PortableTail.LastByte)captured[captured.Length-1]=1;
+        var actual=lead.Concat(captured).ToArray();
+        var seen=new List<string>();
+        var reads=new ConcurrentQueue<byte[]>();
+        int offers=0,predictions=0,errors=0;
+        using(var ui=new BlockingCollection<Action>())
+        using(var sources=new BlockingCollection<Action<byte[]>>())
+        using(var decoded=new AutoResetEvent(false))
+        using(var release=new ManualResetEvent(false))
+        using(var input=new VoiceInput((send,stop,live)=>{
+            Check(live,"Expected a live offline command source");
+            sources.Add(send);
+            Check(release.WaitOne(20000),"Offline source did not close");
+        }) {Language=language,Model="sensevoice",Post=ui.Add,
+            WhisperPartials=partials,LocalDictationPreviews=granted}) {
+            // Observe the offer synchronously on capture, so an unauthorized
+            // guess cannot hide by losing a scheduling race with the final.
+            input.QuietOfferProbe=id=>{ if(id!=1)errors++;offers++; };
+            input.PredecodeCompletedProbe=()=>{ Interlocked.Increment(ref predictions);decoded.Set(); };
+            input.PortableTranscribe=(audio,locale,token)=>{
+                if(locale!=language || !token.CanBeCanceled || token.IsCancellationRequested)
+                    Interlocked.Increment(ref errors);
+                // Only the resumed phrase is long enough for ordinary hints.
+                // Neither their length nor their content is a final candidate.
+                if(resume && (audio.Length==18*frame || audio.Length==24*frame))return "";
+                reads.Enqueue((byte[])audio.Clone());
+                return reads.Count==1?"First.":"Replacement.";
+            };
+            input.PhraseStarted+=id=>seen.Add("start "+id);
+            input.PhrasePartial+=(id,text)=>seen.Add("hint "+id);
+            input.CommandSegmentClosed+=id=>seen.Add("closed "+id);
+            input.PhraseMissed+=id=>seen.Add("miss "+id);
+            input.PhraseReady+=(id,text)=>seen.Add("ready "+id+" "+text);
+            input.Final+=text=>seen.Add("final "+text);
+            input.Error+=message=>seen.Add("error");
+            input.Stopped+=()=>seen.Add("stopped");
+            try {
+                input.Start(true);
+                Action<byte[]> send;
+                Check(sources.TryTake(out send,5000),"No offline capture "+label);
+                int pos=0;
+                Action<int> feed=count=>{
+                    for(int i=0;i<count;i++,pos+=frame) {
+                        var block=new byte[frame];
+                        Buffer.BlockCopy(captured,pos,block,0,frame);
+                        send(block);
+                    }
+                };
+                feed(7+3);
+                Next(ui)();
+                Check(seen.SequenceEqual(new[]{"start 1"}) && offers==0 && reads.IsEmpty,
+                    "Predicted before 200 ms of quiet "+label);
+                feed(1);
+                if(predict)Check(decoded.WaitOne(5000) && reads.Count==1 && reads.First().SequenceEqual(first),
+                    "Missing or altered first offline prediction "+label);
+                if(resume) {
+                    feed(7+4);
+                    Check(decoded.WaitOne(5000) && reads.Count==2 && reads.Last().SequenceEqual(actual),
+                        "No fresh prediction after 350 ms of resumed speech "+label);
+                }
+                feed(8); // Twelve 50 ms quiet frames; the source is still open.
+                int expected=resume?2:predict?1:0;
+                Check(offers==expected && predictions==expected && reads.Count==expected && ui.Count==0 &&
+                    input.CommandSession(1) && !input.CaptureReleased && pos==captured.Length-frame,
+                    "Missing grant, early publication or unexpected offline decode "+label);
+                if(cancel)input.Cancel();
+                feed(1); // Even the last buffered frame after Cancel must not publish a result.
+                if(!cancel) {
+                    Next(ui)();Next(ui)();
+                    string text=resume || kind==PortableTail.LastByte?"Replacement.":"First.";
+                    Check(seen.SequenceEqual(new[]{"start 1","closed 1","ready 1 "+text,"final "+text}),
+                        "Changed boundary or wrong offline result "+label+" / "+string.Join(", ",seen));
+                }
+                seen.Clear();
+                release.Set();
+                Next(ui)();
+                int total=resume || kind==PortableTail.LastByte?2:1;
+                Check(SpinWait.SpinUntil(()=>input.CaptureReleased,5000) && seen.SequenceEqual(new[]{"stopped"}) &&
+                    ui.Count==0 && errors==0 && predictions==expected && reads.Count==total &&
+                    reads.Last().SequenceEqual(actual),"Stale, duplicated or altered offline decode "+label);
+            } finally { release.Set(); }
+        }
+    }
+
+    static void PortableCorrection(bool changed,bool custom)
+    {
+        const int frame=1600;
+        const string original="在备注填入green。",revision="改成gold。",full="在备注填入green改成gold。";
+        var predicted=PauseFrames(10,-5,8).Concat(new byte[13*frame]).ToArray();
+        byte[] left,right;
+        Check(SpeechAudio.SplitAtPause(predicted,out left,out right),"Missing synthetic correction");
+        var captured=(byte[])predicted.Clone();
+        if(changed)captured[captured.Length-2]=1;
+        int main=0,pieces=0,external=0;
+        var seen=new List<string>();
+        using(var ui=new BlockingCollection<Action>())
+        using(var previewed=new ManualResetEvent(false))
+        using(var finish=new ManualResetEvent(false))
+        using(var input=new VoiceInput((send,stop,live)=>{
+            for(int pos=0;pos<captured.Length;pos+=frame) {
+                if(pos==captured.Length-frame && !finish.WaitOne(10000))throw new TimeoutException();
+                var block=new byte[frame];
+                Buffer.BlockCopy(captured,pos,block,0,frame);
+                send(block);
+            }
+        }) {Language="zh-CN",Model="sensevoice",Post=ui.Add,LocalDictationPreviews=true,
+            WhisperPartials=true}) {
+            input.UseLocalPauseCheck();
+            if(custom)input.CheckPause=(text,audio,recognize)=>{
+                Interlocked.Increment(ref external);
+                return SpokenCommand.CheckPause(text,audio,recognize);
+            };
+            input.PredecodeCompletedProbe=()=>previewed.Set();
+            input.PortableTranscribe=(pcm,locale,token)=>{
+                if(pcm.SequenceEqual(predicted)) { main++;return full; }
+                if(pcm.SequenceEqual(captured)) { main++;return original; }
+                if(pcm.SequenceEqual(left)) { pieces++;return original; }
+                if(pcm.SequenceEqual(right)) { pieces++;return revision; }
+                return "";
+            };
+            input.PhraseStarted+=id=>seen.Add("start");
+            input.PhrasePartial+=(id,text)=>seen.Add("partial");
+            input.CommandSegmentClosed+=id=>seen.Add("closed");
+            input.PhraseReady+=(id,text)=>{
+                var split=input.PausedWords;
+                Check(changed?split==null:split!=null && split.First==original && split.Next==revision,
+                    "Wrong correction attached to the real recording");
+                seen.Add(text);
+            };
+            input.Stopped+=()=>seen.Add("stopped");
+            try {
+                input.Start(true);
+                Next(ui)();
+                Check(previewed.WaitOne(5000) && main==1 && pieces==(custom?0:2) && external==0 &&
+                    seen.SequenceEqual(new[]{"start"}) && ui.Count==0 && input.PausedWords==null,
+                    "Private correction escaped before the endpoint");
+                finish.Set();
+                Next(ui)();Next(ui)();Next(ui)();
+                Check(seen.SequenceEqual(new[]{"start","closed",changed?original:full,"stopped"}) &&
+                    main==(changed?2:1) && pieces==2 && external==(custom?1:0) && input.PausedWords==null,
+                    "Stale or repeated correction reads");
+            } finally { finish.Set(); }
+        }
+    }
+
+    static void SharedPredictions()
+    {
+        var work=new WhisperQueue(predictOnShared:true);
+        byte[] hint={1},guess={2},actual={3};
+        int? id; int voiced; bool pending;
+        work.Preview(hint,1600);work.Anticipate(guess);
+        Check(work.Take(CancellationToken.None,out id,out voiced,out pending)==hint &&
+            id==0 && voiced==1600 && !pending,"An idle prediction held back a live preview");
+        Check(work.Take(CancellationToken.None,out id,out voiced,out pending)==guess &&
+            !id.HasValue && voiced==0 && pending,"A prediction became a draft or final");
+        work.Anticipate(guess);work.Final(actual);
+        Check(work.Take(CancellationToken.None,out id,out voiced,out pending)==actual &&
+            !id.HasValue && voiced==0 && !pending,"An unstarted prediction survived the real final");
+        work.Anticipate(guess);work.Preview(hint,3200);
+        Check(work.Take(CancellationToken.None,out id,out voiced,out pending)==hint &&
+            id==1 && voiced==3200 && !pending,"A live continuation did not supersede pending work");
+        work.End();
+        Check(work.Take(CancellationToken.None,out id,out voiced,out pending)==null && !pending,
+            "An offline prediction outlived capture");
+    }
+
     static void PortableChecks()
     {
         PortableLead();
+        PortableCorrection(false,false);
+        PortableCorrection(true,false);
+        PortableCorrection(false,true);
+        SharedPredictions();
+        foreach(string language in new[]{"zh-CN","en-US"})
+        foreach(PortableTail kind in Enum.GetValues(typeof(PortableTail)))PortablePredecode(language,kind);
+        Console.WriteLine("PASS offline predecode, exact and changed tails, cancellation, paired evidence and private routing");
         var pcm=PauseFrames(5);
         PortableSingle(pcm);
         PortableCommands(true);

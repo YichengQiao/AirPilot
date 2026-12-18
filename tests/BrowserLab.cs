@@ -24,17 +24,21 @@ namespace AirPilot
         readonly Stopwatch decodeClock=Stopwatch.StartNew();
         partial void TraceQuietTail(SpeechSegments detector,Func<int> number)
         {
-            detector.QuietTail+=_=>OnEnglishDecode(number(),"offered");
+            detector.QuietTail+=_=>OnCommandDecode(number(),"offered");
         }
-        partial void OnEnglishDecode(int phrase,string stage)
+        partial void OnCommandDecode(int phrase,string stage)
         {
-            if(Language=="en-US" && Model=="whisper-1" && LocalDictationPreviews && HintEndpoint!=null)
+            if(PortableTranscribe!=null && LocalDictationPreviews && Model=="sensevoice")
+                Console.WriteLine("Native decode lang={0} phrase={1} stage={2} ms={3}",Language,phrase,stage,decodeClock.ElapsedMilliseconds);
+            else if(Language=="en-US" && Model=="whisper-1" && LocalDictationPreviews && HintEndpoint!=null)
                 Console.WriteLine("Decode phase={0} stage={1} ms={2}",phrase,stage,decodeClock.ElapsedMilliseconds);
         }
 
         partial void OnPredecodeCompared(int phrase,bool attempted,bool identical)
         {
-            Console.WriteLine("English final phrase={0} predecoded={1} identical={2}",phrase,attempted,identical);
+            if(PortableTranscribe!=null)
+                Console.WriteLine("Native final lang={0} phrase={1} predecoded={2} identical={3}",Language,phrase,attempted,identical);
+            else Console.WriteLine("English final phrase={0} predecoded={1} identical={2}",phrase,attempted,identical);
         }
     }
 

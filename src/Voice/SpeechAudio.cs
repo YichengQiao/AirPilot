@@ -489,23 +489,24 @@ namespace AirPilot
             // intervening silence and synthetic padding earn no credit.
             if(QuietTail!=null && (tailOffers==0 || (tailOffers==1 && resumedVoice>=350*32)) &&
                 silence>=200*32 && silence<=350*32 &&
-                LastVoiced+EndSilence<=RollingBytes) {
+                missingLead+LastVoiced+EndSilence<=RollingBytes) {
                 // Avoid spending a second inference on normal background
                 // noise. Require the last 100 ms to be exactly zero.
                 var samples=speech.GetBuffer();
                 int length=(int)speech.Length;
                 for(int i=length-100*32;i<length;i++)if(samples[i]!=0)return;
-                var predicted=new byte[length+EndSilence-silence];
-                Buffer.BlockCopy(samples,0,predicted,0,length);
+                // Match the ordinary final's exact PCM layout, including
+                // any missing English pre-roll. The capture stays untouched.
+                var predicted=FinalAudio(EndSilence-silence);
                 tailOffers++;
                 QuietTail(predicted);
             }
         }
-        byte[] FinalAudio()
+        byte[] FinalAudio(int padTail=0)
         {
-            if(missingLead==0)return speech.ToArray();
+            if(missingLead==0 && padTail==0)return speech.ToArray();
             int length=(int)speech.Length;
-            var padded=new byte[missingLead+length];
+            var padded=new byte[missingLead+length+padTail];
             Buffer.BlockCopy(speech.GetBuffer(),0,padded,missingLead,length);
             return padded;
         }

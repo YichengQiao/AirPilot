@@ -51,7 +51,7 @@ namespace AirPilot
             // Build() can run again after settings are saved. Bind only once.
             speechMeter.Tick+=UpdateSpeechMeter;
             voice.Post = UI;
-            voice.CheckPause=SpokenCommand.CheckPause;
+            voice.UseLocalPauseCheck();
             voice.RevokeInput=RevokeForSpeech;
             voice.DictationHalt=DictationText.IsHalt;
             // Command speech interrupts an approved sequence. A separate,

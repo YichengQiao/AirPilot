@@ -3,6 +3,14 @@ using System.Text.RegularExpressions;
 
 namespace AirPilot
 {
+    public sealed partial class VoiceInput
+    {
+        internal void UseLocalPauseCheck()
+        {
+            CheckPause=LocalPause=SpokenCommand.CheckPause;
+        }
+    }
+
     internal static partial class SpokenCommand
     {
         // A punctuation boundary is enough for an explicit destination

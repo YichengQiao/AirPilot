@@ -13,9 +13,13 @@ namespace AirPilot
         int latestVoiced;
         int phrase;
         bool done;
-        readonly bool separate;
+        readonly bool separate,predictOnShared;
 
-        internal WhisperQueue(bool separatePreview = false) { separate = separatePreview; }
+        internal WhisperQueue(bool separatePreview = false, bool predictOnShared = false)
+        {
+            separate=separatePreview;
+            this.predictOnShared=!separatePreview && predictOnShared;
+        }
 
         internal void Preview(byte[] data)
         {
@@ -26,18 +30,20 @@ namespace AirPilot
         {
             lock (finals)
             {
+                // An unstarted guess must never queue ahead of resumed speech.
+                if(predictOnShared)anticipated=null;
                 latest = data;
                 latestVoiced = voiced;
                 Monitor.PulseAll(finals);
             }
         }
 
-        // Only an independent final decoder can get ahead of a possible
-        // boundary. A real final always wins over unstarted work.
+        // A dedicated decoder or the idle local command worker can get
+        // ahead of a possible boundary. A real final always wins.
         internal void Anticipate(byte[] data)
         {
             lock(finals) {
-                if(done || !separate || finals.Count!=0)return;
+                if(done || (!separate && !predictOnShared) || finals.Count!=0)return;
                 anticipated=data;
                 Monitor.PulseAll(finals);
             }
@@ -137,7 +143,7 @@ namespace AirPilot
                 voiced = 0;
                 if (finals.Count > 0) return finals.Dequeue();
                 if (done) return null;
-                if(anticipated!=null) {
+                if(anticipated!=null && (separate || latest==null)) {
                     var data=anticipated;
                     anticipated=null;
                     speculative=true;

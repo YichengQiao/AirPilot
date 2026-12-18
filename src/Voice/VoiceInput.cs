@@ -30,7 +30,7 @@ namespace AirPilot
         partial void OnToggleTransport(Session source,string stage,int voiced,int bytes);
         partial void OnPredecodeCompleted();
         partial void OnPredecodeCompared(int phrase,bool attempted,bool identical);
-        partial void OnEnglishDecode(int phrase,string stage);
+        partial void OnCommandDecode(int phrase,string stage);
         partial void TraceQuietTail(SpeechSegments detector,Func<int> number);
         partial void OnHintSkipped(int phrase);
         public string Language { get; set; }
@@ -70,6 +70,9 @@ namespace AirPilot
             internal readonly string First,Next;
             internal Parts(string first,string next) { First=first;Next=next; }
         }
+        // Only the built-in parser registers for private, pre-boundary
+        // checks. Replacing the ordinary callback revokes that permission.
+        Func<string,byte[],Func<byte[],string>,Parts> LocalPause { get; set; }
         internal Func<string,byte[],Func<byte[],string>,Parts> CheckPause { get; set; }
         internal Parts PausedWords { get; private set; }
         internal event Action<int> CommandSegmentClosed;
@@ -349,7 +352,7 @@ namespace AirPilot
             if(ready==null && final==null)return;
             Notify(source,value=>{
                 if(source.Retired(phrase))return;
-                OnEnglishDecode(phrase,"delivered");
+                OnCommandDecode(phrase,"delivered");
                 PausedWords=parts;
                 try { if(ready!=null)ready(phrase,value); }
                 finally { PausedWords=null; }
@@ -524,9 +527,9 @@ namespace AirPilot
                 bool localSense=model=="sensevoice" && (portable!=null || LocalAudio(endpoint));
                 bool localPair=separate && LocalAudio(endpoint) && LocalAudio(hint);
                 bool builtIn=granted && (localSense || (localPair && new Uri(hint).Port!=new Uri(endpoint).Port));
-                // Only the bilingual HTTP route has a separate English
-                // decoder available for speculative work.
-                anticipateSilence=Commands && builtIn && hintEndpoint!=null;
+                // Ordinary on-device commands may use the idle decoder in
+                // digital silence. Dictation, motion and toggles never do.
+                anticipateSilence=Commands && builtIn && (hintEndpoint!=null || (portable!=null && whisperPartials));
                 prepareClient=portable==null && whisperPartials && builtIn;
                 screenBackground=Commands && builtIn;
                 if(Paired && !(granted && host.WhisperPartials && (localSense || localPair)))
@@ -946,22 +949,22 @@ namespace AirPilot
                         using(budget.Token.Register(()=>{
                             if(segments.HasMatchingFinal(chunk)) {
                                 Interlocked.Exchange(ref confirmed,1);
-                                host.OnEnglishDecode(number,"extended");
+                                host.OnCommandDecode(number,"extended");
                             } else work.Cancel();
                         })) {
-                            host.OnEnglishDecode(number,"early_begin");
+                            host.OnCommandDecode(number,"early_begin");
                             budget.CancelAfter(PreviewTimeoutMs);
-                            string text=stt.Transcribe(chunk,work.Token);
+                            string text=Decode(stt,chunk,work.Token);
                             work.Token.ThrowIfCancellationRequested();
-                            host.OnEnglishDecode(number,"early_ok");
+                            host.OnCommandDecode(number,"early_ok");
                             return text;
                         }
                     } catch(OperationCanceledException) {
                         cancel.Token.ThrowIfCancellationRequested();
-                        host.OnEnglishDecode(number,"expired");
+                        host.OnCommandDecode(number,"expired");
                     } catch(VoiceProblem) {
                         cancel.Token.ThrowIfCancellationRequested();
-                        host.OnEnglishDecode(number,"early_error");
+                        host.OnCommandDecode(number,"early_error");
                         // Dispose joins a concurrent deadline callback before
                         // we decide whether a failed request can be retried.
                         if(Volatile.Read(ref confirmed)!=0)throw;
@@ -970,9 +973,12 @@ namespace AirPilot
                 }
             }
 
-            Parts RecheckPause(LoopbackWhisper stt,int number,string text,byte[] audio)
+            Parts RecheckPause(LoopbackWhisper stt,int number,string text,byte[] audio,bool early=false)
             {
                 var check=host.CheckPause;
+                // Only the built-in pure parser may see a tentative result.
+                // No application callback or external service is invoked.
+                if(early && (portable==null || check!=host.LocalPause))return null;
                 if(!screenBackground || !chinese || model!="sensevoice" || check==null ||
                     !host.CommandSession(number) || Finishing || Canceled)return null;
                 using(var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token)) {
@@ -993,7 +999,7 @@ namespace AirPilot
             void Whisper()
             {
                 var stt = portable==null?new LoopbackWhisper(endpoint,key,model,language):null;
-                var segments = new WhisperQueue(hintEndpoint!=null);
+                var segments = new WhisperQueue(hintEndpoint!=null,predictOnShared:anticipateSilence && portable!=null);
                 int started=0,completed=0;
                 SpeechSegments detector=null;
                 Action<byte[]> preview = whisperPartials ? (Action<byte[]>)segments.Preview : null;
@@ -1005,7 +1011,7 @@ namespace AirPilot
                 // Retire drafts on the capture thread. Post the acoustic
                 // boundary before the corresponding final can leave the queue.
                 Action<byte[]> closed=data=>{
-                    host.OnEnglishDecode(started,"closed");
+                    host.OnCommandDecode(started,"closed");
                     if(DictationLimit>0 && started>=DictationLimit)SealCapture();
                     if(Paired) {
                         int number=ClosedSegments=started;
@@ -1049,6 +1055,7 @@ namespace AirPilot
                         int voiced;
                         byte[] chunk,predicted=null;
                         string prepared=null;
+                        Parts preparedParts=null;
                         bool speculative;
                         while ((chunk = segments.Take(cancel.Token,out previewId,out voiced,out speculative)) != null)
                         {
@@ -1057,7 +1064,15 @@ namespace AirPilot
                                 // count a guess, even when it finishes early.
                                 prepared=Predecode(segments,stt,chunk,completed+1);
                                 predicted=prepared==null?null:chunk;
-                                if(predicted!=null)host.OnPredecodeCompleted();
+                                preparedParts=null;
+                                if(predicted!=null) {
+                                    // Use the remaining silence for the same two
+                                    // private reads a short correction would need.
+                                    if(portable!=null && chinese && segments.Current(completed))
+                                        preparedParts=RecheckPause(stt,completed+1,Normalize(prepared),chunk,true);
+                                    if(preparedParts!=null)host.OnCommandDecode(completed+1,"parts_ready");
+                                    host.OnPredecodeCompleted();
+                                }
                                 continue;
                             }
                             if (previewId.HasValue)
@@ -1067,20 +1082,26 @@ namespace AirPilot
                             }
                             // The final recording notification must precede
                             // delivery of result 2, even with a fast recognizer.
-                            host.OnEnglishDecode(completed+1,"dequeued");
+                            host.OnCommandDecode(completed+1,"dequeued");
                             if(Paired && completed==1)input.GetAwaiter().GetResult();
                             // Compare the entire captured phrase, including
                             // every low-energy sample. Any difference, even a
                             // single byte, requires a new complete decode.
                             bool identical=WhisperQueue.SameAudio(predicted,chunk);
                             if(anticipateSilence)host.OnPredecodeCompared(completed+1,predicted!=null,identical);
-                            host.OnEnglishDecode(completed+1,identical?"reuse":"full_begin");
+                            host.OnCommandDecode(completed+1,identical?"reuse":"full_begin");
                             string phrase=Normalize(identical?prepared:Decode(stt,chunk,cancel.Token));
-                            host.OnEnglishDecode(completed+1,"ready");
+                            host.OnCommandDecode(completed+1,"ready");
+                            ++completed; // Empty responses also consume their onset.
+                            // Even successful private reads are valid only for the
+                            // same command, recording and still-active parser.
+                            var parts=identical && preparedParts!=null && host.CheckPause==host.LocalPause &&
+                                !Finishing && !Canceled && host.CommandSession(completed)?preparedParts:null;
+                            if(parts!=null)host.OnCommandDecode(completed,"parts_reused");
                             predicted=null;
                             prepared=null;
-                            ++completed; // Empty responses also consume their onset.
-                            if (phrase.Length > 0) host.Transcript(this,completed,phrase,RecheckPause(stt,completed,phrase,chunk));
+                            preparedParts=null;
+                            if (phrase.Length > 0) host.Transcript(this,completed,phrase,parts??RecheckPause(stt,completed,phrase,chunk));
                             else host.Unclear(this,completed);
                         }
                         input.GetAwaiter().GetResult();

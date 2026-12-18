@@ -15,7 +15,7 @@ namespace AirPilot
     public sealed partial class VoiceInput
     {
         internal Action<int,string> DecodeStageProbe;
-        partial void OnEnglishDecode(int phrase,string stage)
+        partial void OnCommandDecode(int phrase,string stage)
         {
             var notify=DecodeStageProbe;
             if(notify!=null)notify(phrase,stage);
