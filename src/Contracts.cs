@@ -48,6 +48,7 @@ namespace AirPilot
     public sealed class ModelConfig
     {
         public string Provider = "", Endpoint = "", Model = "", Key = "";
+        public string CustomInstructions = "";
         public bool SendImage;
     }
 }

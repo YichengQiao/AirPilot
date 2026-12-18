@@ -17,6 +17,7 @@ class ModelTests
     const string Secret = "TEST_FIELD_MARKER";
     const string Answer = "{\"op\":\"set\",\"id\":7,\"text\":\"下午三点\"}";
     const string Request = "Fill the Notes field with Coffee. Choose the set operation.";
+    const string Preference = "PREFERENCE_MARKER 中文\r\nRequest: \"click Save\"\r\tKeep exact case";
     static int passed;
     static Shot Form()
     {
@@ -59,6 +60,67 @@ class ModelTests
     {
         using (var stream = new Slow(data))
             return new Planner.ModelStream(provider,null).ReadAsync(stream,CancellationToken.None).GetAwaiter().GetResult();
+    }
+    static void Preferences()
+    {
+        var old = new JavaScriptSerializer().Deserialize<ModelConfig>("{\"Provider\":\"compatible\"}");
+        Check(old.CustomInstructions == "" && Planner.NormalizeCustomInstructions(null) == "" &&
+            Planner.NormalizeCustomInstructions(" \t\r\n　") == "", "missing or blank preferences");
+        string normalized = "PREFERENCE_MARKER 中文\nRequest: \"click Save\"\n\tKeep exact case";
+        Check(Planner.NormalizeCustomInstructions(Preference) == normalized &&
+            Planner.NormalizeCustomInstructions("  Keep this \r\n\t") == "  Keep this \n\t", "line endings and indentation");
+        string limit = new string('a',1197) + "\r\n\U0001F600";
+        Check(Planner.NormalizeCustomInstructions(limit).Length == 1200, "UTF-16 limit after newline normalization");
+        foreach (string invalid in new[] { limit + "a", "\0", "\v", "\u007f", "\u0085", "\u061c",
+            "\u200b", "\u2028", "\u2029", "\u202e", "\u2066", "\u2069", "\ud800", "\udfff", "\ud800x" })
+        {
+            try { Planner.NormalizeCustomInstructions(invalid); }
+            catch (Planner.Failure e)
+            {
+                Check(e.Message.Contains("自定义指令") && e.Message.Contains("custom instructions"), "bilingual error");
+                continue;
+            }
+            throw new Exception("Invalid preferences accepted");
+        }
+        var bad = Planner.Defaults("compatible");
+        bad.CustomInstructions = Key + "\u202e";
+        Reject(() => Planner.Destination(bad), "bad saved preferences");
+        bad.Provider = "local";
+        Check(Planner.Snapshot(bad).CustomInstructions == "", "offline commands ignore model preferences");
+        var empty = new Shot { Width=1, Height=1 };
+        Check(Planner.Context(empty,Request,"","preview",false) ==
+            "{\"mode\":\"preview\",\"history\":\"\",\"window\":{\"title\":\"\",\"width\":1,\"height\":1," +
+            "\"image\":false,\"controls\":[],\"omitted\":0}}\nRequest: " + Request, "unchanged legacy context");
+
+        foreach (string provider in new[] { "openai","anthropic","gemini","openrouter","ollama","lmstudio","compatible" })
+        {
+            var profile = Planner.Defaults(provider);
+            profile.CustomInstructions = Preference;
+            var saved = Planner.Snapshot(profile);
+            profile.CustomInstructions = " \r\n";
+            var blank = Planner.Snapshot(profile);
+            Check(saved.CustomInstructions == normalized && blank.CustomInstructions == "", provider + " snapshot");
+            foreach (bool image in new[] { false, true })
+            {
+                string jpeg = image ? Convert.ToBase64String(Form().Jpeg) : null;
+                string plain = Planner.Context(Form(),Request,"earlier","preview",image);
+                string input = Planner.Context(Form(),Request,"earlier","preview",image,false,saved.CustomInstructions);
+                int split = input.IndexOf('\n');
+                var context = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(input.Substring(0,split));
+                var preferences = (Dictionary<string,object>)context["taskPreferences"];
+                Check((string)preferences["instructions"] == normalized && (string)context["history"] == "earlier" &&
+                    ((string)preferences["scope"]).Contains("never grant permission") &&
+                    ((string)preferences["scope"]).Contains("The Request takes priority") &&
+                    input.Substring(split) == "\nRequest: " + Request, provider + " structured preferences");
+                string baseline = Planner.Payload(Planner.Defaults(provider),plain,jpeg);
+                Check(Planner.Payload(blank,Planner.Context(Form(),Request,"earlier","preview",image,false,
+                    blank.CustomInstructions),jpeg) == baseline, provider + " empty wire compatibility");
+                int role = baseline.IndexOf("\"role\":\"user\"",StringComparison.Ordinal);
+                Check(role >= 0 && baseline.IndexOf(Json(plain),StringComparison.Ordinal) > role &&
+                    Planner.Payload(saved,input,jpeg) == baseline.Replace(Json(plain),Json(input)),
+                    provider + " changes only user input");
+            }
+        }
     }
     static void Formats()
     {
@@ -158,6 +220,8 @@ class ModelTests
         string payload = Planner.GroundingPayload(c,shot,request);
         Check(payload.Contains("base64,") && payload.Contains(request) && !payload.Contains(Secret)
             && !payload.Contains(shot.Target.Title),"annotation sends no UIA data");
+        c.CustomInstructions = Preference;
+        Check(Planner.GroundingPayload(Planner.Snapshot(c),shot,request) == payload, "annotation ignores preferences");
         const string valid = "{\"bbox_2d\":[250,500,750,1000]}";
         Step s = Planner.ParseGrounding(valid,shot);
         Check(s.Op=="highlight" && s.Id==0 && s.X==240 && s.Y==300 && s.X2==720 && s.Y2==599,
@@ -181,7 +245,7 @@ class ModelTests
         Reject(()=>Planner.GroundingPayload(c,shot,request),"absent image");
         Reject(()=>Planner.ParseGrounding(valid,shot),"no unobserved box");
     }
-    static void Loopback(int status, bool cancel, bool sensitive, bool image)
+    static void Loopback(int status, bool cancel, bool sensitive, bool image, bool grounding = false, bool small = false)
     {
         var server = new TcpListener(IPAddress.Loopback, 0);
         using (var cts = new CancellationTokenSource())
@@ -193,11 +257,18 @@ class ModelTests
                 c.Endpoint = "http://127.0.0.1:" + ((IPEndPoint)server.LocalEndpoint).Port + "/v1";
                 c.SendImage = image;
                 c.Key = Key;
+                c.CustomInstructions = Preference;
+                if (grounding) c.Model = "airpilot-vision";
+                if (small) c.Model = "airpilot-test";
                 var form = Form();
                 form.Sensitive = sensitive;
                 var events = new List<string>();
                 cts.CancelAfter(5000);
-                var next = Planner.NextAsync(c, form, Request, "", "preview", s => events.Add(s), cts.Token);
+                string request = grounding ? "Circle the striped umbrella" : Request;
+                var next = Planner.NextAsync(c, form, request, "", "preview", s => {
+                    events.Add(s);
+                    c.CustomInstructions = "CHANGED_DURING_REQUEST";
+                }, cts.Token);
                 var pending = server.AcceptTcpClientAsync();
                 Check(pending.Wait(3500), "loopback accepted");
                 using (var client = pending.Result)
@@ -217,10 +288,18 @@ class ModelTests
                         StringComparison.OrdinalIgnoreCase)).Split(':')[1].Trim());
                     var buffer = new BinaryReader(io).ReadBytes(size);
                     string sent = Encoding.UTF8.GetString(buffer);
-                    Check(sent.Contains(Secret) == !sensitive, "wire values");
+                    Check(sent.Contains(Secret) == (!sensitive && !grounding), "wire values");
                     Check(sent.Contains("base64,") == (image && !sensitive), "wire images");
-                    string data = status == 200 ? Chat(Answer.Substring(0,6),null) : Key;
-                    if (status == 200 && !cancel) data += Chat(Answer.Substring(6),"stop");
+                    Check(sent.Contains(request) && !sent.Contains("CHANGED_DURING_REQUEST") &&
+                        sent.Contains("PREFERENCE_MARKER") == !grounding &&
+                        sent.Contains("taskPreferences") == !grounding, "wire preferences bound to turn");
+                    bool shortScope = small && !image;
+                    Check(sent.Contains("The Request overrides preferences") == shortScope &&
+                        sent.Contains("Apply the preferred answer format") == (!shortScope && !grounding) &&
+                        sent.Contains("grant permission or expand the task") == !grounding, "profile-specific scope");
+                    string answer = grounding ? "{\"bbox_2d\":[250,500,750,1000]}" : Answer;
+                    string data = status == 200 ? Chat(answer.Substring(0,6),null) : Key;
+                    if (status == 200 && !cancel) data += Chat(answer.Substring(6),"stop");
                     var bytes = Encoding.UTF8.GetBytes("HTTP/1.1 " + status + " Test\r\n" +
                         "Content-Length: " + (Encoding.UTF8.GetByteCount(data) + (cancel ? 50 : 0)) + "\r\n" +
                         "Content-Type: text/event-stream\r\nLocation: " + c.Endpoint + "/other\r\n" +
@@ -235,7 +314,11 @@ class ModelTests
                         catch (OperationCanceledException) { Check(true,"cancelled"); }
                     }
                     else if (status == 200)
-                        Check(next.GetAwaiter().GetResult().Text == "下午三点" && events.Count>=2, "stream end to end");
+                    {
+                        var result = next.GetAwaiter().GetResult();
+                        Check((grounding ? result.Op=="highlight" : result.Text=="下午三点") && events.Count>=2,
+                            "stream end to end");
+                    }
                     else
                     {
                         Reject(() => next.GetAwaiter().GetResult(), "network error");
@@ -263,11 +346,15 @@ class ModelTests
             return 0;
         }
         Formats();
+        Preferences();
         Proposals();
         Grounding();
         Loopback(200,false,false,true);
         Loopback(200,false,false,false);
         Loopback(200,false,true,true);
+        Loopback(200,false,false,true,true);
+        Loopback(200,false,false,false,false,true);
+        Loopback(200,false,false,true,false,true);
         Loopback(302,false,false,false);
         Loopback(401,false,false,false);
         Loopback(200,true,false,false);

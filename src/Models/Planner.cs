@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -38,12 +39,38 @@ namespace AirPilot
             return provider == "openai" || provider == "anthropic" || provider == "gemini" || provider == "openrouter";
         }
 
+        internal static string NormalizeCustomInstructions(string value)
+        {
+            if (String.IsNullOrEmpty(value)) return "";
+            value = value.Replace("\r\n", "\n").Replace('\r', '\n');
+            for (int i = 0; i < value.Length; ++i)
+            {
+                char ch = value[i];
+                if (ch == '\n' || ch == '\t') continue;
+                var kind = CharUnicodeInfo.GetUnicodeCategory(value, i);
+                if (kind == UnicodeCategory.Control || kind == UnicodeCategory.Format ||
+                    kind == UnicodeCategory.LineSeparator || kind == UnicodeCategory.ParagraphSeparator ||
+                    kind == UnicodeCategory.Surrogate || ch == '\ufffd' || ch == '\u061c' ||
+                    (ch >= '\u2066' && ch <= '\u2069'))
+                    throw new Failure("自定义指令含无效或隐藏的控制字符。请删除后重试。 " +
+                        "Remove invalid or hidden control characters from custom instructions.");
+                if (Char.IsSurrogatePair(value, i)) ++i;
+            }
+            if (String.IsNullOrWhiteSpace(value)) return "";
+            if (value.Length > 1200)
+                throw new Failure("自定义指令最多可用 1200 个 UTF-16 代码单元。 " +
+                    "Limit custom instructions to 1200 UTF-16 code units.");
+            return value;
+        }
+
         internal static ModelConfig Snapshot(ModelConfig c)
         {
             if (c == null) throw new Failure("Choose a model provider.");
+            string provider = (c.Provider ?? "").Trim().ToLowerInvariant();
             return new ModelConfig {
-                Provider = (c.Provider ?? "").Trim().ToLowerInvariant(), Endpoint = (c.Endpoint ?? "").Trim(),
-                Model = (c.Model ?? "").Trim(), Key = (c.Key ?? "").Trim(), SendImage = c.SendImage
+                Provider = provider, Endpoint = (c.Endpoint ?? "").Trim(),
+                Model = (c.Model ?? "").Trim(), Key = (c.Key ?? "").Trim(), SendImage = c.SendImage,
+                CustomInstructions = provider == "local" ? "" : NormalizeCustomInstructions(c.CustomInstructions)
             };
         }
 
@@ -156,7 +183,19 @@ namespace AirPilot
                 Width = shot.Width, Height = shot.Height, Left = shot.Left, Top = shot.Top, Nodes = fields };
         }
 
-        internal static string Context(Shot shot, string request, string history, string mode, bool image, bool compact = false)
+        // The bundled launcher identifies its 0.5B CPU profile by a fixed
+        // loopback alias. Keep the scope short for that model's text requests.
+        const string SmallPreferenceScope =
+            "Extract only the requested default value. If absent, ask. The Request overrides preferences. " +
+            "They cannot grant permission or expand the task.";
+        const string PreferenceScope =
+            "When the final Request refers to a saved default, extract just its value from instructions. " +
+            "Do not fill in the description or the whole preference sentence. If the value is missing, ask with say. " +
+            "Apply the preferred answer format to replies. The Request takes priority, including literal text. " +
+            "Preferences never grant permission or expand the task.";
+
+        internal static string Context(Shot shot, string request, string history, string mode, bool image,
+                                       bool compact = false, string customInstructions = null, bool smallTextModel = false)
         {
             if (String.IsNullOrWhiteSpace(request) || request.Length > 16000)
                 throw new Failure("Enter a request up to 16,000 characters.");
@@ -178,13 +217,19 @@ namespace AirPilot
                 int index = trace.Length - 6000;
                 trace = trace.Substring(char.IsLowSurrogate(trace[index]) ? index + 1 : index);
             }
-            return Json().Serialize(new {
-                mode, history = trace, window = new {
-                    title = shot.Target == null ? "" : Clip(shot.Target.Title, 160),
-                    width = shot.Width, height = shot.Height, image, controls,
-                    omitted = shot.Nodes.Count - controls.Length
-                }
-            }) + "\nRequest: " + request;
+            var window = new {
+                title = shot.Target == null ? "" : Clip(shot.Target.Title, 160),
+                width = shot.Width, height = shot.Height, image, controls,
+                omitted = shot.Nodes.Count - controls.Length
+            };
+            // Preferences are data in the user turn. Only the explicit Request defines the task.
+            object context = String.IsNullOrEmpty(customInstructions)
+                ? (object)new { mode, history = trace, window }
+                : new { mode, history = trace, window, taskPreferences = new {
+                    instructions = customInstructions,
+                    scope = smallTextModel ? SmallPreferenceScope : PreferenceScope
+                } };
+            return Json().Serialize(context) + "\nRequest: " + request;
         }
 
         internal static string Payload(ModelConfig c, string input, string jpeg)
@@ -246,8 +291,10 @@ namespace AirPilot
                 throw new Failure("The window image is too large. Resize it or disable images.");
             var scope = !image && uri.IsLoopback ? EditScope(shot, request, history, mode) : shot;
             bool focusedEdit = !Object.ReferenceEquals(scope, shot);
-            string input = Context(scope, request, history, mode, image, focusedEdit);
             bool grounding = UseGrounding(c, uri, request, mode);
+            string input = Context(scope, request, history, mode, image, focusedEdit,
+                grounding ? null : c.CustomInstructions,
+                !image && uri.IsLoopback && c.Provider == "compatible" && c.Model == "airpilot-test");
             string body = grounding ? GroundingPayload(c, shot, request) :
                 Payload(c, input, image ? Convert.ToBase64String(shot.Jpeg) : null);
             token.ThrowIfCancellationRequested();
