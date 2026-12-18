@@ -17,6 +17,8 @@ Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”
 
 If a spoken request needs a planner, you can review or exclude [custom instructions](models.md#custom-instructions) on the permission card. A typed correction replaces the pending request. Listening can continue after a reply.
 
+With the built-in bilingual launcher, Whisper can start transcribing an English hands-free command during a quiet pause. AirPilot waits for the actual end of the phrase and checks every audio byte before using that result. If the recording matches, a slow request can finish without sending the same audio to Whisper twice. [Local speech details](local-speech.md)
+
 ### Stop a task and keep listening
 
 Select a window, send or clear any draft, then click **Listen**. During a review, click **Stop task** or say “Drop this task” or “Drop the current task” on its own. You can also type the phrase and click Send. The review expires and the microphone stays on. Your selected window and any window pair stay in place. To end the task and close the microphone, click **End voice**, say “Stop” or press **Esc twice**.
@@ -254,6 +256,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 在练习便笺里试说「在标题填入周五例会，改成周一早会」。同一条最终转写中有明确的分隔符和一次改口时，AirPilot 会保留原字段，只提议填入「周一早会」。引号内的原文、否定、疑似停止词和多条命令不会触发这项改写。停顿过长可能被听成两条独立指令，请先核对预览。
 
 语音请求需要调用模型时，可以在授权卡查看[自定义指令](models.md#自定义指令)，或取消勾选。等待授权时键入新指令会替换原请求。得到回复后可以继续说。
+
+内置双语启动器可在英文指令的句尾静音时让本机 Whisper 提前转写。程序等到实际断句并逐字节核对录音后才使用结果。录音完全一致时，即使识别较慢也能继续等同一次请求。[查看实测](parity.md#英文终稿的慢响应与线程对照)
 
 ## 停止任务后继续说
 
