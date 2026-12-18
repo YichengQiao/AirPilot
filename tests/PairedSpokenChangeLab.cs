@@ -17,10 +17,10 @@ namespace AirPilot
             CheckPairIdle(practice,route,gen);
             var departure=windowPair;
             Require((id==1807 || id==1808) && FixtureDesktop.PrivateWorker && Preferences.Isolated && demo &&
-                shortcuts==null && prefs.Bilingual && !prefs.PreferWindowsSpeech && prefs.SpeechKey=="" &&
+                shortcuts==null && prefs.Bilingual!=OfflineActionLab && !prefs.PreferWindowsSpeech && prefs.SpeechKey=="" &&
                 labSpeech.KeepAlive && SameWindowChoice(departure.Here,practice) && SameWindowChoice(departure.There,browser) &&
                 Desktop.FieldEditProbe==null && Desktop.ToggleProbe==null && approvals==0 && cancellations==0,
-                "Expected a new isolated bilingual pair.");
+                "Expected a new isolated speech pair.");
             bool preview=id==1807,cn=Ui.Chinese;
             string fill=L("切回上一个窗口，然后在备注填入 Red","Switch back to the previous window and fill Notes with Red");
             string change=L("改填标题","Use Title instead");
@@ -107,6 +107,7 @@ namespace AirPilot
                             !overlay.SpeechHint && ValueControl<Button>("ReviewSpokenPreview")!=null:decision!=null),
                         "No matching paired preview or review.",9000);
                     long shown=labTimer.ElapsedMilliseconds,painted=shown,enabled=-1;
+                    if(OfflineActionLab)CheckOfflineCommandWorker(true);
                     if(n==1) {
                         arrived=windowPair;
                         first=marking?await InspectLab("","",""):reviewing;

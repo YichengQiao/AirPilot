@@ -17,6 +17,32 @@ namespace AirPilot
         static string offlineLabRoot,offlineLabCache;
         static int offlineCase;
         bool OfflineActionLab { get { return FixtureDesktop.IsOfflineAction(offlineCase); } }
+        PortableSpeech commandWorker;
+        bool OfflineRouteMatches(PortableSpeech worker)
+        {
+            return worker!=null && offlineVoice==worker && offlineChinese==Ui.Chinese &&
+                voice.PortableTranscribe!=null && voice.PortableTranscribe.Target==worker &&
+                voice.Language==(Ui.Chinese?"zh-CN":"en-US") && voice.Model=="sensevoice" &&
+                string.IsNullOrEmpty(voice.Endpoint) && string.IsNullOrEmpty(voice.HintEndpoint) &&
+                string.IsNullOrEmpty(voice.Key) && voice.WhisperPartials && voice.LocalDictationPreviews;
+        }
+
+        void CheckOfflineCommandWorker(bool active)
+        {
+            Require(OfflineActionLab && FixtureDesktop.PrivateWorker && demo && Preferences.Isolated &&
+                labSpeech!=null && labSpeech.KeepAlive && shortcuts==null && prefs.Provider=="local" &&
+                !prefs.PreferWindowsSpeech && !prefs.Bilingual && !prefs.SingleSense &&
+                string.IsNullOrEmpty(prefs.SpeechEndpoint) && string.IsNullOrEmpty(prefs.SpeechKey) &&
+                offlineVoice!=null && offlineVoice.Available && offlineChinese==Ui.Chinese,
+                "Expected the isolated offline worker and no external profile.");
+            if(commandWorker==null)commandWorker=offlineVoice;
+            Require(commandWorker==offlineVoice && (active?
+                recording && live && !heldMic && commandRoute!=null && voice.CommandSession() &&
+                !voice.CaptureReleased && OfflineRouteMatches(commandWorker):
+                !recording && !live && !voice.CommandSession() && voice.CaptureReleased &&
+                (voice.PortableTranscribe==null || voice.PortableTranscribe.Target==commandWorker)),
+                "The offline recognizer changed or capture outlived the command session.");
+        }
         internal static void SetOfflineLab(int id)
         {
             Require(Preferences.Isolated && FixtureDesktop.PrivateWorker && FixtureDesktop.IsOfflineSpeech(id),

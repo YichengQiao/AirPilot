@@ -34,15 +34,16 @@ namespace AirPilot
         {
             if(!continuous)throw new Exception("Test requires continuous listening.");
 #if AIRPILOT_LAB_NOISE
-            // Only BrowserLab's explicitly requested private bilingual build
+            // Only BrowserLab's explicitly requested private audio fixture
             // includes the mixer. Other test executables need no extra source.
             string[] args=Environment.GetCommandLineArgs();
             int test;
-            bool bilingual;
+            bool bilingual,sense;
             if(!FixtureDesktop.PrivateWorker || args.Length!=14 || args[12]!="--worker" ||
-                !int.TryParse(args[4],out test) || !FixtureDesktop.IsSwitchCase(test) ||
-                !bool.TryParse(args[8],out bilingual) || !bilingual)
-                throw new Exception("Background audio requires a private bilingual window fixture.");
+                !int.TryParse(args[4],out test) || !bool.TryParse(args[7],out sense) || sense ||
+                !bool.TryParse(args[8],out bilingual) ||
+                !(bilingual?FixtureDesktop.IsSwitchCase(test):FixtureDesktop.IsOfflineCommandAudio(test)))
+                throw new Exception("Background audio requires an approved private synthetic source.");
 #if AIRPILOT_NOISE_HISS
             const string profile="Hiss";
 #elif AIRPILOT_NOISE_HUM

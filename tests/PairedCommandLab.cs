@@ -101,6 +101,7 @@ namespace AirPilot
                         overlay!=null && overlay.Painted && !overlay.SpeechHint && overlay.InPlace &&
                         ValueControl<Button>("ReviewSpokenPreview")!=null,"Missing paired preview.",9000);
                     long shown=labTimer.ElapsedMilliseconds;
+                    if(OfflineActionLab)CheckOfflineCommandWorker(true);
                     if(phrase==1)firstVerifiedMark=shown-(spoken?end:start);
                     if(spoken)Console.WriteLine("Paired preview phrase={0} audio_ms={1} onset_ms={2} "+
                         "final_vs_end_ms={3} painted_vs_end_ms={4}",phrase,end-start,run.Onset-start,run.Final-end,shown-end);

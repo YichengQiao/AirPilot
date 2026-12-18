@@ -18,15 +18,17 @@ namespace AirPilot
             var halt=voice.DictationHalt;
             var revoke=voice.RevokeInput;
             Require(FixtureDesktop.PrivateWorker && Preferences.Isolated && demo && shortcuts==null &&
-                prefs.Provider=="local" && prefs.Bilingual && !prefs.PreferWindowsSpeech && prefs.SpeechKey=="" &&
-                prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
-                prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1") && mode=="background" &&
+                prefs.Provider=="local" && !prefs.PreferWindowsSpeech && prefs.SpeechKey=="" &&
+                (OfflineActionLab?offlineCase==2739:prefs.Bilingual &&
+                    prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
+                    prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1")) && mode=="background" &&
                 labSpeech!=null && labSpeech.KeepAlive && !recording && job==null && decision==null &&
                 dictation==null && !takeover.Armed && voice.CaptureReleased && !voice.DictationOpen &&
                 Desktop.DictationProbe==null && Desktop.DictationProviderProbe==null && pairedReceipt==null &&
                 halt==(Func<string,bool>)DictationText.IsHalt && revoke!=null,
-                "Spoken stop requires a fresh, private bilingual fixture with the production halt predicate.");
+                "Spoken stop requires a fresh, private speech fixture with the production halt predicate.");
             FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
+            var native=offlineVoice;
             dictationMetricsOnly=true;
             var initial=await DictationFieldLab("",0);
             Require(SameFixture(initial),"Unexpected paired stop page.");
@@ -119,6 +121,7 @@ namespace AirPilot
                     consent.Contains(L("两句之间麦克风保持开启","microphone stays on between phrases")) &&
                     decision!=null && !decision.Task.IsCompleted && !voice.DictationOpen && !recording &&
                     !takeover.Armed && starts==0 && Volatile.Read(ref writes)==0,"Invalid paired stop consent.");
+                if(OfflineActionLab)CheckNativeDictation(true);
                 allow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));approvals++;
                 await GuideWait(()=>job==null || (dictation!=null && voice.DictationOpen && !voice.CaptureReleased),
                     "No paired source after approval.",8500);
@@ -127,6 +130,7 @@ namespace AirPilot
                 Require(one!=null && one.Continuous && one.Number==1 && one.Total==2 && one.Next!=null &&
                     one.Prefix==null && recording && live && takeover.Owns(owner) && decision==null &&
                     voice.DictationAccepting(1) && !voice.CommandSession(),"Missing approved two-phrase recording.");
+                if(OfflineActionLab)CheckNativeDictation(false);
                 var lease=owner.Token;
                 int sequence=dispatchSequence,before=voice.OnsetVersion;
                 generation=voiceGeneration;
@@ -192,6 +196,10 @@ namespace AirPilot
                     input.Text=="" && !recent.Contains(retained) && !recent.Contains(stop) && !recent.Contains(probe) &&
                     !LabNotices().Contains(L("并核对两句","Both phrases verified")) && Volatile.Read(ref writes)==sent,
                     "Spoken stop left a grant, command, unexpected field, retry or successful two-phrase result.");
+                if(OfflineActionLab) {
+                    CheckNativeDictation(false);
+                    Require(native==offlineVoice && native.Available,"The original offline worker was replaced.");
+                }
                 firstVerifiedMark=firstDraft>=0?firstDraft:firstFinalVerified;
             } finally {
                 voice.DictationHalt=halt;

@@ -106,6 +106,21 @@ namespace AirPilot
                     if(joined && !merged)ends[0]=start+split/32;
                     ends[count-1]=start+labSpeech.SpeechEnd;
                     await GuideWait(()=>error!=null || finals==count,"Missing offline transcript.",25000);
+                    // Keep a recognition miss red even if the panel safely
+                    // returned the raw words for editing. Never approve it.
+                    if(merged && error!=null && finals==1 && transcriptEdit!=null) {
+                        var edit=await WaitTranscriptButton(false);
+                        Require(stages.IsEmpty && approvals==0 && decision==null && job==null && previous==null &&
+                            recoverField==null && spokenPreview==null && resolvingFill==null && offeredValue==null,
+                            "Unverified transcript retained an action.");
+                        SwitchClick(edit);
+                        await GuideWait(()=>input.Text==raw && TranscriptLabButton()==null,
+                            "Failed to restore the raw offline transcript.");
+                        await InspectLab("","","");
+                        Require(!voice.CommandSession(count) && stages.IsEmpty && decision==null && approvals==0 &&
+                            !takeover.Armed,"Editing the failed transcript dispatched an action.");
+                        Console.WriteLine("Offline recovery case={0} edit=verbatim writes=0 approvals=0",id);
+                    }
                     Require(error==null && starts==count && closures==count && finals==count && voice.CommandSession(count) &&
                         voice.OnsetVersion==sound+count && previous==null && stages.IsEmpty && approvals==0 && decision==null,
                         "Unexpected offline command / "+error);

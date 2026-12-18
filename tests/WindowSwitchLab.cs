@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using DrawingRect=System.Drawing.Rectangle;
 
 namespace AirPilot
 {
@@ -95,6 +96,48 @@ namespace AirPilot
             return list;
         }
 
+        // The second utterance revises a marked Edge field. Arrange only
+        // this lab's own note before pairing, never during a spoken request.
+        async Task PlaceOfflinePairNote(Shot initial,Process app,Target note)
+        {
+            FixtureDesktop.CheckSwitchDesktop();
+            Require(offlineCase==3573 && FixtureDesktop.PrivateWorker && Preferences.Isolated && demo &&
+                !recording && job==null && !labTimer.IsRunning && SameFixture(initial) && Desktop.Current(initial.Target),
+                "Expected the untouched offline pair fixture.");
+            FixtureDesktop.CheckWindow(new IntPtr(initial.Target.Handle),initial.Target.Pid);
+            var hwnd=new IntPtr(note.Handle);
+            Func<DrawingRect> bounds=()=>{
+                app.Refresh();
+                Require(!app.HasExited && app.Id==note.Pid && app.StartTime.ToUniversalTime().Ticks==note.Born &&
+                    app.MainWindowHandle==hwnd && app.MainWindowTitle==note.Title &&
+                    app.MainModule.FileName==typeof(BrowserLab).Assembly.Location,"Unverified private practice process.");
+                FixtureDesktop.CheckWindow(hwnd,app.Id);
+                int x,y,w,h;
+                Require(Desktop.Bounds(note,out x,out y,out w,out h),"Missing private note bounds.");
+                return new DrawingRect(x,y,w,h);
+            };
+            var field=One(initial,"field",L("备注","Notes"));
+            var box=new DrawingRect(initial.Left+field.X,initial.Top+field.Y,field.W,field.H);
+            var work=System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
+            var before=bounds();
+            var next=Beside(work,before,box,(int)Math.Ceiling(12*LabWindowDpi(hwnd)/96.0));
+            Require(!next.IntersectsWith(box),"No room beside the paired Notes field.");
+            if(next!=before) {
+                // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+                Require(bounds()==before && PlaceGuideLab(hwnd,IntPtr.Zero,next.X,next.Y,0,0,0x15),
+                    "Could not position the isolated practice note.");
+            }
+            var page=InspectSnapshot(await WaitForFixture(target),"","","");
+            var current=One(page,"field",field.Name);
+            var actual=bounds();
+            Require(!actual.IntersectsWith(box) && (next==before || work.Contains(actual)) &&
+                page.Left==initial.Left && page.Top==initial.Top &&
+                page.Surface==initial.Surface && SameLabNode(field,current) && Desktop.CompleteControlTree(page) &&
+                await Task.Run(()=>Desktop.GuideVisible(page,current.Id,CancellationToken.None)),
+                "The paired Notes field is not visible or has changed before listening.");
+            Console.WriteLine("Offline paired layout moved={0} notes_visible=True",next!=before);
+        }
+
         async Task WindowSwitchLab(Shot initial,int id)
         {
             Require(demo && Preferences.Isolated && shortcuts==null && SameFixture(initial) && mode=="background" &&
@@ -106,6 +149,7 @@ namespace AirPilot
                 try {
                     var practice=await WaitForPractice(app);
                     await InspectPractice(practice,"","");
+                    if(id==1573 && offlineCase==3573)await PlaceOfflinePairNote(initial,app,practice);
                     if(id==1345) {
                         using(var other=FixtureDesktop.StartPractice(Ui.Chinese,true)) {
                             try {
@@ -148,6 +192,7 @@ namespace AirPilot
 
         void CheckPairIdle(Target expected,VoiceRoute route,int generation,bool paired=true,string draft="")
         {
+            if(OfflineActionLab)CheckOfflineCommandWorker(true);
             Require(target!=null && target.Handle==expected.Handle && target.Pid==expected.Pid && target.Born==expected.Born &&
                 target.Title==expected.Title && target.Name==expected.Name && targetName.Text==WindowTitle(expected) &&
                 AutomationProperties.GetHelpText(targetButton)==WindowScope(expected) && !picker && windowSwitch==null &&
@@ -183,10 +228,18 @@ namespace AirPilot
                 windowPair==null && Desktop.CopyLabRead==null && prefs.SpeechKey=="" && !prefs.Speak &&
                 voice.CaptureReleased && !live && !picker && commandRoute==null,"Unexpected paired-window fixture.");
             bool spokenChange=id==1807 || id==1808;
-            if(id!=1333 && id!=1573 && !spokenChange) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
-            Require(prefs.Bilingual && !prefs.PreferWindowsSpeech && prefs.Locale==(Ui.Chinese?"zh-CN":"en-US") &&
-                prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
-                prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected paired-window audio route.");
+            bool spokenPair=id==1333 || id==1573 || spokenChange;
+            var worker=offlineVoice;
+            if(OfflineActionLab) {
+                Require(spokenPair && FixtureDesktop.ActionFixture(offlineCase)==id && !prefs.Bilingual,
+                    "Expected an isolated offline pair command.");
+                CheckOfflineCommandWorker(false);
+            } else {
+                if(!spokenPair) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
+                Require(prefs.Bilingual && !prefs.PreferWindowsSpeech && prefs.Locale==(Ui.Chinese?"zh-CN":"en-US") &&
+                    prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
+                    prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected paired-window audio route.");
+            }
             var available=availableWindows;
             int enumerations=0,stops=0;
             Action stopped=()=>stops++;
@@ -197,12 +250,17 @@ namespace AirPilot
             };
             try {
                 await OpenLabSpeech();
+                if(OfflineActionLab)CheckOfflineCommandWorker(true);
                 var route=commandRoute;
                 int gen=voiceGeneration;
                 labTimer.Start();
                 SwitchClick(targetButton);
                 var row=await WaitForWindowRow(practice);
                 await GuideWait(()=>stops==1,"The picker did not stop the original capture.");
+                if(OfflineActionLab) {
+                    CheckOfflineCommandWorker(false);
+                    Require(windowSwitch.Route==route && offlineVoice==worker,"Picker replaced the offline route.");
+                }
                 pop.UpdateLayout();
                 var option=Elements(pop).OfType<CheckBox>().Single(b=>b.Name=="AllowWindowReturn");
                 Require(option.IsVisible && option.IsEnabled && option.IsChecked==false && windowPair==null &&
@@ -219,6 +277,7 @@ namespace AirPilot
                 }
                 await PickListeningTarget(practice);
                 Require(voiceGeneration==gen+2 && route!=null && stops==1,"Unexpected capture count at selection.");
+                if(OfflineActionLab)Require(offlineVoice==worker,"Pairing replaced the offline worker.");
                 gen=voiceGeneration;
                 CheckPairIdle(practice,route,gen,id!=1335);
                 if(id==1333)await SpokenPairReturn(browser,practice,route,gen);
@@ -234,6 +293,11 @@ namespace AirPilot
                 else await PairReturnControls(app,browser,practice,route,gen,id,()=>stops);
                 await Task.Delay(350);
                 elapsed=labTimer.ElapsedMilliseconds;
+                if(OfflineActionLab) {
+                    CheckOfflineCommandWorker(true);
+                    Require(offlineVoice==worker && voiceGeneration==gen && commandRoute==route,
+                        "Paired speech changed the worker or reopened capture.");
+                }
                 Require(Volatile.Read(ref enumerations)==1 && stops==(id==1336?2:1) && recording && live &&
                     voice.CommandSession() && !voice.CaptureReleased && !picker && windowSwitch==null && job==null &&
                     decision==null && !takeover.Armed && approvals==(id==1333?2:
@@ -247,6 +311,10 @@ namespace AirPilot
                 if(id==1580)CheckPairIdle(practice,route,gen,false);
                 Stop();
                 await GuideWait(()=>voice.CaptureReleased && !voice.CommandSession() && job==null,"Capture not released.");
+                if(OfflineActionLab) {
+                    CheckOfflineCommandWorker(false);
+                    Require(offlineVoice==worker,"Stop changed the enabled offline worker.");
+                }
                 Require(windowPair==null && !recording && !live && previous==null && !PendingSpeech &&
                     heardViews.Count==0 && commandRoute==null,"Stop retained the paired windows or prior speech.");
                 if(id==1580 || (id>=1586 && id<=1589) || spokenChange || id>=1821)await InspectPractice(practice,"","");

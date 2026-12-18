@@ -19,6 +19,7 @@ param(
     [ValidateScript({ ($_ -ge 1826 -and $_ -le 1838) -or $_ -in @(
         2701,2703,2707,2709,2713,2720,2721,2723,2724,2730,2732
         2803,2820,2835,2836,2840,2841,2842,2843
+        2739,3109,3333,3362,3368,3573,3807,3808
         3403,3410,3411,3414,3417,3418,3425,3426,3430,3431,3435,3436
     ) })][int[]]$OfflineSpeechCase,
     [switch]$HandoffAudioOnly,
@@ -80,9 +81,14 @@ $spokenSwitch=1301,1312,1321,1333,1346,1360,1362,1386,1398,1518,1529,1539,1548,1
 if (($SwitchCase | Where-Object { $_ -in $spokenSwitch }) -and !$Bilingual) {
     throw 'Spoken window switching, copying, checkbox and listening commands require -Bilingual with both local recognizers running.'
 }
-if ($PSBoundParameters.ContainsKey('VoiceNoise') -and (!$PrivateDesktop -or !$Bilingual -or !$SwitchCase -or
-    ($SwitchCase | Where-Object { $_ -notin $spokenSwitch }))) {
-    throw 'Voice noise requires -PrivateDesktop -Bilingual and only synthesized -SwitchCase commands.'
+if ($PSBoundParameters.ContainsKey('VoiceNoise')) {
+    $nativeCommands=@(1831..1838)+@(3109,3333,3362,3573,3807,3808)
+    $nativeNoise=$OfflineSpeechCase -and !$Sense -and !$Bilingual -and
+        !($OfflineSpeechCase | Where-Object { $_ -notin $nativeCommands })
+    $switchNoise=$Bilingual -and $SwitchCase -and !($SwitchCase | Where-Object { $_ -notin $spokenSwitch })
+    if (!$PrivateDesktop -or !($switchNoise -or $nativeNoise)) {
+        throw 'Voice noise requires private synthesized bilingual switch commands or offline command cases.'
+    }
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
     throw 'Voice scroll cases 817 through 846 require -PrivateDesktop.'

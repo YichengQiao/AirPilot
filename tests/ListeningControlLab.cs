@@ -1,6 +1,7 @@
 // Scoped, disposable Edge and WPF windows only. Every microphone frame is
 // supplied by SpokenDesktop. Button activation uses local WPF routed events.
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -64,7 +65,9 @@ namespace AirPilot
             SwitchClick(handsFree);
             await GuideWait(()=>voice.CommandSession() && !voice.CaptureReleased,"The hands-free button did not open a command session.");
             Require(voiceGeneration==before+1 && recording && live && !heldMic && commandRoute!=null &&
-                !LiveInputActive && voice.Endpoint==prefs.SpeechEndpoint && voice.Model==prefs.SpeechModel &&
+                !LiveInputActive,"Wrong listening mode.");
+            if(OfflineActionLab)CheckOfflineCommandWorker(true);
+            else Require(voice.Endpoint==prefs.SpeechEndpoint && voice.Model==prefs.SpeechModel &&
                 voice.Language==prefs.Locale && string.IsNullOrEmpty(voice.Key),"Wrong listening mode or speech profile.");
             ListeningButtons();
         }
@@ -103,6 +106,7 @@ namespace AirPilot
             Require(voiceGeneration==generation+1 && !stopTask.IsVisible && commandRoute==null && windowPair==null &&
                 previous==null && overlay==null && !PendingSpeech && heardViews.Count==0 && !takeover.Armed,
                 "Full stop retained a recording, approval, pairing or reference.");
+            if(OfflineActionLab)CheckOfflineCommandWorker(false);
             CheckListeningButton(handsFree);
         }
 
@@ -190,9 +194,11 @@ namespace AirPilot
                     await GuideWait(()=>run.Error!=null || e.Error!=null || run.Finals>=n,"Missing command final.",25000);
                     Console.WriteLine("Listening speech lang={0} phrase={1} generation={2} audio_ms={3} onset_ms={4} final_vs_end_ms={5} [{6}]",
                         L("zh","en"),n,voiceGeneration,end-start,run.Onset-start,run.Final-end,raw);
+                    if(OfflineActionLab)CheckOfflineCommandWorker(true);
                     Require(run.Error==null && e.Error==null && run.Starts==n && run.Finals==n && voice.OnsetVersion==version+n &&
                         run.Onset>=start && run.Onset<end && run.Final>=end && voice.CommandSession() && recording && live &&
-                        (n!=2 || Words(raw)==Words(DropPrompt)),"Missing, wrong or split command / "+run.Error+" / "+e.Error);
+                        ((!OfflineActionLab && n!=2) || Words(raw)==Words(commands[n-1])),
+                        "Missing, wrong or split command / "+run.Error+" / "+e.Error);
                     if(n==2) {
                         await GuideWait(()=>e.Drops!=0 && job==null && decision==null,"The spoken task stop did not finish.");
                         long canceled=Interlocked.Read(ref revoked);
@@ -394,6 +400,7 @@ namespace AirPilot
             await EndHandsFree();
             Require(lease.IsCancellationRequested && first.Task.IsCompleted && !first.Task.Result,"Full stop retained Red.");
             SwitchClick(stale);cancellations++;
+            if(OfflineActionLab)await InspectLab("","","");
             await BeginHandsFree();
             TypeListeningCommand(NotePrompt("Blue"));
             var next=await ListeningReview("Blue");
@@ -467,14 +474,36 @@ namespace AirPilot
                 !recording && !live && job==null && decision==null && !takeover.Armed && !LiveInputActive &&
                 windowPair==null && listeningEvidence==null && boundaryProbe==null,"Expected isolated synthetic command fixture.");
             FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
-            if(id!=1362) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
-            Require(prefs.Bilingual && !prefs.PreferWindowsSpeech && prefs.Locale==(Ui.Chinese?"zh-CN":"en-US") &&
-                prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
-                prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected speech profile.");
+            bool native=OfflineActionLab;
+            if(native) {
+                Require((id==1362 || id==1368) && Desktop.FieldEditProbe==null,"Unexpected offline listening fixture.");
+                CheckOfflineCommandWorker(false);
+            } else {
+                if(id!=1362) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
+                Require(prefs.Bilingual && !prefs.PreferWindowsSpeech && prefs.Locale==(Ui.Chinese?"zh-CN":"en-US") &&
+                    prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
+                    prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected speech profile.");
+            }
             var browser=target;
             var e=listeningEvidence=new ListeningEvidence();
+            int sound=voice.OnsetVersion,segments=0,finals=0,expected=id==1362?3:0;
+            var stages=new ConcurrentQueue<string>();
+            Action<int> boundary=n=>{
+                if(++segments!=n || n>expected || finals!=n-1)e.Error="Unexpected offline acoustic boundary.";
+            };
+            Action<int,string> result=(n,text)=>{
+                if(++finals!=n || n>expected || segments!=n || voice.PausedWords!=null || !stages.IsEmpty)
+                    e.Error="Unexpected offline final, pause recheck or premature edit.";
+            };
+            Action<int> missed=n=>e.Error="Unexpected offline rejection "+n;
             Action closed=()=>e.Closed++;
             Action<string> failed=s=>e.Error=s;
+            if(native) {
+                voice.CommandSegmentClosed+=boundary;
+                voice.PhraseReady+=result;
+                voice.PhraseMissed+=missed;
+                Desktop.FieldEditProbe=stages.Enqueue;
+            }
             voice.Stopped+=closed;
             voice.Error+=failed;
             try {
@@ -504,6 +533,16 @@ namespace AirPilot
                 elapsed=labTimer.ElapsedMilliseconds;
                 await Task.Delay(500);
                 await InspectLab(title,notes,log);
+                if(native) {
+                    CheckOfflineCommandWorker(false);
+                    Console.WriteLine("Offline listening case={0} onsets={1} boundaries={2} finals={3} edits=[{4}]",
+                        offlineCase,voice.OnsetVersion-sound,segments,finals,string.Join(" ",stages));
+                    Require(voice.OnsetVersion==sound+expected && segments==expected && finals==expected &&
+                        voiceGeneration==generation+(id==1368?3:1) && target==browser &&
+                        string.Join(" ",stages)==(id==1362?DirectEditStages:"") &&
+                        !recent.Concat(prefs.History).Any(s=>Words(s)==Words(DropPrompt)),
+                        "Unexpected offline command lifetime, field dispatch or drop history.");
+                }
                 Console.WriteLine("Listening controls lang={0} case={1} drops={2} spoken={3} closes={4} approvals={5} canceled={6} events=[{7}]",
                     L("zh","en"),id,e.Drops,e.Spoken,e.Closed,approvals,cancellations,events);
                 Require(e.Error==null && e.Drops==(id==1366 || id==1368 || id==1371 || id==1372?0:1) && e.Spoken==(id==1362?1:0) &&
@@ -512,6 +551,12 @@ namespace AirPilot
                     !recording && !live && job==null && decision==null && !takeover.Armed && voice.CaptureReleased &&
                     !voice.CommandSession(),"Unexpected listening lifetime, authorization or history / "+e.Error);
             } finally {
+                if(native) {
+                    Desktop.FieldEditProbe=null;
+                    voice.CommandSegmentClosed-=boundary;
+                    voice.PhraseReady-=result;
+                    voice.PhraseMissed-=missed;
+                }
                 voice.Stopped-=closed;
                 voice.Error-=failed;
                 listeningEvidence=null;

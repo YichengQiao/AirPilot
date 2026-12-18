@@ -519,15 +519,6 @@ namespace AirPilot
         }
         // The offline cases use the same commands, PCM, approval and timing
         // gates as the original cases. No voice events are synthesized here.
-        bool NativeScrollRoute(PortableSpeech worker)
-        {
-            return worker!=null && offlineVoice==worker && offlineChinese==Ui.Chinese &&
-                voice.PortableTranscribe!=null && voice.PortableTranscribe.Target==worker &&
-                voice.Language==(Ui.Chinese?"zh-CN":"en-US") && voice.Model=="sensevoice" &&
-                string.IsNullOrEmpty(voice.Endpoint) && string.IsNullOrEmpty(voice.HintEndpoint) &&
-                string.IsNullOrEmpty(voice.Key) && voice.WhisperPartials && voice.LocalDictationPreviews;
-        }
-
         async Task OfflineScrollExercise(Shot initial,int id,string name)
         {
             bool preview=id==803,controlled=id==843;
@@ -547,13 +538,13 @@ namespace AirPilot
                     "Expected the fixture's own speech worker.");
 
             int sound=voice.OnsetVersion,starts=0,partials=0,finals=0,errors=0;
-            Action<int> began=n=>{ if(n!=++starts || !NativeScrollRoute(worker))errors++; };
+            Action<int> began=n=>{ if(n!=++starts || !OfflineRouteMatches(worker))errors++; };
             Action<int,string> hint=(n,text)=>{
-                if(n!=starts || !NativeScrollRoute(worker))errors++;
+                if(n!=starts || !OfflineRouteMatches(worker))errors++;
                 if(!string.IsNullOrWhiteSpace(text))partials++;
             };
             Action<int,string> ready=(n,text)=>{
-                if(n!=++finals || n!=starts || string.IsNullOrWhiteSpace(text) || !NativeScrollRoute(worker))errors++;
+                if(n!=++finals || n!=starts || string.IsNullOrWhiteSpace(text) || !OfflineRouteMatches(worker))errors++;
             };
             Action<string> failed=message=>errors++;
             voice.PhraseStarted+=began;voice.PhrasePartial+=hint;voice.PhraseReady+=ready;voice.Error+=failed;
@@ -563,7 +554,7 @@ namespace AirPilot
                 Require(errors==0 && starts==count && voice.OnsetVersion==sound+count &&
                     (count==0?partials==0 && finals==0 && scrollStop==0:
                         partials>=2 && finals>=count-1 && finals<=count && scrollStop==count) &&
-                    offlineVoice==worker && worker.Available && (preview?voice.PortableTranscribe==null:NativeScrollRoute(worker)) &&
+                    offlineVoice==worker && worker.Available && (preview?voice.PortableTranscribe==null:OfflineRouteMatches(worker)) &&
                     approvals==(preview?0:1) && cancellations==(preview?1:0) &&
                     job==null && decision==null && !recording && !live && !LiveInputActive && !takeover.Armed,
                     "Unexpected offline scroll route, speech evidence, approval or stop.");
@@ -666,7 +657,7 @@ namespace AirPilot
                 recording && live && !heardViews.Any(),"Unexpected scroll source / "+LabNotices());
             if(OfflineActionLab) {
                 await GuideWait(()=>job==null || !voice.CaptureReleased,"No isolated capture for offline scrolling.");
-                Require(job!=null && scrolling==session && NativeScrollRoute(offlineVoice) && offlineVoice.Available &&
+                Require(job!=null && scrolling==session && OfflineRouteMatches(offlineVoice) && offlineVoice.Available &&
                     scrollSends==0 && Volatile.Read(ref Desktop.ScrollProviderCalls)==0,
                     "The approved offline route was not selected before the first phrase.");
             }

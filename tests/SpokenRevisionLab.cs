@@ -13,10 +13,11 @@ namespace AirPilot
         internal async Task SpokenRevisionLab(Shot initial)
         {
             Require(Preferences.Isolated && demo && shortcuts==null && SameFixture(initial) &&
-                prefs.Provider=="local" && prefs.Bilingual && !prefs.PreferWindowsSpeech &&
-                prefs.SpeechKey=="" && prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
+                prefs.Provider=="local" && !prefs.PreferWindowsSpeech && prefs.SpeechKey=="" &&
+                (OfflineActionLab?offlineCase==3109:prefs.Bilingual &&
+                    prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl)) &&
                 labSpeech!=null && labSpeech.KeepAlive && !labTimer.IsRunning && mode=="background",
-                "Expected the isolated Edge fixture and both local recognizers (-Bilingual).");
+                "Expected the isolated Edge fixture and approved local speech route.");
             string title=L("标题","Title"),prompt=L("改成 Gold","Change to Gold");
             var pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,prompt));
             Console.WriteLine("Revision fixture sensitive={0}, complete={1}, prompt [{2}]",
@@ -34,6 +35,7 @@ namespace AirPilot
             Action<string> final=text=>{
                 run.Finals++;
                 run.Final=labTimer.ElapsedMilliseconds;
+                if(OfflineActionLab && Words(text)!=Words(prompt))run.Error="Unexpected offline revision transcript.";
                 Console.WriteLine("Raw revision transcript [{0}] at {1} ms",text,run.Final);
             };
             Action<string> error=text=>run.Error=text;
@@ -57,6 +59,7 @@ namespace AirPilot
                 Require(all!=null && all.IsEnabled && !string.IsNullOrEmpty(key) &&
                     LabNotices().Contains("1    "+Description(reviewing,proposal)+"\n2    "+Description(reviewing,save)),
                     "The original approval must include both Title and Save.");
+                if(OfflineActionLab)CheckOfflineCommandWorker(true);
                 var old=decision;
                 var token=job.Token;
                 all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -122,12 +125,17 @@ namespace AirPilot
                     previous!=null && previous.RuntimeKey==key && previous.Text=="Gold" && job==null && decision==null &&
                     !takeover.Armed && run.Error==null && run.Starts==1 && run.Finals==1 && heardViews.Count==0 &&
                     live && recording && voiceGeneration==generation,"Unexpected late action or changed listening session.");
+                if(OfflineActionLab)CheckOfflineCommandWorker(true);
             } finally {
                 voice.SpeechStarted-=onset;
                 voice.Final-=final;
                 voice.Error-=error;
                 voice.PhraseMissed-=missed;
                 Stop();
+            }
+            if(OfflineActionLab) {
+                await GuideWait(()=>voice.CaptureReleased,"Native capture survived the revision.");
+                CheckOfflineCommandWorker(false);
             }
         }
     }

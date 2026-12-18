@@ -102,11 +102,17 @@ namespace AirPilot
         {
             switch(test) {
                 case 2701: case 2703: case 2707: case 2709: case 2713: case 2720: case 2721: case 2723: case 2724: case 2730: case 2732:
+                case 2739: case 3109: case 3333: case 3362: case 3368: case 3573: case 3807: case 3808:
                 case 2803: case 2820: case 2835: case 2836: case 2840: case 2841: case 2842: case 2843:
                 case 3403: case 3410: case 3411: case 3414: case 3417: case 3418: case 3425: case 3426: case 3430: case 3431: case 3435: case 3436:
                     return true;
                 default: return false;
             }
+        }
+        internal static bool IsOfflineCommandAudio(int test)
+        {
+            return test>=1831 && test<=1838 || test==3109 || test==3333 || test==3362 ||
+                test==3573 || test==3807 || test==3808;
         }
         internal static bool IsOfflineSpeech(int test)
         {
@@ -198,7 +204,7 @@ namespace AirPilot
             CheckDesktop(id);
             workerDesktop="AirPilotLab-"+id;
             workerEdge=args[0]=="unused"?null:args[0];
-            if(IsSwitchCase(int.Parse(args[3])) || IsPointerPractice(int.Parse(args[3])))switchId=id;
+            if(IsSwitchCase(ActionFixture(int.Parse(args[3]))) || IsPointerPractice(int.Parse(args[3])))switchId=id;
             var log=new StreamWriter(new FileStream(Log(id),FileMode.CreateNew,FileAccess.Write,FileShare.Read),
                 new UTF8Encoding(false)) { AutoFlush=true };
             Console.SetOut(log);

@@ -36,6 +36,14 @@ namespace AirPilot
         async Task OpenLabSpeech()
         {
             Require(!live && !recording && decision==null && job==null,"Listening session already active.");
+            if(OfflineActionLab) {
+                CheckOfflineCommandWorker(false);
+                CheckListeningButton(handsFree);
+                SwitchClick(handsFree);
+                await GuideWait(()=>voice.CommandSession() && !voice.CaptureReleased,"Missing offline command session.");
+                CheckOfflineCommandWorker(true);
+                return;
+            }
             if(!prefs.Bilingual)prefs.PreferWindowsSpeech=Ui.Chinese && prefs.SpeechModel!="sensevoice";
             StartVoice(true,null);
             await Task.Delay(400);
