@@ -1,0 +1,25 @@
+batch	lang	case	phrase	audio_ms	onset_ms	first_frame_ms	frame_after_onset_ms	first_partial_ms	first_text_ms	text_after_partial_ms	first_text_vs_end_ms	last_update_ms	last_visible_vs_end_ms	closed_vs_end_ms	transcribing_vs_end_ms	final_vs_end_ms	partials	updates	peak	level_changes	bar_changes	first	last	transcribing	transcript
+heard1	zh	1548	1	1550	271	278	7	741	743	2	-807	1702	784	659	661	910	5	5	81	27	26	在被。	在备注填入green。	在备注填入green。	在备注填入green。
+heard1	zh	1549	1	1500	273	283	10	700	702	2	-798	1691	792	659	662	920	5	5	81	25	25	在被。	在备注填入red。	在备注填入red。	在备注填入red。
+heard1	zh	1549	2	1000	252	254	2	523	524	1	-476	1128	748	656	659	757	4	3	76	16	20	改成。	改成gold。	改成gold。	改成gold。
+heard1	zh	1550	1	950	272	279	7	776	780	4	-170	1116	759	661	664	839	3	3	75	14	20	勾选。	勾选置顶。	勾选置顶。	勾选置顶。
+heard1	en	1548	1	1300	278	289	11	792	793	1	-507	1482	1019	664	666	1171	4	4	78	18	21	Phil no.	Fillll notes with green.	Fillll notes with green.	Fill notes with green.
+heard1	en	1549	1	1150	277	285	8	773	775	2	-375	1208	1312	775	777	1488	4	3	78	20	23	Phil no.	Fhill notes with red.	Fhill notes with red.	Fill notes with red.
+heard1	en	1549	2	1000	202	204	2	451	452	1	-548	1086	1095	658	665	1133	3	3	78	17	17	Qin.	Change to gold.	Change to gold.	Change to gold
+heard1	en	1550	1	750	228	236	8	801	816	15	66	910	981	711	713	1067	2	2	75	11	16	Check.	Check pin.	Check pin.	Check Pin.
+heard2	zh	1548	1	1550	275	285	10	833	877	44	-673	1730	735	830	NA	988	5	5	81	25	25	在被。	在备注填入green。	NA	在备注填入green。
+heard2	zh	1549	1	1500	292	311	19	795	799	4	-701	1754	695	798	NA	913	5	5	76	23	27	在被。	在备注填入red。	NA	在备注填入red。
+heard2	zh	1549	2	1000	252	255	3	500	501	1	-499	1158	733	657	660	822	4	3	76	15	21	改成。	改成gold。	改成gold。	改成gold。
+heard2	zh	1550	1	950	275	285	10	760	762	2	-188	1083	773	696	699	901	3	3	75	14	20	勾选。	勾选置顶。	勾选置顶。	勾选置顶。
+heard2	en	1548	1	1300	281	289	8	739	743	4	-557	1436	1066	662	665	1297	4	4	78	20	21	Phil no.	Fillll notes with green.	Fillll notes with green.	Fill notes with green.
+heard2	en	1549	1	1150	272	277	5	736	740	4	-410	1168	1250	662	664	1433	4	3	78	18	22	Phil no.	Fhill notes with red.	Fhill notes with red.	Fill notes with red.
+heard2	en	1549	2	1000	201	203	2	464	465	1	-535	1085	1046	656	658	1071	3	3	78	16	21	Qin.	Change to gold.	Change to gold.	Change to gold
+heard2	en	1550	1	750	237	251	14	850	852	2	102	934	1098	770	773	1177	2	2	71	8	17	Check.	Check pin.	Check pin.	Check Pin.
+heard3	zh	1548	1	1550	268	273	5	643	644	1	-906	1679	740	659	661	867	5	5	81	28	27	在被。	在备注填入green。	在备注填入green。	在备注填入green。
+heard3	zh	1549	1	1500	278	289	11	714	716	2	-784	1660	741	660	663	872	5	5	81	25	24	在被。	在备注填入red。	在备注填入red。	在备注填入red。
+heard3	zh	1549	2	1000	253	255	2	493	495	2	-505	1118	725	656	658	734	4	3	76	16	18	改成。	改成gold。	改成gold。	改成gold。
+heard3	zh	1550	1	950	274	283	9	619	619	0	-331	1078	700	660	661	781	3	3	75	15	19	勾选。	勾选置顶。	勾选置顶。	勾选置顶。
+heard3	en	1548	1	1300	268	274	6	683	690	7	-610	1468	847	661	664	1010	4	4	78	22	19	Phil no.	Fillll notes with green.	Fillll notes with green.	Fill notes with green.
+heard3	en	1549	1	1150	273	278	5	639	640	1	-510	1179	916	659	661	1065	4	3	78	20	21	Phil no.	Fhill notes with red.	Fhill notes with red.	Fill notes with red.
+heard3	en	1549	2	1000	203	204	1	452	454	2	-546	1064	885	659	661	895	3	3	78	17	20	Qin.	Change to gold.	Change to gold.	Change to gold
+heard3	en	1550	1	750	221	230	9	697	698	1	-52	856	854	660	662	940	2	2	75	11	16	Check.	Check pin.	Check pin.	Check Pin.

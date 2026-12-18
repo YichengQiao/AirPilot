@@ -25,6 +25,16 @@ Speech onset can interrupt work before recognition finishes. Only a complete, st
 
 For a short fill or append in Background, check the selected Edge tab and the exact replacement on the approval card. AirPilot can edit a supported field even when a different window is in front. It checks the current page and old value again before sending the change. If it reports that the write was sent but could not be verified, inspect the field before trying again. AirPilot stops the remaining steps, including Save.
 
+### Live captions
+
+Select a window, stay in **Preview** and choose **Listen**. Say “Fill Notes with Green”. When AirPilot detects speech, the bars above the prompt follow the volume of recent audio. If the recognizer sends partial results, you’ll see them beside **Listening**. A long caption scrolls to the latest words, even in compact view.
+
+The local SenseVoice and Whisper routes can show **Transcribing** between the end of a phrase and its final result. This stage may pass in less than a frame. Windows Speech does not report a separate boundary here. A short command can finish before any text appears. Check the full preview before approving an edit. Early words can change.
+
+Type to take over the prompt. That phrase can no longer submit an edit, even if you erase the draft before its final transcript arrives. You can still say “Stop”. Captions stay out of the draft and command history. A new phrase, a mode or window change, or stopping the task clears the caption. If one local partial request fails, AirPilot skips further attempts for that phrase and can try again on the next one while listening stays active.
+
+[Live panel during synthesized speech](media/listening-caption-en.png) · [Long caption in compact view](media/listening-compact-en.png) · [Windows measurements](parity.md#持续聆听的字幕和音量)
+
 ### Review a spoken preview
 
 1. Select the [practice form](../tests/fixtures/lab.html) in Edge. Leave **Preview** selected, click **Listen** and say “Fill Notes with Red”. Wait for the completed preview and the outline around Notes.
@@ -238,6 +248,16 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 点「停止任务」不会清空未发送的草稿。草稿还在时，先发送或清空再说下一条。程序在检测到开口时就能中断上一条指令，等整句转写完成后才判断是否为放弃口令。「在备注填入放弃当前任务」中的口令会作为字段值处理，专门听写时也会保留原文。已经发出的操作可能完成，请核对目标窗口再重试。
 
 在「后台」填入或追加短文本时，请先确认 Edge 选中的标签页，再核对卡片上的字段和文字。即使另一个窗口挡在前面，程序也能更新符合条件的字段。发送前会再次检查页面和原值。若提示已发送但无法核实，后续步骤（包括保存）会停止。请先查看字段，避免重复追加。
+
+## 边说边看字幕
+
+选择窗口，保持「预览」，点「持续聆听」，试说「在备注填入 Green」。检测到语音后，输入框上方的音量条会随声音强弱变化。识别器返回临时文字时，文字会出现在「正在听」旁边。长句优先显示最新的部分，精简视图也一样。
+
+本机 SenseVoice 和 Whisper 在断句后、终稿返回前会显示「正在转写」。如果终稿很快到达，这个阶段可能短到看不见。Windows 系统语音不单独报告这个阶段。短口令也可能说完才出现文字。临时文字可能听错，请以整句预览为准，核对后再批准。
+
+打字会撤下本句字幕。即使马上清空草稿，迟到的语音也不能提交本句编辑。「停止」口令仍然有效。临时字幕不会填入草稿或写进指令历史。重新开口、切换模式或窗口、停止任务都会清除字幕。如果本机临时识别出错，本句不再重试临时识别。只要持续聆听仍在运行，下一句会重新尝试。
+
+[合成语音时的面板](media/listening-caption-zh.png) · [精简视图中的长句](media/listening-compact-zh.png) · [本机实测](parity.md#持续聆听的字幕和音量)
 
 ## 从语音预览转到确认
 

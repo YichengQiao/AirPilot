@@ -1,0 +1,175 @@
+batch	source	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	failure
+meter1	controlled	zh	1540	PASS	NA	690	0	0	Events	278	NA
+meter1	controlled	zh	1541	PASS	NA	493	0	0	Events	NA	NA
+meter1	controlled	zh	1542	PASS	NA	458	0	0	Events	NA	NA
+meter1	controlled	zh	1543	PASS	NA	534	0	0	Events	NA	NA
+meter1	controlled	zh	1544	PASS	NA	631	0	0	Events	NA	NA
+meter1	controlled	zh	1545	PASS	NA	690	0	0	Events	NA	NA
+meter1	controlled	zh	1546	PASS	NA	357	0	0	Events	NA	NA
+meter1	controlled	zh	1547	PASS	NA	457	0	0	Events	NA	NA
+meter1	controlled	en	1540	PASS	NA	660	0	0	Events	261	NA
+meter1	controlled	en	1541	PASS	NA	533	0	0	Events	NA	NA
+meter1	controlled	en	1542	PASS	NA	442	0	0	Events	NA	NA
+meter1	controlled	en	1543	PASS	NA	592	0	0	Events	NA	NA
+meter1	controlled	en	1544	PASS	NA	569	0	0	Events	NA	NA
+meter1	controlled	en	1545	PASS	NA	547	0	0	Events	NA	NA
+meter1	controlled	en	1546	PASS	NA	388	0	0	Events	NA	NA
+meter1	controlled	en	1547	PASS	NA	426	0	0	Events	NA	NA
+heard1	synthetic	zh	1548	PASS	NA	1240	0	0	Events	NA	NA
+heard1	synthetic	zh	1549	PASS	NA	1101	0	0	Events	NA	NA
+heard1	synthetic	zh	1550	PASS	NA	1308	0	0	Events	NA	NA
+heard1	synthetic	en	1548	PASS	NA	1495	0	0	Events	NA	NA
+heard1	synthetic	en	1549	PASS	NA	1507	0	0	Events	NA	NA
+heard1	synthetic	en	1550	PASS	NA	1524	0	0	Events	NA	NA
+meter2	controlled	zh	1545	PASS	NA	603	0	0	Events	NA	NA
+meter2	controlled	zh	1544	PASS	NA	559	0	0	Events	NA	NA
+meter2	controlled	zh	1546	PASS	NA	388	0	0	Events	NA	NA
+meter2	controlled	zh	1540	PASS	NA	671	0	0	Events	273	NA
+meter2	controlled	zh	1541	PASS	NA	560	0	0	Events	NA	NA
+meter2	controlled	zh	1542	PASS	NA	462	0	0	Events	NA	NA
+meter2	controlled	zh	1543	PASS	NA	601	0	0	Events	NA	NA
+meter2	controlled	zh	1547	PASS	NA	490	0	0	Events	NA	NA
+meter2	controlled	en	1545	PASS	NA	755	0	0	Events	NA	NA
+meter2	controlled	en	1544	PASS	NA	648	0	0	Events	NA	NA
+meter2	controlled	en	1546	PASS	NA	1108	0	0	Events	NA	NA
+meter2	controlled	en	1540	PASS	NA	719	0	0	Events	267	NA
+meter2	controlled	en	1541	PASS	NA	618	0	0	Events	NA	NA
+meter2	controlled	en	1542	PASS	NA	474	0	0	Events	NA	NA
+meter2	controlled	en	1543	PASS	NA	525	0	0	Events	NA	NA
+meter2	controlled	en	1547	PASS	NA	398	0	0	Events	NA	NA
+heard2	synthetic	zh	1548	PASS	NA	1463	0	0	Events	NA	NA
+heard2	synthetic	zh	1549	PASS	NA	1346	0	0	Events	NA	NA
+heard2	synthetic	zh	1550	PASS	NA	1300	0	0	Events	NA	NA
+heard2	synthetic	zh	1518	PASS	2431	4096	1	0	Events notes	NA	NA
+heard2	synthetic	zh	1529	PASS	2707	3819	1	0	Events pin	3802	NA
+heard2	synthetic	zh	1539	PASS	334	8320	2	0	Events subject notes	NA	NA
+heard2	synthetic	zh	1346	PASS	3004	9802	2	0	Events pin pin	4163	NA
+heard2	synthetic	zh	1362	PASS	1110	8598	1	1	Events notes	8486	NA
+heard2	synthetic	zh	1398	PASS	1099	5877	1	1	Events notes	5846	NA
+heard2	synthetic	en	1548	PASS	NA	1704	0	0	Events	NA	NA
+heard2	synthetic	en	1549	PASS	NA	1453	0	0	Events	NA	NA
+heard2	synthetic	en	1550	PASS	NA	1899	0	0	Events	NA	NA
+heard2	synthetic	en	1518	PASS	2663	4035	1	0	Events notes	NA	NA
+heard2	synthetic	en	1529	PASS	2900	3899	1	0	Events pin	3889	NA
+heard2	synthetic	en	1539	FAIL	299	NA	1	0	Events subject	NA	Speech window or tab identity not verified
+heard2	synthetic	en	1346	PASS	2576	8138	2	0	Events pin pin	3436	NA
+heard2	synthetic	en	1362	PASS	1097	7978	1	1	Events notes	7820	NA
+heard2	synthetic	en	1398	PASS	1122	5695	1	1	Events notes	5647	NA
+meter3	controlled	zh	1540	PASS	NA	616	0	0	Events	197	NA
+meter3	controlled	zh	1541	PASS	NA	523	0	0	Events	NA	NA
+meter3	controlled	zh	1542	PASS	NA	492	0	0	Events	NA	NA
+meter3	controlled	zh	1543	PASS	NA	488	0	0	Events	NA	NA
+meter3	controlled	zh	1544	PASS	NA	493	0	0	Events	NA	NA
+meter3	controlled	zh	1545	PASS	NA	514	0	0	Events	NA	NA
+meter3	controlled	zh	1546	PASS	NA	343	0	0	Events	NA	NA
+meter3	controlled	zh	1547	PASS	NA	382	0	0	Events	NA	NA
+meter3	controlled	zh	1506	PASS	NA	665	0	0	Events	455	NA
+meter3	controlled	zh	1507	PASS	NA	447	0	0	Events	NA	NA
+meter3	controlled	zh	1508	PASS	NA	687	0	0	Events	490	NA
+meter3	controlled	zh	1509	PASS	NA	676	0	0	Events	472	NA
+meter3	controlled	zh	1510	PASS	NA	737	0	0	Events	513	NA
+meter3	controlled	zh	1511	PASS	NA	645	0	0	Events	432	NA
+meter3	controlled	zh	1512	PASS	479	705	0	1	Events	301	NA
+meter3	controlled	zh	1513	PASS	NA	693	0	0	Events	465	NA
+meter3	controlled	zh	1514	PASS	NA	638	0	0	Events	334	NA
+meter3	controlled	zh	1515	PASS	NA	396	0	0	Events	NA	NA
+meter3	controlled	zh	1516	PASS	NA	1000	0	0	Events	478	NA
+meter3	controlled	zh	1517	PASS	NA	1409	0	0	Events	561	NA
+meter3	controlled	zh	1363	PASS	758	1087	0	1	Events	NA	NA
+meter3	controlled	zh	1364	PASS	247	1099	1	1	Events notes	909	NA
+meter3	controlled	zh	1365	PASS	NA	825	0	0	Events	NA	NA
+meter3	controlled	zh	1366	PASS	542	1963	1	0	Events notes	1712	NA
+meter3	controlled	zh	1367	PASS	403	5142	1	0	Events subject	1507	NA
+meter3	controlled	zh	1368	PASS	412	925	0	2	Events	NA	NA
+meter3	controlled	zh	1369	PASS	1680	2141	0	1	Events	NA	NA
+meter3	controlled	zh	1370	PASS	590	2070	1	0	Events notes	1875	NA
+meter3	controlled	zh	1371	PASS	586	2130	1	0	Events notes	1892	NA
+meter3	controlled	zh	1372	PASS	491	1862	1	1	Events notes	1671	NA
+meter3	controlled	zh	1521	PASS	NA	867	0	0	Events	NA	NA
+meter3	controlled	zh	1522	PASS	NA	834	0	0	Events	NA	NA
+meter3	controlled	zh	1523	PASS	NA	923	0	0	Events	NA	NA
+meter3	controlled	zh	1525	FAIL	NA	NA	0	0	Events	NA	Speech window or tab identity not verified
+meter3	controlled	zh	1534	PASS	383	4080	2	0	Events subject notes	NA	NA
+meter3	controlled	zh	1537	PASS	NA	2145	0	0	Events	NA	NA
+meter3	controlled	en	1540	PASS	NA	915	0	0	Events	346	NA
+meter3	controlled	en	1541	PASS	NA	713	0	0	Events	NA	NA
+meter3	controlled	en	1542	PASS	NA	557	0	0	Events	NA	NA
+meter3	controlled	en	1543	PASS	NA	613	0	0	Events	NA	NA
+meter3	controlled	en	1544	PASS	NA	570	0	0	Events	NA	NA
+meter3	controlled	en	1545	PASS	NA	493	0	0	Events	NA	NA
+meter3	controlled	en	1546	PASS	NA	388	0	0	Events	NA	NA
+meter3	controlled	en	1547	PASS	NA	496	0	0	Events	NA	NA
+meter3	controlled	en	1506	PASS	NA	883	0	0	Events	639	NA
+meter3	controlled	en	1507	PASS	NA	659	0	0	Events	NA	NA
+meter3	controlled	en	1508	PASS	NA	811	0	0	Events	548	NA
+meter3	controlled	en	1509	PASS	NA	768	0	0	Events	544	NA
+meter3	controlled	en	1510	PASS	NA	943	0	0	Events	688	NA
+meter3	controlled	en	1511	PASS	NA	1109	0	0	Events	822	NA
+meter3	controlled	en	1512	PASS	929	1230	0	1	Events	578	NA
+meter3	controlled	en	1513	PASS	NA	1045	0	0	Events	746	NA
+meter3	controlled	en	1514	PASS	NA	724	0	0	Events	360	NA
+meter3	controlled	en	1515	PASS	NA	611	0	0	Events	NA	NA
+meter3	controlled	en	1516	PASS	NA	878	0	0	Events	386	NA
+meter3	controlled	en	1517	PASS	NA	1748	0	0	Events	661	NA
+meter3	controlled	en	1363	PASS	756	1208	0	1	Events	NA	NA
+meter3	controlled	en	1364	PASS	299	1572	1	1	Events notes	1383	NA
+meter3	controlled	en	1365	PASS	NA	832	0	0	Events	NA	NA
+meter3	controlled	en	1366	PASS	604	1840	1	0	Events notes	1715	NA
+meter3	controlled	en	1367	PASS	227	4438	1	0	Events subject	828	NA
+meter3	controlled	en	1368	PASS	321	693	0	2	Events	NA	NA
+meter3	controlled	en	1369	PASS	1278	1610	0	1	Events	NA	NA
+meter3	controlled	en	1370	PASS	374	1379	1	0	Events notes	1284	NA
+meter3	controlled	en	1371	PASS	421	1532	1	0	Events notes	1329	NA
+meter3	controlled	en	1372	PASS	277	1310	1	1	Events notes	1186	NA
+meter3	controlled	en	1521	PASS	NA	738	0	0	Events	NA	NA
+meter3	controlled	en	1522	PASS	NA	635	0	0	Events	NA	NA
+meter3	controlled	en	1523	PASS	NA	700	0	0	Events	NA	NA
+meter3	controlled	en	1525	PASS	NA	1883	0	0	Events	NA	NA
+meter3	controlled	en	1534	PASS	231	3321	2	0	Events subject notes	NA	NA
+meter3	controlled	en	1537	PASS	NA	1675	0	0	Events	NA	NA
+rebind	controlled	zh	1541	PASS	NA	1001	0	0	Events	NA	NA
+rebind	controlled	zh	1543	PASS	NA	723	0	0	Events	NA	NA
+rebind	controlled	zh	1544	PASS	NA	552	0	0	Events	NA	NA
+rebind	controlled	en	1541	PASS	NA	818	0	0	Events	NA	NA
+rebind	controlled	en	1543	PASS	NA	679	0	0	Events	NA	NA
+rebind	controlled	en	1544	PASS	NA	618	0	0	Events	NA	NA
+meter4	controlled	zh	1540	PASS	NA	583	0	0	Events	202	NA
+meter4	controlled	zh	1541	PASS	NA	952	0	0	Events	NA	NA
+meter4	controlled	zh	1542	PASS	NA	439	0	0	Events	NA	NA
+meter4	controlled	zh	1543	PASS	NA	648	0	0	Events	NA	NA
+meter4	controlled	zh	1544	PASS	NA	688	0	0	Events	NA	NA
+meter4	controlled	zh	1545	PASS	NA	443	0	0	Events	NA	NA
+meter4	controlled	zh	1546	PASS	NA	529	0	0	Events	NA	NA
+meter4	controlled	zh	1547	PASS	NA	465	0	0	Events	NA	NA
+meter4	controlled	zh	1534	PASS	317	4203	2	0	Events subject notes	NA	NA
+meter4	controlled	zh	1535	PASS	NA	1852	0	0	Events notes	NA	NA
+meter4	controlled	zh	1536	PASS	272	1592	1	0	Events notes subject	NA	NA
+meter4	controlled	zh	1537	PASS	NA	1822	0	0	Events	NA	NA
+meter4	controlled	zh	1538	PASS	2039	2496	1	0	Events notes	NA	NA
+meter4	controlled	en	1540	PASS	NA	959	0	0	Events	428	NA
+meter4	controlled	en	1541	PASS	NA	753	0	0	Events	NA	NA
+meter4	controlled	en	1542	PASS	NA	639	0	0	Events	NA	NA
+meter4	controlled	en	1543	PASS	NA	991	0	0	Events	NA	NA
+meter4	controlled	en	1544	PASS	NA	785	0	0	Events	NA	NA
+meter4	controlled	en	1545	PASS	NA	533	0	0	Events	NA	NA
+meter4	controlled	en	1546	PASS	NA	460	0	0	Events	NA	NA
+meter4	controlled	en	1547	PASS	NA	455	0	0	Events	NA	NA
+meter4	controlled	en	1534	FAIL	NA	NA	0	0	NA	NA	Unexpected browser or page identity.
+meter4	controlled	en	1535	PASS	NA	1939	0	0	Events notes	NA	NA
+meter4	controlled	en	1536	PASS	369	2275	1	0	Events notes subject	NA	NA
+meter4	controlled	en	1537	PASS	NA	1975	0	0	Events	NA	NA
+meter4	controlled	en	1538	PASS	2291	2648	1	0	Events notes	NA	NA
+signalpanel	panel	zh	1008	PASS	NA	923	0	0	Panel only	NA	NA
+signalpanel	panel	en	1008	PASS	NA	935	0	0	Panel only	NA	NA
+heard3	synthetic	zh	1548	PASS	NA	1164	0	0	Events	NA	NA
+heard3	synthetic	zh	1549	PASS	NA	1084	0	0	Events	NA	NA
+heard3	synthetic	zh	1550	PASS	NA	1284	0	0	Events	NA	NA
+heard3	synthetic	zh	1539	PASS	211	7233	2	0	Events subject notes	NA	NA
+heard3	synthetic	en	1548	PASS	NA	1348	0	0	Events	NA	NA
+heard3	synthetic	en	1549	PASS	NA	1334	0	0	Events	NA	NA
+heard3	synthetic	en	1550	PASS	NA	1393	0	0	Events	NA	NA
+heard3	synthetic	en	1539	PASS	274	7466	2	0	Events subject notes	NA	NA
+follow	controlled	zh	1525	PASS	NA	1941	0	0	Events	NA	NA
+follow	controlled	zh	1534	PASS	180	3027	2	0	Events subject notes	NA	NA
+follow	controlled	en	1525	PASS	NA	2005	0	0	Events	NA	NA
+follow	controlled	en	1534	PASS	227	3326	2	0	Events subject notes	NA	NA
