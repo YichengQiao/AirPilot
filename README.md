@@ -68,6 +68,8 @@ cd AirPilot
 
 **[Stop a task and keep listening](docs/voice.md#stop-a-task-and-keep-listening).** Select a window and choose **Listen** below the prompt. Choose **Stop task** or say “Drop this task” on its own to cancel the current review and stay on mic. You can also type a correction and click Send. **End voice**, saying “Stop” or pressing Esc twice ends both the task and listening.
 
+**[Review a spoken preview](docs/voice.md#review-a-spoken-preview).** In Preview, click **Listen** and say “Fill Notes with Red”. Once you see the preview, try “Change to Gold”. Select **Review in Background**, check the field and value, then choose **Run once**. You can keep listening throughout.
+
 **[Correct the text before writing](docs/voice.md#keep-the-original-text-or-edit-it).** If a spoken fill suggests `Api` for `api.`, say “Use the original” to keep the period or choose **Edit text** to enter `api`. Check the new review and approve once.
 
 **[Switch windows while listening](docs/voice.md#switch-windows-while-listening).** In hands-free mode, click the window name at the top. You can also say or type “Switch windows” on its own. The microphone turns off and pending approvals are canceled. Pick a window to start listening again with the same speech settings, or choose **Back** to leave the microphone off. During dictation, the phrase counts as text.

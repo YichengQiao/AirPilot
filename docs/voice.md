@@ -25,6 +25,14 @@ Speech onset can interrupt work before recognition finishes. Only a complete, st
 
 For a short fill or append in Background, check the selected Edge tab and the exact replacement on the approval card. AirPilot can edit a supported field even when a different window is in front. It checks the current page and old value again before sending the change. If it reports that the write was sent but could not be verified, inspect the field before trying again. AirPilot stops the remaining steps, including Save.
 
+### Review a spoken preview
+
+1. Select the [practice form](../tests/fixtures/lab.html) in Edge. Leave **Preview** selected, click **Listen** and say “Fill Notes with Red”. Wait for the completed preview and the outline around Notes.
+2. To replace the proposed text, say “Change to Gold” as your next phrase while the outline is visible. The new preview should still name Notes. To change an append request, name the field and the new text explicitly.
+3. Choose **Review in Background** while the preview is visible. AirPilot switches modes and checks the window, field, original value and visibility again. Check the new card and choose **Run once** or **Cancel**. The first click cannot approve a write. Background stays selected.
+
+This shortcut also works for a single spoken append, check or uncheck, such as “Check Pin”. It keeps the requested state. It cannot start a dedicated voice toggle. A new utterance, typing in the prompt, switching windows, ending the session or losing the outline retires the old button. If it disappears, make a fresh request. Commands from a model and multi-step plans are excluded.
+
 ### Keep the original text or edit it
 
 When you start saying “Fill Notes …”, a temporary outline can show which field AirPilot heard. If you change the name while speaking, it checks the latest field. The outline can't approve a write or serve as the target of “Type here”. To refer to the field later, explicitly ask “Highlight Notes” first.
@@ -230,6 +238,14 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 点「停止任务」不会清空未发送的草稿。草稿还在时，先发送或清空再说下一条。程序在检测到开口时就能中断上一条指令，等整句转写完成后才判断是否为放弃口令。「在备注填入放弃当前任务」中的口令会作为字段值处理，专门听写时也会保留原文。已经发出的操作可能完成，请核对目标窗口再重试。
 
 在「后台」填入或追加短文本时，请先确认 Edge 选中的标签页，再核对卡片上的字段和文字。即使另一个窗口挡在前面，程序也能更新符合条件的字段。发送前会再次检查页面和原值。若提示已发送但无法核实，后续步骤（包括保存）会停止。请先查看字段，避免重复追加。
+
+## 从语音预览转到确认
+
+1. 用 Edge 打开[练习表单](../tests/fixtures/lab.html)，在文件地址末尾加上 `?lang=zh`，选中该窗口。保持默认的「预览」模式，点「持续聆听」，说「在备注填入 Red」。等整句预览出现，确认标注指向备注框。
+2. 想改文字时，在标注还在的情况下，下一句说「改成 Gold」。新预览仍应指向备注框。若原操作是追加，请重新说出字段和要追加的内容。
+3. 在标注消失前点「切换到后台并核对」。程序会切换模式，再次检查窗口、字段、原值和遮挡。核对新卡后，点「确认执行」或「取消」。第一次点击不会批准写入。操作后仍处于「后台」模式。
+
+单步追加、勾选和取消勾选也可以这样核对。例如说「勾选置顶」，程序会保留你要求的状态，不会开启专门的语音开关。重新开口、在输入框打字、切换窗口、结束聆听或标注消失，旧按钮都会失效。按钮消失后请重新发出指令。模型提议和多步计划不提供这个入口。
 
 ## 保留原文或编辑文字
 

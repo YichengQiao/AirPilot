@@ -1,0 +1,137 @@
+batch	lang	case	source	result	review_ms	result_ms	approvals	cancellations	page_events	first_verified_ms	final_vs_end_ms	preview_vs_end_ms	sent_vs_end_ms	verified_vs_end_ms	failure
+first	zh	1519	controlled	PASS	2360	3021	1	0	Events notes notes	NA	NA	311	NA	NA	NA
+first	zh	1520	controlled	PASS	1570	1633	0	1	Events	NA	NA	311	NA	NA	NA
+first	zh	1521	controlled	PASS	NA	733	0	0	Events	NA	NA	256	NA	NA	NA
+first	zh	1522	controlled	PASS	NA	722	0	0	Events	NA	NA	298	NA	NA	NA
+first	zh	1523	controlled	PASS	NA	787	0	0	Events	NA	NA	299	NA	NA	NA
+first	zh	1524	controlled	PASS	NA	1254	0	0	Events notes	NA	NA	333	NA	NA	NA
+first	zh	1525	controlled	PASS	NA	2534	0	0	Events	NA	NA	513	NA	NA	NA
+first	zh	1526	controlled	PASS	NA	792	0	0	Events	NA	NA	251	NA	NA	NA
+first	zh	1527	controlled	PASS	NA	464	0	0	Events	NA	NA	NA	NA	NA	NA
+first	zh	1528	controlled	PASS	NA	9128	0	0	Events	NA	NA	226	NA	NA	NA
+first	en	1519	controlled	PASS	2177	2999	1	0	Events notes notes	NA	NA	214	NA	NA	NA
+first	en	1520	controlled	PASS	1417	1469	0	1	Events	NA	NA	248	NA	NA	NA
+first	en	1521	controlled	PASS	NA	776	0	0	Events	NA	NA	292	NA	NA	NA
+first	en	1522	controlled	PASS	NA	621	0	0	Events	NA	NA	235	NA	NA	NA
+first	en	1523	controlled	PASS	NA	728	0	0	Events	NA	NA	251	NA	NA	NA
+first	en	1524	controlled	PASS	NA	1047	0	0	Events notes	NA	NA	256	NA	NA	NA
+first	en	1525	controlled	PASS	NA	1992	0	0	Events	NA	NA	289	NA	NA	NA
+first	en	1526	controlled	PASS	NA	1039	0	0	Events	NA	NA	381	NA	NA	NA
+first	en	1527	controlled	FAIL	NA	NA	0	0	Events	NA	NA	NA	NA	NA	window-or-tab-changed
+first	en	1528	controlled	PASS	NA	9111	0	0	Events	NA	NA	319	NA	NA	NA
+route	zh	1527	controlled	PASS	NA	555	0	0	Events	NA	NA	NA	NA	NA	NA
+route	zh	1519	controlled	PASS	1298	2967	1	0	Events notes notes	NA	NA	305	NA	NA	NA
+route	zh	1520	controlled	PASS	1370	1466	0	1	Events	NA	NA	289	NA	NA	NA
+route	zh	1521	controlled	PASS	NA	843	0	0	Events	NA	NA	261	NA	NA	NA
+route	zh	1522	controlled	PASS	NA	712	0	0	Events	NA	NA	212	NA	NA	NA
+route	zh	1523	controlled	PASS	NA	1128	0	0	Events	NA	NA	464	NA	NA	NA
+route	zh	1524	controlled	PASS	NA	1715	0	0	Events notes	NA	NA	458	NA	NA	NA
+route	zh	1525	controlled	PASS	NA	2111	0	0	Events	NA	NA	446	NA	NA	NA
+route	zh	1526	controlled	PASS	NA	1424	0	0	Events	NA	NA	401	NA	NA	NA
+route	zh	1528	controlled	PASS	NA	9032	0	0	Events	NA	NA	369	NA	NA	NA
+route	en	1527	controlled	PASS	NA	642	0	0	Events	NA	NA	NA	NA	NA	NA
+route	en	1519	controlled	PASS	1628	3968	1	0	Events notes notes	NA	NA	406	NA	NA	NA
+route	en	1520	controlled	PASS	2620	2910	0	1	Events	NA	NA	690	NA	NA	NA
+route	en	1521	controlled	PASS	NA	1274	0	0	Events	NA	NA	392	NA	NA	NA
+route	en	1522	controlled	PASS	NA	1263	0	0	Events	NA	NA	669	NA	NA	NA
+route	en	1523	controlled	PASS	NA	1153	0	0	Events	NA	NA	536	NA	NA	NA
+route	en	1524	controlled	PASS	NA	1985	0	0	Events notes	NA	NA	323	NA	NA	NA
+route	en	1525	controlled	PASS	NA	2906	0	0	Events	NA	NA	554	NA	NA	NA
+route	en	1526	controlled	PASS	NA	1445	0	0	Events	NA	NA	511	NA	NA	NA
+route	en	1528	controlled	PASS	NA	9324	0	0	Events	NA	NA	537	NA	NA	NA
+check	zh	1530	controlled-audio	PASS	3194	3963	0	1	Events pin	NA	NA	NA	NA	NA	NA
+check	zh	1531	controlled-audio	PASS	NA	4722	0	0	Events pin	NA	NA	NA	NA	NA	NA
+check	zh	1532	controlled-audio	PASS	NA	2488	0	0	Events	NA	NA	NA	NA	NA	NA
+check	zh	1533	controlled-audio	PASS	NA	2268	0	0	Events pin	NA	NA	NA	NA	NA	NA
+check	en	1530	controlled-audio	PASS	2895	3651	0	1	Events pin	NA	NA	NA	NA	NA	NA
+check	en	1531	controlled-audio	PASS	NA	4574	0	0	Events pin	NA	NA	NA	NA	NA	NA
+check	en	1532	controlled-audio	PASS	NA	2219	0	0	Events	NA	NA	NA	NA	NA	NA
+check	en	1533	controlled-audio	PASS	NA	1913	0	0	Events pin	NA	NA	NA	NA	NA	NA
+synth	zh	1518	synthetic	PASS	2333	4204	1	0	Events notes	NA	881	1139	NA	NA	NA
+synth	zh	1529	synthetic	PASS	2707	3761	1	0	Events pin	3721	841	NA	NA	NA	NA
+synth	en	1518	synthetic	PASS	2354	3962	1	0	Events notes	NA	1068	1318	NA	NA	NA
+synth	en	1529	synthetic	PASS	2938	3897	1	0	Events pin	3892	1028	NA	NA	NA	NA
+steering	zh	1534	controlled	PASS	337	3943	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+steering	zh	1535	controlled	PASS	NA	1664	0	0	Events notes	NA	NA	NA	NA	NA	NA
+steering	zh	1536	controlled	PASS	248	1877	1	0	Events notes subject	NA	NA	NA	NA	NA	NA
+steering	zh	1537	controlled	PASS	NA	2588	0	0	Events	NA	NA	NA	NA	NA	NA
+steering	zh	1538	controlled	PASS	2651	2989	1	0	Events notes	NA	NA	NA	NA	NA	NA
+steering	en	1534	controlled	PASS	320	4111	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+steering	en	1535	controlled	PASS	NA	2144	0	0	Events notes	NA	NA	NA	NA	NA	NA
+steering	en	1536	controlled	PASS	507	2301	1	0	Events notes subject	NA	NA	NA	NA	NA	NA
+steering	en	1537	controlled	PASS	NA	2641	0	0	Events	NA	NA	NA	NA	NA	NA
+steering	en	1538	controlled	PASS	2751	3130	1	0	Events notes	NA	NA	NA	NA	NA	NA
+real	zh	1518	synthetic	PASS	2165	4009	1	0	Events notes	NA	881	1178	NA	NA	NA
+real	zh	1529	synthetic	PASS	2746	3743	1	0	Events pin	3730	817	NA	NA	NA	NA
+real	zh	1398	synthetic	PASS	1071	5719	1	1	Events notes	5681	NA	NA	NA	NA	NA
+real	zh	1346	synthetic	PASS	2916	10224	2	0	Events pin pin	4168	NA	NA	NA	NA	NA
+real	zh	1362	synthetic	PASS	1073	8492	1	1	Events notes	8357	NA	NA	NA	NA	NA
+real	en	1518	synthetic	PASS	2722	4240	1	0	Events notes	NA	1395	1645	NA	NA	NA
+real	en	1529	synthetic	PASS	2642	3676	1	0	Events pin	3650	1078	NA	NA	NA	NA
+real	en	1398	synthetic	PASS	1309	6460	1	1	Events notes	6381	NA	NA	NA	NA	NA
+real	en	1346	synthetic	PASS	3107	9151	2	0	Events pin pin	4075	NA	NA	NA	NA	NA
+real	en	1362	synthetic	PASS	1243	8232	1	1	Events notes	8135	NA	NA	NA	NA	NA
+rev	zh	1539	synthetic	PASS	372	9046	2	0	Events subject notes	NA	780	1213	NA	NA	NA
+rev	en	1539	synthetic	PASS	414	9286	2	0	Events subject notes	NA	1172	1565	NA	NA	NA
+stable	zh	1519	controlled	PASS	1613	3317	1	0	Events notes notes	NA	NA	448	NA	NA	NA
+stable	zh	1520	controlled	PASS	1728	1825	0	1	Events	NA	NA	300	NA	NA	NA
+stable	zh	1521	controlled	PASS	NA	1047	0	0	Events	NA	NA	358	NA	NA	NA
+stable	zh	1522	controlled	PASS	NA	1133	0	0	Events	NA	NA	478	NA	NA	NA
+stable	zh	1523	controlled	PASS	NA	1261	0	0	Events	NA	NA	593	NA	NA	NA
+stable	zh	1524	controlled	PASS	NA	2593	0	0	Events notes	NA	NA	497	NA	NA	NA
+stable	zh	1525	controlled	PASS	NA	3169	0	0	Events	NA	NA	557	NA	NA	NA
+stable	zh	1526	controlled	PASS	NA	1746	0	0	Events	NA	NA	761	NA	NA	NA
+stable	zh	1527	controlled	PASS	NA	660	0	0	Events	NA	NA	NA	NA	NA	NA
+stable	zh	1528	controlled	PASS	NA	9134	0	0	Events	NA	NA	321	NA	NA	NA
+stable	zh	1530	controlled-audio	PASS	3915	4700	0	1	Events pin	NA	NA	NA	NA	NA	NA
+stable	zh	1531	controlled-audio	PASS	NA	5439	0	0	Events pin	NA	NA	NA	NA	NA	NA
+stable	zh	1532	controlled-audio	PASS	NA	2845	0	0	Events	NA	NA	NA	NA	NA	NA
+stable	zh	1533	controlled-audio	PASS	NA	2414	0	0	Events pin	NA	NA	NA	NA	NA	NA
+stable	zh	1534	controlled	PASS	609	5330	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+stable	zh	1535	controlled	PASS	NA	2092	0	0	Events notes	NA	NA	NA	NA	NA	NA
+stable	zh	1536	controlled	PASS	601	2556	1	0	Events notes subject	NA	NA	NA	NA	NA	NA
+stable	zh	1537	controlled	PASS	NA	2289	0	0	Events	NA	NA	NA	NA	NA	NA
+stable	zh	1538	controlled	PASS	2497	2934	1	0	Events notes	NA	NA	NA	NA	NA	NA
+stable	en	1519	controlled	PASS	1352	3385	1	0	Events notes notes	NA	NA	363	NA	NA	NA
+stable	en	1520	controlled	PASS	1820	2031	0	1	Events	NA	NA	303	NA	NA	NA
+stable	en	1521	controlled	PASS	NA	972	0	0	Events	NA	NA	320	NA	NA	NA
+stable	en	1522	controlled	PASS	NA	1078	0	0	Events	NA	NA	540	NA	NA	NA
+stable	en	1523	controlled	PASS	NA	915	0	0	Events	NA	NA	304	NA	NA	NA
+stable	en	1524	controlled	PASS	NA	1781	0	0	Events notes	NA	NA	337	NA	NA	NA
+stable	en	1525	controlled	PASS	NA	2659	0	0	Events	NA	NA	396	NA	NA	NA
+stable	en	1526	controlled	PASS	NA	1279	0	0	Events	NA	NA	349	NA	NA	NA
+stable	en	1527	controlled	PASS	NA	716	0	0	Events	NA	NA	NA	NA	NA	NA
+stable	en	1528	controlled	PASS	NA	9185	0	0	Events	NA	NA	387	NA	NA	NA
+stable	en	1530	controlled-audio	PASS	3152	3911	0	1	Events pin	NA	NA	NA	NA	NA	NA
+stable	en	1531	controlled-audio	PASS	NA	4859	0	0	Events pin	NA	NA	NA	NA	NA	NA
+stable	en	1532	controlled-audio	PASS	NA	2811	0	0	Events	NA	NA	NA	NA	NA	NA
+stable	en	1533	controlled-audio	PASS	NA	1752	0	0	Events pin	NA	NA	NA	NA	NA	NA
+stable	en	1534	controlled	PASS	474	4689	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+stable	en	1535	controlled	PASS	NA	2263	0	0	Events notes	NA	NA	NA	NA	NA	NA
+stable	en	1536	controlled	PASS	544	2677	1	0	Events notes subject	NA	NA	NA	NA	NA	NA
+stable	en	1537	controlled	PASS	NA	2378	0	0	Events	NA	NA	NA	NA	NA	NA
+stable	en	1538	controlled	PASS	2940	3290	1	0	Events notes	NA	NA	NA	NA	NA	NA
+long	zh	1437	synthetic	PASS	556	4466	1	0	Events	NA	784	NA	NA	NA	NA
+long	zh	1430	synthetic	PASS	437	4867	1	0	Events	NA	764	NA	NA	NA	NA
+long	zh	1431	not-started	FAIL	NA	NA	0	0	NA	NA	NA	NA	NA	NA	fixture-identity
+long	zh	1435	synthetic	PASS	969	4701	1	0	Events	NA	776	NA	NA	NA	NA
+long	zh	1436	synthetic	PASS	921	4802	1	0	Events	NA	787	NA	NA	NA	NA
+long	zh	1417	synthetic	PASS	926	5755	1	0	Events pin	3989	944	NA	-949	-795	NA
+long	zh	1410	synthetic	FAIL	533	4154	1	0	Events pin	3557	782	NA	196	338	late-receipt
+long	en	1437	synthetic	PASS	966	5922	1	0	Events	NA	2018	NA	NA	NA	NA
+long	en	1430	synthetic	PASS	960	6411	1	0	Events	NA	2366	NA	NA	NA	NA
+long	en	1431	synthetic	PASS	1052	7625	1	0	Events pin	7518	3106	NA	3461	3702	NA
+long	en	1435	synthetic	PASS	1135	5400	1	0	Events	NA	1787	NA	NA	NA	NA
+long	en	1436	synthetic	PASS	1013	5649	1	0	Events	NA	2061	NA	NA	NA	NA
+long	en	1417	synthetic	PASS	1076	7494	1	0	Events pin	3686	2714	NA	-1155	-979	NA
+long	en	1410	synthetic	FAIL	916	5396	1	0	Events pin	3822	1988	NA	302	455	late-receipt
+only	zh	1431	synthetic	PASS	765	4511	1	0	Events pin	4472	752	NA	865	973	NA
+only	zh	1410	synthetic	FAIL	804	4338	1	0	Events pin	4073	797	NA	383	570	late-receipt
+only	zh	1417	synthetic	PASS	788	5344	1	0	Events pin	3826	778	NA	-859	-718	NA
+only	zh	1437	synthetic	PASS	678	4493	1	0	Events	NA	818	NA	NA	NA	NA
+only	zh	1430	synthetic	PASS	902	5322	1	0	Events	NA	787	NA	NA	NA	NA
+only	en	1431	synthetic	PASS	559	4813	1	0	Events pin	4792	1416	NA	1585	1689	NA
+only	en	1410	synthetic	FAIL	607	4423	1	0	Events pin	3135	1402	NA	-44	152	late-receipt
+only	en	1417	synthetic	PASS	1067	6182	1	0	Events pin	3523	1518	NA	-1234	-1116	NA
+only	en	1437	synthetic	PASS	855	5254	1	0	Events	NA	1396	NA	NA	NA	NA
+only	en	1430	synthetic	PASS	471	4958	1	0	Events	NA	1536	NA	NA	NA	NA
