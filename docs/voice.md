@@ -95,6 +95,8 @@ Choose a window yourself. **Switch & listen** starts a fresh session with the sa
 2. Verify both titles and process IDs. Say or type **“Switch back to the previous window”** to change the target without bringing it to the foreground. Repeat to return. Listening continues.
 3. You can include a single field in the same request. Try **“Switch back to the previous window and highlight Notes”**. Once the outline appears, “Type Orchid here” refers to the new field. To go straight to a review in Background, try **“Switch back to the previous window and fill Notes with Red”**. Switching cancels the old approval and clears the previous field reference. Check the destination and exact replacement before approving. [See the Windows results](parity.md#一句话切回并操作指定字段).
 
+If you see **“Could not verify the page”**, the switch has already finished. Check the selected tab. When the page is ready, say **“Fill Notes with Blue”** as a new request. Repeating the switch would take you back to the other window. AirPilot will not retry the discarded edit.
+
 In Preview, say the same fill command. Wait for the Notes outline in the destination window and say **“Change to Gold”** as your next phrase. Choose **Review in Background**, check the window name and value, then choose **Run once**. Starting the correction retires the Red preview. Unpairing cancels any pending paired review, including a correction still being transcribed.
 
 Use the full name of one editable field and a short value. The combined command accepts letters, digits, Chinese characters and spaces in values up to 80 characters. For punctuation, longer text or a sequence, switch first and give the instruction separately. The app waits for a complete transcript, then checks the other window locally. If the field is missing, duplicated or protected, AirPilot stays in that window without writing. It does not send the request to a planner or add it to command history. In Preview and Guide, a fill request only shows the proposed action.
@@ -352,6 +354,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 1. 持续聆听时打开窗口列表，勾选「配对两个窗口」，再选另一个窗口的「切换并聆听」。配对默认关闭，仅勾选不会开启麦克风。
 2. 核对面板上的两个窗口标题和进程号。说出或键入 **「切回上一个窗口」**，再说一次即可切回来。往返时保持收音，只改变 AirPilot 的操作目标，应用本身不会被拉到前台。
 3. 也可以用一句话指定字段。试说 **「切回上一个窗口，然后高亮备注」**，看到标记后再说「在这里填入 Orchid」，就会沿用新窗口的备注框。在后台模式下，也可以直接说 **「切回上一个窗口，然后在备注填入 Red」**。切回会取消旧审批并清除之前的字段引用。核对新窗口和替换文字后，再点击确认。[查看 Windows 实测](parity.md#一句话切回并操作指定字段)。
+
+若提示**「无法核实页面」**，窗口已经切回。先确认当前标签页，等页面就绪后，直接说**「在备注填入 Blue」**。再次说「切回」会回到另一扇窗口。程序不会自动重试已丢弃的填写请求。
 
 在「预览」中说同一句填写指令，等新窗口的备注框标出后，下一句说 **「改成 Gold」**。原来的 Red 预览会在开口时撤销。点「切换到后台并核对」，确认窗口名、字段和新值，再点「确认执行」。在等待核对或改口还没识别完时解除配对，都会使这次配对填写失效。[查看跨窗改口和转写修正实测](parity.md#跨窗改口和带背景声的指令)
 

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.1.0/AirPilot-0.1.0-win-x64.zip"><strong>下载 Windows x64 便携版</strong></a>
+  <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.2.0/AirPilot-0.2.0-win-x64.zip"><strong>下载 v0.2.0 预览版 · Windows x64</strong></a>
   &nbsp; · &nbsp; <a href="README.md">English</a>
   &nbsp; · &nbsp; <a href="#从源码运行">源码构建</a>
   &nbsp; · &nbsp; <a href="docs/compatibility.md">兼容性实测</a>
@@ -11,16 +11,20 @@
 
 **AirPilot 是一款 Windows 原生语音与屏幕助手。** 选中一个窗口，说「在标题填入周五例会」，先看它标出哪个输入框。确认写入后，再说「改成周一早会」，它会检查上一次编辑的字段和内容。第一次体验可以全程离线打字，无需注册或配置密钥。
 
+**v0.2.0 新功能**　[预览出现前直接改口](docs/voice.md#预览出现前改口)，也能[配对两个窗口后切回填写](docs/voice.md#在两个窗口间往返)。便携包带离线练习便笺，打字就能试。语音需要识别器，复现[本机双语演示](docs/local-speech.md#双语快捷切换)还要下载源码里的启动脚本和两个模型。
+
 ![从预览标题、确认写入、追问修改到指引保存和单次执行](docs/media/demo-zh.gif)
 
 *动图由桌面测试中的八组实际画面合成，每步展示两秒。练习便笺是独立进程，关窗后内容消失。*
 
 ## 试试这四步
 
-1. 从[发布页](https://github.com/YichengQiao/AirPilot/releases/tag/v0.1.0)下载 ZIP 和校验文件，核对 SHA-256，完整解压后打开 `AirPilot.exe`。预览版未经代码签名。详见[安装与校验](docs/packaging.md)。
+1. 从[发布页](https://github.com/YichengQiao/AirPilot/releases/tag/v0.2.0)下载 ZIP 和校验文件，核对 SHA-256，完整解压后打开 `AirPilot.exe`。预览版未经代码签名。详见[安装与校验](docs/packaging.md)。
 2. 选择「打开练习便笺」，保持「预览」，输入 `在标题填入周五例会`，按 Enter。标题框被标出，内容仍为空。
 3. 点「切换到后台并重新预览」，核对内容后点「确认执行」。看到文字读回结果后，试试 `改成周一早会` 或 `在备注填入明天上午十点`。
 4. 切换到「指引」，输入 `点击保存`，按钮会被标出。切回「后台」后重复这条指令，确认执行，再看便笺上的保存次数。
+
+[反馈第一次试用结果](https://github.com/YichengQiao/AirPilot/issues/new?template=first-run.md)。告诉我们做到了哪一步、哪里卡住了。请只用示例文字。
 
 按住 **Ctrl + Alt + V** 说话，松开核对文字，按 **Enter** 提交。**Ctrl + Alt + 空格** 唤起或隐藏面板，**连按两次 Esc** 停止任务。语音输入需要对应的 Windows 桌面语音识别包或本机语音服务。
 
@@ -57,9 +61,9 @@ cd AirPilot
 .\out\AirPilot.exe --zh --demo
 ```
 
-## 开发版的本机运行方式
+## 更多用法
 
-**分步指引**　从当前分支构建并打开练习便笺，输入「依次标注标题、备注和保存」。可以说或输入「下一步」「上一步」「结束指引」。试试在「指引」模式输入「在标题填入 Plan，然后在备注填入 Friday，然后点击保存」。自己填对前两项后，标记会依次移动，保存按钮留给你点击。[测试记录和已知问题](docs/parity.md#分步指引与屏幕箭头)。
+**分步指引**　打开练习便笺，输入「依次标注标题、备注和保存」。可以说或输入「下一步」「上一步」「结束指引」。试试在「指引」模式输入「在标题填入 Plan，然后在备注填入 Friday，然后点击保存」。自己填对前两项后，标记会依次移动，保存按钮留给你点击。[测试记录和已知问题](docs/parity.md#分步指引与屏幕箭头)。
 
 ![练习便笺中的分步指引依次指向标题、备注和保存](docs/media/walkthrough-zh.gif)
 

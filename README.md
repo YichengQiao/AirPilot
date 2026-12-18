@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.1.0/AirPilot-0.1.0-win-x64.zip"><strong>Download for Windows x64</strong></a>
+  <a href="https://github.com/YichengQiao/AirPilot/releases/download/v0.2.0/AirPilot-0.2.0-win-x64.zip"><strong>Download v0.2.0 preview for Windows x64</strong></a>
   &nbsp; · &nbsp; <a href="README.zh-CN.md">简体中文</a>
   &nbsp; · &nbsp; <a href="#build-from-source">Build</a>
   &nbsp; · &nbsp; <a href="docs/compatibility.md">Compatibility</a>
@@ -11,11 +11,13 @@
 
 <p align="center">
   <a href="https://github.com/YichengQiao/AirPilot/actions/workflows/windows.yml"><img alt="Windows build" src="https://github.com/YichengQiao/AirPilot/actions/workflows/windows.yml/badge.svg"></a>
-  <a href="https://github.com/YichengQiao/AirPilot/releases/tag/v0.1.0"><img alt="v0.1.0 preview" src="https://img.shields.io/badge/v0.1.0-preview-6559c8"></a>
+  <a href="https://github.com/YichengQiao/AirPilot/releases/tag/v0.2.0"><img alt="v0.2.0 preview" src="https://img.shields.io/badge/v0.2.0-preview-6559c8"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-258275"></a>
 </p>
 
 **AirPilot is a native voice and screen assistant for Windows.** Pick a window and say “Fill Title with Weekly review.” AirPilot shows you the field. Approve the edit, then say “Change to Monday sync.” The first run works offline with typed commands, without an account or API key.
+
+**New in v0.2.0** · [Correct a request before the preview appears](docs/voice.md#correct-a-request-before-the-preview-appears) or [work across two paired windows](docs/voice.md#switch-windows-while-listening). The ZIP includes the app and an offline practice note. Speech needs a recognizer. The [bilingual setup](docs/local-speech.md#双语快捷切换) uses scripts from the source tree and two separate models.
 
 ![AirPilot previews the Title field, asks for approval, fills a practice note, points to Save, then clicks it once after approval.](docs/media/demo-en.gif)
 
@@ -23,10 +25,12 @@
 
 ## Try the practice note
 
-1. Download the [portable ZIP and SHA-256 checksum](https://github.com/YichengQiao/AirPilot/releases/tag/v0.1.0). Extract the entire ZIP and open `AirPilot.exe`. This preview is unsigned. See [installation and verification](docs/packaging.md).
+1. Download the [portable ZIP and SHA-256 checksum](https://github.com/YichengQiao/AirPilot/releases/tag/v0.2.0). Extract the entire ZIP and open `AirPilot.exe`. This preview is unsigned. See [installation and verification](docs/packaging.md).
 2. Choose **Try a practice note**. In **Preview**, type `Fill Title with Weekly review` and press Enter. The field stays blank.
 3. Choose **Review in Background**, check the proposed text, then **Run once**. AirPilot reads the field back. Try `Change to Monday sync`.
 4. Switch to **Guide** and try `Click Save`. The button lights up. Switch to **Background** and repeat the request to approve a real click.
+
+[How did your first run go?](https://github.com/YichengQiao/AirPilot/issues/new?template=first-run.md) Tell us which step worked or where you got stuck. Use sample text only.
 
 Hold **Ctrl + Alt + V** to speak, release to check the transcript, then press **Enter**. **Ctrl + Alt + Space** toggles the panel. Press **Esc twice** to stop. Speech needs a matching Windows recognizer or a local Whisper service.
 
@@ -63,9 +67,9 @@ cd AirPilot
 .\out\AirPilot.exe --en --demo
 ```
 
-## Local development profile
+## More things to try
 
-**Walk through a form.** Build this branch, select the practice note and enter “Show me Title, Notes and Save in order”. Say or type “Next step”, “Go back” or “End guide”. In Guide, try “Fill Title with Plan, then fill Notes with Friday, then click Save”. Type the two values yourself. The highlight advances as each value matches and leaves Save for you to click. [Test results and known issues](docs/parity.md#分步指引与屏幕箭头).
+**Walk through a form.** Open the practice note and enter “Show me Title, Notes and Save in order”. Say or type “Next step”, “Go back” or “End guide”. In Guide, try “Fill Title with Plan, then fill Notes with Friday, then click Save”. Type the two values yourself. The highlight advances as each value matches and leaves Save for you to click. [Test results and known issues](docs/parity.md#分步指引与屏幕箭头).
 
 ![The walkthrough moves from Title to Notes and then to Save in the practice note](docs/media/walkthrough-en.gif)
 

@@ -2,7 +2,7 @@
 
 ## Run without installing
 
-1. Obtain the ZIP and its accompanying `.zip.sha256` file from a trusted build. In PowerShell, compare `Get-FileHash .\AirPilot-0.1.0-win-x64.zip -Algorithm SHA256` with the digest. A matching hash checks file integrity. The binaries and scripts are unsigned.
+1. Obtain the ZIP and its accompanying `.zip.sha256` file from a trusted build. In PowerShell, compare `Get-FileHash .\AirPilot-0.2.0-win-x64.zip -Algorithm SHA256` with the digest. A matching hash checks file integrity. The binaries and scripts are unsigned.
 2. Extract the whole ZIP into a folder you control. Read `START-HERE.txt` and open `AirPilot.exe`. The practice note works offline. Run `.\AirPilot.exe --demo` to open it directly.
 3. Keep Windows security and script policies enabled. Portable use requires no installer, administrator access, package manager or policy change.
 

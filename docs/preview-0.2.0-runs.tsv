@@ -1,0 +1,75 @@
+batch	order	language	case	kind	status	detail	final_after_end_ms	preview_after_end_ms	en_offers	en_exact_reuse	arrival_reads	first_review_ms	result_ms	approvals	cancelled	events	first_marker_ms
+original	1	en	1811	synthesis	PASS	ok	1688	2141	1	0	NA	272	666	1	0	Events subject	6713
+original	2	en	1812	synthesis	PASS	ok	1596	1829	1	0	NA	237	621	1	0	Events notes	6054
+original	3	en	1813	synthesis	PASS	ok	1155	1590	1	1	NA	264	563	1	0	Events subject	5767
+original	4	en	1814	synthesis	PASS	ok	1435	1670	1	1	NA	212	649	1	0	Events notes	5673
+original	5	en	1811	synthesis	PASS	ok	1556	1984	1	0	NA	235	661	1	0	Events subject	6533
+original	6	en	1812	synthesis	PASS	ok	1548	1763	1	0	NA	247	785	1	0	Events notes	6191
+resumed	1	en	1811	synthesis	PASS	ok	1095	1544	2	1	NA	236	792	1	0	Events subject	6205
+resumed	2	en	1812	synthesis	PASS	ok	1059	1284	2	1	NA	236	658	1	0	Events notes	5505
+resumed	3	en	1813	synthesis	PASS	ok	1053	1551	1	1	NA	286	594	1	0	Events subject	5827
+resumed	4	en	1814	synthesis	PASS	ok	2148	2392	1	1	NA	274	790	1	0	Events notes	6621
+resumed	5	en	1811	synthesis	PASS	ok	3089	3606	2	1	NA	304	939	1	0	Events subject	8617
+resumed	6	en	1812	synthesis	PASS	ok	1087	1322	2	1	NA	198	780	1	0	Events notes	5665
+faults	1	zh	1821	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1507	0	0	Events	NA
+faults	2	zh	1822	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1405	0	0	Events	NA
+faults	3	zh	1823	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1380	0	0	Events	NA
+faults	4	zh	1824	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1354	0	0	Events	NA
+faults	5	zh	1825	controlled	PASS	ok	NA	NA	NA	NA	1	1154	2619	1	0	Events notes	1744
+faults	6	en	1821	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1383	0	0	Events	NA
+faults	7	en	1822	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1307	0	0	Events	NA
+faults	8	en	1823	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1440	0	0	Events	NA
+faults	9	en	1824	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1479	0	0	Events	NA
+faults	10	en	1825	controlled	PASS	ok	NA	NA	NA	NA	1	1365	3098	1	0	Events notes	2173
+combined	1	zh	1807	synthesis	PASS	ok	NA	NA	NA	NA	NA	1328	15250	1	0	Events subject	1870
+combined	2	zh	1808	synthesis	PASS	ok	NA	NA	NA	NA	NA	1729	12992	1	1	Events subject	1779
+combined	3	zh	1811	synthesis	PASS	ok	1453	1962	NA	NA	NA	277	881	1	0	Events subject	6787
+combined	4	zh	1812	synthesis	PASS	ok	2040	2497	NA	NA	NA	272	813	1	0	Events notes	7235
+combined	5	zh	1813	synthesis	PASS	ok	1116	1548	NA	NA	NA	287	691	1	0	Events subject	5919
+combined	6	zh	1814	synthesis	PASS	ok	1107	1504	NA	NA	NA	240	713	1	0	Events notes	5782
+combined	7	zh	1586	controlled	PASS	ok	NA	NA	NA	NA	NA	2604	4467	1	0	Events subject	453
+combined	8	zh	1594	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	NA	0	0	Events	NA
+combined	9	zh	1804	controlled	PASS	ok	NA	NA	NA	NA	NA	897	756	1	0	Events notes	2750
+combined	10	zh	1809	controlled	FAIL	fixture_unavailable_before_case	NA	NA	NA	NA	NA	NA	NA	0	0	NA	NA
+combined	11	zh	1820	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	35	0	0	Events	NA
+combined	12	zh	1561	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	1060	0	0	Events	NA
+combined	13	zh	1567	controlled	PASS	ok	NA	NA	NA	NA	NA	484	1672	0	1	Events	NA
+combined	14	zh	1568	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	1076	0	0	Events	NA
+combined	15	en	1807	synthesis	PASS	ok	NA	NA	3	3	NA	1290	13155	1	0	Events subject	1477
+combined	16	en	1808	synthesis	PASS	ok	NA	NA	2	2	NA	1628	11417	1	1	Events subject	1662
+combined	17	en	1811	synthesis	PASS	ok	1163	1586	2	1	NA	280	841	1	0	Events subject	6355
+combined	18	en	1812	synthesis	PASS	ok	1230	1550	2	1	NA	250	633	1	0	Events notes	5931
+combined	19	en	1813	synthesis	PASS	ok	1108	1710	1	1	NA	264	635	1	0	Events subject	5978
+combined	20	en	1814	synthesis	PASS	ok	1098	1357	1	1	NA	248	563	1	0	Events notes	5268
+combined	21	en	1586	controlled	PASS	ok	NA	NA	NA	NA	NA	2196	3835	1	0	Events subject	484
+combined	22	en	1594	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	NA	0	0	Events	NA
+combined	23	en	1804	controlled	PASS	ok	NA	NA	NA	NA	NA	800	686	1	0	Events notes	2153
+combined	24	en	1809	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	NA	0	0	Events subject	NA
+combined	25	en	1820	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	31	0	0	Events	NA
+combined	26	en	1561	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	820	0	0	Events	NA
+combined	27	en	1567	controlled	PASS	ok	NA	NA	NA	NA	NA	432	1615	0	1	Events	NA
+combined	28	en	1568	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	1073	0	0	Events	NA
+recheck	1	zh	1809	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	NA	0	0	Events subject	NA
+recheck	2	zh	1821	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1276	0	0	Events	NA
+recheck	3	zh	1822	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1188	0	0	Events	NA
+recheck	4	zh	1823	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1323	0	0	Events	NA
+recheck	5	zh	1824	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1384	0	0	Events	NA
+recheck	6	zh	1825	controlled	PASS	ok	NA	NA	NA	NA	1	1194	2762	1	0	Events notes	1857
+recheck	7	zh	1586	controlled	PASS	ok	NA	NA	NA	NA	NA	2400	4466	1	0	Events subject	434
+recheck	8	zh	1594	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	NA	0	0	Events	NA
+recheck	9	zh	1804	controlled	PASS	ok	NA	NA	NA	NA	NA	908	633	1	0	Events notes	2332
+recheck	10	zh	1561	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	1075	0	0	Events	NA
+recheck	11	zh	1567	controlled	PASS	ok	NA	NA	NA	NA	NA	621	1811	0	1	Events	NA
+recheck	12	zh	1568	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	1075	0	0	Events	NA
+recheck	13	en	1809	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	NA	0	0	Events subject	NA
+recheck	14	en	1821	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1306	0	0	Events	NA
+recheck	15	en	1822	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1301	0	0	Events	NA
+recheck	16	en	1823	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1259	0	0	Events	NA
+recheck	17	en	1824	controlled	PASS	ok	NA	NA	NA	NA	1	NA	1555	0	0	Events	NA
+recheck	18	en	1825	controlled	PASS	ok	NA	NA	NA	NA	1	1279	2870	1	0	Events notes	1950
+recheck	19	en	1586	controlled	PASS	ok	NA	NA	NA	NA	NA	2350	4009	1	0	Events subject	439
+recheck	20	en	1594	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	NA	0	0	Events	NA
+recheck	21	en	1804	controlled	PASS	ok	NA	NA	NA	NA	NA	828	622	1	0	Events notes	2381
+recheck	22	en	1561	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	922	0	0	Events	NA
+recheck	23	en	1567	controlled	PASS	ok	NA	NA	NA	NA	NA	480	1686	0	1	Events	NA
+recheck	24	en	1568	controlled	PASS	ok	NA	NA	NA	NA	NA	NA	1528	0	0	Events	NA
