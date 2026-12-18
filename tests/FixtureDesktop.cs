@@ -67,7 +67,7 @@ namespace AirPilot
         internal static bool IsCaptionCase(int test) { return test>=1540 && test<=1550; }
         internal static bool IsSwitchCase(int test)
         {
-            return (test>=1301 && test<=1345) || (test>=1557 && test<=1599) || (test>=1801 && test<=1820) ||
+            return (test>=1301 && test<=1345) || (test>=1557 && test<=1599) || (test>=1801 && test<=1825) ||
                 IsCheckboxStateCase(test) || IsListeningControlCase(test) ||
                 IsFieldEditCase(test) || IsValueCase(test) || IsHintRefreshCase(test) || IsPreviewReviewCase(test) || IsCaptionCase(test);
         }

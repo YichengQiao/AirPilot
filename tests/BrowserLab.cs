@@ -739,20 +739,27 @@ namespace AirPilot
             initialPin=FixtureDesktop.InitiallyChecked(id);
             ReadingFixture=FixtureDesktop.IsReadingPage(id) || FixtureDesktop.IsDocumentCase(id);
             Select(fixture);
+            bool fieldChange=(id>=1581 && id<=1585) || (id>=1590 && id<=1599);
+            bool quickAudio=id==1801 || id==1802 || (id>=1811 && id<=1816);
+            // These suites use the initial form for assertions only. Finish
+            // selecting the mode before the two independent readiness reads.
+            bool backgroundForm=(fieldChange || quickAudio) && FixtureDesktop.PrivateWorker;
+            if(backgroundForm)SelectMode("background");
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
             var initial=await WaitForFixture(fixture,FixtureDesktop.IsTemporaryPointerCase(id)?id:0);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
             bool defaultPreview=FixtureDesktop.IsPreviewReviewCase(id) || FixtureDesktop.IsCaptionCase(id);
-            if(!defaultPreview)SelectMode(id==1 || id==11 || visionRun?"guide":"background");
+            if(!defaultPreview && !backgroundForm)SelectMode(id==1 || id==11 || visionRun?"guide":"background");
             string title=L("标题","Title"),notes=L("备注","Notes");
             string expectedTitle="",expectedNotes="",log="";
-            // Read-only setup already has two consecutive matching snapshots.
-            // Keep the separate capture if the case can use this shot to seed
-            // or externally change a field, or if the mode or monitor changed.
+            // Validate the last stable sample before any move or utterance.
+            // Monitor placement, onset, approval and readback still read afresh.
+            if(backgroundForm)Require(target==fixture && mode=="background" && !recording && job==null &&
+                Desktop.CompleteControlTree(initial),"Speech fixture changed during initial setup.");
             bool editsFixture=id==1519 || id==1524 || id==1535 || id==1536 || id==1538;
-            bool inspectReady=defaultPreview && mode=="preview" && labMonitor=="auto" &&
-                target==fixture && FixtureDesktop.PrivateWorker && !editsFixture;
+            bool inspectReady=backgroundForm || (defaultPreview && mode=="preview" && labMonitor=="auto" &&
+                target==fixture && FixtureDesktop.PrivateWorker && !editsFixture);
             initial=inspectReady?InspectSnapshot(initial,"","",""):await InspectLab("","","");
             if(id>=1001 && id<=1006) {
                 try { await DisplayLab(initial,id); }
@@ -795,8 +802,8 @@ namespace AirPilot
             if(FixtureDesktop.IsHintRefreshCase(id)) { await HintRefreshLab(initial,id);return; }
             if(id>=1548 && id<=1550) { await SpokenCaptionLab(initial,id);return; }
             if(id==1578 || id==1579) { await TranscriptEditLab(initial,id);return; }
-            if((id>=1581 && id<=1585) || (id>=1590 && id<=1599)) { await FieldChangeLab(initial,id);return; }
-            if(id==1801 || id==1802 || (id>=1811 && id<=1816)) { await QuickAudioLab(initial,id);return; }
+            if(fieldChange) { await FieldChangeLab(initial,id);return; }
+            if(quickAudio) { await QuickAudioLab(initial,id);return; }
             if((id>=1803 && id<=1806) || id==1809 || id==1810) { await QuickCorrectionLab(initial,id);return; }
             if(id>=1817 && id<=1820) { await QuickRetirementLab(initial,id);return; }
             if(FixtureDesktop.IsCaptionCase(id)) { await LiveCaptionLab(initial,id);return; }

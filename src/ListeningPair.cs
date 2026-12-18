@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -6,6 +7,53 @@ using System.Windows.Controls;
 
 namespace AirPilot
 {
+    public static partial class Desktop
+    {
+        static bool PairedBrowser(Shot scene)
+        {
+            return string.Equals(scene.Target.Name,"msedge",StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(scene.Target.Name,"chrome",StringComparison.OrdinalIgnoreCase);
+        }
+
+        // A window title can stay the same while Edge replaces the document.
+        // Never start a review against a toolbar, an orphaned renderer or a
+        // partial tree. Use only this capture, including at the write guard.
+        internal static bool PairedPageReady(Shot scene)
+        {
+            Frame frame;
+            if(!Frames.TryGetValue(scene,out frame) || frame.Incomplete)return false;
+            if(!PairedBrowser(scene))return true;
+            if(frame.SelectedBrowserTab<=0 || frame.NoArtwork || frame.Caption!=scene.Target.Title)return false;
+            var tab=scene.Nodes.FirstOrDefault(n=>n.Id==frame.SelectedBrowserTab && n.Role=="tabitem");
+            if(tab==null || string.IsNullOrEmpty(tab.RuntimeKey) || !frame.Pages.Contains("tab:"+tab.RuntimeKey))return false;
+            var docs=scene.Nodes.Where(n=>n.Role=="document").Take(2).ToArray();
+            if(docs.Length!=1 || frame.Pages.Count(p=>p.StartsWith("doc:",StringComparison.Ordinal))!=1)return false;
+            var doc=docs[0];
+            return !doc.Editable && !doc.ValueClipped && !string.IsNullOrEmpty(doc.RuntimeKey) &&
+                DriveOrigin(doc.Value)!=null && doc.ValueHash==Convert.ToBase64String(Digest(doc.Value)) &&
+                frame.Pages.Contains("doc:"+doc.RuntimeKey) && frame.Pages.Contains("address:"+doc.ValueHash);
+        }
+
+        internal static bool PairedControl(Shot scene,Node field)
+        {
+            return TransferField(scene,field,false) && (!PairedBrowser(scene) || TrailCandidate(scene,field.Id));
+        }
+
+        static partial void OnPairedScene(Shot scene);
+        static partial void OnPairedRejected(Shot scene,string name,bool ready);
+        internal static Step BindArrival(Shot scene,PairedCommand command)
+        {
+            OnPairedScene(scene);
+            return command.Bind(scene);
+        }
+        internal static bool CheckRejectedPage(Shot scene,string name)
+        {
+            bool ready=PairedPageReady(scene);
+            OnPairedRejected(scene,name,ready);
+            return ready;
+        }
+    }
+
     internal sealed partial class Cockpit
     {
         // Only a manual choice can create a pair. It stores two descriptions
@@ -51,9 +99,9 @@ namespace AirPilot
             internal bool Matches(Shot scene,Step step)
             {
                 if(step==null || step.Op!=(Command!=null && Command.Value==null?"highlight":"set") ||
-                    !Desktop.CompleteControlTree(scene))return false;
+                    !Desktop.PairedPageReady(scene))return false;
                 var node=PairedCommand.FindField(scene,Field.Name);
-                return node!=null && node.Id==step.Id && Desktop.TransferField(scene,node,false);
+                return node!=null && node.Id==step.Id && Desktop.PairedControl(scene,node);
             }
         }
 

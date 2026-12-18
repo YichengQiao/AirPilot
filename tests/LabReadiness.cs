@@ -7,6 +7,28 @@ namespace AirPilot
 {
     public static partial class Desktop
     {
+        // Classify failed captures without logging provider messages,
+        // control names, values, runtime IDs or page addresses.
+        static partial void OnTreeGap(string reason,int depth,bool inDocument)
+        {
+            Console.WriteLine("UIA gap reason={0} depth={1} in_document={2}",reason,depth,inDocument);
+        }
+
+        static partial void OnPairedRejected(Shot scene,string name,bool ready)
+        {
+            Frame frame;
+            if(!Frames.TryGetValue(scene,out frame))return;
+            var matches=scene.Nodes.Where(n=>n.Role=="field" &&
+                string.Equals(name,n.Name,StringComparison.OrdinalIgnoreCase)).ToArray();
+            Console.WriteLine("Pair rejected ready={0} complete={1} tab={2} documents={3} addresses={4} "+
+                "matches={5} editable={6} value_known={7} in_document={8}",
+                ready,!frame.Incomplete,frame.SelectedBrowserTab>0,scene.Nodes.Count(n=>n.Role=="document"),
+                frame.Pages.Count(p=>p.StartsWith("address:",StringComparison.Ordinal)),matches.Length,
+                matches.Length==1 && matches[0].Enabled && matches[0].Editable,
+                matches.Length==1 && matches[0].ValueHash!=null && !matches[0].ValueClipped,
+                matches.Length==1 && frame.DocumentControls.Contains(matches[0].Id));
+        }
+
         // Edge can expose a complete control tree before its rendering
         // surface has resized to the form. Require the initial control to
         // fit before starting an occlusion experiment. The live visibility

@@ -228,6 +228,7 @@ namespace AirPilot
                 else if(id==1580)await PairedTranscriptEdit(browser,practice,route,gen);
                 else if(id>=1586 && id<=1589)await PairedFieldChangeLab(browser,practice,route,gen,id);
                 else if(spokenChange)await PairedSpokenChangeLab(browser,practice,route,gen,id);
+                else if(id>=1821 && id<=1825)await PairedPageLab(browser,practice,route,gen,id);
                 else if(id>=1566)await GuardPairedCommand(app,browser,practice,route,gen,id);
                 else if(id>=1559)await TypedPairedCommand(app,browser,practice,route,gen,id);
                 else await PairReturnControls(app,browser,practice,route,gen,id,()=>stops);
@@ -237,7 +238,7 @@ namespace AirPilot
                     voice.CommandSession() && !voice.CaptureReleased && !picker && windowSwitch==null && job==null &&
                     decision==null && !takeover.Armed && approvals==(id==1333?2:
                         id==1341 || id==1557 || id==1558 || id==1559 || id==1565 || (id>=1570 && id<=1574) ||
-                        id==1576 || id==1586 || id==1587 || spokenChange?1:0) &&
+                        id==1576 || id==1586 || id==1587 || spokenChange || id==1825?1:0) &&
                     cancellations==(id==1341 || id==1343 || id==1558 || id==1559 || id==1565 || id==1567 ||
                         id==1573 || id==1576 || id==1577 || (id>=1587 && id<=1589) || id==1808?1:0),
                     "Unexpected restart, approval, enumeration or late action.");
@@ -248,10 +249,10 @@ namespace AirPilot
                 await GuideWait(()=>voice.CaptureReleased && !voice.CommandSession() && job==null,"Capture not released.");
                 Require(windowPair==null && !recording && !live && previous==null && !PendingSpeech &&
                     heardViews.Count==0 && commandRoute==null,"Stop retained the paired windows or prior speech.");
-                if(id==1580 || (id>=1586 && id<=1589) || spokenChange)await InspectPractice(practice,"","");
+                if(id==1580 || (id>=1586 && id<=1589) || spokenChange || id>=1821)await InspectPractice(practice,"","");
                 Select(browser);
                 string notes=id==1333 || id==1558 || id==1559 || id==1574?"Red":
-                    id==1341?"New":id==1557?"Orchid":id==1565?"Blue":id==1573 || id==1576?"Gold":"";
+                    id==1341?"New":id==1557?"Orchid":id==1565 || id==1825?"Blue":id==1573 || id==1576?"Gold":"";
                 if(id==1345)await InspectPractice(browser,"","");
                 else if(id==1586 || id==1587 || spokenChange)await InspectLab("Red",""," subject");
                 else await InspectLab("",notes,notes==""?"":" notes");

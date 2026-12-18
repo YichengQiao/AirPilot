@@ -128,12 +128,14 @@ namespace AirPilot
             return c.NativeWindowHandle;
         }
 
+        static partial void OnTreeGap(string reason,int depth,bool inDocument);
         static void Walk(AutomationElement e, Shot shot, Frame frame, int depth, CancellationToken token,
             bool inDocument=false)
         {
             token.ThrowIfCancellationRequested();
             if (++frame.Visited > 3500 || depth > 60)
             {
+                OnTreeGap(depth>60?"depth":"tree-limit",depth,inDocument);
                 frame.Incomplete=true;
                 shot.Sensitive = true;
                 return;
@@ -192,6 +194,7 @@ namespace AirPilot
                 // image. Suppress it before skipping any field-level checks.
                 if (shot.Nodes.Count >= 450)
                 {
+                    OnTreeGap("node-limit",depth,inDocument);
                     frame.Incomplete=true;
                     shot.Sensitive = true;
                     return;
@@ -297,9 +300,9 @@ namespace AirPilot
             {
                 if (frame.Visited > 3500) break;
                 try { Walk(child, shot, frame, depth + 1, token,inDocument); }
-                catch (ElementNotAvailableException) { frame.Incomplete=true; shot.Sensitive = true; }
-                catch (COMException) { frame.Incomplete=true; shot.Sensitive = true; }
-                catch (InvalidOperationException) { frame.Incomplete=true; shot.Sensitive = true; }
+                catch (ElementNotAvailableException) { frame.Incomplete=shot.Sensitive=true;OnTreeGap("unavailable",depth+1,inDocument); }
+                catch (COMException) { frame.Incomplete=shot.Sensitive=true;OnTreeGap("provider",depth+1,inDocument); }
+                catch (InvalidOperationException) { frame.Incomplete=shot.Sensitive=true;OnTreeGap("invalid",depth+1,inDocument); }
             }
         }
 

@@ -1002,10 +1002,14 @@ namespace AirPilot
                 SpokenValueChoice valueChoice=null;
                 Desktop.ListItem listItem=null;
                 if(paired!=null && paired.Command!=null) {
-                    step=paired.Command.Bind(scene);
+                    step=Desktop.BindArrival(scene,paired.Command);
                     if(!paired.Matches(scene,step)) {
-                        Notice(L("已切回，但没有找到唯一且可核实的输入框。请核对字段全名。",
-                            "Switched back. No unique verified field. Check the full field name."),true);
+                        if(AtPairedField(paired.Field))windowPair.Field=null;
+                        if(!Desktop.CheckRejectedPage(scene,paired.Field.Name))
+                            Notice(L("已切回，无法核实页面。等页面就绪后，在当前窗口重说操作即可，无需再切回。",
+                                "Switched back. Could not verify the page. Once it is ready, repeat just the action in this window."),true);
+                        else Notice(L("已切回，但没有找到唯一且可核实的输入框。请核对字段全名，在当前窗口重说操作。",
+                            "Switched back. No unique verified field. Check the full field name and repeat just the action in this window."),true);
                         return;
                     }
                 } else if(valueReply!=null) {

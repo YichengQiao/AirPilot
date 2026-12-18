@@ -11,7 +11,7 @@ param(
     [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1599) -or ($_ -ge 1801 -and $_ -le 1820)})][int[]]$SwitchCase,
+    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1599) -or ($_ -ge 1801 -and $_ -le 1825)})][int[]]$SwitchCase,
     [ValidateRange(1401,1438)][int[]]$VoiceToggleCase,
     [ValidateRange(1601,1613)][int[]]$PlannerCase,
     [ValidateRange(1701,1704)][int[]]$PointerCase,
@@ -166,6 +166,7 @@ $labSources+="$PSScriptRoot\HandoffLab.cs"
 $labSources+="$PSScriptRoot\WindowSwitchLab.cs"
 $labSources+="$PSScriptRoot\SpokenWindowSwitchLab.cs"
 $labSources+="$PSScriptRoot\PairedCommandLab.cs"
+$labSources+="$PSScriptRoot\PairedPageLab.cs"
 $labSources+="$PSScriptRoot\SpokenWindowCopyLab.cs"
 $labSources+="$PSScriptRoot\CopyRevisionLab.cs"
 $labSources+="$PSScriptRoot\ChoiceLab.cs"
