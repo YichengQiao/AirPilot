@@ -1,0 +1,107 @@
+batch	language	case	status	approvals	cancelled	events	transcript	run	predecoded	identical	audio_ms	onset_ms	final_vs_end_ms	result_vs_end_ms	failure	suite	signal	input	latest
+initial	zh	1557	PASS	1	0	Events notes	切回上一个窗口，然后高亮备注。	1	NA	NA	3500	223	824	1198		paired	painted_highlight	synthesis	no
+initial	zh	1558	FAIL	0	1	Events	切回上一个窗口，然后再备注填入red。	2	NA	NA	NA	NA	NA	NA	unhandled_zai_transcript	paired	new_review	synthesis	no
+initial	zh	1559	PASS	1	1	Events notes		3	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	zh	1560	PASS	0	0	Events		4	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	zh	1561	PASS	0	0	Events		5	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	zh	1562	PASS	0	0	Events		6	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	zh	1563	PASS	0	0	Events		7	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	zh	1564	PASS	0	0	Events		8	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	zh	1565	PASS	1	1	Events notes		9	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	en	1557	PASS	1	0	Events notes	Switch back to the previous window and highlight notes.	10	True	True	2950	226	876	1185		paired	painted_highlight	synthesis	no
+initial	en	1558	FAIL	0	1	Events	Switch back to the previous window and fill notes with red.	11	True	True	NA	NA	NA	NA	review_content_not_observed	paired	new_review	synthesis	no
+initial	en	1559	PASS	1	1	Events notes		12	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	en	1560	PASS	0	0	Events		13	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	en	1561	PASS	0	0	Events		14	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	en	1562	PASS	0	0	Events		15	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	en	1563	PASS	0	0	Events		16	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	en	1564	PASS	0	0	Events		17	NA	NA	NA	NA	NA	NA		paired		typed	no
+initial	en	1565	PASS	1	1	Events notes		18	NA	NA	NA	NA	NA	NA		paired		typed	no
+speech_retry	zh	1558	PASS	1	1	Events notes	切回上一个窗口，然后再备注填入red。	19	NA	NA	4150	229	841	1110		paired	new_review	synthesis	no
+speech_retry	zh	1557	FAIL	0	0	Events	切回上一个窗口，然后高亮备注。	20	NA	NA	NA	NA	NA	NA	checked_before_navigation_settled	paired	painted_highlight	synthesis	no
+speech_retry	zh	1333	PASS	2	0	Events notes		21	NA	NA	NA	NA	NA	NA		legacy		synthesis	no
+speech_retry	zh	1340	PASS	0	0	Events		22	NA	NA	NA	NA	NA	NA		legacy		typed	no
+speech_retry	zh	1344	PASS	0	0	Events		23	NA	NA	NA	NA	NA	NA		legacy		typed_and_onset	no
+speech_retry	en	1558	PASS	1	1	Events notes	Switch back to the previous window and fill notes with red.	24	True	True	3050	244	1118	1268		paired	new_review	synthesis	no
+speech_retry	en	1557	PASS	1	0	Events notes	Switch back to the previous window and highlight notes.	25	True	True	2950	241	1028	1423		paired	painted_highlight	synthesis	no
+speech_retry	en	1333	PASS	2	0	Events notes		26	NA	NA	NA	NA	NA	NA		legacy		synthesis	no
+speech_retry	en	1340	PASS	0	0	Events		27	NA	NA	NA	NA	NA	NA		legacy		typed	no
+speech_retry	en	1344	PASS	0	0	Events		28	NA	NA	NA	NA	NA	NA		legacy		typed_and_onset	no
+interruptions	zh	1566	PASS	0	0	Events		29	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	zh	1567	FAIL	0	1	Events		30	NA	NA	NA	NA	NA	NA	checked_before_cancel_settled	paired		typed	no
+interruptions	zh	1568	PASS	0	0	Events		31	NA	NA	NA	NA	NA	NA		paired		typed_and_onset	yes
+interruptions	zh	1569	PASS	0	0	Events		32	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	zh	1570	PASS	1	0	Events		33	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	zh	1571	PASS	1	0	Events		34	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	zh	1572	PASS	1	0	Events		35	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	en	1566	PASS	0	0	Events		36	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	en	1567	FAIL	0	1	Events		37	NA	NA	NA	NA	NA	NA	checked_before_cancel_settled	paired		typed	no
+interruptions	en	1568	PASS	0	0	Events		38	NA	NA	NA	NA	NA	NA		paired		typed_and_onset	yes
+interruptions	en	1569	PASS	0	0	Events		39	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	en	1570	PASS	1	0	Events		40	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	en	1571	PASS	1	0	Events		41	NA	NA	NA	NA	NA	NA		paired		typed	yes
+interruptions	en	1572	PASS	1	0	Events		42	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	zh	1557	PASS	1	0	Events notes	切回上一个窗口，然后高亮备注。	43	NA	NA	3500	236	902	1434		paired	painted_highlight	synthesis	no
+commands	zh	1558	PASS	1	1	Events notes	切回上一个窗口，然后再备注填入red。	44	NA	NA	4150	236	798	952		paired	new_review	synthesis	no
+commands	zh	1559	PASS	1	1	Events notes		45	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	zh	1560	PASS	0	0	Events		46	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	zh	1561	PASS	0	0	Events		47	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	zh	1562	PASS	0	0	Events		48	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	zh	1563	PASS	0	0	Events		49	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	zh	1564	PASS	0	0	Events		50	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	zh	1565	PASS	1	1	Events notes		51	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	en	1557	PASS	1	0	Events notes	Switch back to the previous window and highlight notes.	52	True	True	2950	235	1310	1782		paired	painted_highlight	synthesis	no
+commands	en	1558	PASS	1	1	Events notes	Switch back to the previous window and fill notes with red.	53	True	True	3050	241	1031	1235		paired	new_review	synthesis	no
+commands	en	1559	PASS	1	1	Events notes		54	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	en	1560	PASS	0	0	Events		55	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	en	1561	PASS	0	0	Events		56	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	en	1562	PASS	0	0	Events		57	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	en	1563	PASS	0	0	Events		58	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	en	1564	PASS	0	0	Events		59	NA	NA	NA	NA	NA	NA		paired		typed	yes
+commands	en	1565	PASS	1	1	Events notes		60	NA	NA	NA	NA	NA	NA		paired		typed	yes
+unpair_and_legacy	zh	1567	PASS	0	1	Events		61	NA	NA	NA	NA	NA	NA		paired		typed	yes
+unpair_and_legacy	zh	1334	PASS	0	0	Events		62	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	zh	1335	PASS	0	0	Events		63	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	zh	1339	PASS	0	0	Events		64	NA	NA	NA	NA	NA	NA		legacy		typed_and_draft	yes
+unpair_and_legacy	zh	1340	PASS	0	0	Events		65	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	zh	1341	PASS	1	1	Events notes		66	NA	NA	NA	NA	NA	NA		legacy		typed	no
+unpair_and_legacy	zh	1342	PASS	0	0	Events		67	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	zh	1343	PASS	0	1	Events		68	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	zh	1344	PASS	0	0	Events		69	NA	NA	NA	NA	NA	NA		legacy		typed_and_onset	yes
+unpair_and_legacy	zh	1345	PASS	0	0	Events		70	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	en	1567	PASS	0	1	Events		71	NA	NA	NA	NA	NA	NA		paired		typed	yes
+unpair_and_legacy	en	1334	PASS	0	0	Events		72	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	en	1335	PASS	0	0	Events		73	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	en	1339	PASS	0	0	Events		74	NA	NA	NA	NA	NA	NA		legacy		typed_and_draft	yes
+unpair_and_legacy	en	1340	PASS	0	0	Events		75	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	en	1341	FAIL	0	1	Events		76	NA	NA	NA	NA	NA	NA	no_unique_match_after_separate_return	legacy		typed	no
+unpair_and_legacy	en	1342	PASS	0	0	Events		77	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	en	1343	PASS	0	1	Events		78	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+unpair_and_legacy	en	1344	PASS	0	0	Events		79	NA	NA	NA	NA	NA	NA		legacy		typed_and_onset	yes
+unpair_and_legacy	en	1345	PASS	0	0	Events		80	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+speech_and_legacy	zh	1558	PASS	1	1	Events notes	切回上一个窗口，然后再备注填入red。	81	NA	NA	4150	245	1136	1378		paired	new_review	synthesis	no
+speech_and_legacy	zh	1557	PASS	1	0	Events notes	切回上一个窗口，然后高亮备注。	82	NA	NA	3500	241	940	1342		paired	painted_highlight	synthesis	no
+speech_and_legacy	zh	1333	PASS	2	0	Events notes		83	NA	NA	NA	NA	NA	NA		legacy		synthesis	yes
+speech_and_legacy	en	1558	PASS	1	1	Events notes	Switch back to the previous window and fill notes with red.	84	False	False	3050	268	5817	6028		paired	new_review	synthesis	no
+speech_and_legacy	en	1557	PASS	1	0	Events notes	Switch back to the previous window and highlight notes.	85	False	False	2950	231	4167	4685		paired	painted_highlight	synthesis	no
+speech_and_legacy	en	1333	PASS	2	0	Events notes		86	NA	NA	NA	NA	NA	NA		legacy		synthesis	yes
+isolated_speech	zh	1558	PASS	1	1	Events notes	切回上一个窗口，然后再备注填入red。	87	NA	NA	4150	238	928	1112		paired	new_review	synthesis	no
+isolated_speech	zh	1557	PASS	1	0	Events notes	切回上一个窗口，然后高亮备注。	88	NA	NA	3500	234	821	1328		paired	painted_highlight	synthesis	no
+isolated_speech	zh	1558	PASS	1	1	Events notes	切回上一个窗口，然后再备注填入red。	89	NA	NA	4150	235	812	955		paired	new_review	synthesis	yes
+isolated_speech	zh	1557	PASS	1	0	Events notes	切回上一个窗口，然后高亮备注。	90	NA	NA	3500	219	835	1197		paired	painted_highlight	synthesis	yes
+isolated_speech	en	1558	PASS	1	1	Events notes	Switch back to the previous window and fill notes with red.	91	True	True	3050	226	820	974		paired	new_review	synthesis	no
+isolated_speech	en	1557	PASS	1	0	Events notes	Switch back to the previous window and highlight notes.	92	True	True	2950	221	1037	1447		paired	painted_highlight	synthesis	no
+isolated_speech	en	1558	PASS	1	1	Events notes	Switch back to the previous window and fill notes with red.	93	True	True	3050	225	807	971		paired	new_review	synthesis	yes
+isolated_speech	en	1557	PASS	1	0	Events notes	Switch back to the previous window and highlight notes.	94	True	True	2950	232	916	1347		paired	painted_highlight	synthesis	yes
+legacy_repeat	zh	1341	PASS	1	1	Events notes		95	NA	NA	NA	NA	NA	NA		legacy		typed	no
+legacy_repeat	zh	1336	PASS	0	0	Events		96	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+legacy_repeat	zh	1337	PASS	0	0	Events		97	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+legacy_repeat	zh	1338	PASS	0	0	Events		98	NA	NA	NA	NA	NA	NA		legacy		held_onset	yes
+legacy_repeat	zh	1341	PASS	1	1	Events notes		99	NA	NA	NA	NA	NA	NA		legacy		typed	no
+legacy_repeat	zh	1341	PASS	1	1	Events notes		100	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+legacy_repeat	en	1341	PASS	1	1	Events notes		101	NA	NA	NA	NA	NA	NA		legacy		typed	no
+legacy_repeat	en	1336	PASS	0	0	Events		102	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+legacy_repeat	en	1337	PASS	0	0	Events		103	NA	NA	NA	NA	NA	NA		legacy		typed	yes
+legacy_repeat	en	1338	PASS	0	0	Events		104	NA	NA	NA	NA	NA	NA		legacy		held_onset	yes
+legacy_repeat	en	1341	PASS	1	1	Events notes		105	NA	NA	NA	NA	NA	NA		legacy		typed	no
+legacy_repeat	en	1341	PASS	1	1	Events notes		106	NA	NA	NA	NA	NA	NA		legacy		typed	yes

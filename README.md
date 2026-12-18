@@ -79,7 +79,7 @@ cd AirPilot
 
 **[Switch windows while listening](docs/voice.md#switch-windows-while-listening).** In hands-free mode, click the window name at the top. You can also say or type “Switch windows” on its own. The microphone turns off and pending approvals are canceled. Pick a window to start listening again with the same speech settings, or choose **Back** to leave the microphone off. During dictation, the phrase counts as text.
 
-**[Move between two windows](docs/voice.md#go-back-and-forth-without-reopening-the-list).** Check **Pair for this session** when choosing another window. Say “Switch back to the previous window” on its own to move between the two without interrupting audio. Switching cancels pending approvals. Stopping listening clears the pair.
+**[Move between two windows](docs/voice.md#go-back-and-forth-without-reopening-the-list).** Check **Pair for this session** when choosing another window. Try “Switch back to the previous window and highlight Notes” or “Switch back to the previous window and fill Notes with Red”. Listening continues. Switching cancels any pending approval. Check the new window and text before approving a write.
 
 **[Check or uncheck a box](docs/voice.md#ask-for-a-specific-checkbox-state).** In Edge, open the [offline form](tests/fixtures/lab.html) and add `?lang=en` to the file URL. In Background, say or type “Check Pin”. Review the change and choose **Run once**. Repeat the command to see whether Pin is already checked. “Uncheck Pin” asks for a new approval. You can keep listening throughout.
 

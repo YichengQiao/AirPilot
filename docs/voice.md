@@ -72,8 +72,10 @@ Choose a window yourself. **Switch & listen** starts a fresh session with the sa
 #### Go back and forth without reopening the list
 
 1. While listening, open the window list. Check **Pair for this session** and choose a different window with **Switch & listen**. The box starts unchecked. Pairing alone does not turn on the microphone.
-2. Verify both titles and process IDs. Say or type **“Switch back to the previous window”** on its own. Repeat the same command to return. You can keep listening throughout. This changes which window AirPilot works with, without bringing that application to the foreground.
-3. Give the next instruction separately. A return cancels pending approvals and discards the previous field reference. Name the field again. A write still needs its own review. For a [tested example](parity.md#持续聆听时在两个窗口间往返), fill Title in a practice note, switch back to the browser and fill Notes there.
+2. Verify both titles and process IDs. Say or type **“Switch back to the previous window”** to change the target without bringing it to the foreground. Repeat to return. Listening continues.
+3. You can include a single field in the same request. Try **“Switch back to the previous window and highlight Notes”**. Once the outline appears, “Type Orchid here” refers to the new field. To go straight to a review in Background, try **“Switch back to the previous window and fill Notes with Red”**. Switching cancels the old approval and clears the previous field reference. Check the destination and exact replacement before approving. [See the Windows results](parity.md#一句话切回并操作指定字段).
+
+Use the full name of one editable field and a short value. The combined command accepts letters, digits, Chinese characters and spaces in values up to 80 characters. For punctuation, longer text or a sequence, switch first and give the instruction separately. The app waits for a complete transcript, then checks the other window locally. If the field is missing, duplicated or protected, AirPilot stays in that window without writing. It does not send the request to a planner or add it to command history. In Preview and Guide, a fill request only shows the proposed action.
 
 Use **Unpair windows** on the pairing card to keep listening here. **Stop**, reopening the window list, or starting another recording ends the pair. A changed title, a closed window or a different process will prevent a return. Pairing identifies the two windows. Browser tabs can still change, so check the current page before approving an action. Saying “Switch back” can be transcribed as the noun “switchback”. Use the full command above.
 
@@ -306,8 +308,10 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 ### 在两个窗口间往返
 
 1. 持续聆听时打开窗口列表，勾选「配对两个窗口」，再选另一个窗口的「切换并聆听」。配对默认关闭，仅勾选不会开启麦克风。
-2. 核对面板上的两个窗口标题和进程号。单独说出或键入 **「切回上一个窗口」**。再说一次即可切回来。往返时保持收音，改变的是 AirPilot 的操作目标，应用本身不会被拉到前台。
-3. 切回时旧审批和上一次编辑的字段引用会失效。另说下一条指令，明确指定字段，写入时重新核对并批准。例如，先在练习便笺填标题，再切回浏览器填备注。[查看实测](parity.md#持续聆听时在两个窗口间往返)。
+2. 核对面板上的两个窗口标题和进程号。说出或键入 **「切回上一个窗口」**，再说一次即可切回来。往返时保持收音，只改变 AirPilot 的操作目标，应用本身不会被拉到前台。
+3. 也可以用一句话指定字段。试说 **「切回上一个窗口，然后高亮备注」**，看到标记后再说「在这里填入 Orchid」，就会沿用新窗口的备注框。在后台模式下，也可以直接说 **「切回上一个窗口，然后在备注填入 Red」**。切回会取消旧审批并清除之前的字段引用。核对新窗口和替换文字后，再点击确认。[查看 Windows 实测](parity.md#一句话切回并操作指定字段)。
+
+请用可编辑输入框的全名。合并指令支持 80 个字符以内的简短文字，可含汉字、英文字母、数字和空格。要填写含标点的原文、长文本或执行多步操作，先单独切回，再下指令。程序收到完整转写后才在本机核对另一扇窗口。如果字段缺失、重名或受保护，会留在新窗口且不写入。合并指令不会交给规划模型，也不加入指令历史。预览和指引模式只显示拟执行的填写操作。
 
 点配对卡上的「解除配对」，可留在当前窗口继续聆听。停止聆听、重新打开窗口列表或重新收音都会解除配对。窗口关闭、标题变化或同名进程替代时，程序会拒绝切回。配对只认窗口，浏览器标签页可能变化，批准操作前请核对当前页面。
 
