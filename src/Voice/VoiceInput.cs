@@ -23,11 +23,15 @@ namespace AirPilot
     // supply a FIFO dispatcher that runs callbacks on the Start/Cancel thread.
     public sealed partial class VoiceInput : IDisposable
     {
+        internal const int PreviewTimeoutMs=1500;
+
         // Implemented only in isolated tests. No audio or text crosses these
         // probes. Other builds omit the calls and their arguments.
         partial void OnToggleTransport(Session source,string stage,int voiced,int bytes);
         partial void OnPredecodeCompleted();
         partial void OnPredecodeCompared(int phrase,bool attempted,bool identical);
+        partial void OnEnglishDecode(int phrase,string stage);
+        partial void TraceQuietTail(SpeechSegments detector,Func<int> number);
         partial void OnHintSkipped(int phrase);
         public string Language { get; set; }
         public string Endpoint { get; set; }
@@ -330,6 +334,7 @@ namespace AirPilot
             if(ready==null && final==null)return;
             Notify(source,value=>{
                 if(source.Retired(phrase))return;
+                OnEnglishDecode(phrase,"delivered");
                 if(ready!=null)ready(phrase,value);
                 if(final!=null && !source.Retired(phrase))final(value);
             },text);
@@ -881,6 +886,45 @@ namespace AirPilot
                 }
             }
 
+            // A short quiet tail is only a prediction. At the normal preview
+            // deadline the real boundary may already have queued exactly the
+            // same WAV. In that case the existing request is the final decode
+            // and keeps its original full timeout. No request or cancellation
+            // callback runs under the capture queue lock.
+            string Predecode(WhisperQueue segments,LoopbackWhisper stt,byte[] chunk,int number)
+            {
+                using(var work=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token))
+                using(var budget=new CancellationTokenSource())
+                {
+                    int confirmed=0;
+                    try {
+                        using(budget.Token.Register(()=>{
+                            if(segments.HasMatchingFinal(chunk)) {
+                                Interlocked.Exchange(ref confirmed,1);
+                                host.OnEnglishDecode(number,"extended");
+                            } else work.Cancel();
+                        })) {
+                            host.OnEnglishDecode(number,"early_begin");
+                            budget.CancelAfter(PreviewTimeoutMs);
+                            string text=stt.Transcribe(chunk,work.Token);
+                            work.Token.ThrowIfCancellationRequested();
+                            host.OnEnglishDecode(number,"early_ok");
+                            return text;
+                        }
+                    } catch(OperationCanceledException) {
+                        cancel.Token.ThrowIfCancellationRequested();
+                        host.OnEnglishDecode(number,"expired");
+                    } catch(VoiceProblem) {
+                        cancel.Token.ThrowIfCancellationRequested();
+                        host.OnEnglishDecode(number,"early_error");
+                        // Dispose joins a concurrent deadline callback before
+                        // we decide whether a failed request can be retried.
+                        if(Volatile.Read(ref confirmed)!=0)throw;
+                    }
+                    return null;
+                }
+            }
+
             void Whisper()
             {
                 var stt = new LoopbackWhisper(endpoint, key, model, language);
@@ -896,6 +940,7 @@ namespace AirPilot
                 // Retire drafts on the capture thread. Post the acoustic
                 // boundary before the corresponding final can leave the queue.
                 Action<byte[]> closed=data=>{
+                    host.OnEnglishDecode(started,"closed");
                     if(DictationLimit>0 && started>=DictationLimit)SealCapture();
                     if(Paired) {
                         int number=ClosedSegments=started;
@@ -920,7 +965,10 @@ namespace AirPilot
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     if(Commands)detector.FramePower+=Measure;
-                    if(anticipateSilence)detector.QuietTail+=segments.Anticipate;
+                    if(anticipateSilence) {
+                        host.TraceQuietTail(detector,()=>started);
+                        detector.QuietTail+=segments.Anticipate;
+                    }
                     if(ToggleEvidence!=null)detector.PrefixLimitReached+=CloseHints;
                     Task input = Produce(detector.Add, segments.End);
                     Task hints = hintEndpoint==null ? null : Task.Run(()=>PreviewLoop(segments));
@@ -940,11 +988,9 @@ namespace AirPilot
                             if(speculative) {
                                 // Same serial final worker. Never publish or
                                 // count a guess, even when it finishes early.
-                                try {
-                                    prepared=stt.Transcribe(chunk,cancel.Token,true);
-                                    predicted=chunk;
-                                    host.OnPredecodeCompleted();
-                                } catch(VoiceProblem) { predicted=null;prepared=null; }
+                                prepared=Predecode(segments,stt,chunk,completed+1);
+                                predicted=prepared==null?null:chunk;
+                                if(predicted!=null)host.OnPredecodeCompleted();
                                 continue;
                             }
                             if (previewId.HasValue)
@@ -954,13 +1000,16 @@ namespace AirPilot
                             }
                             // The final recording notification must precede
                             // delivery of result 2, even with a fast recognizer.
+                            host.OnEnglishDecode(completed+1,"dequeued");
                             if(Paired && completed==1)input.GetAwaiter().GetResult();
                             // Compare the entire captured phrase, including
                             // every low-energy sample. Any difference, even a
                             // single byte, requires a new complete decode.
-                            bool identical=predicted!=null && predicted.Length==chunk.Length && predicted.SequenceEqual(chunk);
+                            bool identical=WhisperQueue.SameAudio(predicted,chunk);
                             if(anticipateSilence)host.OnPredecodeCompared(completed+1,predicted!=null,identical);
+                            host.OnEnglishDecode(completed+1,identical?"reuse":"full_begin");
                             string phrase=Normalize(identical?prepared:stt.Transcribe(chunk,cancel.Token));
+                            host.OnEnglishDecode(completed+1,"ready");
                             predicted=null;
                             prepared=null;
                             ++completed; // Empty responses also consume their onset.

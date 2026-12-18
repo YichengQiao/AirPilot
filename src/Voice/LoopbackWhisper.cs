@@ -46,7 +46,7 @@ namespace AirPilot
             });
             try
             {
-                http.Timeout = TimeSpan.FromMilliseconds(preview ? 1500 : 45000);
+                http.Timeout = TimeSpan.FromMilliseconds(preview ? VoiceInput.PreviewTimeoutMs : 45000);
                 http.MaxResponseContentBufferSize = MaxResponse;
                 if (token.Length > 0)
                     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);

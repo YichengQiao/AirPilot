@@ -19,6 +19,19 @@ namespace AirPilot
 {
     public sealed partial class VoiceInput
     {
+        // Timestamp within the current voice fixture. Never include a path,
+        // audio, token, endpoint or transcript in the timing record.
+        readonly Stopwatch decodeClock=Stopwatch.StartNew();
+        partial void TraceQuietTail(SpeechSegments detector,Func<int> number)
+        {
+            detector.QuietTail+=_=>OnEnglishDecode(number(),"offered");
+        }
+        partial void OnEnglishDecode(int phrase,string stage)
+        {
+            if(Language=="en-US" && Model=="whisper-1" && LocalDictationPreviews && HintEndpoint!=null)
+                Console.WriteLine("Decode phase={0} stage={1} ms={2}",phrase,stage,decodeClock.ElapsedMilliseconds);
+        }
+
         partial void OnPredecodeCompared(int phrase,bool attempted,bool identical)
         {
             Console.WriteLine("English final phrase={0} predecoded={1} identical={2}",phrase,attempted,identical);

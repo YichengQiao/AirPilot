@@ -39,7 +39,7 @@ namespace AirPilot
     }
 }
 
-internal static class VoiceTests
+internal static partial class VoiceTests
 {
     static void Check(bool value, string message)
     {
@@ -1037,6 +1037,7 @@ internal static class VoiceTests
     {
         var queue = new WhisperQueue();
         byte[] a = { 1 }, b = { 2 }, c = { 3 };
+        Check(!queue.HasMatchingFinal(a),"An empty queue confirmed a prediction");
         queue.Preview(a);
         queue.Preview(b);
         int? id;
@@ -1046,6 +1047,8 @@ internal static class VoiceTests
         Check(!queue.Current(id.Value), "Final did not revoke preview");
         queue.Final(c);
         queue.Final(a);
+        Check(queue.HasMatchingFinal(new byte[]{2}) && !queue.HasMatchingFinal(a) && !queue.HasMatchingFinal(c) &&
+            !queue.HasMatchingFinal(new byte[]{2,0}),"A later or longer recording justified a stale prediction");
         Rejected(() => queue.Final(a));
         queue.Preview(c);
         foreach (var expected in new[] { b, c, a })
@@ -1658,6 +1661,7 @@ internal static class VoiceTests
     {
         PredecodeBoundaries();
         foreach(EarlyCase kind in Enum.GetValues(typeof(EarlyCase)))EnglishPredecode(kind);
+        SlowFinalChecks();
         Console.WriteLine("PASS bounded English predecode, exact PCM reuse, changed tails, cancellation and route isolation");
     }
 
@@ -1855,6 +1859,10 @@ internal static class VoiceTests
         string path = Path.Combine(Path.GetTempPath(), "airpilot-" + Guid.NewGuid().ToString("N") + ".wav");
         try
         {
+            if(args.Length==1 && args[0]=="--slow-final-only") {
+                SlowFinalChecks();
+                return 0;
+            }
             if(args.Length==1 && args[0]=="--predecode-only") {
                 EnglishPredecodeChecks();
                 return 0;

@@ -71,6 +71,24 @@ namespace AirPilot
 
         internal bool Current(int id) { lock (finals) return id == phrase; }
 
+        internal static bool SameAudio(byte[] predicted,byte[] captured)
+        {
+            if(predicted==null || captured==null || predicted.Length!=captured.Length)return false;
+            for(int i=0;i<captured.Length;i++)if(predicted[i]!=captured[i])return false;
+            return true;
+        }
+
+        // The only final reader is waiting for its own HTTP request. The
+        // oldest complete recording, never a later queued command, can
+        // justify waiting longer for that request. The arrays are immutable.
+        // Compare outside the capture lock. Do not remove or publish anything.
+        internal bool HasMatchingFinal(byte[] predicted)
+        {
+            byte[] captured;
+            lock(finals) captured=finals.Count==0?null:finals.Peek();
+            return SameAudio(predicted,captured);
+        }
+
         internal byte[] TakePreview(CancellationToken stop, out int id)
         {
             int voiced;
