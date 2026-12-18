@@ -721,7 +721,7 @@ namespace AirPilot
             Select(fixture);
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
-            var initial=await WaitForFixture(fixture);
+            var initial=await WaitForFixture(fixture,FixtureDesktop.IsTemporaryPointerCase(id)?id:0);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
             bool defaultPreview=FixtureDesktop.IsPreviewReviewCase(id) || FixtureDesktop.IsCaptionCase(id);
             if(!defaultPreview)SelectMode(id==1 || id==11 || visionRun?"guide":"background");

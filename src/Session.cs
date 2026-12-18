@@ -166,13 +166,19 @@ namespace AirPilot
         // is still visible before extending its lifetime.
         async Task PointWhileListening(Shot shot,Node node,string name,SpeechHypothesis hint,CancellationToken token)
         {
-            string caption=L("聆听中 · ","Hearing · ")+name;
-            if(overlay!=null && !overlay.SameSpeechPointer(shot,node.Id,Short(caption,65)))ClearSpeechHint();
+            string caption=Short(L("聆听中 · ","Hearing · ")+name,65);
+            if(overlay!=null && !overlay.SameSpeechPointer(shot,node.Id,caption))ClearSpeechHint();
             bool visible=await Task.Run(()=>HintVisible(shot,node,hint,token),token);
             if(latestHint!=hint || !HintCurrent(hint))return;
-            if(visible && CanHint(shot,node) && (node.Role!="checkbox" || voice.CommandSession(hint.Turn.Phrase)))
-                Mark(shot,new Step { Op="point",Id=node.Id },caption,2600,true);
-            else ClearSpeechHint();
+            if(!visible || !CanHint(shot,node) || (node.Role=="checkbox" && !voice.CommandSession(hint.Turn.Phrase))) {
+                ClearSpeechHint();return;
+            }
+            if(overlay!=null && overlay.SameSpeechPointer(shot,node.Id,caption)) {
+                overlay.RefreshPointer(2600);return;
+            }
+            var layer=Overlay.SpeechPointer(shot,node,caption);
+            if(layer==null)ClearSpeechHint();
+            else ShowLayer(layer);
         }
 
         // A partial may draw a temporary outline, never authorize an input.
@@ -199,7 +205,7 @@ namespace AirPilot
             }
             var item=PrepareFieldHint(shot,n,step,text);
             if(item==null) {
-                Mark(shot,new Step { Op="point",Id=n.Id },L("聆听中 · ","Hearing · ")+n.Name,2600,true);
+                await PointWhileListening(shot,n,n.Name,hint,token);
                 return;
             }
             if(item==fieldHint)return;
@@ -398,14 +404,9 @@ namespace AirPilot
             fieldHint=null;
             if (overlay!=null) { var old=overlay; overlay=null; old.Close(); }
         }
-        void Mark(Shot shot,Step step,string text,int ms,bool speechHint=false)
+        void Mark(Shot shot,Step step,string text,int ms)
         {
-            string caption=Short(text,65);
-            if(speechHint && step.Op=="point" && overlay!=null && overlay.SameSpeechPointer(shot,step.Id,caption)) {
-                overlay.RefreshPointer(ms);
-                return;
-            }
-            ShowLayer(new Overlay(shot,step,caption,ms) { SpeechHint=speechHint });
+            ShowLayer(new Overlay(shot,step,Short(text,65),ms));
         }
         void ShowLayer(Overlay layer)
         {

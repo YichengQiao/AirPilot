@@ -18,7 +18,7 @@ namespace AirPilot
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
         string label;
         DateTime end;
-        internal bool SpeechHint { get; set; }
+        internal bool SpeechHint { get; private set; }
         internal int HintSerial { get; private set; }
         internal long HintPaintedAt { get; private set; }
         internal long EditPaintedAt { get; private set; }
@@ -104,8 +104,29 @@ namespace AirPilot
             }
             return new Overlay(boxes,new Step(),"",8500) { Numbered=true };
         }
+        // A temporary speech pointer only needs a rectangle for drawing and
+        // identity digests for invalidation. Do not retain the UIA tree,
+        // page title or field contents. This identity never leaves the layer.
+        GuideAnchor pointer;
+        internal static Overlay SpeechPointer(Shot scene,Node node,string caption)
+        {
+            var identity=GuideAnchor.Create(scene,node.Id);
+            if(identity==null || !identity.Unchanged(scene,node))return null;
+            var box=Outline(scene);
+            box.Nodes.Add(new Node { Id=node.Id,X=node.X,Y=node.Y,W=node.W,H=node.H });
+            return new Overlay(box,new Step { Op="point",Id=node.Id },caption,2600) {
+                SpeechHint=true,pointer=identity
+            };
+        }
+        internal Node SpeechTarget(Shot now)
+        {
+            if(pointer==null || !SpeechHint || Following || HintSerial!=0)return null;
+            var n=pointer.Resolve(now);
+            return n!=null && n.Id==step.Id && pointer.SamePlacement(now,n) && pointer.Unchanged(now,n)?n:null;
+        }
         internal bool StillPointsTo(Shot now)
         {
+            if(pointer!=null)return SpeechTarget(now)!=null;
             return now!=null && Rules.StillBound(shot,now,step);
         }
         internal bool SameSpeechPointer(Shot now,int id,string caption)

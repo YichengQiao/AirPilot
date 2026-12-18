@@ -14,9 +14,13 @@ namespace AirPilot
     {
         internal bool IsValueHint(Shot page,Node field)
         {
+            var box=Rules.Bound(shot,step);
             return SpeechHint && !Following && !ShowActivated && !IsHitTestVisible && HintSerial==0 &&
-                step.Op=="point" && step.Id==field.Id && Rules.SameControl(field,Rules.Bound(shot,step)) &&
-                StillPointsTo(page);
+                step.Op=="point" && step.Id==field.Id && SpeechTarget(page)==field && StillPointsTo(page) &&
+                shot.Nodes.Count==1 && box!=null && box.X==field.X && box.Y==field.Y &&
+                box.W==field.W && box.H==field.H && string.IsNullOrEmpty(shot.Target.Title) &&
+                string.IsNullOrEmpty(box.Name) && string.IsNullOrEmpty(box.Value) && box.ValueHash==null &&
+                string.IsNullOrEmpty(box.RuntimeKey) && shot.Jpeg==null;
         }
     }
 

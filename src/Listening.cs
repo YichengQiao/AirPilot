@@ -380,8 +380,22 @@ namespace AirPilot
                     if(sample==null)sample=new Desktop.SpeechView(shot);
                     task.Result.Observe(sample);
                 }
-                if(overlay!=null && overlay.SpeechHint && !(fieldHint==null?overlay.StillPointsTo(shot):
-                    fieldHint.Matches(shot,fieldHint.Anchor.Resolve(shot))))Unmark();
+                var layer=overlay;
+                if(layer!=null && layer.SpeechHint) {
+                    if(fieldHint!=null) {
+                        if(!fieldHint.Matches(shot,fieldHint.Anchor.Resolve(shot)))Unmark();
+                    } else {
+                        // A covering window can leave the entire UIA tree
+                        // unchanged. Check visibility on the existing sample
+                        // even when the recognizer sends no more words.
+                        var node=layer.SpeechTarget(shot);
+                        bool valid=CanHint(shot,node);
+                        if(valid && latestHint==null)
+                            valid=await Task.Run(()=>Desktop.GuideVisible(shot,node.Id,stop),stop);
+                        if(stop.IsCancellationRequested || target!=window)return null;
+                        if(!valid && overlay==layer && layer.SpeechHint)Unmark();
+                    }
+                }
                 return shot;
             } catch(Exception) {
                 if(hint!=null && !stop.IsCancellationRequested)hint.Invalid=true;

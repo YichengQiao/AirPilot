@@ -90,6 +90,7 @@ namespace AirPilot
             FixtureDesktop.CheckWindow(new IntPtr(browser.Handle),browser.Pid);
             prefs.Bilingual=true;
             prefs.SelectLocalVoice(Ui.Chinese);
+            if(FixtureDesktop.IsTemporaryPointerCase(id)) { await TemporaryPointerLab(initial,id);return; }
             if(id>=1512) { await FieldPrefixLab(initial,id);return; }
             bool stop=id==1507,final=id==1508,next=id==1509,repeat=id==1510;
             int phrase=next?2:1;
@@ -193,6 +194,159 @@ namespace AirPilot
                 Stop();
             }
             await GuideWait(()=>voice.CaptureReleased && !voice.CommandSession(),"Hint fixture did not close.");
+        }
+
+        // Keep the browser's own surface unchanged. Only a separate, inactive
+        // window on the private desktop covers the target's physical bounds.
+        static Window CoverHintTarget(Shot scene,Node node)
+        {
+            var cover=new Window { Width=120,Height=60,WindowStyle=WindowStyle.None,
+                ShowActivated=false,Topmost=true,ShowInTaskbar=false,Background=Brushes.DimGray };
+            try {
+                var handle=new WindowInteropHelper(cover);
+                cover.Show();
+                Require(PlaceGuideLab(handle.Handle,new IntPtr(-1),scene.Left+node.X,scene.Top+node.Y,
+                    node.W,node.H,0x10),"Could not cover the temporary target.");
+                return cover;
+            } catch { cover.Close();throw; }
+        }
+
+        async Task TemporaryPointerLab(Shot initial,int id)
+        {
+            bool coveredFirst=id==1552,retarget=id==1553,stop=id==1554,next=id==1555,box=id==1556;
+            bool coverAfter=id==1551 || box;
+            int phrase=next?2:1;
+            var browser=target;
+            var first=box?One(initial,"checkbox",L("置顶","Pin")):One(initial,"button",L("保存","Save"));
+            var expected=retarget?One(initial,"field",L("备注","Notes")):first;
+            string start=box?PinCommand(true):L("点击保存","Click Save"),notes=L("在备注","Fill Notes");
+            var barrier=new HintBarrier();
+            var delivered=new List<string>();
+            var layers=new HashSet<Overlay>();
+            bool unexpected=false,retired=false;
+            long removal=-1;
+            Overlay shown=null;
+            Window cover=null;
+            Action<int,string> partial=(n,text)=>delivered.Add(n+" "+text);
+            EventHandler observe=delegate {
+                if(overlay!=null) {
+                    if(retired || (layers.Add(overlay) && !overlay.IsValueHint(initial,expected)))unexpected=true;
+                }
+                if(job!=null || decision!=null || fieldHint!=null || tracking!=null || takeover.Armed ||
+                    LiveInputActive || previous!=null)unexpected=true;
+            };
+            Require(Desktop.CopyLabRead==null && hintBarrier==null &&
+                await Task.Run(()=>Desktop.GuideVisible(initial,first.Id,CancellationToken.None)),
+                "The initial pointer target was not unobstructed.");
+            hintBarrier=barrier;
+            voice.PhrasePartial+=partial;
+            CompositionTarget.Rendering+=observe;
+            try {
+                labTimer.Start();
+                await BeginHandsFree();
+                int version=voice.OnsetVersion,generation=voiceGeneration;
+                await HintLabOnset(1);
+                if(coveredFirst) {
+                    cover=CoverHintTarget(initial,first);
+                    Require(!await Task.Run(()=>Desktop.GuideVisible(initial,first.Id,CancellationToken.None)),
+                        "The initial cover missed its target.");
+                }
+                voice.HintLabResult(1,start);
+                await GuideWait(()=>!barrier.Checks.IsEmpty || barrier.Errors!=0,"Missing pointer visibility check.");
+                Require(barrier.Errors==0 && readingHint && delivered.SequenceEqual(new[]{"1 "+start}) &&
+                    barrier.Checks.SequenceEqual(delivered) && overlay==null,"Pointer drew before visibility was checked.");
+                if(retarget) {
+                    voice.HintLabResult(1,notes);
+                    await GuideWait(()=>delivered.Count==2,"The corrected target was not delivered.");
+                    Require(delivered[1]=="1 "+notes,"Wrong corrected pointer request.");
+                } else if(stop) {
+                    SwitchClick(handsFree);
+                    await GuideWait(()=>!recording && !live && voice.CaptureReleased,"Stop waited for the visibility check.");
+                } else if(next) {
+                    await HintLabOnset(2);
+                    Require(spokenTurn.Early==null && spokenTurn.Guide==null && heardViews.ContainsKey(1),
+                        "The next phrase inherited an unfinished pointer.");
+                }
+                Require(readingHint && barrier.Calls==1 && overlay==null && job==null && decision==null,
+                    "Another check or task ran while visibility was blocked.");
+                long released=labTimer.ElapsedMilliseconds;
+                barrier.Release.TrySetResult(true);
+                await GuideWait(()=>barrier.Resumed==1 && !readingHint,"Pointer visibility check did not retire.");
+                if(coverAfter || retarget) {
+                    await GuideWait(()=>overlay!=null && overlay.SpeechHint && overlay.Painted && overlay.InPlace,
+                        "Temporary pointer was never painted.");
+                    shown=overlay;
+                    await CheckHighlight(initial,expected);
+                    firstVerifiedMark=labTimer.ElapsedMilliseconds;
+                    Require(shown==overlay && shown.IsValueHint(initial,expected) && shown.StillPointsTo(initial) &&
+                        fieldHint==null && tracking==null && PendingSpeech && voice.CommandSession(1),
+                        "Wrong geometry, authority or lifetime for a temporary pointer.");
+                    if(coverAfter) {
+                        cover=CoverHintTarget(initial,first);
+                        long covered=labTimer.ElapsedMilliseconds;
+                        Require(!await Task.Run(()=>Desktop.GuideVisible(initial,first.Id,CancellationToken.None)),
+                            "Independent hit test still saw the covered target.");
+                        await GuideWait(()=>overlay==null && !shown.IsVisible,"A silent covered target stayed marked.",2200);
+                        removal=labTimer.ElapsedMilliseconds-covered;
+                        // The normal lifetime is 2600 ms, starting strictly
+                        // after release. Natural expiry cannot satisfy this.
+                        Require(labTimer.ElapsedMilliseconds-released<2500 && delivered.Count==1 &&
+                            barrier.Calls==1 && PendingSpeech && voice.CommandSession(1),
+                            "Pointer expired or received new speech instead of reacting to obstruction.");
+                    }
+                } else Require(overlay==null && layers.Count==0,"A rejected pointer escaped its check.");
+                if(cover!=null) {
+                    retired=true;
+                    cover.Close();cover=null;
+                    var clear=await InspectLab("","","");
+                    var node=One(clear,first.Role,first.Name);
+                    Require(SameLabNode(first,node) && clear.Surface==initial.Surface &&
+                        await Task.Run(()=>Desktop.GuideVisible(clear,node.Id,CancellationToken.None)),
+                        "Removing the cover did not restore the same visible target.");
+                }
+                if(next) {
+                    voice.HintLabLateFinal(1,start);
+                    await GuideWait(()=>!heardViews.ContainsKey(1),"The late first final was not processed.");
+                }
+                if(!stop && !retarget) {
+                    // No recognizer callbacks or fixture reads in this interval.
+                    // Wait for real periodic samples, not just a dispatcher turn.
+                    int reads=0;
+                    Desktop.CopyLabRead=t=>{ if(t.Handle==browser.Handle)Interlocked.Increment(ref reads); };
+                    try {
+                        await GuideWait(()=>Volatile.Read(ref reads)>=2 && speechRead==null,
+                            "Periodic observation stopped before revival could be excluded.");
+                    } finally { Desktop.CopyLabRead=null; }
+                    Require(PendingSpeech && spokenTurn.Phrase==phrase && voice.CommandSession(phrase) &&
+                        overlay==null && job==null && decision==null,"A retired pointer or its action revived.");
+                }
+                if(!stop) {
+                    voice.HintLabResult(phrase,"",true);
+                    await GuideWait(()=>!PendingSpeech && heardViews.Count==0 && overlay==null,"Rejection kept a pointer.");
+                }
+                await Task.Delay(150);
+                Require(!unexpected && (shown==null?layers.Count==0:layers.Count==1 && layers.Contains(shown) &&
+                    !shown.IsVisible) && barrier.Errors==0 && barrier.Checks.SequenceEqual(delivered) &&
+                    delivered.Count==(retarget?2:1),"Unexpected pointer, duplicate check or action.");
+                Require(target==browser && voice.OnsetVersion==version+phrase &&
+                    (stop?!recording && !live:recording && live && voiceGeneration==generation && voice.CommandSession(phrase)) &&
+                    !readingHint && !PendingSpeech && heardViews.Count==0 && overlay==null && tracking==null &&
+                    fieldHint==null && job==null && decision==null && previous==null && approvals==0 && cancellations==0 &&
+                    !LiveInputActive && !takeover.Armed,"Unexpected speech lifetime, authorization or pending command.");
+                await InspectLab("","","");
+                elapsed=labTimer.ElapsedMilliseconds;
+                Console.WriteLine("Controlled pointer {0} lang={1} checks={2} layers={3} removal_ms={4} events=[{5}]",
+                    id,L("zh","en"),barrier.Calls,layers.Count,removal,events);
+            } finally {
+                barrier.Release.TrySetResult(true);
+                if(cover!=null)cover.Close();
+                hintBarrier=null;
+                voice.PhrasePartial-=partial;
+                CompositionTarget.Rendering-=observe;
+                Stop();
+            }
+            await GuideWait(()=>voice.CaptureReleased && !voice.CommandSession() && !live && !recording &&
+                overlay==null && job==null && decision==null,"Temporary pointer fixture did not close.");
         }
 
         async Task UpdateFieldHint(Shot initial,Node field,Overlay original,string text,int checks,bool covered)

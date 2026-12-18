@@ -10,7 +10,7 @@ $refs='WindowsBase','PresentationCore','PresentationFramework' | ForEach-Object 
 & "$fx\csc.exe" /nologo /target:exe /optimize+ /warnaserror+ /platform:x64 /codepage:65001 /langversion:5 `
     /define:AIRPILOT_TRAIL_LAYOUT_TESTS /r:System.Xaml.dll /r:System.Drawing.dll @refs "/out:$exe" `
     "$root\src\Contracts.cs" "$root\src\Local.cs" "$root\src\Overlay.cs" "$root\src\TrailOverlay.cs" `
-    "$PSScriptRoot\TrailLayoutTests.cs"
+    "$root\src\GuideAnchor.cs" "$PSScriptRoot\TrailLayoutTests.cs"
 if ($LASTEXITCODE) { throw 'Cannot compile trail layout tests.' }
 & $exe
 if ($LASTEXITCODE) { throw 'Trail layout regression failed.' }

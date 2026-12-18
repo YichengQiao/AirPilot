@@ -7,6 +7,23 @@ namespace AirPilot
 {
     public static partial class Desktop
     {
+        // Edge can expose a complete control tree before its rendering
+        // surface has resized to the form. Require the initial control to
+        // fit before starting an occlusion experiment. The live visibility
+        // and ownership checks still run independently after setup.
+        internal static bool FixturePaneCovers(Shot shot,Node node)
+        {
+            Frame frame;
+            if(node==null || !Frames.TryGetValue(shot,out frame))return false;
+            using(new PhysicalPixels()) {
+                var root=new IntPtr(shot.Target.Handle);
+                var panes=frame.Panes.Where(x=>GetAncestor(new IntPtr(x.Item2),1)==root).Take(2).ToArray();
+                NativeRect a,b;
+                return panes.Length==1 && GetWindowRect(root,out a) &&
+                    GetWindowRect(new IntPtr(panes[0].Item2),out b) && SurfaceBounds(a,b,GuideRect(shot,node));
+            }
+        }
+
         // Inspect only the cached shape of this sample. Never log UIA names,
         // window captions, page addresses or provider identities.
         internal static string FixtureTree(Shot shot)
@@ -49,7 +66,7 @@ namespace AirPilot
 
         // Called before the first command, or by DisplayLab after moving its
         // empty test form. This only reads. It never navigates or replays input.
-        async Task<Shot> WaitForFixture(Target fixture)
+        async Task<Shot> WaitForFixture(Target fixture,int pointerCase=0)
         {
             Guid run;
             Uri page;
@@ -70,7 +87,7 @@ namespace AirPilot
             Node oldDocument=null,oldEvents=null;
             bool selected=false,visible=false,captured=false,expired=false,providerError=false;
             string last="sample=false",error="none";
-            int samples=0,empty=0,multiple=0;
+            int samples=0,empty=0,multiple=0,panePending=0;
             using(var budget=new CancellationTokenSource(12000)) {
                 for(int attempt=0;attempt<48;attempt++) {
                     try {
@@ -106,6 +123,15 @@ namespace AirPilot
                             now.Left==left && now.Top==top && now.Width==width && now.Height==height;
                         bool ready=complete && same && bounds && doc!=null && !doc.ValueClipped &&
                             doc.ValueHash!=null && eventsReady && form && !string.IsNullOrEmpty(now.Surface);
+                        if(ready && pointerCase!=0) {
+                            bool pin=pointerCase==1556;
+                            string role=pin?"checkbox":"button",label=pin?L("置顶","Pin"):L("保存","Save");
+                            var found=now.Nodes.Where(n=>n.Role==role && n.Name==label).Take(2).ToArray();
+                            if(found.Length!=1 || !Desktop.FixturePaneCovers(now,found[0])) {
+                                ready=false;
+                                if(++panePending==1)Console.WriteLine("Fixture rendering pending before pointer setup.");
+                            }
+                        }
                         if(!ready && (samples==1 || samples%10==0)) {
                             var area=new System.Drawing.Rectangle(now.Left,now.Top,now.Width,now.Height);
                             var screen=System.Windows.Forms.Screen.FromHandle(new IntPtr(fixture.Handle));

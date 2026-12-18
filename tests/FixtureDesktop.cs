@@ -61,7 +61,8 @@ namespace AirPilot
         internal static bool IsListeningControlCase(int test) { return test>=1362 && test<=1372; }
         internal static bool IsFieldEditCase(int test) { return test>=1373 && test<=1385; }
         internal static bool IsValueCase(int test) { return test>=1386 && test<=1399 || test>=1501 && test<=1505; }
-        internal static bool IsHintRefreshCase(int test) { return test>=1506 && test<=1517; }
+        internal static bool IsTemporaryPointerCase(int test) { return test>=1551 && test<=1556; }
+        internal static bool IsHintRefreshCase(int test) { return test>=1506 && test<=1517 || IsTemporaryPointerCase(test); }
         internal static bool IsPreviewReviewCase(int test) { return test>=1518 && test<=1539; }
         internal static bool IsCaptionCase(int test) { return test>=1540 && test<=1550; }
         internal static bool IsSwitchCase(int test)
