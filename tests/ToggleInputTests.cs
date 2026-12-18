@@ -379,6 +379,37 @@ namespace AirPilot
             }
         }
 
+        // Huihui, “勾选这个选集”, 620 ms source lead. The detector keeps
+        // 70 ms of that lead. At 1,305 ms of source audio the decoder would
+        // still return 选项. Inserting a preview exactly at the 125 ms
+        // threshold after the first hit would turn this into a real vote.
+        static void ShiftedEnding()
+        {
+            var intent=new ToggleIntent(true);
+            intent.Freeze(1);
+            var votes=new List<int>();
+            int corrected=0;
+            SpeechSegments detector=null;
+            using(detector=new SpeechSegments(true,a=>{},a=>{
+                int at=detector.LastVoiced/32-70;
+                bool match=at==1180 || at==1230 || at==1255 || at==1280 || at==1305;
+                if(match)votes.Add(at);
+                if(at>=1330)corrected++;
+                string text=match?"勾选这个选项。":at>=1330?"勾选这个选集。":"勾选这个选。";
+                intent.Hear(1,text,"置顶",false,detector.LastVoiced);
+                Check(!intent.Ready && !intent.Claim(),"Shifted near-match became actionable at "+at);
+            },fastPreview:true,scrollControl:true,shareDecoder:true,shortFrames:true,toggleControl:true)) {
+                var loud=Enumerable.Repeat((byte)60,800).ToArray();
+                var quiet=new byte[800];
+                for(int end=25;end<=1525;end+=25)
+                    detector.Add(end<=200 || (end>650 && end<750)?quiet:loud);
+            }
+            Check(votes.SequenceEqual(new[]{1180,1230,1280}) && corrected>0 && intent.Proposal==0,
+                "The shifted near-match no longer exercises three misleading previews and a correction");
+            intent.Hear(1,"勾选这个选集。","置顶",true,0);
+            Check(intent.Ended && !intent.Claim(),"Shifted final reopened an unrelated toggle");
+        }
+
         static void Restart(bool separate,bool quick=false)
         {
             using(var h=new Lab(separate,quick)) {
@@ -429,7 +460,8 @@ namespace AirPilot
                     Quick(separate);Restart(separate,true);
                 }
                 Quick(true,true);Quick(false,true);
-                Console.WriteLine("PASS 46 in-memory voice toggle cases, shared and independent recognizers");
+                ShiftedEnding();
+                Console.WriteLine("PASS 47 in-memory voice toggle cases, shared and independent recognizers");
                 return 0;
             } catch(Exception e) { Console.Error.WriteLine(e.Message);return 1; }
         }
