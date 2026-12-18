@@ -96,6 +96,7 @@ namespace AirPilot
 
         sealed class ToggleTrace
         {
+            internal readonly ToggleReviewTrace Review=new ToggleReviewTrace();
             internal readonly List<ToggleObservation> Heard=new List<ToggleObservation>();
             internal readonly List<string> Stages=new List<string>();
             internal readonly ConcurrentQueue<Tuple<string,long>> Timing=new ConcurrentQueue<Tuple<string,long>>();
@@ -108,6 +109,93 @@ namespace AirPilot
             internal Action Block,Bound;
         }
         volatile ToggleTrace toggleTrace;
+
+        // Keep only the last checkpoint. A snapshot or preflight that throws
+        // never reaches selection or outline. No extra UIA read or retry.
+        sealed class ToggleReviewTrace
+        {
+            internal string Stage="dispatch";
+            internal bool Background;
+            internal CancellationToken Stop;
+            volatile string native="none";
+            bool checkbox,matched,unique,surface,sensitive;
+
+            internal void Start(CancellationToken stop,bool background)
+            {
+                Stop=stop;Background=background;Stage="mode";native="none";
+            }
+            internal void Reject(Shot scene,string name,bool selected)
+            {
+                Stage=selected?"onset":"target";
+                checkbox=scene.Nodes.Any(n=>n.Role=="checkbox");
+                int count=scene.Nodes.Count(n=>n.Role=="checkbox" &&
+                    string.Equals(n.Name,name,StringComparison.OrdinalIgnoreCase));
+                matched=count!=0;unique=count==1;
+                surface=!string.IsNullOrEmpty(scene.Surface);sensitive=scene.Sensitive;
+            }
+            internal void Native(string stage)
+            {
+                // Only the primary, sequential checkpoints are meaningful
+                // here. Parallel surface checks must not overwrite them.
+                switch(stage) {
+                    case "preflight":case "tree":case "request":case "cached":case "attributes":
+                    case "surface":case "names":case "visible":case "state":case "bound":
+                        native=stage;break;
+                }
+            }
+            internal string Summary()
+            {
+                string result="stage="+Stage+" background="+Background+" canceled="+Stop.IsCancellationRequested;
+                if(Stage=="preflight")result+=" native="+native;
+                if(Stage=="target" || Stage=="onset")result+=" checkbox="+checkbox+" matched="+matched+
+                    " unique="+unique+" surface="+surface+" sensitive="+sensitive;
+                return result;
+            }
+        }
+        partial void OnToggleReviewStart(CancellationToken stop,bool background)
+        {
+            var trace=toggleTrace;
+            if(trace!=null)trace.Review.Start(stop,background);
+        }
+        partial void OnToggleReviewStage(string stage)
+        {
+            var trace=toggleTrace;
+            if(trace!=null)trace.Review.Stage=stage;
+        }
+        partial void OnToggleReviewRejected(Shot scene,string name,bool selected)
+        {
+            var trace=toggleTrace;
+            if(trace!=null)trace.Review.Reject(scene,name,selected);
+        }
+        void ReportToggleReview(ToggleReviewTrace review,string permission)
+        {
+            var buttons=Elements(feed).OfType<Button>().Where(b=>permission.Equals(b.Content)).Take(2).ToArray();
+            Console.WriteLine("Toggle approval "+review.Summary()+" backgroundUI="+(mode=="background")+
+                " job="+(job!=null)+" decision="+(decision!=null)+" pending="+(decision!=null && !decision.Task.IsCompleted)+
+                " button="+(buttons.Length!=0)+" uniqueButton="+(buttons.Length==1)+
+                " visible="+buttons.Any(b=>b.IsVisible)+" enabled="+buttons.Any(b=>b.IsEnabled)+
+                " recording="+recording+" armed="+takeover.Armed+" session="+(toggling!=null));
+        }
+        static void CheckToggleReviewTrace()
+        {
+            const string sample="private-canary";
+            var probe=new ToggleReviewTrace();
+            probe.Start(new CancellationToken(true),true);
+            probe.Stage="snapshot";
+            Require(probe.Summary()=="stage=snapshot background=True canceled=True","Missing snapshot diagnostic.");
+            var scene=new Shot { Surface=sample,Sensitive=true };
+            probe.Reject(scene,sample,false);
+            Require(probe.Summary().Contains("stage=target") && probe.Summary().Contains("checkbox=False matched=False"),
+                "Missing absent checkbox diagnostic.");
+            scene.Nodes.Add(new Node { Role="checkbox",Name=sample });
+            probe.Reject(scene,sample,false);
+            Require(probe.Summary().Contains("matched=True unique=True surface=True sensitive=True") &&
+                !probe.Summary().Contains(sample),"Rejected checkbox diagnostic exposed content or lost the match.");
+            probe.Start(CancellationToken.None,true);
+            probe.Stage="preflight";probe.Native("names");probe.Native(sample);
+            Require(probe.Summary()=="stage=preflight background=True canceled=False native=names",
+                "Incorrect preflight diagnostic.");
+        }
 
         // The real recognizer updates the intent before posting UI work.
         // Controlled tests drive the same two entry points without a decoder.
@@ -717,6 +805,7 @@ namespace AirPilot
                 toggling==null && toggleTrace==null && Desktop.ToggleProbe==null && Desktop.ToggleTiming==null,
                 "Voice toggle requires the private Edge fixture with an isolated PCM source.");
             FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
+            if(id==1409)CheckToggleReviewTrace();
             // Controlled cases use this same route with a silent source. No
             // speech is submitted to a recognizer unless the case is spoken.
             if(!spoken) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
@@ -777,12 +866,19 @@ namespace AirPilot
                         Interlocked.Increment(ref trace.Readbacks);
                     }
                 };
-                await BeginToggleReview(id,pin,trace);
-                firstReview=labTimer.ElapsedMilliseconds;
-                Require(decision!=null && !recording && !takeover.Armed && toggling==null,
-                    "Missing separate checkbox approval.");
-                feed.UpdateLayout();
-                var allow=Elements(feed).OfType<Button>().Single(b=>permission.Equals(b.Content));
+                Button allow;
+                Desktop.ToggleTiming=trace.Review.Native;
+                try {
+                    await BeginToggleReview(id,pin,trace);
+                    firstReview=labTimer.ElapsedMilliseconds;
+                    Require(decision!=null && !recording && !takeover.Armed && toggling==null,
+                        "Missing separate checkbox approval.");
+                    feed.UpdateLayout();
+                    allow=Elements(feed).OfType<Button>().Single(b=>permission.Equals(b.Content));
+                } catch {
+                    ReportToggleReview(trace.Review,permission);
+                    throw;
+                } finally { Desktop.ToggleTiming=null; }
                 if(!allow.IsEnabled) {
                     allow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Require(!decision.Task.IsCompleted && !takeover.Armed,"Checkbox approval accepted a click-through.");

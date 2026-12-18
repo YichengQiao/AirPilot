@@ -27,6 +27,9 @@ namespace AirPilot
         }
 
         VoiceToggleSession toggling;
+        partial void OnToggleReviewStart(CancellationToken stop,bool background);
+        partial void OnToggleReviewStage(string stage);
+        partial void OnToggleReviewRejected(Shot scene,string name,bool selected);
         partial void OnToggleHeard(int phrase,string text,bool final,int voiced);
         partial void BeforeToggleClaim();
         partial void OnToggleSent();
@@ -97,6 +100,7 @@ namespace AirPilot
         {
             var stop=source.Token;
             int sound=voice.OnsetVersion;
+            OnToggleReviewStart(stop,actionMode=="background");
             if((id==0 && name==null) || actionMode=="drive" || (calc!=null && calc.Owns(chosen))) {
                 if(desired.HasValue) {
                     Notice(L("未操作。请在普通窗口的后台模式下单独说「勾选」或「取消勾选」，再加上复选框名称。",
@@ -107,7 +111,9 @@ namespace AirPilot
                     "Choose a regular window in Background and enter “Voice toggle” followed by the checkbox name."),true);
                 return;
             }
+            OnToggleReviewStage("snapshot");
             var scene=await Snapshot(chosen,false,stop);
+            OnToggleReviewStage("selection");
             stop.ThrowIfCancellationRequested();
             var fields=scene.Nodes.Where(n=>n.Role=="checkbox" && Desktop.ToggleCandidate(scene,n) &&
                 ToggleSpeech.Label(n.Name));
@@ -129,21 +135,27 @@ namespace AirPilot
             } else field=NamedCheckbox(scene,name);
             bool changed;
             if(field==null || (onset!=null && (!onset.SameWindow(scene) || !onset.Known(field,out changed) || changed))) {
+                OnToggleReviewRejected(scene,name,field!=null);
                 Notice(L("未找到可核实的复选框。请确认名称唯一、状态明确且整个复选框可见。",
                     "Choose a fully visible checkbox with a unique name and a clear checked or unchecked state."),true);
                 return;
             }
 
+            OnToggleReviewStage("placement");
             MakeRoom(scene,field);
+            OnToggleReviewStage("preflight");
             await LiveInputWork(token=>{Desktop.CheckToggle(scene,field,token);return true;},stop);
             if(desired.HasValue) {
+                OnToggleReviewStage("state-command");
                 await SetCheckbox(chosen,scene,field,desired.Value,actionMode,source,sound,phrase);
                 return;
             }
+            OnToggleReviewStage("outline");
             var s=new VoiceToggleSession(scene,field);
             string label=CheckboxAction(field,s.DesiredOn);
             ShowLayer(Overlay.Follow(scene,field,label,actionMode=="background"?90000:60000));
             if(actionMode!="background") {
+                OnToggleReviewStage("preview");
                 int sequence=dispatchSequence;
                 Notice(L("只标出目标。切换到后台核对后才能用语音"+label+"。",
                     "Outlined the checkbox. Review in Background to allow a voice action."));
@@ -157,12 +169,15 @@ namespace AirPilot
                 feed.Children.Add(review.Margin(0,8,0,0));Bottom();return;
             }
             try {
+                OnToggleReviewStage("route");
                 var route=new VoiceRoute(prefs,true);
                 string recognizer=route.ReviewedRecognizer();
                 if(recognizer==null) {
+                    OnToggleReviewStage("recognizer-unavailable");
                     Notice(L("请使用本机语音启动器或已安装的 Windows 识别器。",
                         "Use the local speech launcher or an installed Windows recognizer."),true);return;
                 }
+                OnToggleReviewStage("card");
                 var origin=scene.Nodes.Where(n=>n.Role=="document").Select(n=>Desktop.DriveOrigin(n.Value))
                     .FirstOrDefault(v=>v!=null);
                 string question=L("允许用麦克风"+label+"一次？",label+" once by voice?");
@@ -172,6 +187,7 @@ namespace AirPilot
                 var wait=new CheckBox { Name="WaitForToggleFinal", IsChecked=false, Foreground=Ui.B(Ui.Ink),
                     Content=Ui.Wrap(L("等整句听清后再点击","Wait for the full phrase before clicking"),13,Ui.Ink),
                     Margin=new Thickness(0,0,0,9) };
+                OnToggleReviewStage("approval");
                 if(!await Ask(question,hint+"\n"+WindowId(chosen,origin)+"\n"+recognizer,yes,stop,
                     liveInput:true,reviewOption:wait)) {
                     Notice(L("已取消，未操作复选框。","Canceled. The checkbox was left alone."));return;
