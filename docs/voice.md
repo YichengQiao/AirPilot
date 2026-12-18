@@ -25,6 +25,16 @@ Speech onset can interrupt work before recognition finishes. Only a complete, st
 
 For a short fill or append in Background, check the selected Edge tab and the exact replacement on the approval card. AirPilot can edit a supported field even when a different window is in front. It checks the current page and old value again before sending the change. If it reports that the write was sent but could not be verified, inspect the field before trying again. AirPilot stops the remaining steps, including Save.
 
+### Keep the original text or edit it
+
+With **Listen** on in Background, say “Fill Notes with Green”. Suppose the recognizer returns `green.` and the review shows `Green`. Check the value after the arrow. The other version appears just below it.
+
+- Say or type **“Use the original”** to keep `green.`, including the period. **“Use the suggestion”** switches back to `Green`. You can also click the corresponding button. Give each instruction on its own.
+- To keep just `green`, choose **Edit text**. Type the exact value in the editor and press **Enter** or choose **Review text**. **Discard changes** returns to the previous value for review. The editor treats “Click Save” as literal text.
+- Check the new card and choose **Run once**. Switching versions or opening the editor retires the old approval. A new review checks the same window and field again. If you start talking during an edit, the unfinished text is discarded.
+
+The original is the field value extracted from the recognized command, after any explicit correction. It may contain recognition errors. Short English display values can receive a suggestion. The editor is available for a single local spoken fill or append into a readable, unrestricted field. It accepts one visible line of up to 512 UTF-16 code units, including existing text for an append. A typed request, multi-step plan, model proposal or dedicated dictation has its own review flow. [Windows trials](parity.md#语音填写时保留原文)
+
 ### Switch windows while listening
 
 During hands-free listening, click the window name at the top of the panel. You can also say or type “Switch windows” on its own. Finish any draft in the prompt first. If an action is running, stop it before switching. Opening the window list turns off the microphone and cancels any pending approval.
@@ -218,6 +228,16 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 点「停止任务」不会清空未发送的草稿。草稿还在时，先发送或清空再说下一条。程序在检测到开口时就能中断上一条指令，等整句转写完成后才判断是否为放弃口令。「在备注填入放弃当前任务」中的口令会作为字段值处理，专门听写时也会保留原文。已经发出的操作可能完成，请核对目标窗口再重试。
 
 在「后台」填入或追加短文本时，请先确认 Edge 选中的标签页，再核对卡片上的字段和文字。即使另一个窗口挡在前面，程序也能更新符合条件的字段。发送前会再次检查页面和原值。若提示已发送但无法核实，后续步骤（包括保存）会停止。请先查看字段，避免重复追加。
+
+## 保留原文或编辑文字
+
+在「后台」开启持续聆听，说「在备注填入 Green」。如果识别器返回 `green。`，确认卡可能建议填写 `Green`。箭头后面是当前准备写入的内容，下面的按钮显示另一种写法。
+
+- 单独说或键入「保留原文」，可以保留小写和末尾的句号。说「用建议格式」可以切回 `Green`。也可以点对应按钮。
+- 如果只想保留小写，点「编辑文字」，在卡片里输入 `green`，按 Enter 或点「重新核对」。点「放弃修改」会回到修改前的值，等你再次核对。这里输入的「点保存」会作为文字写入。
+- 核对新卡后，点「确认执行」。换值或打开编辑器时旧确认立即失效。重新核对时会检查原窗口和字段。编辑时重新开口会中断编辑，未确认的修改会丢弃。
+
+原文指从识别结果中提取的字段值。同一句有明确改口时，取改口后的值。原文也可能听错。简短英文显示值可能有格式建议。编辑功能适用于本地识别的单步语音填写或追加，要求字段可读且不受保护。只接受一行可见文字，最多 512 个 UTF-16 代码单元，追加时包含原有文字。键入指令、多步计划、模型提议和专门听写沿用各自的确认流程。[查看本机实测](parity.md#语音填写时保留原文)
 
 ## 持续聆听时切换窗口
 

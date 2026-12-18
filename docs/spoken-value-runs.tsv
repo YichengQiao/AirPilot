@@ -1,0 +1,39 @@
+lang	case	scenario	source	result	approvals	fixture_events	first_end_to_review_ms	reply_end_to_final_ms	selection_to_ready_ms	approve_to_verified_ms
+zh	1386	choose-original-button	tts-asr	PASS	1	Events notes	1098	NA	819	684
+en	1386	choose-original-button	tts-asr	PASS	1	Events notes	1673	NA	799	713
+zh	1387	switch-twice	controlled-callback	PASS	1	Events notes	NA	NA	NA	NA
+en	1387	switch-twice	controlled-callback	PASS	1	Events notes	NA	NA	NA	NA
+zh	1388	lowercase-title	controlled-callback	PASS	1	Events subject	NA	NA	NA	NA
+en	1388	lowercase-title	controlled-callback	PASS	1	Events subject	NA	NA	NA	NA
+zh	1389	append-literal-command	controlled-callback	PASS	1	Events notes notes	NA	NA	NA	NA
+en	1389	append-literal-command	controlled-callback	PASS	1	Events notes notes	NA	NA	NA	NA
+zh	1390	discard-edit	controlled-callback	PASS	1	Events notes	NA	NA	NA	NA
+en	1390	discard-edit	controlled-callback	PASS	1	Events notes	NA	NA	NA	NA
+zh	1391	invalid-text	controlled-callback	PASS	0	Events	NA	NA	NA	NA
+en	1391	invalid-text	controlled-callback	PASS	0	Events	NA	NA	NA	NA
+zh	1392	stop-editor	controlled-callback	PASS	0	Events	NA	NA	NA	NA
+en	1392	stop-editor	controlled-callback	PASS	0	Events	NA	NA	NA	NA
+zh	1393	interrupt-editor	controlled-callback	PASS	0	Events	NA	NA	NA	NA
+en	1393	interrupt-editor	controlled-callback	PASS	0	Events	NA	NA	NA	NA
+zh	1394	changed-during-edit	controlled-callback	PASS	0	Events notes	NA	NA	NA	NA
+en	1394	changed-during-edit	controlled-callback	PASS	0	Events notes	NA	NA	NA	NA
+zh	1395	typed-no-editor	typed	PASS	0	Events	NA	NA	NA	NA
+en	1395	typed-no-editor	typed	PASS	0	Events	NA	NA	NA	NA
+zh	1396	multi-step-no-editor	controlled-callback	PASS	0	Events	NA	NA	NA	NA
+en	1396	multi-step-no-editor	controlled-callback	PASS	0	Events	NA	NA	NA	NA
+zh	1397	two-edits-emoji	controlled-callback	PASS	1	Events notes	NA	NA	NA	NA
+en	1397	two-edits-emoji	controlled-callback	PASS	1	Events notes	NA	NA	NA	NA
+zh	1398	choose-original-voice	tts-asr	PASS	1	Events notes	1045	807	856	743
+en	1398	choose-original-voice	tts-asr	PASS	1	Events notes	1845	1254	829	749
+zh	1399	type-original-say-suggestion	pcm-controlled-final	PASS	1	Events notes	NA	NA	NA	NA
+en	1399	type-original-say-suggestion	pcm-controlled-final	PASS	1	Events notes	NA	NA	NA	NA
+zh	1501	changed-before-selection	pcm-controlled-final	PASS	0	Events notes	NA	NA	NA	NA
+en	1501	changed-before-selection	pcm-controlled-final	PASS	0	Events notes	NA	NA	NA	NA
+zh	1502	compound-selection	pcm-controlled-final	PASS	0	Events	NA	NA	NA	NA
+en	1502	compound-selection	pcm-controlled-final	PASS	0	Events	NA	NA	NA	NA
+zh	1503	selection-after-stop	pcm-controlled-final	PASS	0	Events	NA	NA	NA	NA
+en	1503	selection-after-stop	pcm-controlled-final	PASS	0	Events	NA	NA	NA	NA
+zh	1504	quoted-selection-literal	pcm-controlled-final	PASS	1	Events notes	NA	NA	NA	NA
+en	1504	quoted-selection-literal	pcm-controlled-final	PASS	1	Events notes	NA	NA	NA	NA
+zh	1505	guided-original-period	pcm-controlled-final	PASS	1	Events notes	NA	NA	NA	NA
+en	1505	guided-original-period	pcm-controlled-final	PASS	1	Events notes	NA	NA	NA	NA
