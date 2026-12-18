@@ -19,6 +19,12 @@ namespace AirPilot
     public sealed partial class VoiceInput
     {
         internal Action PredecodeCompletedProbe;
+        internal Action<int> HintSkippedProbe;
+        partial void OnHintSkipped(int phrase)
+        {
+            var skipped=HintSkippedProbe;
+            if(skipped!=null)skipped(phrase);
+        }
         partial void OnPredecodeCompleted()
         {
             var completed=PredecodeCompletedProbe;
@@ -142,6 +148,8 @@ internal static class VoiceTests
     static void SpeechStreamCheck(string path, string language, string[] phrases, bool live)
     {
         var pcm = SpeechAudio.ReadFile(path);
+        Func<int> level=null;
+        int peak=0,boundaries=0;
         using (var sourceReady = new ManualResetEvent(false))
         using (var stopped = new ManualResetEvent(false))
         using (var heard = new ManualResetEvent(false))
@@ -153,6 +161,7 @@ internal static class VoiceTests
                 var block = new byte[Math.Min(1600, pcm.Length - offset)];
                 Buffer.BlockCopy(pcm, offset, block, 0, block.Length);
                 send(block);
+                peak=Math.Max(peak,level());
                 // Longer transfer clips can otherwise fill the bounded SAPI
                 // queue while this fake source is running 30x faster than real time.
                 if (offset % 4800 == 0) Thread.Sleep(pcm.Length > 10 * SpeechAudio.BytesPerSecond ? 15 : 5);
@@ -169,6 +178,8 @@ internal static class VoiceTests
             bool wrongHint = false;
             string latest = null;
             string error = "";
+            level=()=>input.CommandLevel;
+            input.CommandSegmentClosed+=id=>boundaries++;
             input.Error += s => error = s;
             input.PhraseStarted += id => { starts.Add(id); open = id; };
             input.Partial += text => { hints++; latest = text; };
@@ -185,6 +196,8 @@ internal static class VoiceTests
             else Check(results.Count == 0, "Transcript committed before releasing the key");
             input.Finish();
             Check(stopped.WaitOne(5000), "Recognition did not end");
+            Check(boundaries==0 && input.CommandLevel==0 && (live?peak>0 && peak<=100:peak==0),
+                "SAPI command meter or synthesized boundary");
             Check(error.Length == 0, error);
             string separator = language == "zh-CN" ? "" : " ";
             Check(results.Count == (live ? phrases.Length : 1), "Wrong number of commits");
@@ -270,6 +283,96 @@ internal static class VoiceTests
         Action callback;
         Check(queue.TryTake(out callback, 5000), "Missing queued voice event");
         return callback;
+    }
+
+    static void CommandFeedbackCheck()
+    {
+        var listener=new TcpListener(IPAddress.Loopback,0);
+        listener.Start();
+        try {
+            // Hold each synthetic source open while the test supplies real
+            // 50 ms blocks. Never call a sink after its recording has ended.
+            using(var sources=new BlockingCollection<Action<byte[]>>())
+            using(var queue=new BlockingCollection<Action>())
+            using(var input=new VoiceInput((send,stop,live)=>{
+                sources.Add(send);
+                while(!stop())Thread.Sleep(5);
+            }) { Language="en-US",Endpoint="http://"+listener.LocalEndpoint,Post=queue.Add }) {
+                var seen=new List<string>();
+                input.CommandSegmentClosed+=id=>seen.Add("closed "+id);
+                input.PhraseReady+=(id,text)=>seen.Add("ready "+id);
+                input.Error+=text=>seen.Add("error "+text);
+                var quiet=new byte[1600];
+                var soft=Enumerable.Repeat((byte)2,1600).ToArray();
+                var loud=Enumerable.Repeat((byte)60,1600).ToArray();
+                Action<byte[]> send=null;
+                Action source=()=>{
+                    Check(sources.TryTake(out send,5000) && input.CommandLevel==0,"Missing or stale initial command level");
+                };
+                Action<int> frames=n=>{ for(int i=0;i<Math.Abs(n);i++)send(n>0?loud:quiet); };
+                Action answer=()=>Reply(listener,false,input.Language,"OK",input.Model);
+                Check(input.CommandLevel==0,"Idle command meter active");
+                input.Start(true);source();
+                frames(-20);
+                Check(input.CommandLevel==0 && queue.Count==0 && !listener.Pending(),"Silence generated command feedback");
+                send(soft);
+                int low=input.CommandLevel;
+                Check(low>0 && SpinWait.SpinUntil(()=>input.CommandLevel==0,1500),"Command meter did not expire");
+                frames(10);
+                Check(input.CommandLevel>low && input.CommandLevel<=100 && queue.Count==0,"PCM strength or per-frame dispatch");
+                frames(-12);
+                Check(input.CommandLevel==0 && queue.Count==0 && !listener.Pending(),"Premature acoustic boundary");
+                frames(-1);
+                Next(queue)();
+                Check(seen.SequenceEqual(new[]{"closed 1"}),"Boundary needed a transcript or reported the wrong phrase");
+                answer();Next(queue)();
+                frames(10);frames(-13);
+                answer();Next(queue)();Next(queue)();
+                Check(seen.SequenceEqual(new[]{"closed 1","ready 1","closed 2","ready 2"}) &&
+                    !listener.Pending() && queue.Count==0,"Repeated, missing or unordered acoustic boundary");
+
+                // A delayed UI can outlive a phrase, the whole generation,
+                // or an explicit stop. A fresh phrase 1 must not revive it.
+                input.Language="zh-CN";input.Model="sensevoice";
+                foreach(string kind in new[]{"new onset","retire","finish","cancel","replace"}) {
+                    input.Start(true);source();seen.Clear();
+                    frames(10);frames(-13);
+                    var delayed=Next(queue);
+                    answer();var result=Next(queue);
+                    if(kind=="new onset")frames(2);
+                    if(kind=="retire")Check(input.RetireCommands(),"Could not retire a pending command");
+                    if(kind=="finish") { send(soft);input.Finish(); }
+                    if(kind=="cancel") { send(soft);input.Cancel(); }
+                    if(kind=="replace") { send(soft);input.Start(true);source();frames(2); }
+                    delayed();result();
+                    Check(!seen.Contains("closed 1") && queue.Count==0,"Stale command boundary after "+kind);
+                    if(kind=="finish" || kind=="cancel")Check(input.CommandLevel==0,"Live level after "+kind);
+                }
+                input.Cancel();
+                Check(input.CommandLevel==0,"Cancelled generation left a level");
+                input.Start(true);source();seen.Clear();
+                frames(10);frames(-13);
+                Next(queue)();answer();Next(queue)();
+                Check(seen.SequenceEqual(new[]{"closed 1","ready 1"}),"New Sense session lost its boundary");
+
+                foreach(string kind in new[]{"key","dictation","scroll","toggle"}) {
+                    if(kind=="key")input.Start(false);
+                    if(kind=="dictation")input.StartDictation(CancellationToken.None);
+                    if(kind=="scroll")input.StartScrolling(CancellationToken.None,id=>{});
+                    if(kind=="toggle")input.StartToggle(CancellationToken.None,id=>{},(p,t,f,v)=>{});
+                    source();seen.Clear();frames(10);
+                    Check(input.CommandLevel==0,"Command meter exposed "+kind);
+                    if(kind!="key") {
+                        frames(-13);answer();Next(queue)();
+                        Check(seen.SequenceEqual(new[]{"ready 1"}) && queue.Count==0,"Command boundary escaped "+kind);
+                    }
+                    input.Cancel();
+                }
+                Check(SpinWait.SpinUntil(()=>input.CaptureReleased,5000) && !listener.Pending() && queue.Count==0,
+                    "Command feedback triggered additional work");
+            }
+        } finally { listener.Stop(); }
+        Console.WriteLine("PASS command levels, expiry, acoustic boundaries, stale callbacks and dedicated capture isolation");
     }
 
     // Dictation closes the microphone before a slow decoder returns.
@@ -1269,6 +1372,67 @@ internal static class VoiceTests
         } finally {hints.Stop();finals.Stop();}
     }
 
+    // Keep phrase 1 open until the decoder has consumed a second snapshot.
+    // Closing it sooner could discard that snapshot even without suppression.
+    static void RecoverCommandHints(bool separate)
+    {
+        var finals=new TcpListener(IPAddress.Loopback,0);
+        var hints=separate?new TcpListener(IPAddress.Loopback,0):finals;
+        finals.Start();
+        if(separate)hints.Start();
+        try {
+            string language=separate?"en-US":"zh-CN",model=separate?"whisper-1":"sensevoice";
+            using(var sources=new BlockingCollection<Action<byte[]>>())
+            using(var skipped=new BlockingCollection<int>())
+            using(var events=new BlockingCollection<Action>())
+            using(var input=new VoiceInput((send,stop,live)=>{
+                sources.Add(send);
+                while(!stop())Thread.Sleep(5);
+            }){ Language=language, Model=model, Endpoint="http://"+finals.LocalEndpoint, WhisperPartials=true,
+                HintEndpoint=separate?"http://"+hints.LocalEndpoint:null, Post=events.Add }) {
+                var seen=new List<string>();
+                input.HintSkippedProbe=skipped.Add;
+                input.PhrasePartial+=(id,text)=>seen.Add("hint "+id+" "+text);
+                input.PhraseReady+=(id,text)=>seen.Add("ready "+id+" "+text);
+                input.Final+=text=>seen.Add("final "+text);
+                input.Error+=text=>seen.Add("error "+text);
+                input.Stopped+=()=>seen.Add("stopped");
+                input.Start(true);
+                Action<byte[]> feed;
+                Check(sources.TryTake(out feed,5000),"Missing command hint source");
+                Action<byte,int> frames=(value,count)=>{
+                    var block=Enumerable.Repeat(value,1600).ToArray();
+                    for(int i=0;i<count;i++)feed(block);
+                };
+                Func<byte,int,int,byte[]> pcm=(value,count,padding)=>
+                    Enumerable.Repeat(value,count*1600).Concat(new byte[padding*1600]).ToArray();
+
+                frames(30,10);
+                Reply(hints,true,language,"Rejected","sensevoice",expectedPcm:pcm(30,10,6));
+                frames(30,6);
+                int phrase;
+                Check(skipped.TryTake(out phrase,5000) && phrase==1 && events.Count==0 && !hints.Pending() &&
+                    !finals.Pending(),"A failed hint retried, surfaced a result or stopped the decoder");
+                frames(0,13);
+                Reply(finals,false,language,"First",model,expectedPcm:pcm(30,16,13));
+                Next(events)();
+                Check(seen.SequenceEqual(new[]{"ready 1 First","final First"}),"Hint failure displaced the first final");
+
+                frames(45,10);
+                Reply(hints,false,language,"Draft","sensevoice",expectedPcm:pcm(45,10,6));
+                Next(events)();
+                Check(seen.Last()=="hint 2 Draft","Next phrase did not resume provisional recognition");
+                frames(0,13);
+                Reply(finals,false,language,"Second",model,expectedPcm:pcm(45,10,13));
+                Next(events)();
+                input.Finish();Next(events)();
+                Check(seen.SequenceEqual(new[]{"ready 1 First","final First","hint 2 Draft",
+                    "ready 2 Second","final Second","stopped"}) && !hints.Pending() && !finals.Pending() &&
+                    skipped.Count==0 && events.Count==0,"Recovered hint duplicated or replaced a command");
+            }
+        } finally { if(separate)hints.Stop();finals.Stop(); }
+    }
+
     static void PrivateVoiceRoute(bool live, bool enabled = true)
     {
         var hints=new TcpListener(IPAddress.Loopback,0);
@@ -1359,6 +1523,7 @@ internal static class VoiceTests
             using(var decoded=new ManualResetEvent(false))
             using(var resume=new ManualResetEvent(false))
             using(var finish=new ManualResetEvent(false))
+            using(var release=new ManualResetEvent(false))
             using(var events=new BlockingCollection<Action>())
             using(var input=new VoiceInput((send,stop,live)=>{
                 Check(live,"Expected a continuous source.");
@@ -1371,6 +1536,7 @@ internal static class VoiceTests
                     Check(finish.WaitOne(5000),"Resumed speech hint blocked capture.");
                 }
                 for(;next<frames.Count;next++)send(frames[next]);
+                Check(release.WaitOne(5000),"Acoustic boundary did not release the source.");
             }) { Language="en-US", Model="whisper-1", Key="", Endpoint="http://"+finals.LocalEndpoint,
                 HintEndpoint="http://"+hints.LocalEndpoint, WhisperPartials=true, LocalDictationPreviews=grant,
                 Post=events.Add }) {
@@ -1378,6 +1544,7 @@ internal static class VoiceTests
                 int predictions=0;
                 input.PredecodeCompletedProbe=()=>{ Interlocked.Increment(ref predictions);decoded.Set(); };
                 input.PhraseStarted+=id=>seen.Add("start "+id);
+                input.CommandSegmentClosed+=id=>seen.Add("closed "+id);
                 input.PhrasePartial+=(id,text)=>seen.Add("hint "+id+" "+text);
                 input.PhraseMissed+=id=>seen.Add("miss "+id);
                 input.PhraseReady+=(id,text)=>seen.Add("ready "+id+" "+text);
@@ -1403,6 +1570,12 @@ internal static class VoiceTests
                         Check(seen.SequenceEqual(new[]{"hint 1 Continued."}),"Resumption escaped the first phrase.");
                         seen.Clear();finish.Set();
                     }
+                    if(!cancel) {
+                        Next(events)();
+                        Check(seen.SequenceEqual(new[]{"closed 1"}),"Predicted silence changed the boundary: "+kind);
+                        seen.Clear();
+                    }
+                    release.Set();
                     bool decode=!attempt || failed || !projected.SequenceEqual(actual);
                     if(decode)Reply(finals,false,"en-US","Actual.",expectedPcm:actual);
                     if(!cancel)Next(events)();
@@ -1414,7 +1587,7 @@ internal static class VoiceTests
                         !hints.Pending() && !finals.Pending() && events.Count==0,
                         "Unexpected predecode, changed PCM, stale or duplicate result: "+kind+" predictions="+
                         predictions+" "+String.Join(", ",seen));
-                } finally { resume.Set();finish.Set(); }
+                } finally { resume.Set();finish.Set();release.Set(); }
             }
         } finally { hints.Stop();finals.Stop(); }
     }
@@ -1615,6 +1788,7 @@ internal static class VoiceTests
             SpokenCorrections();
             OnePhraseCheck();
             Console.WriteLine("PASS one-phrase capture, ignored tail buffers and independent microphone cancellation");
+            CommandFeedbackCheck();
             OnsetTimestampCheck();
             PhraseOrderCheck(false, false);
             PhraseOrderCheck(true, false);
@@ -1635,6 +1809,9 @@ internal static class VoiceTests
             WhisperPreviewCheck(false, true);
             SeparateHints(false);
             SeparateHints(true);
+            RecoverCommandHints(false);
+            RecoverCommandHints(true);
+            Console.WriteLine("PASS per-phrase preview recovery on shared and independent command decoders");
             EnglishPredecodeChecks();
             PrivateVoiceRoute(false);
             PrivateVoiceRoute(true);

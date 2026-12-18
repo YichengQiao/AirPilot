@@ -576,7 +576,7 @@ namespace AirPilot
             // controls and renderer are ready. Only wait before the first request.
             await WaitForFixture(fixture);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
-            if(!FixtureDesktop.IsPreviewReviewCase(id))
+            if(!FixtureDesktop.IsPreviewReviewCase(id) && !FixtureDesktop.IsCaptionCase(id))
                 SelectMode(id==1 || id==11 || visionRun?"guide":"background");
             string title=L("标题","Title"),notes=L("备注","Notes");
             string expectedTitle="",expectedNotes="",log="";
@@ -605,6 +605,8 @@ namespace AirPilot
             if(id>=1501 && id<=1504) { await ValueReplySafetyLab(initial,id);return; }
             if(id==1505) { await GuidedValueLab(initial);return; }
             if(FixtureDesktop.IsHintRefreshCase(id)) { await HintRefreshLab(initial,id);return; }
+            if(id>=1548 && id<=1550) { await SpokenCaptionLab(initial,id);return; }
+            if(FixtureDesktop.IsCaptionCase(id)) { await LiveCaptionLab(initial,id);return; }
             if(id>=1534 && id<=1539) { await PreviewRevisionLab(initial,id);return; }
             if(id>=1529 && id<=1533) { await PreviewCheckboxLab(initial,id);return; }
             if(FixtureDesktop.IsPreviewReviewCase(id)) { await PreviewReviewLab(initial,id);return; }

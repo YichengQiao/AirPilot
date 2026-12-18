@@ -63,10 +63,11 @@ namespace AirPilot
         internal static bool IsValueCase(int test) { return test>=1386 && test<=1399 || test>=1501 && test<=1505; }
         internal static bool IsHintRefreshCase(int test) { return test>=1506 && test<=1517; }
         internal static bool IsPreviewReviewCase(int test) { return test>=1518 && test<=1539; }
+        internal static bool IsCaptionCase(int test) { return test>=1540 && test<=1550; }
         internal static bool IsSwitchCase(int test)
         {
             return (test>=1301 && test<=1345) || IsCheckboxStateCase(test) || IsListeningControlCase(test) ||
-                IsFieldEditCase(test) || IsValueCase(test) || IsHintRefreshCase(test) || IsPreviewReviewCase(test);
+                IsFieldEditCase(test) || IsValueCase(test) || IsHintRefreshCase(test) || IsPreviewReviewCase(test) || IsCaptionCase(test);
         }
         internal static bool IsToggleCase(int test) { return test>=1401 && test<=1437; }
         internal static bool IsSpokenToggle(int test)
@@ -123,7 +124,8 @@ namespace AirPilot
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
                 ((test==720 || test==721 || test==723 || test==724 || test==730 || (test>=732 && test<=740) || IsSpokenScroll(test) || test==1109 || test==1211 ||
                   test==1301 || test==1312 || test==1321 || test==1333 || test==1346 || test==1360 ||
-                  test==1362 || test==1386 || test==1398 || test==1518 || test==1529 || test==1539 || IsSpokenToggle(test)) && !bilingual) ||
+                  test==1362 || test==1386 || test==1398 || test==1518 || test==1529 || test==1539 ||
+                  (test>=1548 && test<=1550) || IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test==1007 || test==1008 || test>=501 && test<=515 || IsDictationCase(test) || IsScrollCase(test) ||
