@@ -147,7 +147,7 @@ namespace AirPilot
                 button.HorizontalAlignment=HorizontalAlignment.Left;
                 feed.Children.Add(button.Margin(0,8,0,0));Bottom();return;
             }
-            var route=new VoiceRoute(prefs,true);
+            var route=CurrentVoiceRoute(true);
             string recognizer=route.ReviewedRecognizer();
             if(recognizer==null) {
                 Unmark();

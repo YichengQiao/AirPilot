@@ -16,6 +16,7 @@ param(
     [ValidateRange(1601,1613)][int[]]$PlannerCase,
     [ValidateRange(1701,1704)][int[]]$PointerCase,
     [ValidateRange(1705,1711)][int[]]$PointerDriveCase,
+    [ValidateRange(1826,1838)][int[]]$OfflineSpeechCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',
@@ -88,7 +89,10 @@ if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
 if (!$Bilingual -and ($DictationCase | Where-Object { $_ -in 720,721,723,724,730 -or $_ -ge 732 })) {
     throw 'Dictation cases 720, 721, 723, 724, 730 and 732 through 740 require -Bilingual with both local recognizers running.'
 }
-$panelOnly=$PointerCase -or ($PointerDriveCase -and $PointerDriveCase -notcontains 1711) -or
+if ($PSBoundParameters.ContainsKey('OfflineSpeechCase') -and (!$PrivateDesktop -or !$OfflineSpeechCase -or $Sense -or $Bilingual)) {
+    throw 'Offline speech cases require a private desktop without external speech services.'
+}
+$panelOnly=($OfflineSpeechCase -and !($OfflineSpeechCase -ge 1831)) -or $PointerCase -or ($PointerDriveCase -and $PointerDriveCase -notcontains 1711) -or
     ($DisplayCase -and $DisplayCase.Count -eq 1 -and $DisplayCase[0] -in 1007,1008)
 if (($DisplayCase -contains 1008) -and !$PrivateDesktop) {
     throw 'The primary display panel check requires -PrivateDesktop.'
@@ -97,8 +101,8 @@ if ($PrivateDesktop) {
     # Resolve conflicting selectors before any optional fixture preparation.
     $selectors=@($PSBoundParameters.Keys | Where-Object { $_ -ne 'BuildOnly' -and $_ -match '(Case|Only)$' })
     if ($ManualTakeover -or $AttendedDrive -or $selectors.Count -ne 1 -or
-        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase','VoiceScrollCase','VoiceToggleCase','PlannerCase','PointerCase','PointerDriveCase','DisplayCase' -or
-        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase -or $VoiceToggleCase -or $PlannerCase -or $PointerDriveCase -or $panelOnly)) {
+        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase','VoiceScrollCase','VoiceToggleCase','PlannerCase','PointerCase','PointerDriveCase','DisplayCase','OfflineSpeechCase' -or
+        !($OfflineSpeechCase -or $GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase -or $VoiceToggleCase -or $PlannerCase -or $PointerDriveCase -or $panelOnly)) {
         throw 'Choose one private case group, including pointer settings, or display panel case 1007 or 1008.'
     }
     if (!$Bilingual -and ($VoiceScrollCase | Where-Object { $_ -in 802,817,820,831,832,834,835,836,840,841,842 })) {
@@ -167,6 +171,8 @@ $labSources+="$PSScriptRoot\WindowSwitchLab.cs"
 $labSources+="$PSScriptRoot\SpokenWindowSwitchLab.cs"
 $labSources+="$PSScriptRoot\PairedCommandLab.cs"
 $labSources+="$PSScriptRoot\PairedPageLab.cs"
+$labSources+="$PSScriptRoot\OfflineSetupLab.cs"
+$labSources+="$PSScriptRoot\OfflineCommandLab.cs"
 $labSources+="$PSScriptRoot\SpokenWindowCopyLab.cs"
 $labSources+="$PSScriptRoot\CopyRevisionLab.cs"
 $labSources+="$PSScriptRoot\ChoiceLab.cs"
@@ -208,7 +214,7 @@ $labSources+="$PSScriptRoot\PointerAuthorityLab.cs"
 $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[IO.File]::ReadAllText("$PSScriptRoot\CalcFixture.py")
 [IO.File]::WriteAllText($worker,$code,[Text.UTF8Encoding]::new($false))
 & "$fx\csc.exe" /nologo /platform:x64 /target:exe /codepage:65001 /langversion:5 /main:AirPilot.BrowserLab @refs `
-    /r:System.Xaml.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Drawing.dll `
+    /r:System.Xaml.dll /r:System.IO.Compression.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Drawing.dll `
     /r:System.Windows.Forms.dll "/win32manifest:$base\src\App.manifest" "/out:$exe" @sources "$PSScriptRoot\BrowserLab.cs" `
     "$PSScriptRoot\InteractiveTests.cs" "$PSScriptRoot\SpokenDesktop.cs" "$PSScriptRoot\PictureLab.cs" "$PSScriptRoot\SpokenLab.cs" @labSources
 if ($LASTEXITCODE) { throw 'Browser lab failed to build.' }
@@ -252,6 +258,7 @@ if ($VoiceToggleCase) { $ids=$VoiceToggleCase }
 if ($PlannerCase) { $ids=$PlannerCase }
 if ($PointerCase) { $ids=$PointerCase }
 if ($PointerDriveCase) { $ids=$PointerDriveCase }
+if ($OfflineSpeechCase) { $ids=$OfflineSpeechCase }
 $savedHome=$env:AIRPILOT_CALC_HOME
 try {
     if ($SheetCase) { $env:AIRPILOT_CALC_HOME=Join-Path (& "$base\tools\Prepare-Calc.ps1") 'program' }
@@ -259,7 +266,7 @@ try {
         foreach ($id in $ids) {
             $extra=@()
             if ($PrivateDesktop) { $extra+='--private' }
-            $browser=if ($id -ge 1705 -and $id -le 1710) { 'unused' } else { $edge }
+            $browser=if (($id -ge 1705 -and $id -le 1710) -or ($id -ge 1826 -and $id -le 1830)) { 'unused' } else { $edge }
             & $exe $browser "$PSScriptRoot\fixtures\lab.html" $lang $id $log $VisionPort $Sense.IsPresent $Bilingual.IsPresent $ManualTakeover.IsPresent $AttendedDrive.IsPresent $LabMonitor @extra
             if ($LASTEXITCODE) { $failed++ }
         }

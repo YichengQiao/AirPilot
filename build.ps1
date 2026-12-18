@@ -8,7 +8,7 @@ try {
     $csc = Join-Path $fx 'csc.exe'
     if (!(Test-Path -LiteralPath $csc)) { throw 'Windows x64 with .NET Framework 4.8 is required.' }
     $common = @('/nologo','/platform:x64','/codepage:65001','/optimize+','/langversion:5','/r:System.Xaml.dll',
-        '/r:System.Net.Http.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
+        '/r:System.IO.Compression.dll','/r:System.Net.Http.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
     foreach ($ref in 'WindowsBase','PresentationFramework','PresentationCore','UIAutomationClient','UIAutomationTypes','System.Speech') {
         $common += "/r:$fx\WPF\$ref.dll"
     }

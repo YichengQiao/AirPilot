@@ -84,7 +84,8 @@ namespace AirPilot
                 if (tray != null) { tray.Visible=false; tray.Dispose(); }
                 if (bridge != null) bridge.Dispose();
                 if (calc != null) { calc.Dispose(); calc=null; }
-                voice.Dispose(); Unmark();
+                CancelOfflineSetup();
+                voice.Dispose(); ReleaseOfflineSpeech(); Unmark();
             };
         }
 
@@ -219,6 +220,7 @@ namespace AirPilot
             practice.HorizontalAlignment=HorizontalAlignment.Left;
             h.Children.Add(practice); hero.Children.Add(h.Margin(17,0,0,0));
             feed.Children.Add(hero.Margin(0,4,0,12));
+            if(CanShowOfflineSpeech && target==null)AddOfflineEntry();
             feed.Children.Add(Ui.Txt(L("试试这些指令","Try a command"),12,Ui.Muted,true).Margin(4,0,0,5));
             Example("\uE7C9",L("高亮标题","Highlight Title"),L("标注","Point"));
             Example("\uE8A9",L("带我填写表单","Walk me through this form"),L("分步指引","Guide"));
@@ -254,6 +256,8 @@ namespace AirPilot
             AutomationProperties.SetName(targetButton,choose);
             modes.Root.IsHitTestVisible=!busy;
             modelName.Text=prefs.Provider=="local"?L("本地指令","Local commands"):prefs.Profile().Model;
+            audio.ToolTip=offlineVoice==null?L("语音菜单","Voice menu"):OfflineStopped?OfflineStoppedMessage:
+                L("离线语音 · SenseVoice","Offline speech · SenseVoice")+(offlineChinese?" · zh-CN":" · en-US");
             bool listening=recording && (dictation==null || !(dictation.Next??dictation).Released) &&
                 (toggling==null || !toggling.Released);
             status.Text=toggling!=null?(listening?L("语音开关 · 仅一句","Voice toggle · One phrase"):
@@ -289,6 +293,7 @@ namespace AirPilot
         void Popup(string title,WindowSwitch keep=null)
         {
             if(job!=null || recording) return;
+            CancelOfflineSetup();
             if(keep==null)EndWindowSwitch();
             else if(!CurrentSwitch(keep))return;
             if(watchingPicture!=null)Unmark();
@@ -298,7 +303,7 @@ namespace AirPilot
             pop.Children.Add(Ui.LineUp(null,Ui.Tool("\uE711",L("返回","Back"),HidePicker),Ui.Txt(title,15,Ui.Ink,true)).Margin(2,0,0,7));
             ((ScrollViewer)page.Children[1]).ScrollToTop();
         }
-        void HidePicker() { EndWindowSwitch();StopInspect();picker=false; page.Children[1].Visibility=Visibility.Collapsed;pop.Children.Clear(); }
+        void HidePicker() { CancelOfflineSetup();EndWindowSwitch();StopInspect();picker=false; page.Children[1].Visibility=Visibility.Collapsed;pop.Children.Clear(); }
         async void Choose()
         {
             if(recording && live) { ChooseListeningWindow();return; }
@@ -412,6 +417,9 @@ namespace AirPilot
             selectionGeneration++; HidePicker(); Unmark(); voice.Silence();
             var settings=prefs.SettingsDraft();
             if(new Settings(settings,this).ShowDialog()==true){
+                if(settings.Locale!=prefs.Locale || settings.SpeechEndpoint!=prefs.SpeechEndpoint ||
+                    settings.SpeechKey!=prefs.SpeechKey || settings.SpeechModel!=prefs.SpeechModel ||
+                    settings.PreferWindowsSpeech!=prefs.PreferWindowsSpeech)ReleaseOfflineSpeech();
                 prefs=settings;
                 string draft=input.Text; Compact(false);
                 Build(); input.Text=draft; RefreshTray(); ConfigureBridge();

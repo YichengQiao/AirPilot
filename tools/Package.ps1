@@ -13,7 +13,9 @@ $files = [ordered]@{
     'Uninstall.ps1'    = Join-Path $PSScriptRoot 'Uninstall.ps1'
 }
 $version = [version](Get-Item -LiteralPath $files['AirPilot.exe']).VersionInfo.FileVersion
-$name = 'AirPilot-' + $version.ToString(3) + '-win-x64.zip'
+$label = (Get-Item -LiteralPath $files['AirPilot.exe']).VersionInfo.ProductVersion
+if ($label -notin @($version.ToString(3), ($version.ToString(3) + '-dev'))) { throw 'Unexpected release label.' }
+$name = 'AirPilot-' + $label + '-win-x64.zip'
 $folder = Join-Path $root 'dist'
 [IO.Directory]::CreateDirectory($folder) | Out-Null
 $zip = Join-Path $folder $name

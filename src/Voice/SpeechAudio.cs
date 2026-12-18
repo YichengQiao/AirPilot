@@ -212,7 +212,8 @@ namespace AirPilot
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
         bool speaking, openingScroll;
-        int tailOffers, resumedVoice;
+        int tailOffers, resumedVoice, missingLead;
+        readonly bool padCommandLead;
         const int EndSilence=650*32;
         const int RollingBytes=6*SpeechAudio.BytesPerSecond, DictationBytes=12*SpeechAudio.BytesPerSecond;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst, fullPreviewInterval;
@@ -222,7 +223,7 @@ namespace AirPilot
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
               bool fastPreview = false, bool scrollControl = false, bool independentDictation = false,
               bool shareDecoder = false, bool fullDictation = false, bool shortFrames = false, bool toggleControl = false,
-              bool screenBackground = false)
+              bool screenBackground = false, bool padCommandLead = false)
         {
             this.live = live;
             this.emit = emit;
@@ -230,6 +231,7 @@ namespace AirPilot
             if(started!=null)Started+=delegate { started(); };
             this.fastPreview = fastPreview;
             this.screenBackground=screenBackground && live && !scrollControl && !fullDictation && !toggleControl;
+            this.padCommandLead=padCommandLead && this.screenBackground;
             quickToggle=toggleControl && fastPreview && scrollControl && shortFrames;
             this.shortFrames=quickToggle || (shortFrames && fastPreview && scrollControl && !shareDecoder);
             // The separate local hint decoder can overlap the first two
@@ -354,6 +356,10 @@ namespace AirPilot
                 speaking = true;
                 var started=Started;
                 if(started!=null)started(firstLoudAt);
+                // A command may start before four 50 ms pre-roll frames
+                // have accumulated. Restore that context for the native
+                // English final only. Never delay or pad live input or hints.
+                if(padCommandLead && pcm.Length==1600)missingLead=(6-lead.Count)*1600;
                 while (lead.Count > 0)
                 {
                     byte[] chunk = lead.Dequeue();
@@ -368,7 +374,8 @@ namespace AirPilot
             silence = loud ? 0 : silence + pcm.Length;
             if (silence >= EndSilence || speech.Length >= SpeechAudio.BytesPerSecond * 25)
             {
-                emit(speech.ToArray());
+                emit(FinalAudio());
+                missingLead=0;
                 speech.SetLength(0);
                 LastVoiced=0;
                 tailOffers=resumedVoice=0;
@@ -448,7 +455,15 @@ namespace AirPilot
                 QuietTail(predicted);
             }
         }
-        internal byte[] Remaining() { return speaking && speech.Length > 0 ? speech.ToArray() : null; }
+        byte[] FinalAudio()
+        {
+            if(missingLead==0)return speech.ToArray();
+            int length=(int)speech.Length;
+            var padded=new byte[missingLead+length];
+            Buffer.BlockCopy(speech.GetBuffer(),0,padded,missingLead,length);
+            return padded;
+        }
+        internal byte[] Remaining() { return speaking && speech.Length > 0 ? FinalAudio() : null; }
         public void Dispose() { speech.Dispose(); }
     }
 

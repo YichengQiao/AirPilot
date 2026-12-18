@@ -84,7 +84,7 @@ namespace AirPilot
             };
             voice.Error += text => {
                 if(LiveInputActive)CancelTask();
-                Compact(false); HidePicker(); Notice(text,true);
+                Compact(false); HidePicker(); Notice(OfflineStopped?OfflineStoppedMessage:text,true);
             };
             voice.PhraseReady += SpeechReady;
             voice.Stopped += delegate {
@@ -222,7 +222,10 @@ namespace AirPilot
         {
             if(recording || job!=null) { Stop();return; }
             Popup(L("语音输入","Speak a command"));
-            if(prefs.Bilingual) {
+            if(CanShowOfflineSpeech)
+                ExampleMenu("\uE720",L("离线语音","Offline speech"),ShowOfflineSpeech,
+                    OfflineLabel);
+            if(offlineVoice==null && prefs.Bilingual) {
                 bool useChinese=prefs.Locale!="zh-CN";
                 ExampleMenu("\uE8C1",useChinese?L("切换到中文语音","Switch to Chinese speech"):
                     L("切换到英文语音","Switch to English speech"),delegate {
@@ -279,9 +282,18 @@ namespace AirPilot
         {
             readonly string language,endpoint,model,key,hint;
             readonly bool partials,windows,localDictation;
+            readonly PortableSpeech offline;
 
-            internal VoiceRoute(Preferences settings,bool continuous)
+            internal VoiceRoute(Preferences settings,bool continuous,PortableSpeech worker=null,bool chinese=false)
             {
+                if(worker!=null) {
+                    offline=worker;
+                    language=chinese?"zh-CN":"en-US";
+                    endpoint=key="";
+                    model="sensevoice";
+                    partials=localDictation=continuous;
+                    return;
+                }
                 language=string.IsNullOrEmpty(settings.Locale)?(Ui.Chinese?"zh-CN":"en-US"):settings.Locale;
                 windows=(settings.PreferWindowsSpeech || string.IsNullOrWhiteSpace(settings.SpeechEndpoint)) &&
                     VoiceInput.Languages().Contains(language,StringComparer.OrdinalIgnoreCase);
@@ -299,6 +311,8 @@ namespace AirPilot
             }
 
             internal bool CanPair { get { return localDictation; } }
+            internal bool Unavailable { get { return offline!=null && !offline.Available; } }
+            internal bool MissingRecognizer { get { return offline==null && !windows && string.IsNullOrWhiteSpace(endpoint); } }
 
             internal string CheckboxPrompt(bool check)
             {
@@ -309,6 +323,7 @@ namespace AirPilot
 
             internal string ReviewedRecognizer()
             {
+                if(offline!=null)return "SenseVoice · "+language+" · "+L("离线","Offline");
                 if(windows)return "Windows · "+language;
                 if(!string.IsNullOrEmpty(key))return null;
                 if(endpoint==Preferences.LocalVoiceUrl && model=="whisper-1")
@@ -320,6 +335,8 @@ namespace AirPilot
 
             internal void Apply(VoiceInput input)
             {
+                input.PortableTranscribe=offline==null?null:
+                    (Func<byte[],string,CancellationToken,string>)offline.Transcribe;
                 input.Language=language;
                 input.Endpoint=endpoint;
                 input.Key=key;
@@ -333,10 +350,25 @@ namespace AirPilot
         void StartVoice(bool continuous,string path,VoiceRoute approved=null)
         {
             if(LiveInputActive!=(approved!=null)) { Stop();return; }
-            BeginVoice(continuous,path,approved??new VoiceRoute(prefs,continuous));
+            var route=approved??CurrentVoiceRoute(continuous);
+            if(approved==null && route.MissingRecognizer && CanShowOfflineSpeech && !recording && job==null) {
+                heldMic=false;
+                ShowOfflineSpeech();
+                if(picker)pop.Children.Insert(1,Ui.Wrap(L("Windows 缺少所选语言的识别器。可启用离线语音，或在设置中选择其他识别器。",
+                    "Windows has no recognizer for this language. Enable offline speech or change the recognizer in Settings."),13,Ui.Mint).Margin(2,0,2,8));
+                return;
+            }
+            BeginVoice(continuous,path,route);
         }
         void BeginVoice(bool continuous,string path,VoiceRoute route)
         {
+            if(route.Unavailable) {
+                heldMic=false;
+                if(recording || job!=null || windowSwitch!=null)Stop();
+                if(!recording && job==null && OfflineStopped)ShowOfflineSpeech();
+                else Notice(OfflineStoppedMessage,true);
+                return;
+            }
             ForgetWindowPair();
             selectionGeneration++;
             hintGeneration++;
@@ -359,7 +391,7 @@ namespace AirPilot
         }
         void HoldBegin()
         {
-            if (OwnedWindows.Count>0) return;
+            if (OwnedWindows.Count>0 || offlineSetup!=null) return;
             if(LiveInputActive) {Stop();return;}
             if(job!=null) CancelTask();
             Reveal();
@@ -376,6 +408,7 @@ namespace AirPilot
         }
         void Stop()
         {
+            if(offlineSetup!=null)HidePicker();
             ForgetWindowPair();
             if(windowSwitch!=null)HidePicker();
             commandRoute=null;

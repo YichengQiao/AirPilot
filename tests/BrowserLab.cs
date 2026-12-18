@@ -367,6 +367,7 @@ namespace AirPilot
         [STAThread]
         static int Main(string[] args)
         {
+            if(args.Length==1 && args[0]==PortableSpeech.WorkerArgument)return PortableSpeech.RunWorker();
             Preferences.Isolated=true;
             if(args.Length==2 && args[0]=="--handoff-audio" && (args[1]=="zh" || args[1]=="en")) {
                 try { Cockpit.CheckHandoffAudio(args[1]=="zh");return 0; }
@@ -388,6 +389,7 @@ namespace AirPilot
                     throw new InvalidOperationException("Invalid BrowserLab route or arguments.");
             } catch(Exception error) { Console.Error.WriteLine(error);return 1; }
             int id=int.Parse(args[3]), result=1;
+            if(id>=1826 && id<=1838)Cockpit.SetOfflineLab(id);
             string testTemp=null, root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
             if(id==22 || id==23) {
                 testTemp=Path.Combine(root,"sheet-"+RunId);
@@ -412,7 +414,8 @@ namespace AirPilot
             host.Loaded+=async delegate {
                 try {
                     if(args.Length>7 && bool.Parse(args[7]))host.CheckLocalVoices(args[2]=="zh");
-                    if(id==1007 || id==1008) await host.DisplayPanelLab(id==1008);
+                    if(id>=1826 && id<=1830)await host.OfflineSetupLab(id);
+                    else if(id==1007 || id==1008) await host.DisplayPanelLab(id==1008);
                     else if(id==1701 || id==1702)await host.PointerSettingsLab(id);
                     else if(id==1703 || id==1704)await host.PointerAuthorityLab(id);
 #if AIRPILOT_POINTER_LAB
@@ -429,6 +432,7 @@ namespace AirPilot
                     Console.WriteLine(row);
                     File.AppendAllText(args[4],row+Environment.NewLine,Encoding.UTF8);
                     host.Quit();
+                    if(id>=1826 && id<=1838)host.EndOfflineLab();
                     app.Shutdown();
                 }
             };
@@ -746,7 +750,7 @@ namespace AirPilot
             bool correctionSuite=id>=1801 && id<=1825;
             bool pairedForm=(id>=1557 && id<=1577) ||
                 id==1580 || (id>=1586 && id<=1589);
-            bool backgroundForm=(fieldChange || correctionSuite || pairedForm) && FixtureDesktop.PrivateWorker;
+            bool backgroundForm=(fieldChange || correctionSuite || pairedForm || (id>=1831 && id<=1838)) && FixtureDesktop.PrivateWorker;
             if(backgroundForm)SelectMode("background");
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
@@ -806,6 +810,7 @@ namespace AirPilot
             if(id>=1548 && id<=1550) { await SpokenCaptionLab(initial,id);return; }
             if(id==1578 || id==1579) { await TranscriptEditLab(initial,id);return; }
             if(fieldChange) { await FieldChangeLab(initial,id);return; }
+            if(id>=1831 && id<=1838) { await OfflineCommandLab(initial,id);return; }
             if(quickAudio) { await QuickAudioLab(initial,id);return; }
             if((id>=1803 && id<=1806) || id==1809 || id==1810) { await QuickCorrectionLab(initial,id);return; }
             if(id>=1817 && id<=1820) { await QuickRetirementLab(initial,id);return; }

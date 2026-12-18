@@ -53,6 +53,7 @@ namespace AirPilot
         [STAThread]
         public static int Main(string[] args)
         {
+            if(args.Length==1 && args[0]==PortableSpeech.WorkerArgument)return PortableSpeech.RunWorker();
             if (args.Length>0 && args[0]=="--mcp") return Bridge.RunStdio();
             var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
             if (args.Length>0 && args[0]=="--practice") {

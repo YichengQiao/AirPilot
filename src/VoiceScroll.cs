@@ -158,7 +158,7 @@ namespace AirPilot
                     holdPreview=true;
                     return;
                 }
-                var route=new VoiceRoute(prefs,true);
+                var route=CurrentVoiceRoute(true);
                 string recognizer=route.ReviewedRecognizer();
                 if(recognizer==null) {
                     Notice(L("请使用本机语音启动器或已安装的 Windows 识别器。",

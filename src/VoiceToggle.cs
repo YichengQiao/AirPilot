@@ -171,7 +171,7 @@ namespace AirPilot
             }
             try {
                 OnToggleReviewStage("route");
-                var route=new VoiceRoute(prefs,true);
+                var route=CurrentVoiceRoute(true);
                 string recognizer=route.ReviewedRecognizer();
                 if(recognizer==null) {
                     OnToggleReviewStage("recognizer-unavailable");

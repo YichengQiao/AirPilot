@@ -9,7 +9,7 @@ $refs = 'WindowsBase','PresentationFramework','PresentationCore','UIAutomationCl
     ForEach-Object { "/r:$fx\WPF\$_.dll" }
 $sources = (Get-ChildItem -LiteralPath "$root\src" -Recurse -File -Filter '*.cs').FullName
 & "$fx\csc.exe" /nologo /target:exe /codepage:65001 /langversion:5 /platform:x64 /main:AirPilot.TransferIntentTests `
-    /r:System.Xaml.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll `
+    /r:System.Xaml.dll /r:System.IO.Compression.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll `
     /r:System.Drawing.dll /r:System.Windows.Forms.dll @refs "/out:$exe" @sources "$PSScriptRoot\TransferIntentTests.cs"
 if ($LASTEXITCODE) { throw 'Transfer intent test build failed.' }
 & $exe

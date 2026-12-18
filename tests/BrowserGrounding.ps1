@@ -20,7 +20,7 @@ $refs=@('WindowsBase','PresentationFramework','PresentationCore','UIAutomationCl
 $sources=Get-ChildItem -LiteralPath "$root\src" -Recurse -Filter '*.cs' -File | ForEach-Object FullName
 $exe=Join-Path $out 'BrowserGrounding.exe'
 & "$fx\csc.exe" /nologo /platform:x64 /target:exe /codepage:65001 /langversion:5 /main:AirPilot.BrowserGrounding @refs `
-    /r:System.Xaml.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Drawing.dll `
+    /r:System.Xaml.dll /r:System.IO.Compression.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Drawing.dll `
     /r:System.Management.dll /r:System.Windows.Forms.dll "/win32manifest:$root\src\App.manifest" "/out:$exe" @sources "$PSScriptRoot\BrowserGrounding.cs"
 if ($LASTEXITCODE) { throw 'Browser grounding build failed.' }
 if ($BuildOnly) { return }

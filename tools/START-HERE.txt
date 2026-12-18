@@ -1,11 +1,16 @@
-AirPilot  ·  Windows x64  ·  0.2.0
+AirPilot  ·  Windows x64  ·  0.3.0-dev
 
 Unzip the entire folder. Start AirPilot.exe on Windows 10/11 with .NET
 Framework 4.8. No administrator access or API key is needed for practice.
-You can type every practice step. Voice needs a Windows recognizer or a
-separately configured speech service. No speech models ship in this ZIP.
+Try typed commands first. For voice, use a Windows recognizer or open
+Offline speech. Download the optional CPU model and runtime (about 258 MB)
+or import a verified AirPilot cache. Setup checks a synthetic sample with
+the microphone off. No Python or speech server is required for this mode.
+Choose Offline speech again on the next launch to reuse the local files.
 完整解压后运行 AirPilot.exe，打开练习便笺，在预览模式输入「在标题填入周五例会」。
 确认标注位置后再切换到后台核对并批准。便携包不含语音模型，打字练习可离线完成。
+点「离线语音」可下载约 258 MB 的模型和运行库，或导入已有缓存。启用时只转写合成示例，
+不打开麦克风。下次启动可再次启用，复用已校验的文件，无需 Python 或语音服务器。
 
 1. Choose Practice or run AirPilot.exe --demo. Stay in Preview first.
 2. Try “Highlight Title” and “Fill Notes with Friday at 10”.

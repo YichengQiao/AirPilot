@@ -49,7 +49,7 @@ $refs=@('WindowsBase','PresentationFramework','PresentationCore','UIAutomationCl
 $sources=Get-ChildItem -LiteralPath "$base\src" -Recurse -Filter '*.cs' -File | ForEach-Object FullName
 $exe=Join-Path $out 'CrossAppTests.exe'
 & "$fx\csc.exe" /nologo /platform:x64 /target:exe /codepage:65001 /langversion:5 /main:AirPilot.CrossAppTests @refs `
-    /r:System.Xaml.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Drawing.dll `
+    /r:System.Xaml.dll /r:System.IO.Compression.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Drawing.dll `
     /r:System.Windows.Forms.dll "/win32manifest:$base\src\App.manifest" "/out:$exe" @sources `
     "$PSScriptRoot\CrossAppTests.cs" "$PSScriptRoot\InteractiveTests.cs" "$PSScriptRoot\SpokenDesktop.cs"
 if ($LASTEXITCODE) { throw 'Cross-app tests failed to build.' }

@@ -42,6 +42,8 @@ namespace AirPilot
         internal string HintEndpoint { get; set; }
         // Set by the approved built-in route, never inferred from a model name.
         internal bool LocalDictationPreviews { get; set; }
+        // Raw 16 kHz mono PCM. A session uses exactly one recognition route.
+        internal Func<byte[],string,CancellationToken,string> PortableTranscribe { get; set; }
         public event Action<string> Partial, Final, Error;
         public event Action Stopped;
         public event Action SpeechStarted;
@@ -474,6 +476,7 @@ namespace AirPilot
             readonly Action toggleClosed;
             internal volatile bool HintsClosed;
             readonly string file, language, endpoint, key, model, hintEndpoint;
+            readonly Func<byte[],string,CancellationToken,string> portable;
             readonly CancellationTokenSource cancel;
             readonly CancellationToken lifetime;
             public volatile bool Finishing;
@@ -506,21 +509,23 @@ namespace AirPilot
                 key = host.Key;
                 model = host.Model;
                 string hint=host.HintEndpoint;
+                portable=host.PortableTranscribe;
+                if(portable!=null && (!String.IsNullOrEmpty(host.Endpoint) || !String.IsNullOrEmpty(key) ||
+                    !String.IsNullOrEmpty(hint) || model!="sensevoice" || (language!="zh-CN" && language!="en-US")))
+                    throw new InvalidOperationException("Invalid offline speech configuration. · 本机语音配置不兼容。");
                 bool separate=language=="en-US" && model=="whisper-1" &&
                     String.IsNullOrEmpty(key) && !String.IsNullOrWhiteSpace(hint) && hint!=endpoint;
                 if(whisperPartials && separate)hintEndpoint=hint;
-                // Ordinary hands-free commands on the built-in bilingual
-                // route only. Keep live input and custom services unchanged.
-                anticipateSilence=continuous && file==null && dictationLimit==0 && freeze==null &&
-                    host.LocalDictationPreviews && hintEndpoint!=null && LocalAudio(hintEndpoint) && LocalAudio(endpoint) &&
-                    new Uri(hintEndpoint).Port!=new Uri(endpoint).Port;
-                bool builtIn=host.LocalDictationPreviews && file==null && String.IsNullOrEmpty(key) && LocalAudio(endpoint) &&
-                    (model=="sensevoice" || (separate && LocalAudio(hint) && new Uri(hint).Port!=new Uri(endpoint).Port));
-                prepareClient=whisperPartials && builtIn;
+                bool granted=host.LocalDictationPreviews && file==null && String.IsNullOrEmpty(key);
+                bool localSense=model=="sensevoice" && (portable!=null || LocalAudio(endpoint));
+                bool localPair=separate && LocalAudio(endpoint) && LocalAudio(hint);
+                bool builtIn=granted && (localSense || (localPair && new Uri(hint).Port!=new Uri(endpoint).Port));
+                // Only the bilingual HTTP route has a separate English
+                // decoder available for speculative work.
+                anticipateSilence=Commands && builtIn && hintEndpoint!=null;
+                prepareClient=portable==null && whisperPartials && builtIn;
                 screenBackground=Commands && builtIn;
-                if(Paired && !(host.LocalDictationPreviews && host.WhisperPartials && String.IsNullOrEmpty(key) &&
-                    LocalAudio(endpoint) && (model=="sensevoice" || (language=="en-US" && model=="whisper-1" &&
-                    host.HintEndpoint!=endpoint && LocalAudio(host.HintEndpoint)))))
+                if(Paired && !(granted && host.WhisperPartials && (localSense || localPair)))
                     throw new InvalidOperationException("Two phrases require the local speech launcher. · 请使用本机语音启动器听写两句。");
                 this.lifetime=lifetime;
                 cancel=lifetime.CanBeCanceled?CancellationTokenSource.CreateLinkedTokenSource(lifetime):
@@ -555,7 +560,7 @@ namespace AirPilot
                 try
                 {
                     cancel.Token.ThrowIfCancellationRequested();
-                    if (endpoint.Length == 0) WindowsSpeech();
+                    if (portable==null && endpoint.Length == 0) WindowsSpeech();
                     else Whisper();
                 }
                 catch (Exception ex)
@@ -847,6 +852,23 @@ namespace AirPilot
                 engine.LoadGrammar(new Grammar(outbound) { Priority=15 });
             }
 
+            string Decode(LoopbackWhisper client,byte[] pcm,CancellationToken stop,bool preview=false)
+            {
+                if(portable==null)return client.Transcribe(pcm,stop,preview);
+                stop.ThrowIfCancellationRequested();
+                // Keep the existing per-request budgets. Even if a worker
+                // finishes after cancellation, never publish its late result.
+                using(var limit=CancellationTokenSource.CreateLinkedTokenSource(stop)) {
+                    limit.CancelAfter(preview?PreviewTimeoutMs:45000);
+                    try {
+                        string text=portable(pcm,language,limit.Token);
+                        limit.Token.ThrowIfCancellationRequested();
+                        if(text!=null && text.Length<=4000)return text;
+                    } catch(Exception) { stop.ThrowIfCancellationRequested(); }
+                }
+                throw new VoiceProblem(chinese?"本机语音识别失败，请重试。":"Offline speech recognition failed. Try again.");
+            }
+
             // Exactly one worker consumes previews, shared or independent.
             int failedHintSegment = -1;
             bool Hint(WhisperQueue segments, LoopbackWhisper recognizer, byte[] chunk, int id,int voiced)
@@ -860,7 +882,7 @@ namespace AirPilot
                 string hint;
                 try {
                     host.OnToggleTransport(this,"begin",voiced,chunk.Length);
-                    hint = recognizer.Transcribe(chunk, cancel.Token, true);
+                    hint = Decode(recognizer,chunk,cancel.Token,true);
                     host.OnToggleTransport(this,"return",voiced,chunk.Length);
                     hint = Normalize(hint);
                 }
@@ -949,7 +971,7 @@ namespace AirPilot
                         var parts=check(text,audio,clip=>{
                             if(!host.CommandSession(number))return "";
                             limit.Token.ThrowIfCancellationRequested();
-                            return Normalize(stt.Transcribe(clip,limit.Token));
+                            return Normalize(Decode(stt,clip,limit.Token));
                         });
                         return !limit.IsCancellationRequested && host.CommandSession(number)?parts:null;
                     } catch(OperationCanceledException) { cancel.Token.ThrowIfCancellationRequested(); }
@@ -960,7 +982,7 @@ namespace AirPilot
 
             void Whisper()
             {
-                var stt = new LoopbackWhisper(endpoint, key, model, language);
+                var stt = portable==null?new LoopbackWhisper(endpoint,key,model,language):null;
                 var segments = new WhisperQueue(hintEndpoint!=null);
                 int started=0,completed=0;
                 SpeechSegments detector=null;
@@ -994,7 +1016,8 @@ namespace AirPilot
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
                     scrollControl:Freeze!=null,independentDictation:DictationLimit>0 && hintEndpoint!=null,
                     shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews,shortFrames:ShortCapture,
-                    toggleControl:QuickToggle,screenBackground:screenBackground))
+                    toggleControl:QuickToggle,screenBackground:screenBackground,
+                    padCommandLead:portable!=null && language=="en-US"))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     if(Commands)detector.FramePower+=Measure;
@@ -1041,7 +1064,7 @@ namespace AirPilot
                             bool identical=WhisperQueue.SameAudio(predicted,chunk);
                             if(anticipateSilence)host.OnPredecodeCompared(completed+1,predicted!=null,identical);
                             host.OnEnglishDecode(completed+1,identical?"reuse":"full_begin");
-                            string phrase=Normalize(identical?prepared:stt.Transcribe(chunk,cancel.Token));
+                            string phrase=Normalize(identical?prepared:Decode(stt,chunk,cancel.Token));
                             host.OnEnglishDecode(completed+1,"ready");
                             predicted=null;
                             prepared=null;
@@ -1056,7 +1079,7 @@ namespace AirPilot
                         byte[] tail = detector.Remaining();
                         if (tail != null)
                         {
-                            string phrase = Normalize(stt.Transcribe(tail, cancel.Token));
+                            string phrase = Normalize(Decode(stt,tail,cancel.Token));
                             if (phrase.Length > 0) host.Transcript(this,continuous?++completed:0,phrase);
                             else if (!continuous) throw new VoiceProblem(NoSpeech);
                             else host.Unclear(this,++completed);

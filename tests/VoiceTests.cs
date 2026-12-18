@@ -106,7 +106,11 @@ internal static partial class VoiceTests
         }
         SpeechStreamCheck(path, language, phrases, true);
         SpeechStreamCheck(path, language, phrases, false);
-        if (testDictation) WindowsDictationCheck(language, SpeechAudio.ReadFile(path));
+        if (testDictation) {
+            var pcm=SpeechAudio.ReadFile(path);
+            WindowsDictationCheck(language,pcm);
+            PortableSingle(pcm,path);
+        }
     }
 
     // Feed a multi-sentence clip, then keep the source open until SAPI itself
@@ -1527,6 +1531,167 @@ internal static partial class VoiceTests
     enum EarlyCase { Exact, BrokenQuiet, NoZeroPair, LastByte, Continued, Canceled, NoGrant, Failed,
         Resumed, ResumedLastByte, ResumedCancel }
 
+    // No HTTP server, Windows recognizer or audio device. Reuse an existing
+    // synthesized WAV in the full suite, without creating an intermediate file.
+    static void PortableSingle(byte[] pcm,string file=null)
+    {
+        int captures=0,calls=0;
+        using(var done=new ManualResetEvent(false))
+        using(var input=new VoiceInput((send,stop,live)=>{captures++;send(pcm);}) {
+            Model="sensevoice",Language="en-US",WhisperPartials=true,LocalDictationPreviews=true
+        }) {
+            string result=null,error=null;
+            input.PortableTranscribe=(audio,language,token)=>{
+                calls++;
+                Check(language=="en-US" && token.CanBeCanceled && audio.SequenceEqual(pcm),"Expected only raw PCM");
+                return "  Fill Notes with Green.  ";
+            };
+            input.PhraseReady+=(id,text)=>result=id+" "+text;
+            input.Error+=message=>error=message;
+            input.Stopped+=()=>done.Set();
+            if(file==null)input.Start(false);else input.LoadWave(file);
+            Check(done.WaitOne(5000) && error==null && result=="0 Fill Notes with Green." &&
+                calls==1 && captures==(file==null?1:0),"Offline single-input route, language or PCM changed");
+        }
+    }
+
+    static void PortableCommands(bool granted)
+    {
+        var pcm=PauseFrames(10,-7,7,-13);
+        byte[] left,right;
+        Check(SpeechAudio.SplitAtPause(pcm,out left,out right),"Missing offline test pause");
+        using(var ui=new BlockingCollection<Action>())
+        using(var sources=new BlockingCollection<Action<byte[]>>())
+        using(var input=new VoiceInput((send,stop,live)=>{
+            sources.Add(send);
+            while(!stop())Thread.Sleep(1);
+        }) {Model="sensevoice",Language="zh-CN",Post=ui.Add,CheckPause=SpokenCommand.CheckPause,
+            WhisperPartials=granted,LocalDictationPreviews=granted}) {
+            const string full="在备注填入green改成gold。";
+            var seen=new List<string>();
+            int halves=0,calls=0;
+            input.PortableTranscribe=(audio,language,token)=>{
+                calls++;
+                Check(language=="zh-CN" && !token.IsCancellationRequested,"Route changed during a phrase");
+                if(audio.SequenceEqual(pcm))return full;
+                if(audio.SequenceEqual(left)) { halves++;return "在备注填入green。"; }
+                if(audio.SequenceEqual(right)) { halves++;return "改成gold。"; }
+                return audio.Length==16*1600?"在 备 注":"";
+            };
+            input.PhraseStarted+=id=>seen.Add("start "+id);
+            input.PhrasePartial+=(id,text)=>seen.Add("hint "+id+" "+text);
+            input.CommandSegmentClosed+=id=>seen.Add("closed "+id);
+            input.PhraseMissed+=id=>seen.Add("miss "+id);
+            input.PhraseReady+=(id,text)=>{
+                var parts=input.PausedWords;
+                seen.Add("ready "+id+" "+text);
+                Check(granted?parts!=null && parts.First=="在备注填入green。" && parts.Next=="改成gold。":parts==null,
+                    "Wrong offline pause evidence");
+            };
+            input.Error+=message=>seen.Add("error");
+            input.Start(true);
+            Action<byte[]> send;
+            Check(sources.TryTake(out send,5000),"Missing synthetic source");
+            input.Language="en-US";
+            input.PortableTranscribe=(a,l,t)=>"Wrong generation";
+            input.LocalDictationPreviews=input.WhisperPartials=!granted;
+            Action<byte[],int,int> feed=(data,start,end)=>{
+                for(int pos=start;pos<end;pos+=1600) {
+                    var frame=new byte[1600];Buffer.BlockCopy(data,pos,frame,0,1600);send(frame);
+                }
+            };
+            feed(pcm,0,10*1600);
+            Next(ui)();
+            if(granted)Next(ui)();
+            Check(seen.SequenceEqual(granted?new[]{"start 1","hint 1 在备注"}:new[]{"start 1"}),
+                "Unauthorized, missing or unpaired offline preview");
+            seen.Clear();
+            feed(pcm,10*1600,pcm.Length);
+            Next(ui)();Next(ui)();
+            Check(seen.SequenceEqual(new[]{"closed 1","ready 1 "+full}) && input.PausedWords==null &&
+                halves==(granted?2:0) && (granted || calls==1),"Offline final, grant or snapshot changed");
+            seen.Clear();
+            var unclear=PauseFrames(4,-13);
+            feed(unclear,0,unclear.Length);
+            Next(ui)();Next(ui)();Next(ui)();
+            Check(seen.SequenceEqual(new[]{"start 2","closed 2","miss 2"}),"Empty offline final displaced a phrase");
+            input.Cancel();
+            Check(SpinWait.SpinUntil(()=>input.CaptureReleased,5000),"Offline capture did not close");
+        }
+    }
+
+    static void PortableChecks()
+    {
+        PortableLead();
+        var pcm=PauseFrames(5);
+        PortableSingle(pcm);
+        PortableCommands(true);
+        PortableCommands(false);
+        foreach(int count in new[]{1,2}) {
+            int calls=0,released=0;
+            var ready=new List<int>();
+            using(var done=new ManualResetEvent(false))
+            using(var input=new VoiceInput((send,stop,live)=>{
+                var loud=Enumerable.Repeat((byte)30,1600).ToArray();
+                for(int i=0;i<3;i++) {
+                    send(loud);send(loud);
+                    for(int j=0;j<13;j++)send(new byte[1600]);
+                }
+                Check(stop(),"Offline dictation did not seal at its approved limit");
+            }) {Language="en-US",Model="sensevoice",WhisperPartials=true,LocalDictationPreviews=true,
+                PortableTranscribe=(a,l,t)=>"Phrase "+(++calls)}) {
+                input.DictationCaptured+=()=>released++;
+                input.PhraseReady+=(id,text)=>ready.Add(text=="Phrase "+id?id:0);
+                input.Stopped+=()=>done.Set();
+                if(count==1)input.StartDictation(CancellationToken.None);
+                else input.StartPairedDictation(CancellationToken.None);
+                Check(done.WaitOne(5000) && calls==count && released==1 && input.CaptureReleased &&
+                    ready.SequenceEqual(Enumerable.Range(1,count)),"Offline dictation exceeded or lost a phrase");
+            }
+        }
+        foreach(string bad in new[]{"endpoint","hint","key","model","locale","grant","partials"}) {
+            using(var input=new VoiceInput((send,stop,live)=>{throw new Exception("Unexpected capture");}) {
+                Model=bad=="model"?"whisper-1":"sensevoice",Language=bad=="locale"?"fr-FR":"zh-CN",
+                Endpoint=bad=="endpoint"?"http://127.0.0.1:1":"",HintEndpoint=bad=="hint"?"http://127.0.0.1:2":null,
+                Key=bad=="key"?"secret":"",LocalDictationPreviews=bad!="grant",WhisperPartials=bad!="partials",
+                PortableTranscribe=(a,l,t)=>"unexpected"
+            }) {
+                bool refused=false;
+                try {
+                    if(bad=="grant" || bad=="partials")input.StartPairedDictation(CancellationToken.None);
+                    else input.Start(true);
+                } catch(InvalidOperationException) { refused=true; }
+                Check(refused,"Mixed or unauthorized offline route "+bad);
+            }
+        }
+        using(var entered=new ManualResetEvent(false))
+        using(var returned=new ManualResetEvent(false))
+        using(var stopped=new AutoResetEvent(false))
+        using(var input=new VoiceInput((send,stop,live)=>send(pcm)) {Model="sensevoice",Language="zh-CN"}) {
+            var outcomes=new ConcurrentQueue<string>();
+            input.Final+=outcomes.Enqueue;
+            input.Error+=message=>outcomes.Enqueue(message.Contains("secret")?"leaked":"error");
+            input.Stopped+=()=>stopped.Set();
+            input.PortableTranscribe=(a,l,t)=>{
+                entered.Set();
+                if(t.WaitHandle.WaitOne(5000))returned.Set();
+                return "late";
+            };
+            input.Start(false);
+            Check(entered.WaitOne(5000),"Offline decoder not entered");
+            input.Cancel();
+            Check(stopped.WaitOne(1000) && returned.WaitOne(1000),"Offline decoder did not receive cancellation");
+            input.PortableTranscribe=(a,l,t)=>"fresh";
+            input.Start(false);
+            Check(stopped.WaitOne(5000) && outcomes.SequenceEqual(new[]{"fresh"}),"Stale offline result escaped");
+            input.PortableTranscribe=(a,l,t)=>{throw new VoiceProblem("secret");};
+            input.Start(false);
+            Check(stopped.WaitOne(5000) && outcomes.SequenceEqual(new[]{"fresh","error"}),
+                "Worker failure leaked private text or fell back to another recognizer");
+        }
+        Console.WriteLine("PASS offline PCM, snapshot, route separation, grants, previews, pause, rejection and cancellation");
+    }
+
     static void PredecodeBoundaries()
     {
         var loud=Enumerable.Repeat((byte)30,1600).ToArray();
@@ -1744,6 +1909,38 @@ internal static partial class VoiceTests
                     for(int i=0;i<800;i++)writer.Write((short)(i==index?-level:level));
                 }
             return audio.ToArray();
+        }
+    }
+
+    static void PortableLead()
+    {
+        const int frame=1600;
+        foreach(bool enabled in new[]{false,true})
+        foreach(int count in new[]{0,1,2,3,4,5}) {
+            var recorded=PauseFrames(-count,10,-13);
+            var expected=new byte[enabled?Math.Max(0,4-count)*frame:0].Concat(recorded.Skip(Math.Max(0,count-4)*frame)).ToArray();
+            int frames=0,began=0,ended=0;
+            byte[] final=null;
+            using(var detector=new SpeechSegments(true,a=>{final=a;ended=frames;},
+                started:()=>began=frames,screenBackground:true,padCommandLead:enabled)) {
+                for(int at=0;at<recorded.Length;at+=frame) {
+                    var data=new byte[frame];
+                    Buffer.BlockCopy(recorded,at,data,0,frame);
+                    frames++;
+                    detector.Add(data);
+                    if(frames==count+10)Check(detector.Remaining().SequenceEqual(expected.Take(expected.Length-13*frame)),
+                        "Offline tail lost real pre-roll or changed voiced audio.");
+                }
+                Check(began==count+2 && ended==count+23 && final.SequenceEqual(expected) && detector.Remaining()==null,
+                    "Native pre-roll shifted an onset, closure or a sample.");
+                var next=PauseFrames(-4,7,-13);
+                for(int at=0;at<next.Length;at+=frame) {
+                    var data=new byte[frame];
+                    Buffer.BlockCopy(next,at,data,0,frame);
+                    detector.Add(data);
+                }
+                Check(final.SequenceEqual(next),"Padding leaked into a later command.");
+            }
         }
     }
 
@@ -2132,6 +2329,7 @@ internal static partial class VoiceTests
                 return 0;
             }
             if(args.Length==1 && args[0]=="--segments-only") {
+                PortableChecks();
                 PredecodeBoundaries();
                 ResumedPredictions();
                 SplitAtPauseCheck();
@@ -2156,6 +2354,7 @@ internal static partial class VoiceTests
             EndpointCheck(false);
             EndpointCheck(true);
             PreparedClientCheck();
+            PortableChecks();
             SplitAtPauseCheck();
             QuickCorrectionCheck();
             FieldReplyCheck();
