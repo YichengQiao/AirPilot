@@ -127,8 +127,8 @@ namespace AirPilot
     {
         readonly object gate=new object();
         readonly string expected;
-        int lastVoiced,firstVoiced,revision;
-        bool needsEnding,approaching;
+        int lastVoiced,firstVoiced,revision,inspected,withdrawnThrough;
+        bool needsEnding,approaching,expedited;
         // "bot" can sound like "box" and 选集 like 选项 until the final
         // syllable settles. Count only new voiced audio, never wall time
         // or repeated decodes. A correction breaks the entire streak.
@@ -152,9 +152,29 @@ namespace AirPilot
         internal bool Ready { get { lock(gate)return ready; } }
         // A likely ending can start one read-only inspection. Neither
         // that cue nor a wall-clock delay can ever count as a vote.
-        internal int Proposal { get { lock(gate)return !ended && (approaching || candidate || ready)?revision:0; } }
+        int Pending { get { return !ended && (approaching || candidate || ready)?revision:0; } }
+        internal int Proposal { get { lock(gate)return Pending; } }
+
+        // A previous inspection can span several new hypotheses. Once per
+        // phrase, allow the next fresh read to start when the same streak
+        // is within one 50 ms preview of the ending threshold. Starting
+        // earlier can exhaust this read before the next vote even arrives.
+        // No result, permission or vote carries over from the previous read.
+        bool Expedite {
+            get { return !expedited && inspected>withdrawnThrough && !ready &&
+                candidate && needsEnding && lastVoiced-firstVoiced>=EndingBytes-50*32; }
+        }
         internal int PreparationDelay {
-            get { lock(gate)return ready || ended?0:approaching?30:candidate && needsEnding?75:0; }
+            get { lock(gate)return Pending<=inspected?-1:ready || Expedite?0:approaching?30:needsEnding?75:0; }
+        }
+        internal bool BeginInspection()
+        {
+            lock(gate) {
+                if(Pending<=inspected)return false;
+                if(Expedite)expedited=true;
+                inspected=revision;
+                return true;
+            }
         }
         internal bool Ended { get { lock(gate)return ended; } }
         internal bool Claimed { get { lock(gate)return claimed; } }
@@ -190,6 +210,7 @@ namespace AirPilot
                 if(word!=expected) {
                     if(near && !approaching && fresh && revision==0) { approaching=true;revision++; }
                     else if(!near)approaching=false;
+                    if(!approaching)withdrawnThrough=revision;
                     candidate=ready=false;
                     return;
                 }

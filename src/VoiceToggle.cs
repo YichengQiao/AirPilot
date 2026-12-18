@@ -258,26 +258,26 @@ namespace AirPilot
                 StartVoice(true,null,route);
                 Bottom();
                 var canceled=Task.Delay(Timeout.Infinite,stop);
-                int inspected=0;
                 while(true) {
                     await Task.WhenAny(canceled,s.Signal.Task);
                     CheckLiveTarget(chosen,stop);
                     s.Signal=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    int proposal=s.Intent.Proposal;
-                    if(!s.Verified && proposal>inspected) {
-                        // Space out speculative reads before entering UIA.
-                        // Never wait on an already checked snapshot.
-                        int delay=s.Intent.PreparationDelay;
+                    int delay=s.Intent.PreparationDelay;
+                    if(!s.Verified && delay>=0) {
+                        // Space speculative reads, but never hold a ready
+                        // command or restart this timer for repeated audio.
                         if(delay>0) {
-                            await Task.Delay(delay,stop);
-                            CheckLiveTarget(chosen,stop);
-                            proposal=s.Intent.Proposal;
-                            if(proposal<=inspected) {
-                                if(s.Final || s.Intent.Ended)break;
-                                continue;
+                            var pause=Task.Delay(delay,stop);
+                            while(!pause.IsCompleted && s.Intent.PreparationDelay>0) {
+                                if(await Task.WhenAny(pause,s.Signal.Task)==pause)break;
+                                s.Signal=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                             }
+                            CheckLiveTarget(chosen,stop);
                         }
-                        inspected=proposal;
+                        if(!s.Intent.BeginInspection()) {
+                            if(s.Final || s.Intent.Ended)break;
+                            continue;
+                        }
                         s.State.Text=L("正在核对复选框","Checking checkbox");
                         var changed=await LiveInputWork(token=>Desktop.LiveToggle(binding,token,()=>{
                             if(!s.Intent.Ready)return false;

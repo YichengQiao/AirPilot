@@ -217,6 +217,66 @@ namespace AirPilot
             Check(s.Proposal==0 && !s.Claim(),"Full-phrase preference admitted a partial read");
         }
 
+        static void Recheck(bool on)
+        {
+            string action=on?"勾选":"取消勾选";
+            string cue=action+"这个选。",word=action+"这个选项。";
+            var s=new ToggleIntent(on);
+            s.Freeze(1);
+            Check(s.PreparationDelay<0 && !s.BeginInspection(),"No input started an inspection");
+            // Recorded offsets from case 1410. The first read is still
+            // running when the two complete 50 ms-apart hypotheses arrive.
+            s.Hear(1,cue,"置顶",false,1175*32);
+            Check(s.PreparationDelay==30 && s.BeginInspection() && !s.BeginInspection(),"Duplicate cue inspection");
+            s.Hear(1,word,"置顶",false,1225*32);
+            Check(s.PreparationDelay==75 && !s.Claim(),"A cue substituted for a complete match");
+            s.Hear(1,word,"置顶",false,1275*32);
+            Check(!s.Ready && !s.Claim() && s.PreparationDelay==75,"A second read started two frames too early");
+            s.Hear(1,word,"置顶",false,1300*32-1);
+            Check(s.PreparationDelay==75,"The final preview window started early");
+            s.Hear(1,word,"置顶",false,1300*32);
+            Check(!s.Ready && !s.Claim() && s.PreparationDelay==0 && s.BeginInspection(),
+                "A fresh second inspection was delayed or authorized");
+            foreach(int ms in new[]{1275,1225,1300}) {
+                s.Hear(1,word,"置顶",false,ms*32);
+                Check(s.PreparationDelay<0 && !s.BeginInspection() && !s.Claim(),"Repeated audio restarted a check");
+            }
+            s.Hear(1,word,"置顶",false,1325*32);
+            Check(s.PreparationDelay==75 && !s.Claim(),"Speculation was expedited more than once");
+            s.Hear(1,word,"置顶",false,1350*32);
+            Check(s.PreparationDelay==0 && s.Ready && s.BeginInspection() && !s.BeginInspection() &&
+                s.Claim() && !s.Claim() && !s.BeginInspection(),"New evidence failed to interrupt the delay exactly once");
+
+            s=new ToggleIntent(on);
+            s.Freeze(1);
+            s.Hear(1,word,"置顶",false,500*32);
+            s.Hear(1,word,"置顶",false,550*32);
+            Check(s.PreparationDelay==75 && s.BeginInspection(),"The initial inspection lost its spacing");
+            s.Hear(1,"","置顶",false,550*32);
+            Check(s.PreparationDelay<0 && !s.BeginInspection() && !s.Claim(),"An empty correction kept a check alive");
+            s.Hear(1,word,"置顶",false,600*32);
+            s.Hear(1,word,"置顶",false,650*32);
+            Check(s.PreparationDelay==75 && !s.Ready && !s.Claim(),"A correction reused previous preparation");
+            s.Hear(1,word,"置顶",true,0);
+            Check(s.PreparationDelay==0 && s.BeginInspection() && !s.BeginInspection() && s.Claim(),
+                "A final did not bypass the delay with an independent inspection");
+
+            foreach(string withdrawal in new[]{"stop","new","other","miss","end"}) {
+                s=new ToggleIntent(on);
+                s.Freeze(1);
+                s.Hear(1,word,"置顶",false,500*32);
+                Check(s.BeginInspection(),"Missing initial check");
+                s.Hear(1,word,"置顶",false,575*32);
+                Check(s.PreparationDelay==0 && !s.Claim(),"No pending early recheck");
+                if(withdrawal=="new")s.Freeze(2);
+                else if(withdrawal=="end")s.End();
+                else s.Listen(1,withdrawal=="stop"?"stop":withdrawal=="other"?(on?"off":"on"):null,
+                    withdrawal=="miss",600*32);
+                Check(s.Ended && s.PreparationDelay<0 && !s.BeginInspection() && !s.Claim(),
+                    "A retired command started a new check: "+withdrawal);
+            }
+        }
+
         static void WholePhrase(bool on)
         {
             string word=on?"Check this box.":"取消勾选这个选项";
@@ -227,7 +287,8 @@ namespace AirPilot
                 s.Freeze(1);
                 foreach(int ms in new[]{700,825,950}) {
                     s.Hear(1,word,"Pin",false,ms*32);
-                    Check(s.FinalOnly && !s.Ready && s.Proposal==0 && !s.Claim(),"Premature full-phrase action");
+                    Check(s.FinalOnly && !s.Ready && s.Proposal==0 && !s.BeginInspection() && !s.Claim(),
+                        "Premature full-phrase action");
                 }
                 if(finish=="veto")s.Hear(1,"Don't check","Pin",false,1000*32);
                 if(finish=="opposite")s.Hear(1,on?"Uncheck Pin":"Check Pin","Pin",false,1000*32);
@@ -246,6 +307,9 @@ namespace AirPilot
             s.Listen(1,"on",false,800);
             s.Listen(1,"on",false,1600);
             int calls=0;
+            Parallel.For(0,128,i=>{if(s.BeginInspection())Interlocked.Increment(ref calls);});
+            Check(calls==1,"Workers inspected the same audio more than once");
+            calls=0;
             Parallel.For(0,128,i=>{if(s.Claim())Interlocked.Increment(ref calls);});
             Check(calls==1 && s.Claimed && !s.Ready,"Workers claimed more than one toggle");
             for(int i=0;i<100;i++) {
@@ -261,7 +325,7 @@ namespace AirPilot
         {
             try {
                 Grammar();Intent(true);Intent(false);Ending(true);Ending(false);Prepare(true);Prepare(false);
-                ChineseEnding(true);ChineseEnding(false);
+                ChineseEnding(true);ChineseEnding(false);Recheck(true);Recheck(false);
                 WholePhrase(true);WholePhrase(false);Races();
                 Console.WriteLine("PASS voice toggle grammar and single-use intent ({0} checks)",checks);
                 return 0;
