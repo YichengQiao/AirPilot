@@ -33,10 +33,51 @@ namespace AirPilot
         void CaptureBlocks(Action<byte[]> send, Func<bool> stop, bool continuous,int bytes)
         {
             if(!continuous)throw new Exception("Test requires continuous listening.");
+#if AIRPILOT_LAB_NOISE
+            // Only BrowserLab's explicitly requested private bilingual build
+            // includes the mixer. Other test executables need no extra source.
+            string[] args=Environment.GetCommandLineArgs();
+            int test;
+            bool bilingual;
+            if(!FixtureDesktop.PrivateWorker || args.Length!=14 || args[12]!="--worker" ||
+                !int.TryParse(args[4],out test) || !FixtureDesktop.IsSwitchCase(test) ||
+                !bool.TryParse(args[8],out bilingual) || !bilingual)
+                throw new Exception("Background audio requires a private bilingual window fixture.");
+#if AIRPILOT_NOISE_HISS
+            const string profile="Hiss";
+#elif AIRPILOT_NOISE_HUM
+            const string profile="Hum";
+#elif AIRPILOT_NOISE_QUIET
+            const string profile="Quiet";
+#else
+#error Unknown BrowserLab background profile
+#endif
+            var noise=new SpeechBackground(profile);
+            int clips=0,queued=0,idle=0;
+            try {
+                PumpFrames((block,fromClip,first)=>{
+                    if(first) { noise.BeginClip();clips++; }
+                    if(fromClip)queued++;else idle++;
+                    send(noise.Mix(block));
+                },stop,bytes);
+            } finally {
+                Console.WriteLine("Voice noise profile={0} rate=16000 frame_ms={1} clips={2} clip_frames={3} "+
+                    "idle_frames={4} samples={5} rms={6:F1} clipped={7} reference=clean",
+                    profile,bytes/32,clips,queued,idle,noise.Samples,noise.Rms,noise.Clipped);
+            }
+#else
+            PumpFrames((block,fromClip,first)=>send(block),stop,bytes);
+#endif
+        }
+
+        // Mix only at delivery. Say measures and trims the unmodified source,
+        // and KeepAlive supplies the rest of the real acoustic boundary.
+        void PumpFrames(Action<byte[],bool,bool> deliver,Func<bool> stop,int bytes)
+        {
             while(!stop()) {
                 byte[] pcm;
                 if(!queue.TryTake(out pcm,bytes/32)) {
-                    if(KeepAlive && !stop())send(new byte[bytes]);
+                    if(KeepAlive && !stop())deliver(new byte[bytes],false,false);
                     continue;
                 }
                 for(int pos=0;pos<pcm.Length && !stop();pos+=bytes) {
@@ -44,7 +85,7 @@ namespace AirPilot
                     if(delay>0)Thread.Sleep(delay);
                     var block=new byte[bytes];
                     Buffer.BlockCopy(pcm,pos,block,0,Math.Min(block.Length,pcm.Length-pos));
-                    if(!stop())send(block);
+                    if(!stop())deliver(block,true,pos==0);
                 }
             }
         }

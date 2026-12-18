@@ -182,7 +182,7 @@ namespace AirPilot
             Require(FixtureDesktop.PrivateWorker && labSpeech!=null && labSpeech.KeepAlive && !labTimer.IsRunning &&
                 windowPair==null && Desktop.CopyLabRead==null && prefs.SpeechKey=="" && !prefs.Speak &&
                 voice.CaptureReleased && !live && !picker && commandRoute==null,"Unexpected paired-window fixture.");
-            if(id!=1333) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
+            if(id!=1333 && id!=1573) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
             Require(prefs.Bilingual && !prefs.PreferWindowsSpeech && prefs.Locale==(Ui.Chinese?"zh-CN":"en-US") &&
                 prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
                 prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected paired-window audio route.");
@@ -222,6 +222,9 @@ namespace AirPilot
                 CheckPairIdle(practice,route,gen,id!=1335);
                 if(id==1333)await SpokenPairReturn(browser,practice,route,gen);
                 else if(id==1557 || id==1558)await SpokenPairedCommand(browser,practice,route,gen,id);
+                else if(id>=1573 && id<=1575)await PairedPreviewCommand(browser,practice,route,gen,id);
+                else if(id==1576 || id==1577)await PairedBackgroundRevision(browser,practice,route,gen,id);
+                else if(id==1580)await PairedTranscriptEdit(browser,practice,route,gen);
                 else if(id>=1566)await GuardPairedCommand(app,browser,practice,route,gen,id);
                 else if(id>=1559)await TypedPairedCommand(app,browser,practice,route,gen,id);
                 else await PairReturnControls(app,browser,practice,route,gen,id,()=>stops);
@@ -230,17 +233,21 @@ namespace AirPilot
                 Require(Volatile.Read(ref enumerations)==1 && stops==(id==1336?2:1) && recording && live &&
                     voice.CommandSession() && !voice.CaptureReleased && !picker && windowSwitch==null && job==null &&
                     decision==null && !takeover.Armed && approvals==(id==1333?2:
-                        id==1341 || id==1557 || id==1558 || id==1559 || id==1565 || id>=1570?1:0) &&
-                    cancellations==(id==1341 || id==1343 || id==1558 || id==1559 || id==1565 || id==1567?1:0),
+                        id==1341 || id==1557 || id==1558 || id==1559 || id==1565 || (id>=1570 && id<=1574) || id==1576?1:0) &&
+                    cancellations==(id==1341 || id==1343 || id==1558 || id==1559 || id==1565 || id==1567 ||
+                        id==1573 || id==1576 || id==1577?1:0),
                     "Unexpected restart, approval, enumeration or late action.");
                 Console.WriteLine("Window pair case={0} lang={1} enumerations={2} stops={3} approvals={4} canceled={5}",
                     id,L("zh","en"),enumerations,stops,approvals,cancellations);
+                if(id==1580)CheckPairIdle(practice,route,gen,false);
                 Stop();
                 await GuideWait(()=>voice.CaptureReleased && !voice.CommandSession() && job==null,"Capture not released.");
                 Require(windowPair==null && !recording && !live && previous==null && !PendingSpeech &&
                     heardViews.Count==0 && commandRoute==null,"Stop retained the paired windows or prior speech.");
+                if(id==1580)await InspectPractice(practice,"","");
                 Select(browser);
-                string notes=id==1333 || id==1558 || id==1559?"Red":id==1341?"New":id==1557?"Orchid":id==1565?"Blue":"";
+                string notes=id==1333 || id==1558 || id==1559 || id==1574?"Red":
+                    id==1341?"New":id==1557?"Orchid":id==1565?"Blue":id==1573 || id==1576?"Gold":"";
                 if(id==1345)await InspectPractice(browser,"","");
                 else await InspectLab("",notes,notes==""?"":" notes");
                 if(id==1333)await InspectPractice(practice,"Blue","");

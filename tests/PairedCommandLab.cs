@@ -1,6 +1,7 @@
-// WindowSwitchLab owns the private desktop, note process and silent capture.
+// WindowSwitchLab owns the private desktop, note process and synthetic capture.
 // Only local WPF commands and the final independently reviewed edit may act.
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -11,6 +12,362 @@ namespace AirPilot
 {
     internal sealed partial class Cockpit
     {
+        // 1573 plays both phrases through the recognizers. 1574 and 1575
+        // inject only the recognition callbacks, retaining the real session.
+        async Task PairedPreviewCommand(Target browser,Target practice,VoiceRoute route,int gen,int id)
+        {
+            CheckPairIdle(practice,route,gen);
+            Require(SameWindowChoice(windowPair.Here,practice) && SameWindowChoice(windowPair.There,browser) &&
+                Desktop.FieldEditProbe==null && approvals==0 && cancellations==0,"Unexpected preview pair.");
+            bool spoken=id==1573,unpair=id==1575,cn=Ui.Chinese;
+            string prompt=L("切回上一个窗口，然后在备注填入 Red","Switch back to the previous window and fill Notes with Red");
+            string change=L("改成 Gold","Change to Gold");
+            var clips=spoken?await Task.Run(()=>new[]{SpokenDesktop.Synthesize(cn,prompt),
+                SpokenDesktop.Synthesize(cn,change)}):null;
+            Button stale=null;
+            if(spoken) {
+                // Mode changes are unavailable during a review. Stop only
+                // this task and keep its button to replay in the new window.
+                TypeListeningCommand(L("在标题填入 Old","Fill Title with Old"));
+                await WaitLab();
+                Require(decision!=null && SameWindowChoice(reviewing.Target,practice) && proposal.Op=="set" &&
+                    Rules.Bound(reviewing,proposal).Name==L("标题","Title") && proposal.Text=="Old",
+                    "Missing prior Practice approval.");
+                var old=decision;
+                var lease=job.Token;
+                stale=SteeringApproval();
+                await GuideWait(()=>stale.IsEnabled,"Practice review never enabled.");
+                CheckListeningButton(stopTask);
+                SwitchClick(stopTask);
+                await WaitLab(old);
+                Require(old.Task.IsCompleted && !old.Task.Result && lease.IsCancellationRequested,
+                    "Stopping the task did not revoke the Practice approval.");
+                cancellations++;
+                SwitchClick(stale);
+                CheckPairIdle(practice,route,gen);
+                await InspectPractice(practice,"","");
+            }
+            SelectMode("preview");
+            Require(mode=="preview" && recording && live,"Preview did not preserve listening.");
+            prefs.KeepHistory=true;
+            var history=recent.ToArray();
+            var saved=prefs.History.ToArray();
+            var stages=new ConcurrentQueue<string>();
+            var run=new SpokenRun();
+            string raw=null;
+            int version=voice.OnsetVersion,count=spoken?2:1;
+            Action<int> began=n=>{
+                if(++run.Starts!=n || run.Finals+1!=n)run.Error="Unexpected onset";
+                run.Onset=labTimer.ElapsedMilliseconds;
+            };
+            Action<int,string> final=(n,t)=>{
+                if(++run.Finals!=n || run.Starts!=n)run.Error="Unexpected final";
+                run.Final=labTimer.ElapsedMilliseconds;raw=t;
+            };
+            Action<int> missed=n=>run.Error="Missed phrase";
+            Action<string> error=message=>run.Error=message;
+            voice.PhraseStarted+=began;voice.PhraseReady+=final;
+            voice.PhraseMissed+=missed;voice.Error+=error;
+            Desktop.FieldEditProbe=stages.Enqueue;
+            try {
+                Button original=null,entry=null;
+                Node field=null;
+                ListeningPair arrived=null;
+                long end=-1;
+                for(int phrase=1;phrase<=count;phrase++) {
+                    long start=labTimer.ElapsedMilliseconds;
+                    if(spoken) {
+                        labSpeech.Say(clips[phrase-1],true);
+                        end=start+labSpeech.SpeechEnd;
+                        await GuideWait(()=>run.Error!=null || run.Starts==phrase,"Missing paired preview onset.");
+                    } else {
+                        await HintLabOnset(phrase);
+                        voice.HintLabResult(phrase,prompt,true);
+                    }
+                    if(phrase==2) {
+                        SwitchClick(original);
+                        Require(!original.IsEnabled && run.Finals==1 && PendingSpeech && mode=="preview" &&
+                            job==null && decision==null && stages.IsEmpty,"Red preview survived correction onset.");
+                    }
+                    await GuideWait(()=>run.Error!=null || run.Finals==phrase,"Missing paired preview final.",25000);
+                    Console.WriteLine("Paired preview case={0} lang={1} phrase={2} input={3} [{4}]",
+                        id,L("zh","en"),phrase,spoken?"synthesized":"controlled",raw);
+                    bool alternate=spoken && cn && phrase==1 && Words(raw)==Words("切回上一个窗口，然后再备注填入red。");
+                    Require(run.Error==null && run.Starts==phrase && voice.OnsetVersion==version+phrase &&
+                        (spoken?run.Onset>=start && run.Onset<end && run.Final>=end &&
+                        (Words(raw)==Words(phrase==1?prompt:change) || alternate):raw==prompt),
+                        "Unexpected paired preview transcript / "+run.Error+" / "+raw);
+                    await GuideWait(()=>SameWindowChoice(target,browser) && job==null && !PendingSpeech &&
+                        overlay!=null && overlay.Painted && !overlay.SpeechHint && overlay.InPlace &&
+                        ValueControl<Button>("ReviewSpokenPreview")!=null,"Missing paired preview.",9000);
+                    long shown=labTimer.ElapsedMilliseconds;
+                    if(phrase==1)firstVerifiedMark=shown-(spoken?end:start);
+                    if(spoken)Console.WriteLine("Paired preview phrase={0} audio_ms={1} onset_ms={2} "+
+                        "final_vs_end_ms={3} painted_vs_end_ms={4}",phrase,end-start,run.Onset-start,run.Final-end,shown-end);
+                    var page=await InspectLab("","","");
+                    if(phrase==1)field=One(page,"field",L("备注","Notes"));
+                    entry=await RevisionPreviewCard(page,field,"set",phrase==1?"Red":"Gold");
+                    if(phrase==1) { original=entry;arrived=windowPair; }
+                    else {
+                        Require(entry!=original,"Correction reused the old entry.");
+                        SwitchClick(original);
+                    }
+                    if(stale!=null)SwitchClick(stale);
+                    Require(arrived!=null && windowPair==arrived && SameWindowChoice(windowPair.Here,browser) &&
+                        SameWindowChoice(windowPair.There,practice) && !voice.CommandSession(1) &&
+                        arrived.Field!=null && spokenPreview!=null && spokenPreview.Edit!=null &&
+                        spokenPreview.Edit.Pair==arrived.Field && spokenPreview.Phrase==phrase &&
+                        spokenPreview.ActivePhrase==(phrase==1?0:phrase) &&
+                        voice.CommandSession() && commandRoute==route && voiceGeneration==gen && !PendingSpeech &&
+                        mode=="preview" && job==null && decision==null && previous==null && stages.IsEmpty &&
+                        ValueControl<Button>("ReviewSpokenPreview")==entry,"Wrong window or stale preview replay.");
+                    await InspectPractice(practice,"","");
+                }
+                string value=unpair?"":spoken?"Gold":"Red";
+                if(unpair) {
+                    var remove=Elements(feed).OfType<Button>().Single(b=>L("解除配对","Unpair windows").Equals(b.Content));
+                    remove.BringIntoView();
+                    await Task.Delay(150);
+                    CheckListeningButton(remove);
+                    SwitchClick(remove);
+                    SwitchClick(entry);
+                    Require(windowPair==null && !entry.IsEnabled && spokenPreview==null &&
+                        ValueControl<Button>("ReviewSpokenPreview")==null && mode=="preview" && job==null &&
+                        decision==null && previous==null,"Unpair retained a destination preview or revived a review.");
+                } else {
+                    long click=labTimer.ElapsedMilliseconds;
+                    SwitchClick(entry);
+                    await GuideWait(()=>decision!=null,"Missing separate paired approval.",8500);
+                    long review=labTimer.ElapsedMilliseconds;
+                    firstReview=review-(spoken?end:click);
+                    CheckValueCard(field,"set",value,false);
+                    var pending=decision;
+                    var accept=SteeringApproval();
+                    Require(mode=="background" && !accept.IsEnabled && SameWindowChoice(reviewing.Target,browser) &&
+                        windowPair==arrived && proposalPair==arrived.Field &&
+                        proposalAnchor!=null && proposalAnchor.Resolve(reviewing)==Rules.Bound(reviewing,proposal),
+                        "Unexpected paired approval scope.");
+                    SwitchClick(accept);
+                    Require(!pending.Task.IsCompleted,"A double click authorized a paired edit.");
+                    await GuideWait(()=>accept.IsLoaded && accept.IsEnabled,"Approval remained disabled.",8000);
+                    long enabled=labTimer.ElapsedMilliseconds;
+                    Require(enabled-click>=Math.Max(600,System.Windows.Forms.SystemInformation.DoubleClickTime),
+                        "Missing double-click guard.");
+                    CheckListeningButton(accept);
+                    if(stale!=null)SwitchClick(stale);
+                    SwitchClick(original);SwitchClick(entry);
+                    await InspectLab("","","");
+                    await InspectPractice(practice,"","");
+                    Require(decision==pending && !pending.Task.IsCompleted && stages.IsEmpty && approvals==0,
+                        "A retired card authorized the paired edit.");
+                    long confirm=labTimer.ElapsedMilliseconds;
+                    await Review("set",field.Name,value);
+                    long done=labTimer.ElapsedMilliseconds;
+                    Require(previous!=null && previous.RuntimeKey==field.RuntimeKey && previous.Text==value,
+                        "The reviewed value did not bind Notes.");
+                    SwitchClick(accept);SwitchClick(entry);
+                    Console.WriteLine("Paired preview case={0} review_after_click_ms={1} enabled_after_click_ms={2} "+
+                        "verified_after_confirm_ms={3}",id,review-click,enabled-click,done-confirm);
+                }
+                await Task.Delay(350);
+                await InspectLab("",value,unpair?"":" notes");
+                await InspectPractice(practice,"","");
+                Require(run.Error==null && run.Starts==count && run.Finals==count && voice.OnsetVersion==version+count &&
+                    voiceGeneration==gen && commandRoute==route && voice.CommandSession() && SameWindowChoice(target,browser) &&
+                    windowPair==(unpair?null:arrived) && job==null && decision==null && !takeover.Armed && !PendingSpeech &&
+                    heardViews.Count==0 && approvals==(unpair?0:1) && history.SequenceEqual(recent) &&
+                    saved.SequenceEqual(prefs.History) && (unpair?stages.IsEmpty:string.Join(" ",stages)==DirectEditStages),
+                    "Unexpected paired lifetime, history, approval or edit trace / "+string.Join(" ",stages));
+            } finally {
+                Desktop.FieldEditProbe=null;
+                voice.PhraseStarted-=began;voice.PhraseReady-=final;
+                voice.PhraseMissed-=missed;voice.Error-=error;
+            }
+        }
+
+        // Start in Background, with no marker from a preceding preview.
+        // The second phrase must retain the paired field or be discarded.
+        async Task PairedBackgroundRevision(Target browser,Target practice,VoiceRoute route,int gen,int id)
+        {
+            CheckPairIdle(practice,route,gen);
+            Require(Desktop.FieldEditProbe==null && approvals==0 && cancellations==0 &&
+                SameWindowChoice(windowPair.Here,practice) && SameWindowChoice(windowPair.There,browser),
+                "Unexpected background revision pair.");
+            bool revoke=id==1577;
+            string fill=L("切回上一个窗口，然后在备注填入 Red","Switch back to the previous window and fill Notes with Red");
+            string change=L("改成 Gold","Change to Gold"),name=L("备注","Notes");
+            string remove=L("解除配对","Unpair windows");
+            prefs.KeepHistory=true;
+            var history=recent.ToArray();
+            var saved=prefs.History.ToArray();
+            int sound=voice.OnsetVersion,finals=0;
+            Action<int,string> heard=(n,text)=>{
+                if(++finals!=n || text!=(n==1?fill:change))finals=-1;
+            };
+            var stages=new ConcurrentQueue<string>();
+            voice.PhraseReady+=heard;
+            Desktop.FieldEditProbe=stages.Enqueue;
+            try {
+                await HintLabOnset(1);
+                voice.HintLabResult(1,fill,true);
+                var stale=await PairedNoteReview(browser,"Red",null);
+                var arrived=windowPair;
+                var original=decision;
+                var lease=job.Token;
+                var field=One(reviewing,"field",name);
+                Require(arrived!=null && SameWindowChoice(arrived.Here,browser) && SameWindowChoice(arrived.There,practice) &&
+                    feed.Children.Contains(arrived.Card) && Desktop.CompleteControlTree(reviewing) &&
+                    PairedCommand.FindField(reviewing,name)==field && finals==1 && !voice.CommandSession(1) &&
+                    stages.IsEmpty && mode=="background","Missing direct paired Red review.");
+                await InspectPractice(practice,"","");
+                long onset=labTimer.ElapsedMilliseconds;
+                await HintLabOnset(2);
+                await WaitLab(original);
+                Require(original.Task.IsCompleted && !original.Task.Result && lease.IsCancellationRequested &&
+                    windowPair==arrived && PendingSpeech && spokenTurn.Draft!=null && spokenTurn.Draft.Text=="Red" &&
+                    spokenTurn.Draft.Id==field.Id && decision==null && job==null && stages.IsEmpty,
+                    "The second onset did not retire Red and capture its field.");
+                cancellations++;
+                SwitchClick(stale);
+                // Queue the real generation-checked delivery, so Unpair can
+                // intervene after onset without bypassing voice retirement.
+                var deliver=QueuedCaption(2,change,true);
+                if(revoke) {
+                    var unpair=Elements(feed).OfType<Button>().Single(b=>remove.Equals(b.Content));
+                    unpair.BringIntoView();
+                    await Task.Delay(150);
+                    CheckListeningButton(unpair);
+                    Require(PendingSpeech && voice.CommandSession(2) && finals==1 && decision==null,
+                        "The correction arrived before unpairing.");
+                    SwitchClick(unpair);
+                    Require(windowPair==null && !feed.Children.Contains(arrived.Card),"Unpair did not clear the pair.");
+                }
+                long delivery=labTimer.ElapsedMilliseconds;
+                deliver();
+                if(revoke) {
+                    await GuideWait(()=>!PendingSpeech && heardViews.Count==0 && (job==null || decision!=null),
+                        "A revoked correction remained active.");
+                    SwitchClick(stale);
+                    CheckPairIdle(browser,route,gen,false);
+                    Require((finals==2 || (finals==1 && !voice.CommandSession(2))) &&
+                        !Elements(feed).OfType<Button>().Any(b=>L("确认执行","Run once").Equals(b.Content)) &&
+                        stages.IsEmpty && approvals==0,"A late correction recreated a revoked approval.");
+                } else {
+                    await GuideWait(()=>decision!=null,"Missing fresh Gold review.",8500);
+                    var fresh=decision;
+                    var accept=SteeringApproval();
+                    CheckValueCard(field,"set","Gold",false);
+                    Require(finals==2 && !accept.IsEnabled && fresh!=original && accept!=stale && windowPair==arrived &&
+                        arrived.Field!=null && proposalPair==arrived.Field && feed.Children.Contains(arrived.Card) &&
+                        Elements(feed).OfType<Button>().Count(b=>remove.Equals(b.Content) && b.IsEnabled)==1 &&
+                        Desktop.CompleteControlTree(reviewing) && PairedCommand.FindField(reviewing,name)==Rules.Bound(reviewing,proposal),
+                        "The correction lost the original paired field, its unique identity or the unpair control.");
+                    SwitchClick(accept);
+                    Require(!fresh.Task.IsCompleted,"A double click authorized Gold.");
+                    var ready=await PairedNoteReview(browser,"Gold",original);
+                    SwitchClick(stale);
+                    Require(ready==accept && decision==fresh && !fresh.Task.IsCompleted && stages.IsEmpty,
+                        "Red's retired button changed the Gold review.");
+                    await InspectPractice(practice,"","");
+                    await ApproveLabText(name,"Gold","","","");
+                    SwitchClick(accept);
+                    SwitchClick(stale);
+                }
+                await Task.Delay(350);
+                await InspectLab("",revoke?"":"Gold",revoke?"":" notes");
+                await InspectPractice(practice,"","");
+                Require(windowPair==(revoke?null:arrived) && SameWindowChoice(target,browser) &&
+                    voiceGeneration==gen && voice.OnsetVersion==sound+2 && commandRoute==route && voice.CommandSession() &&
+                    job==null && decision==null && !PendingSpeech && heardViews.Count==0 && !takeover.Armed &&
+                    history.SequenceEqual(recent) && saved.SequenceEqual(prefs.History) && approvals==(revoke?0:1) &&
+                    (revoke?stages.IsEmpty:string.Join(" ",stages)==DirectEditStages),
+                    "Unexpected paired revision, history or native dispatch / "+string.Join(" ",stages));
+                Console.WriteLine("Paired background case={0} lang={1} input=controlled unpaired_before_final={2} "+
+                    "delivered_finals={3} second_onset_to_delivery_ms={4} approvals={5} stages=[{6}]",
+                    id,L("zh","en"),revoke,finals,delivery-onset,approvals,string.Join(" ",stages));
+            } finally {
+                Desktop.FieldEditProbe=null;
+                voice.PhraseReady-=heard;
+            }
+        }
+
+        // The rejected transcript is a one-use draft, never an instruction.
+        // Replaying routed clicks also exercises detached button handlers.
+        async Task PairedTranscriptEdit(Target browser,Target practice,VoiceRoute route,int gen)
+        {
+            CheckPairIdle(practice,route,gen);
+            var pair=windowPair;
+            Require(SameWindowChoice(pair.Here,practice) && SameWindowChoice(pair.There,browser) &&
+                Desktop.CopyLabRead==null && Desktop.FieldEditProbe==null,"Unexpected transcript fixture.");
+            string raw=L("切回上一个窗口，然后再备注填住red。",
+                "Switch back to the previous window and phil notes with red.");
+            prefs.KeepHistory=true;
+            var history=recent.ToArray();
+            var saved=prefs.History.ToArray();
+            int sound=voice.OnsetVersion,finals=0,changes=0,reads=0,foreign=0,edits=0;
+            bool unexpected=false;
+            Action<int,string> heard=(n,text)=>{ if(++finals!=n || text!=raw)unexpected=true; };
+            TextChangedEventHandler changed=(s,e)=>{
+                if(++changes>2 || input.Text!=(changes==1?raw:""))unexpected=true;
+            };
+            voice.PhraseReady+=heard;
+            input.TextChanged+=changed;
+            Desktop.CopyLabRead=t=>{
+                if(!SameWindowChoice(t,practice))Interlocked.Increment(ref foreign);
+                Interlocked.Increment(ref reads);
+            };
+            Desktop.FieldEditProbe=stage=>Interlocked.Increment(ref edits);
+            try {
+                Button used=null;
+                for(int phrase=1;phrase<=2;phrase++) {
+                    await HintLabOnset(phrase);
+                    voice.HintLabResult(phrase,raw,true);
+                    await GuideWait(()=>finals==phrase && !PendingSpeech && speechRead==null &&
+                        ValueControl<Button>("EditTranscript")!=null,"Missing rejected transcript / "+LabNotices());
+                    CheckPairIdle(practice,route,gen);
+                    var edit=ValueControl<Button>("EditTranscript");
+                    edit.BringIntoView();
+                    await Task.Delay(150);
+                    CheckListeningButton(edit);
+                    Require(!unexpected && windowPair==pair && edit!=used && changes==(phrase==1?0:2) &&
+                        voice.OnsetVersion==sound+phrase,"A rejected phrase changed the draft or window.");
+                    int before=Volatile.Read(ref reads);
+                    if(phrase==1) {
+                        used=edit;
+                        SwitchClick(edit);
+                        await GuideWait(()=>input.Text.Length!=0,"Edit transcript did not populate the draft.");
+                        CheckPairIdle(practice,route,gen,true,raw);
+                        Require(send.IsVisible && changes==1 && !unexpected,"The transcript was normalized or submitted.");
+                        input.Clear();
+                        SwitchClick(used);
+                    } else {
+                        SwitchClick(used);
+                        CheckPairIdle(practice,route,gen);
+                        var unpair=Elements(feed).OfType<Button>().Single(b=>L("解除配对","Unpair windows").Equals(b.Content));
+                        unpair.BringIntoView();
+                        await Task.Delay(150);
+                        CheckListeningButton(unpair);
+                        Require(edit.IsEnabled && windowPair==pair,"The second transcript expired before unpairing.");
+                        SwitchClick(unpair);
+                        SwitchClick(edit);
+                    }
+                    await Task.Delay(300);
+                    CheckPairIdle(practice,route,gen,phrase==1);
+                    Require(windowPair==(phrase==1?pair:null) && !unexpected && changes==2 &&
+                        Volatile.Read(ref reads)==before && Volatile.Read(ref foreign)==0 && Volatile.Read(ref edits)==0 &&
+                        approvals==0 && cancellations==0 && history.SequenceEqual(recent) && saved.SequenceEqual(prefs.History),
+                        "A retired transcript repopulated input, reached a window, or entered history.");
+                }
+                Console.WriteLine("Paired transcript case=1580 lang={0} input=controlled finals={1} draft_changes={2} "+
+                    "other_window_reads={3} native_edit_stages={4}",L("zh","en"),finals,changes,foreign,edits);
+            } finally {
+                Desktop.CopyLabRead=null;
+                Desktop.FieldEditProbe=null;
+                voice.PhraseReady-=heard;
+                input.TextChanged-=changed;
+            }
+        }
+
         async Task GuardPairedCommand(Process app,Target browser,Target practice,VoiceRoute route,int gen,int id)
         {
             CheckPairIdle(practice,route,gen);

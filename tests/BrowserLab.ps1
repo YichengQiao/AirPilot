@@ -11,7 +11,7 @@ param(
     [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1572)})][int[]]$SwitchCase,
+    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1580)})][int[]]$SwitchCase,
     [ValidateRange(1401,1438)][int[]]$VoiceToggleCase,
     [ValidateRange(1601,1613)][int[]]$PlannerCase,
     [ValidateRange(1701,1704)][int[]]$PointerCase,
@@ -38,6 +38,7 @@ param(
     [ValidateRange(324,337)][int[]]$DriveSignalCase,
     [switch]$Sense,
     [switch]$Bilingual,
+    [ValidateSet('Quiet','Hiss','Hum')][string]$VoiceNoise,
     [ValidateSet(22,23)][int[]]$SheetCase,
     [ValidateSet(11,12,13,14,26)][int[]]$SpokenCase,
     [switch]$PictureOnly,
@@ -70,8 +71,13 @@ if (!$Bilingual -and ($VoiceToggleCase | Where-Object { $_ -in 1402,1410,1411,14
 if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$SwitchCase)) {
     throw 'Window switch cases require -PrivateDesktop and one or more case numbers.'
 }
-if (($SwitchCase | Where-Object { $_ -in 1301,1312,1321,1333,1346,1360,1362,1386,1398,1518,1529,1539,1548,1549,1550,1557,1558 }) -and !$Bilingual) {
+$spokenSwitch=1301,1312,1321,1333,1346,1360,1362,1386,1398,1518,1529,1539,1548,1549,1550,1557,1558,1573,1578
+if (($SwitchCase | Where-Object { $_ -in $spokenSwitch }) -and !$Bilingual) {
     throw 'Spoken window switching, copying, checkbox and listening commands require -Bilingual with both local recognizers running.'
+}
+if ($PSBoundParameters.ContainsKey('VoiceNoise') -and (!$PrivateDesktop -or !$Bilingual -or !$SwitchCase -or
+    ($SwitchCase | Where-Object { $_ -notin $spokenSwitch }))) {
+    throw 'Voice noise requires -PrivateDesktop -Bilingual and only synthesized -SwitchCase commands.'
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
     throw 'Voice scroll cases 817 through 843 require -PrivateDesktop.'
@@ -134,6 +140,7 @@ $refs=@('WindowsBase','PresentationFramework','PresentationCore','UIAutomationCl
     ForEach-Object { "/r:$fx\WPF\$_.dll" }
 $sources=Get-ChildItem -LiteralPath "$base\src" -Recurse -Filter '*.cs' -File | ForEach-Object FullName
 $exe=Join-Path $out 'BrowserLab.exe'
+if ($VoiceNoise) { $exe=Join-Path $out 'BrowserLabNoise.exe' }
 if ($DriveSignalCase) { $exe=Join-Path $out 'DriveLab.exe' }
 if ($PointerDriveCase) { $exe=Join-Path $out 'PointerDriveLab.exe' }
 # Calc may expand dictionary help files beyond MAX_PATH. The framework reads
@@ -142,6 +149,9 @@ if ($PointerDriveCase) { $exe=Join-Path $out 'PointerDriveLab.exe' }
     Set-Content -LiteralPath "$exe.config" -Encoding Ascii
 $worker=Join-Path $out 'WorkerTest.py'
 $labSources=@("/resource:$worker,AirPilot.CalcWorker","$PSScriptRoot\SheetLab.cs","$PSScriptRoot\SheetBrowser.cs","$PSScriptRoot\BrowserSafety.cs")
+if ($VoiceNoise) {
+    $labSources+=@("/define:AIRPILOT_LAB_NOISE,AIRPILOT_NOISE_$($VoiceNoise.ToUpperInvariant())","$PSScriptRoot\SpeechBackground.cs")
+}
 $labSources+="$PSScriptRoot\TakeoverLab.cs"
 $labSources+="$PSScriptRoot\AttendedDrive.cs"
 if ($DriveSignalCase) { $labSources+=@('/define:AIRPILOT_DRIVE_LAB',"$PSScriptRoot\DriveLab.cs") }
@@ -181,6 +191,7 @@ $labSources+="$PSScriptRoot\PreviewCheckboxLab.cs"
 $labSources+="$PSScriptRoot\PreviewRevisionLab.cs"
 $labSources+="$PSScriptRoot\LiveCaptionLab.cs"
 $labSources+="$PSScriptRoot\SpokenCaptionLab.cs"
+$labSources+="$PSScriptRoot\TranscriptEditLab.cs"
 $labSources+="$PSScriptRoot\ScrollTraceLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"
 $labSources+="$PSScriptRoot\InstructionSettingsLab.cs"
