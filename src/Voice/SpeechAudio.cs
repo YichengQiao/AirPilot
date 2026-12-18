@@ -25,6 +25,37 @@ namespace AirPilot
             return pcm.Length < 2 ? 0 : energy / (pcm.Length / 2);
         }
 
+        // Inspect one complete recording only. The natural 650 ms endpoint
+        // and any softer samples in the internal pause remain in the copies.
+        internal static bool SplitAtPause(byte[] pcm,out byte[] left,out byte[] right)
+        {
+            left=right=null;
+            const int frame=BytesPerSecond/20, tail=13, minimum=7;
+            if(pcm==null || pcm.Length>8*BytesPerSecond || pcm.Length%frame!=0)return false;
+            var block=new byte[frame];
+            int voiced=0,quiet=0,split=0,padding=0;
+            for(int offset=0;offset<pcm.Length;offset+=frame) {
+                Buffer.BlockCopy(pcm,offset,block,0,frame);
+                if(MeanSquare(block)<180*180) { quiet++;continue; }
+                // Leading quiet and single-frame gaps are not candidates.
+                // Count actual voiced frames on each side, not elapsed time.
+                if(voiced>0 && quiet>=2) {
+                    if(split!=0 || quiet>=tail || voiced<minimum)return false;
+                    split=offset;
+                    padding=(tail-quiet)*frame;
+                    voiced=0;
+                }
+                voiced++;
+                quiet=0;
+            }
+            if(split==0 || voiced<minimum || quiet<tail)return false;
+            left=new byte[split+padding];
+            right=new byte[4*frame+pcm.Length-split];
+            Buffer.BlockCopy(pcm,0,left,0,split);
+            Buffer.BlockCopy(pcm,split,right,4*frame,pcm.Length-split);
+            return true;
+        }
+
         static VoiceProblem WaveError()
         {
             return new VoiceProblem("WAV · 16-bit PCM mono/stereo, 8–96 kHz, ≤60s · 请使用 60 秒以内的 PCM 音频");

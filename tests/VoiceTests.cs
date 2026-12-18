@@ -1665,6 +1665,135 @@ internal static partial class VoiceTests
         Console.WriteLine("PASS bounded English predecode, exact PCM reuse, changed tails, cancellation and route isolation");
     }
 
+    // Positive counts are RMS 180 frames, negative counts RMS 179.
+    // A different sign marker per frame makes shifted samples observable.
+    static byte[] PauseFrames(params int[] runs)
+    {
+        using(var audio=new MemoryStream())
+        using(var writer=new BinaryWriter(audio)) {
+            int index=0;
+            foreach(int run in runs)
+                for(int n=0;n<Math.Abs(run);n++,index++) {
+                    int level=run>0?180:179;
+                    for(int i=0;i<800;i++)writer.Write((short)(i==index?-level:level));
+                }
+            return audio.ToArray();
+        }
+    }
+
+    static void SplitAtPauseCheck()
+    {
+        const int frame=1600;
+        byte[] left,right;
+        foreach(int gap in new[]{2,7,12}) {
+            var pcm=PauseFrames(-4,3,-1,4,-gap,4,-1,3,-13);
+            var original=(byte[])pcm.Clone();
+            int split=(12+gap)*frame;
+            Check(SpeechAudio.SplitAtPause(pcm,out left,out right) && pcm.SequenceEqual(original) &&
+                left.Length==25*frame && left.Take(split).SequenceEqual(original.Take(split)) &&
+                left.Skip(split).All(b=>b==0) && right.Take(4*frame).All(b=>b==0) &&
+                right.Skip(4*frame).SequenceEqual(original.Skip(split)),
+                "A pause split changed PCM, pre-roll or the 650 ms tail: "+gap);
+        }
+        Check(SpeechAudio.SplitAtPause(PauseFrames(7,-2,138,-13),out left,out right),"Rejected exactly eight seconds");
+        var good=PauseFrames(7,-2,7,-13);
+        foreach(var pcm in new[]{null,new byte[0],new byte[40*frame],good.Take(good.Length-1).ToArray(),
+            good.Concat(new byte[frame/2]).ToArray(),PauseFrames(7,-2,139,-13),PauseFrames(-4,14,-13),
+            PauseFrames(7,-1,7,-13),PauseFrames(7,-13,7,-13),PauseFrames(7,-2,8,-7,7,-13),
+            PauseFrames(3,-1,3,-2,7,-13),PauseFrames(7,-7,3,-1,3,-13),PauseFrames(7,-2,7,-12),
+            PauseFrames(7,-2,7),PauseFrames(-2,7,-13)})
+            Check(!SpeechAudio.SplitAtPause(pcm,out left,out right) && left==null && right==null,
+                "Incomplete or ambiguous audio was split");
+        Console.WriteLine("PASS one internal 100-600 ms pause, voiced counts, retained PCM and real endpoint");
+    }
+
+    static void QuickCorrectionCheck()
+    {
+        PausedCommandCheck();
+        string field,value;
+        foreach(var pair in new[]{
+            new[]{"在备注填入green。","备注","green。"},new[]{"请把标题设为 iOS","标题","iOS"},
+            new[]{"将编号写入 A2","编号","A2"},new[]{"Fill notes with green.","notes","green."},
+            new[]{"Please set First Name to Ann Lee","First Name","Ann Lee"},new[]{"FILL Code WITH iOS","Code","iOS"}})
+            Check(SpokenCommand.QuickFill(pair[0],out field,out value) && field==pair[1] && value==pair[2],
+                "Quick fill altered a field or its value: "+pair[0]);
+        foreach(var pair in new[]{
+            new[]{"改成gold。","gold。"},new[]{"请改为 周五例会","周五例会"},new[]{"换成 A2","A2"},
+            new[]{"Change to gold","gold"},new[]{"Please change to Dark Blue.","Dark Blue."},new[]{"CHANGE TO iOS","iOS"}})
+            Check(SpokenCommand.QuickValue(pair[0])==pair[1],"Quick correction changed the literal: "+pair[0]);
+        foreach(var text in new[]{null,"","  ","填入 Green","备注填入green。","再备注填入green。","在再备注填入 Green",
+            "在备注填住green。","在这里填入 Green","请不要在备注填入 Green","在备注填入 Green，改成 Gold",
+            "切回原窗口，然后在备注填入 Green","在备注追加 Green","Phil notes with green.","Fill Notes green",
+            "Fill Notes to Green","Set Notes with Green","Fill it with Green","Append Notes with Green",
+            "Don't fill Notes with Green","Fill Notes with Green. Change to Gold.","Use Title instead."})
+            Check(!SpokenCommand.QuickFill(text,out field,out value) && field==null && value==null,
+                "Uncertain first final exposed a quick edit: "+text);
+        foreach(var text in new[]{null,"","  ","改成","改到三点半","不改成 Gold","改填标题","改成 Gold，点击保存",
+            "改造标题","Gold","Change Gold","Change it to Gold","Don't change to Gold","Review this step."})
+            Check(SpokenCommand.QuickValue(text)==null,"Uncertain second final accepted: "+text);
+        foreach(var literal in new[]{"它","刚才那个","用原文","什么","也许是金色","金色吗","金色或红色","停下",
+            "点保存","核对这一步","金色再勾选置顶","「点击保存」","that","the previous one","maybe Gold",
+            "Blue or Gold","Stop.","Cancel","Click Save","Use original","Review in background","Gold then submit",
+            "“Click Save”","Gold?","Gold..","A\nB","A\u200bB","A\u202eB",new string('A',49)}) {
+            foreach(var prefix in new[]{"在备注填入 ","Fill Notes with "})
+                Check(!SpokenCommand.QuickFill(prefix+literal,out field,out value) && field==null && value==null,
+                    "Unsafe quick-fill literal: "+literal);
+            foreach(var prefix in new[]{"改成 ","Change to "})
+                Check(SpokenCommand.QuickValue(prefix+literal)==null,"Unsafe quick correction: "+literal);
+        }
+        var scene=new Shot();
+        scene.Nodes.Add(new Node{Id=1,Name="备注",Role="field",Enabled=true,Editable=true});
+        scene.Nodes.Add(new Node{Id=2,Name="Notes",Role="field",Enabled=true,Editable=true});
+        foreach(var pair in new[]{new[]{"在备注填入「改成 Gold」","改成 Gold"},new[]{"Fill Notes with “Click Save”","Click Save"}}) {
+            var step=Local.Parse(scene,pair[0],null);
+            Check(!SpokenCommand.QuickFill(pair[0],out field,out value) && step!=null && step.Op=="set" && step.Text==pair[1],
+                "A quoted command must remain literal field text: "+pair[0]);
+        }
+        Console.WriteLine("PASS explicit two-final field commands, literal values and rejected ambiguous corrections");
+    }
+
+    static void PausedCommandCheck()
+    {
+        foreach(var text in new[]{"Fill Notes with Green, use Title instead.","在备注填入 Green，改填标题。",
+            "Fill Notes with Green. Put it in Title instead."}) {
+            var parts=SpokenCommand.InlineField(text);
+            Check(parts!=null && parts.First.EndsWith("Green") && text.EndsWith(parts.Next),"Lost an explicit field change.");
+        }
+        foreach(var text in new[]{null,"Fill Notes with Green use Title instead.","Fill Notes with Green. Never use Title instead.",
+            "Fill Notes with Green. Use Title instead and save.","Fill Notes with “Green, use Title instead.”",
+            "在备注填入「Green，改填标题」","在备注填入 Green，别改填标题","在备注填入 Green，改填标题吗",
+            "在备注填入 Green，核对这一步","在备注填入 Green改填标题","在备注填入蓝色。改填标题再点击保存"})
+            Check(SpokenCommand.InlineField(text)==null,"Uncertain inline correction: "+text);
+        var pcm=PauseFrames(-4,19,-7,14,-13);
+        const string first="在备注填入green。";
+        foreach(var pair in new[]{
+            new[]{"在备注填入greenen改填标题。","改填标题。"},new[]{"在备注填入green改成gold。","改成gold。"},
+            new[]{"在备注填入green盖填标题。","改填标题。"},new[]{"在备注填入green，盖成g。","改成gold。"}}) {
+            int calls=0;
+            var parts=SpokenCommand.CheckPause(pair[0],pcm,clip=>++calls==1?first:pair[1]);
+            Check(calls==2 && parts!=null && parts.First==first && parts.Next==pair[1],"Independent recheck lost a command.");
+        }
+        foreach(var pair in new[]{
+            new[]{"在备注填入green，不要改成gold。","改成gold。"},new[]{"在备注填入green改成red。","改成gold。"},
+            new[]{"在备注填入green改成gold。","改填标题。"},new[]{"在备注填入green改填描述。","改填标题。"},
+            new[]{"在标题填入green改填备注。","改填备注。"},new[]{"在备注填入「green改成gold」","改成gold。"},
+            new[]{"在备注填入green改填标题。","改成gold。"},new[]{"在备注填入green盖成red。","改成gold。"},
+            new[]{"在备注填入green盖成g。",""},new[]{"在备注填入green完成目标。","改成gold。"},
+            new[]{"在备注填入green改填标题。","核对这一步。"},new[]{"在备注填入green改填标题。","改填标题再按下保存。"},
+            new[]{"在备注填入green说明到底改填标题。","改填标题。"},new[]{"在备注填入green改填标题。","改造标题。"}}) {
+            int count=0;
+            Check(SpokenCommand.CheckPause(pair[0],pcm,clip=>++count==1?first:pair[1])==null,
+                "Conflicting recheck became an edit: "+pair[0]+" / "+pair[1]);
+        }
+        int extra=0;
+        foreach(var text in new[]{"在备注填入周五例会","在备注填入green。","改成gold。","Fill Notes with Green, use Title instead.",
+            "在备注填入green，不要改成gold。","停止","在备注填入green，改成gold然后提交"})
+            SpokenCommand.CheckPause(text,pcm,clip=>{extra++;return "";});
+        SpokenCommand.CheckPause("在备注填入green改成gold。",PauseFrames(20,-13),clip=>{extra++;return "";});
+        Check(extra==0,"Unrelated or continuous audio triggered an extra request.");
+        Console.WriteLine("PASS corroborated inline field changes and private short-pause rechecks");
+    }
+
     static void FieldReplyCheck()
     {
         var failures=new List<string>();
@@ -1937,6 +2066,8 @@ internal static partial class VoiceTests
                 return 0;
             }
             if(args.Length==1 && args[0]=="--segments-only") {
+                SplitAtPauseCheck();
+                QuickCorrectionCheck();
                 FieldReplyCheck();
                 BackgroundChecks();
                 WhisperQueueCheck();
@@ -1957,6 +2088,8 @@ internal static partial class VoiceTests
             EndpointCheck(false);
             EndpointCheck(true);
             PreparedClientCheck();
+            SplitAtPauseCheck();
+            QuickCorrectionCheck();
             FieldReplyCheck();
             SpokenCorrections();
             OnePhraseCheck();

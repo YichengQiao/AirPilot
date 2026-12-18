@@ -138,6 +138,8 @@ namespace AirPilot
             internal bool Interrupted,RevisingWrite,RevisingPreview,CancelPrefix,Typed;
             internal Step Draft;
             internal ValueReply Value,Change;
+            internal QuickFillOffer Opening,InterruptedFill;
+            internal VoiceInput.Parts Parts;
             internal GuideAnchor DraftAnchor;
             internal PairedField DraftPair;
             internal Desktop.SpeechView Original;
@@ -166,6 +168,7 @@ namespace AirPilot
 
         void EndListeningViews()
         {
+            RetireResolvingFill(job);
             RetireTranscriptEdit();
             ClearCommandCaption();
             RetireSpokenPreview();
@@ -191,6 +194,7 @@ namespace AirPilot
             if(PendingSpeech && spokenTurn.CancelPrefix) { Stop();return; }
             ClearCommandCaption();
             bool overlap=PendingSpeech;
+            var quick=TakeInterruptedFill(phrase,detected);
             var preview=RetireSpokenPreview(phrase,detected);
             var early=AdjacentHint(phrase,detected);
             var revision=TakeRevision(phrase);
@@ -229,6 +233,8 @@ namespace AirPilot
                 else if(offeredValue!=null && offeredValue.LoadedAt>0 && offeredValue.LoadedAt<=detected &&
                     offeredValue.Sound+1==voice.OnsetVersion)turn.Change=turn.Value;
             }
+            if(turn.Change==null && turn.Draft==null && turn.Copy==null && revision==null)
+                turn.InterruptedFill=quick;
             takeover.Interrupt();
             if(job!=null)CancelTask();
             if(turn.Interrupted)previous=null;
@@ -245,6 +251,11 @@ namespace AirPilot
             BeginCommandCaption(turn);
             while(heardViews.Count>=5)DropSpeechView(heardViews.Keys.Min());
             heardViews[phrase]=ReadAtOnset(target,listeningViews.Token,early);
+            if(!turn.Interrupted && turn.Choices==null && turn.Guide==null && turn.Trail==null &&
+                turn.InterruptedFill==null && preview==null && turn.PictureId==0 && !picker &&
+                (mode=="preview" || mode=="background") && voice.CommandSession(phrase))
+                turn.Opening=new QuickFillOffer { Phrase=phrase,Sound=voice.OnsetVersion,Window=target,Pair=windowPair,
+                    Voice=voiceGeneration,Sequence=dispatchSequence,Draft=draftChangedAt,Mode=mode,Route=commandRoute };
             ExpireView(phrase,listeningViews.Token);
             if(sampling==null && (calc==null || !calc.Owns(target))) {
                 sampling=CancellationTokenSource.CreateLinkedTokenSource(listeningViews.Token);
@@ -322,8 +333,13 @@ namespace AirPilot
                     Stop();return;
                 }
             }
-            // A delayed first final can only attest to the field painted
-            // before the next onset. It can never dispatch its own request.
+            // A delayed final can supply a literal to the adjacent turn or
+            // attest to a hint. It can never dispatch its own request.
+            Task<Desktop.SpeechView> earlier;
+            if(PendingSpeech && !turn.Typed && turn.InterruptedFill!=null && turn.InterruptedFill.Phrase==phrase &&
+                heardViews.TryGetValue(phrase,out earlier) && earlier.Status==TaskStatus.RanToCompletion &&
+                earlier.Result==turn.InterruptedFill.First)
+                turn.InterruptedFill.Finish(original);
             if(PendingSpeech && turn.Early!=null && turn.Early.Phrase==phrase) {
                 var first=TakeSpeechView(phrase);
                 if(first!=null && first.Status==TaskStatus.RanToCompletion && first.Result==turn.Early.First &&
@@ -348,6 +364,20 @@ namespace AirPilot
             if(HandleTaskStop(original,false,phrase))return;
             if(HandleWindowReturn(original,false,phrase))return;
             turn.Transcript=original;
+            if(turn.Opening!=null && heard.Status==TaskStatus.RanToCompletion && heard.Result!=null) {
+                turn.Opening.First=heard.Result;
+                var parts=voice.PausedWords??SpokenCommand.InlineField(original);
+                if(parts!=null && !changeWindow) {
+                    turn.Parts=parts;
+                    turn.Opening.Finish(parts.First);
+                    turn.InterruptedFill=turn.Opening;
+                    turn.Opening=null;
+                    if(turn.InterruptedFill.Field==null) { RefuseFieldChange();return; }
+                    Dispatch(parts.Next,null,0,heard,turn);
+                    return;
+                }
+                turn.Opening.Finish(original);
+            }
             if(changeWindow) {
                 if(voice.CommandSession(phrase))ChooseListeningWindow(false,phrase);
                 return;

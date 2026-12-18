@@ -51,6 +51,7 @@ namespace AirPilot
             // Build() can run again after settings are saved. Bind only once.
             speechMeter.Tick+=UpdateSpeechMeter;
             voice.Post = UI;
+            voice.CheckPause=SpokenCommand.CheckPause;
             voice.RevokeInput=RevokeForSpeech;
             voice.DictationHalt=DictationText.IsHalt;
             // Command speech interrupts an approved sequence. A separate,
@@ -495,6 +496,7 @@ namespace AirPilot
             token.ThrowIfCancellationRequested();
             // Review requires physical input. Keep the previous Drive lease
             // through re-planning, then release it before showing the buttons.
+            RetireResolvingFill(job);
             takeover.Disarm();
             int sound=voice.OnsetVersion;
             var result=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -661,10 +663,14 @@ namespace AirPilot
                 if(valueReply.Anchor!=null)
                     guided=new GuidedRequest { Anchor=valueReply.Anchor,Intent=valueReply.Field };
             }
-            string newName;
-            bool reviewStep;
-            if(fresh && valueReply==null && copy==null && SpokenCommand.FieldReply(request,out newName,out reviewStep)) {
+            string newName=null;
+            bool reviewStep=false;
+            var interrupted=fresh && spoken!=null?spoken.InterruptedFill:null;
+            string replacement=interrupted==null || interrupted.Field==null?null:SpokenCommand.QuickValue(request);
+            if(fresh && valueReply==null && copy==null && (replacement!=null ||
+                SpokenCommand.FieldReply(request,out newName,out reviewStep))) {
                 var before=spoken!=null?spoken.Change:superseding?null:PendingValue(false);
+                if(before==null && interrupted!=null && !reviewStep)before=interrupted.Reply(request,replacement);
                 valueReply=await ResolveFieldChange(before,newName,reviewStep,heard,spoken);
                 if(valueReply==null)return;
                 guided=new GuidedRequest { Anchor=valueReply.Anchor,Intent=valueReply.Field,RevisingPreview=mode=="preview" };
@@ -817,6 +823,9 @@ namespace AirPilot
                 if(followPair==null || !followPair.Current())return;
                 ShowWindowPair();
                 Notice(request);
+            } else if(spoken!=null && spoken.Parts!=null && valueReply!=null) {
+                BeginFeed(spoken.Transcript);
+                Notice(L("分段核对 · ","Heard in two parts · ")+spoken.Parts.First+" → "+spoken.Parts.Next);
             } else BeginFeed(request);
             if(steering && spoken!=null && spoken.RevisingWrite)
                 Notice(L("已停止后续步骤。只核对刚写入的字段。","Remaining steps stopped. Reviewing only the last field written."));
@@ -824,6 +833,12 @@ namespace AirPilot
             var source=new CancellationTokenSource();
             source.CancelAfter(TimeSpan.FromMinutes(4));
             if(review!=null || valueReply!=null || followPair!=null)spokenReviewJob=source;
+            if(fresh && spoken!=null && spoken.Opening!=null && spoken.Opening.Field!=null &&
+                !liveRequest && !picture && !answer && !pair && guided==null && valueReply==null) {
+                resolvingFill=spoken.Opening;
+                resolvingFill.Sequence=sequence;
+                resolvingFill.Owner=source;
+            }
             job=source; Refresh();
             try {
                 if(prefs.KeepHistory && !ephemeral && !answer && !pair){
@@ -884,6 +899,7 @@ namespace AirPilot
                     sequenceLength=0;
                 }
                 if(spokenReviewJob==source)spokenReviewJob=null;
+                RetireResolvingFill(source);
                 job=null; source.Dispose(); Refresh();
                 if (IsActive) input.Focus();
             }

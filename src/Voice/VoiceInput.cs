@@ -57,6 +57,15 @@ namespace AirPilot
         // (for example, Windows speech recognition).
         internal int ScrollVoiced { get; private set; }
         internal event Action<int,string> PhraseReady;
+        // Optional evidence for one final, scoped to delivery on the UI
+        // thread. Keep the recognizer's original transcript unchanged.
+        internal sealed class Parts
+        {
+            internal readonly string First,Next;
+            internal Parts(string first,string next) { First=first;Next=next; }
+        }
+        internal Func<string,byte[],Func<byte[],string>,Parts> CheckPause { get; set; }
+        internal Parts PausedWords { get; private set; }
         internal event Action<int> CommandSegmentClosed;
         internal event Action<int> DictationSegmentClosed;
         internal event Action DictationCaptured;
@@ -325,7 +334,7 @@ namespace AirPilot
             },text);
         }
 
-        void Transcript(Session source,int phrase,string text)
+        void Transcript(Session source,int phrase,string text,Parts parts=null)
         {
             ToggleResult(source,phrase,text,true,0);
             CheckDictationHalt(source,phrase,text,true);
@@ -335,7 +344,9 @@ namespace AirPilot
             Notify(source,value=>{
                 if(source.Retired(phrase))return;
                 OnEnglishDecode(phrase,"delivered");
-                if(ready!=null)ready(phrase,value);
+                PausedWords=parts;
+                try { if(ready!=null)ready(phrase,value); }
+                finally { PausedWords=null; }
                 if(final!=null && !source.Retired(phrase))final(value);
             },text);
         }
@@ -927,6 +938,26 @@ namespace AirPilot
                 }
             }
 
+            Parts RecheckPause(LoopbackWhisper stt,int number,string text,byte[] audio)
+            {
+                var check=host.CheckPause;
+                if(!screenBackground || !chinese || model!="sensevoice" || check==null ||
+                    !host.CommandSession(number) || Finishing || Canceled)return null;
+                using(var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token)) {
+                    limit.CancelAfter(800);
+                    try {
+                        var parts=check(text,audio,clip=>{
+                            if(!host.CommandSession(number))return "";
+                            limit.Token.ThrowIfCancellationRequested();
+                            return Normalize(stt.Transcribe(clip,limit.Token));
+                        });
+                        return !limit.IsCancellationRequested && host.CommandSession(number)?parts:null;
+                    } catch(OperationCanceledException) { cancel.Token.ThrowIfCancellationRequested(); }
+                    catch(VoiceProblem) { }
+                    return null;
+                }
+            }
+
             void Whisper()
             {
                 var stt = new LoopbackWhisper(endpoint, key, model, language);
@@ -1015,7 +1046,7 @@ namespace AirPilot
                             predicted=null;
                             prepared=null;
                             ++completed; // Empty responses also consume their onset.
-                            if (phrase.Length > 0) host.Transcript(this,completed,phrase);
+                            if (phrase.Length > 0) host.Transcript(this,completed,phrase,RecheckPause(stt,completed,phrase,chunk));
                             else host.Unclear(this,completed);
                         }
                         input.GetAwaiter().GetResult();

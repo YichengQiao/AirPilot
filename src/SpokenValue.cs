@@ -59,7 +59,7 @@ namespace AirPilot
             string value=scene!=null && origin!=null && Desktop.CompleteControlTree(scene) &&
                 (mode=="preview" || mode=="background")?SpokenCommand.UnmatchedValue(text,out label):null;
             if(value!=null && !Desktop.ProtectedTransferLabel(label)) {
-                var missed=new ValueReply { MissingRequest=text,Heard=value,Suggested=value,
+                var missed=new ValueReply { FormatRequest=text,Heard=value,Suggested=value,
                     Field=new Step { Op="set",Text=value },Mode=mode,
                     Initial=origin,Baseline=new Desktop.SpeechView(scene) };
                 long loaded=0;
@@ -99,7 +99,8 @@ namespace AirPilot
         // the field's identity and a digest of its original state.
         internal sealed class ValueReply
         {
-            internal string Heard,Suggested,Mode,MissingRequest;
+            internal string Heard,Suggested,Mode,FormatRequest,QuickSource;
+            internal bool KeepField;
             internal Step Field;
             internal Desktop.SpeechView Baseline,Initial;
             internal GuideAnchor Anchor;
@@ -114,6 +115,7 @@ namespace AirPilot
             internal int Id,Sound,Phrase,Generation,Sequence;
             internal GuideAnchor Anchor;
             internal ValueReply Edit;
+            internal QuickFillOffer Opening;
             internal bool? Desired;
             internal Button Entry;
             // A navigation phrase has already been retired. Its sequence
@@ -163,6 +165,9 @@ namespace AirPilot
                     Baseline=new Desktop.SpeechView(scene),
                     Sound=preview.Sound,Phrase=phrase,Pair=paired==null?null:paired.Field
                 };
+                if(step.Op=="set" && resolvingFill!=null && resolvingFill.Owner==job &&
+                    resolvingFill.Phrase==phrase && string.Equals(resolvingFill.Field,field.Name,StringComparison.OrdinalIgnoreCase))
+                    preview.Opening=resolvingFill;
             }
             var chosen=target;
             var button=preview.Entry=Ui.Btn(L("切换到后台并核对","Review in Background"),()=>{

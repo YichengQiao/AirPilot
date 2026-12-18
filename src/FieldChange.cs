@@ -41,7 +41,7 @@ namespace AirPilot
             if(job!=null || chosen==null || !ListeningForCommands || !voice.CommandSession(phrase) ||
                 before==null || before.Field.Op!="set" || (mode!="preview" && mode!="background") ||
                 (before.Pair!=null && !AtPairedField(before.Pair)) ||
-                (review?(mode!="preview" || spoken==null || !spoken.RevisingPreview):name==null))
+                (review?(mode!="preview" || spoken==null || !spoken.RevisingPreview):name==null && !before.KeepField))
                 return RefuseFieldChange();
             Desktop.SpeechView onset;
             Shot scene;
@@ -77,13 +77,23 @@ namespace AirPilot
             // Check both fields against the first offer and against the
             // second onset. A missing label has no source field to check.
             var old=before.Field;
-            var from=before.MissingRequest==null?Rules.Bound(scene,old):null;
-            if(before.MissingRequest==null && (from==null || !Desktop.TransferField(scene,from,false) ||
+            if(before.QuickSource!=null) {
+                // There was no visible original offer. Require the complete
+                // control list at both onsets, including all sampled edits.
+                var stamp=Desktop.ChoiceStamp(scene);
+                var source=PairedCommand.FindField(scene,before.QuickSource);
+                if(source==null || onset==null || !before.Baseline.SameChoices(stamp) || !onset.SameChoices(stamp) ||
+                    GuideAnchor.Create(scene,source.Id)==null)return RefuseFieldChange();
+                old.Id=source.Id;
+            }
+            var from=old.Id>0?Rules.Bound(scene,old):null;
+            if(old.Id>0 && (from==null || !Desktop.TransferField(scene,from,false) ||
                 !before.Baseline.Unchanged(scene,old) || (onset!=null && !onset.Unchanged(scene,old)) ||
                 (before.Anchor!=null && (!before.Anchor.SamePlacement(scene,from) || !before.Anchor.Unchanged(scene,from)))))
                 return RefuseFieldChange();
-            var field=review?from:PairedCommand.FindField(scene,name);
-            if(field==null || (!review && field==from) || !Desktop.TransferField(scene,field,false))
+            bool keep=review || before.KeepField;
+            var field=keep?from:PairedCommand.FindField(scene,name);
+            if(field==null || (!keep && field==from) || !Desktop.TransferField(scene,field,false))
                 return RefuseFieldChange();
             var anchor=GuideAnchor.Create(scene,field.Id);
             var step=new Step { Op="set",Id=field.Id,Text=old.Text };
@@ -91,8 +101,8 @@ namespace AirPilot
                 (onset!=null && !onset.Unchanged(scene,step)) ||
                 (before.Initial!=null && !before.Initial.Unchanged(scene,step)))return RefuseFieldChange();
             string suggested=before.Suggested;
-            if(before.MissingRequest!=null)
-                step.Text=suggested=SpokenCommand.DisplayValue(before.MissingRequest,field,before.Heard);
+            if(before.FormatRequest!=null)
+                step.Text=suggested=SpokenCommand.DisplayValue(before.FormatRequest,field,before.Heard);
             if(!CanReviewValue(field,step,step.Text) || !CanReviewValue(field,step,before.Heard) ||
                 !CanReviewValue(field,step,suggested))return RefuseFieldChange();
             if(review)SelectMode("background");

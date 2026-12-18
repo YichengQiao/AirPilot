@@ -6,7 +6,7 @@ namespace AirPilot
 {
     // Only finished transcripts. Preserve the original field and accept one
     // explicit correction between two short, unquoted values.
-    internal static class SpokenCommand
+    internal static partial class SpokenCommand
     {
         const string Value = @"[\p{L}\p{Nd}][\p{L}\p{Nd} ]{0,79}";
         const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
@@ -60,6 +60,51 @@ namespace AirPilot
                 if(Ambiguous.IsMatch(value) || ExtraAction.IsMatch(value))return null;
                 label=match.Groups["name"].Value.Trim();
                 return value;
+            } catch(RegexMatchTimeoutException) { return null; }
+        }
+
+        // Two separate finals can arrive before the first field is painted.
+        // Both must be self-contained. Return literal text, never a command
+        // assembled from either value, a partial hypothesis or a prior edit.
+        static bool QuickLiteral(string value)
+        {
+            string word=value.TrimEnd('.','。');
+            return word.Length<=48 && ExplicitField(word) &&
+                Regex.IsMatch(word,@"\A[A-Za-z0-9\u3400-\u9fff]+(?: +[A-Za-z0-9\u3400-\u9fff]+){0,5}\z",
+                    Options,TimeSpan.FromMilliseconds(60)) &&
+                !Regex.IsMatch(word,@"再|刚才|上一个|下一个|原文|建议格式|原来|前面|后面|那个|哪个|什么|怎么|"+
+                    @"如何|如果|要么|吧|么|是否|确认|执行|退出|听写|滚动|返回|改造|改道|请|"+
+                    @"\b(?:them|these|those|another|same|original|suggestion|again|please|what|which|why|how|"+
+                    @"where|when|who|can|could|would|should|confirm|run|quit|exit|scroll|return|go back)\b",
+                    Options,TimeSpan.FromMilliseconds(60));
+        }
+
+        internal static bool QuickFill(string text,out string field,out string value)
+        {
+            field=value=null;
+            string name;
+            string original=UnmatchedValue(text,out name);
+            if(original==null)return false;
+            try {
+                // In particular, never infer 在 from 再 or supply a missing verb.
+                string prefix=text.Substring(0,text.Length-original.Length);
+                if(!Regex.IsMatch(prefix,@"\A(?:(?:请帮我|请)?(?:在|把|将)(?!再|在|把|将)|"+
+                    @"(?:please +)?(?:fill +[a-z0-9 ]+ +with +|set +[a-z0-9 ]+ +to +)\z)",
+                    Options,TimeSpan.FromMilliseconds(60)) || !QuickLiteral(original))return false;
+                field=name;
+                value=original;
+                return true;
+            } catch(RegexMatchTimeoutException) { return false; }
+        }
+
+        internal static string QuickValue(string text)
+        {
+            if(!CanEdit(text) || text.Length>96)return null;
+            try {
+                var match=Regex.Match(text,@"\A(?:(?:请帮我|请)?(?:改成|改为|换成) *|(?:please +)?change +to +)"+
+                    @"(?<value>"+Value+@"[.。]?)\z",Options,TimeSpan.FromMilliseconds(60));
+                string value=match.Groups["value"].Value;
+                return match.Success && QuickLiteral(value) ? value : null;
             } catch(RegexMatchTimeoutException) { return null; }
         }
 
