@@ -33,7 +33,7 @@ The local SenseVoice and Whisper routes can show **Transcribing** between the en
 
 Type to take over the prompt. That phrase can no longer submit an edit, even if you erase the draft before its final transcript arrives. You can still say “Stop”. Captions stay out of the draft and command history. A new phrase, a mode or window change, or stopping the task clears the caption. If one local partial request fails, AirPilot skips further attempts for that phrase and can try again on the next one while listening stays active.
 
-[Live panel during synthesized speech](media/listening-caption-en.png) · [Long caption in compact view](media/listening-compact-en.png) · [Windows measurements](parity.md#持续聆听的字幕和音量)
+[Live panel during synthesized speech](media/listening-caption-en.png) · [Long caption in compact view](media/listening-compact-en.png) · [Windows measurements](parity.md#持续聆听的字幕和音量) · [First request and verified clicks](parity.md#首段识别与短口令回读)
 
 ### Review a spoken preview
 
@@ -257,7 +257,7 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 打字会撤下本句字幕。即使马上清空草稿，迟到的语音也不能提交本句编辑。「停止」口令仍然有效。临时字幕不会填入草稿或写进指令历史。重新开口、切换模式或窗口、停止任务都会清除字幕。如果本机临时识别出错，本句不再重试临时识别。只要持续聆听仍在运行，下一句会重新尝试。
 
-[合成语音时的面板](media/listening-caption-zh.png) · [精简视图中的长句](media/listening-compact-zh.png) · [本机实测](parity.md#持续聆听的字幕和音量)
+[合成语音时的面板](media/listening-caption-zh.png) · [精简视图中的长句](media/listening-compact-zh.png) · [本机实测](parity.md#持续聆听的字幕和音量) · [首段识别与短口令回读](parity.md#首段识别与短口令回读)
 
 ## 从语音预览转到确认
 

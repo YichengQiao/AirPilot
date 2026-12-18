@@ -1,0 +1,139 @@
+batch	source	language	case	status	first_review_ms	result_ms	approved	cancelled	events	first_marker_ms	failure	provider_calls	readbacks	receipts	lost
+commands	synthetic	zh	1548	PASS	NA	1079	0	0	Events	NA	NA	NA	NA	NA	NA
+commands	synthetic	zh	1549	PASS	NA	1024	0	0	Events	NA	NA	NA	NA	NA	NA
+commands	synthetic	zh	1550	PASS	NA	1168	0	0	Events	NA	NA	NA	NA	NA	NA
+commands	synthetic	zh	1539	PASS	163	6783	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+commands	synthetic	zh	1518	PASS	2006	3177	1	0	Events notes	NA	NA	NA	NA	NA	NA
+commands	synthetic	zh	1529	PASS	2318	3304	1	0	Events pin	3291	NA	NA	NA	NA	NA
+commands	synthetic	en	1548	PASS	NA	1127	0	0	Events	NA	NA	NA	NA	NA	NA
+commands	synthetic	en	1549	PASS	NA	1049	0	0	Events	NA	NA	NA	NA	NA	NA
+commands	synthetic	en	1550	PASS	NA	1405	0	0	Events	NA	NA	NA	NA	NA	NA
+commands	synthetic	en	1539	PASS	208	6969	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+commands	synthetic	en	1518	PASS	2206	3674	1	0	Events notes	NA	NA	NA	NA	NA	NA
+commands	synthetic	en	1529	PASS	2649	3622	1	0	Events pin	3594	NA	NA	NA	NA	NA
+trace	controlled	zh	1541	PASS	NA	607	0	0	Events	NA	NA	NA	NA	NA	NA
+trace	controlled	zh	1525	PASS	NA	1726	0	0	Events	NA	NA	NA	NA	NA	NA
+trace	controlled	zh	1534	PASS	288	3516	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+trace	controlled	zh	1535	PASS	NA	1520	0	0	Events notes	NA	NA	NA	NA	NA	NA
+trace	controlled	zh	1544	PASS	NA	521	0	0	Events	NA	NA	NA	NA	NA	NA
+trace	controlled	zh	1525	PASS	NA	2015	0	0	Events	NA	NA	NA	NA	NA	NA
+trace	controlled	zh	1534	FAIL	NA	NA	0	0	Events	NA	No review for the expected page.	NA	NA	NA	NA
+trace	controlled	en	1541	PASS	NA	721	0	0	Events	NA	NA	NA	NA	NA	NA
+trace	controlled	en	1525	PASS	NA	2099	0	0	Events	NA	NA	NA	NA	NA	NA
+trace	controlled	en	1534	PASS	357	3788	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+trace	controlled	en	1535	PASS	NA	1698	0	0	Events notes	NA	NA	NA	NA	NA	NA
+trace	controlled	en	1544	PASS	NA	716	0	0	Events	NA	NA	NA	NA	NA	NA
+trace	controlled	en	1525	PASS	NA	2152	0	0	Events	NA	NA	NA	NA	NA	NA
+trace	controlled	en	1534	PASS	219	3538	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+spoken	synthetic	zh	1402	PASS	684	4737	1	0	Events pin	3315	NA	1	1	1	0
+spoken	synthetic	zh	1411	PASS	576	2718	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	zh	1418	PASS	420	5505	1	0	Events pin	3831	NA	1	1	1	0
+spoken	synthetic	zh	1422	PASS	331	3753	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	zh	1423	PASS	447	3500	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	zh	1425	PASS	404	3977	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	zh	1426	PASS	489	3164	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	zh	1427	PASS	445	3515	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	zh	1430	PASS	511	5225	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	zh	1431	PASS	487	4347	1	0	Events pin	4315	NA	1	1	1	0
+spoken	synthetic	zh	1437	PASS	538	4482	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	en	1402	PASS	673	6736	1	0	Events pin	2995	NA	1	1	1	0
+spoken	synthetic	en	1411	PASS	476	2357	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	en	1418	PASS	511	5697	1	0	Events pin	3186	NA	1	1	1	0
+spoken	synthetic	en	1422	PASS	408	4561	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	en	1423	FAIL	374	NA	0	0	Events	NA	Missing separate checkbox approval.	NA	NA	NA	NA
+spoken	synthetic	en	1425	PASS	315	4184	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	en	1426	PASS	572	2813	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	en	1427	FAIL	NA	NA	0	0	NA	NA	Unexpected browser or page identity.	NA	NA	NA	NA
+spoken	synthetic	en	1430	PASS	460	4532	1	0	Events	NA	NA	0	0	0	0
+spoken	synthetic	en	1431	PASS	520	4602	1	0	Events pin	4569	NA	1	1	1	0
+spoken	synthetic	en	1437	PASS	551	5007	1	0	Events	NA	NA	0	0	0	0
+preview	controlled	zh	1541	PASS	NA	819	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1525	PASS	NA	2318	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1534	PASS	362	3792	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1519	PASS	1340	2982	1	0	Events notes notes	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1524	PASS	NA	1521	0	0	Events notes	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1526	PASS	NA	996	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1530	PASS	3118	3837	0	1	Events pin	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1533	PASS	NA	2158	0	0	Events pin	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1535	PASS	NA	1515	0	0	Events notes	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1536	PASS	286	1902	1	0	Events notes subject	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1538	PASS	1767	2084	1	0	Events notes	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1544	PASS	NA	625	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	zh	1546	PASS	NA	494	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1541	PASS	NA	714	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1525	PASS	NA	2411	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1534	PASS	184	3148	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1519	PASS	1208	2666	1	0	Events notes notes	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1524	PASS	NA	1274	0	0	Events notes	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1526	PASS	NA	883	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1530	PASS	2710	3466	0	1	Events pin	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1533	PASS	NA	1851	0	0	Events pin	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1535	PASS	NA	1633	0	0	Events notes	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1536	PASS	336	2019	1	0	Events notes subject	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1538	PASS	2134	2498	1	0	Events notes	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1544	PASS	NA	645	0	0	Events	NA	NA	NA	NA	NA	NA
+preview	controlled	en	1546	PASS	NA	496	0	0	Events	NA	NA	NA	NA	NA	NA
+final	synthetic	zh	1548	PASS	NA	1144	0	0	Events	NA	NA	NA	NA	NA	NA
+final	synthetic	zh	1549	PASS	NA	1052	0	0	Events	NA	NA	NA	NA	NA	NA
+final	synthetic	zh	1550	PASS	NA	1348	0	0	Events	NA	NA	NA	NA	NA	NA
+final	synthetic	zh	1539	PASS	177	7424	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+final	synthetic	zh	1518	PASS	2370	3835	1	0	Events notes	NA	NA	NA	NA	NA	NA
+final	synthetic	zh	1529	PASS	2659	3740	1	0	Events pin	3716	NA	NA	NA	NA	NA
+final	synthetic	en	1548	PASS	NA	1589	0	0	Events	NA	NA	NA	NA	NA	NA
+final	synthetic	en	1549	PASS	NA	1422	0	0	Events	NA	NA	NA	NA	NA	NA
+final	synthetic	en	1550	PASS	NA	1541	0	0	Events	NA	NA	NA	NA	NA	NA
+final	synthetic	en	1539	PASS	225	7861	2	0	Events subject notes	NA	NA	NA	NA	NA	NA
+final	synthetic	en	1518	PASS	2492	4034	1	0	Events notes	NA	NA	NA	NA	NA	NA
+final	synthetic	en	1529	PASS	3154	4265	1	0	Events pin	4257	NA	NA	NA	NA	NA
+guard	controlled	zh	1401	PASS	637	1987	1	0	Events pin	1892	NA	1	1	1	0
+guard	controlled	zh	1403	PASS	430	1571	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1404	PASS	557	3654	1	0	Events pin	NA	NA	0	0	0	0
+guard	controlled	zh	1405	PASS	604	1621	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1406	PASS	629	1880	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1407	PASS	583	1966	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1408	PASS	494	1591	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1409	FAIL	706	NA	0	0	Events	NA	Missing separate checkbox approval.	NA	NA	NA	NA
+guard	controlled	zh	1412	PASS	488	1737	1	0	Events pin	1632	NA	1	1	1	0
+guard	controlled	zh	1413	PASS	537	1769	1	0	Events pin	1658	NA	1	1	1	0
+guard	controlled	zh	1414	PASS	588	1342	0	1	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1415	PASS	920	2206	1	0	Events pin	2093	NA	1	1	1	0
+guard	controlled	zh	1416	PASS	641	1970	1	0	Events pin	1855	NA	1	1	1	0
+guard	controlled	zh	1419	PASS	431	3791	1	0	Events pin	NA	NA	0	0	0	0
+guard	controlled	zh	1420	PASS	351	3661	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1421	PASS	271	1514	1	0	Events pin	1491	NA	1	1	1	0
+guard	controlled	zh	1424	PASS	343	1570	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1428	PASS	448	2196	1	0	Events pin	2172	NA	1	1	1	0
+guard	controlled	zh	1429	PASS	367	1812	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1432	PASS	382	3653	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	zh	1433	PASS	490	4026	1	0	Events pin	3930	NA	1	1	1	0
+guard	controlled	zh	1434	PASS	442	3783	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1401	PASS	342	1497	1	0	Events pin	1399	NA	1	1	1	0
+guard	controlled	en	1403	PASS	323	1374	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1404	PASS	283	3270	1	0	Events pin	NA	NA	0	0	0	0
+guard	controlled	en	1405	PASS	289	1335	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1406	PASS	422	1570	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1407	PASS	344	1744	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1408	PASS	322	1321	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1409	PASS	340	1379	1	0	Events pin	NA	NA	1	0	0	1
+guard	controlled	en	1412	PASS	303	1474	1	0	Events pin	1367	NA	1	1	1	0
+guard	controlled	en	1413	PASS	322	1537	1	0	Events pin	1403	NA	1	1	1	0
+guard	controlled	en	1414	PASS	360	1107	0	1	Events	NA	NA	0	0	0	0
+guard	controlled	en	1415	PASS	648	1849	1	0	Events pin	1729	NA	1	1	1	0
+guard	controlled	en	1416	PASS	605	1899	1	0	Events pin	1796	NA	1	1	1	0
+guard	controlled	en	1419	PASS	286	3703	1	0	Events pin	NA	NA	0	0	0	0
+guard	controlled	en	1420	FAIL	690	NA	0	0	Events	NA	Missing separate checkbox approval.	NA	NA	NA	NA
+guard	controlled	en	1421	PASS	441	1769	1	0	Events pin	1753	NA	1	1	1	0
+guard	controlled	en	1424	PASS	420	1572	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1428	PASS	290	2083	1	0	Events pin	2072	NA	1	1	1	0
+guard	controlled	en	1429	PASS	315	1933	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1432	PASS	380	3582	1	0	Events	NA	NA	0	0	0	0
+guard	controlled	en	1433	PASS	413	3922	1	0	Events pin	3827	NA	1	1	1	0
+guard	controlled	en	1434	PASS	333	3649	1	0	Events	NA	NA	0	0	0	0
+recheck	synthetic	zh	1423	PASS	310	3334	1	0	Events	NA	NA	0	0	0	0
+recheck	synthetic	zh	1427	PASS	295	3273	1	0	Events	NA	NA	0	0	0	0
+recheck	synthetic	en	1423	PASS	431	4508	1	0	Events	NA	NA	0	0	0	0
+recheck	synthetic	en	1427	PASS	479	2988	1	0	Events	NA	NA	0	0	0	0
+guardagain	controlled	zh	1409	PASS	316	1322	1	0	Events pin	NA	NA	1	0	0	1
+guardagain	controlled	zh	1420	PASS	422	3724	1	0	Events	NA	NA	0	0	0	0
+guardagain	controlled	en	1409	PASS	276	1190	1	0	Events pin	NA	NA	1	0	0	1
+guardagain	controlled	en	1420	PASS	446	3675	1	0	Events	NA	NA	0	0	0	0

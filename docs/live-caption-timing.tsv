@@ -23,3 +23,19 @@ heard3	en	1548	1	1300	268	274	6	683	690	7	-610	1468	847	661	664	1010	4	4	78	22	1
 heard3	en	1549	1	1150	273	278	5	639	640	1	-510	1179	916	659	661	1065	4	3	78	20	21	Phil no.	Fhill notes with red.	Fhill notes with red.	Fill notes with red.
 heard3	en	1549	2	1000	203	204	1	452	454	2	-546	1064	885	659	661	895	3	3	78	17	20	Qin.	Change to gold.	Change to gold.	Change to gold
 heard3	en	1550	1	750	221	230	9	697	698	1	-52	856	854	660	662	940	2	2	75	11	16	Check.	Check pin.	Check pin.	Check Pin.
+pace-commands	zh	1548	1	1550	269	275	6	587	588	1	-962	1681	753	657	658	838	5	5	81	27	26	在被。	在备注填入green。	在备注填入green。	在备注填入green。
+pace-commands	zh	1549	1	1500	268	274	6	579	580	1	-920	1638	735	658	660	841	5	5	81	25	22	在被。	在备注填入red。	在备注填入red。	在备注填入red。
+pace-commands	zh	1549	2	1000	252	253	1	497	498	1	-502	1119	701	659	660	736	4	3	76	16	19	改成。	改成gold。	改成gold。	改成gold。
+pace-commands	zh	1550	1	950	269	275	6	585	587	2	-363	1074	680	646	647	763	3	3	75	15	19	勾选。	勾选置顶。	勾选置顶。	勾选置顶。
+pace-commands	en	1548	1	1300	272	280	8	596	597	1	-703	1435	775	661	663	894	4	4	78	21	21	Phil no.	Fillll notes with green.	Fillll notes with green.	Fill notes with green.
+pace-commands	en	1549	1	1150	282	287	5	600	602	2	-548	1177	820	659	661	933	4	3	78	20	21	Phil no.	Fhill notes with red.	Fhill notes with red.	Fill notes with red.
+pace-commands	en	1549	2	1000	204	205	1	448	449	1	-551	1064	775	657	658	781	3	3	78	17	19	Qin.	Change to gold.	Change to gold.	Change to gold
+pace-commands	en	1550	1	750	219	224	5	580	580	0	-170	875	816	659	661	897	2	2	75	11	14	Check.	Check pin.	Check pin.	Check Pin.
+pace-final	zh	1548	1	1550	281	289	8	603	604	1	-946	1696	761	662	665	856	5	5	81	27	24	在被。	在备注填入green。	在备注填入green。	在备注填入green。
+pace-final	zh	1549	1	1500	278	287	9	591	592	1	-908	1660	747	662	664	875	5	5	81	25	26	在被。	在备注填入red。	在备注填入red。	在备注填入red。
+pace-final	zh	1549	2	1000	253	257	4	508	509	1	-491	1371	759	658	661	776	4	3	76	16	18	改成。	改成gold。	改成gold。	改成gold。
+pace-final	zh	1550	1	950	288	302	14	632	636	4	-314	1231	744	661	663	808	3	3	62	14	18	勾选。	勾选置顶。	勾选置顶。	勾选置顶。
+pace-final	en	1548	1	1300	270	277	7	595	596	1	-704	1453	1085	661	663	1252	4	4	78	21	21	Phil no.	Fillll notes with green.	Fillll notes with green.	Fill notes with green.
+pace-final	en	1549	1	1150	277	285	8	872	875	3	-275	1378	1137	674	676	1304	4	3	78	20	19	Phil no.	Fhill notes with red.	Fhill notes with red.	Fill notes with red.
+pace-final	en	1549	2	1000	203	218	15	459	460	1	-540	1108	971	663	665	992	3	3	78	17	19	Qin.	Change to gold.	Change to gold.	Change to gold
+pace-final	en	1550	1	750	220	226	6	595	596	1	-154	865	978	662	663	1074	2	2	75	11	14	Check.	Check pin.	Check pin.	Check Pin.
