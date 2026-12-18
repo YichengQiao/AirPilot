@@ -65,9 +65,12 @@ namespace AirPilot
         internal static bool IsHintRefreshCase(int test) { return test>=1506 && test<=1517 || IsTemporaryPointerCase(test); }
         internal static bool IsPreviewReviewCase(int test) { return test>=1518 && test<=1539; }
         internal static bool IsCaptionCase(int test) { return test>=1540 && test<=1550; }
+        internal static bool IsTypedPreviewCase(int test) { return test>=1841 && test<=1850; }
+        internal static bool IsPairedCopyCase(int test) { return test>=1901 && test<=1911; }
         internal static bool IsSwitchCase(int test)
         {
             return (test>=1301 && test<=1345) || (test>=1557 && test<=1599) || (test>=1801 && test<=1825) ||
+                IsTypedPreviewCase(test) || IsPairedCopyCase(test) ||
                 IsCheckboxStateCase(test) || IsListeningControlCase(test) ||
                 IsFieldEditCase(test) || IsValueCase(test) || IsHintRefreshCase(test) || IsPreviewReviewCase(test) || IsCaptionCase(test);
         }
@@ -103,6 +106,7 @@ namespace AirPilot
             switch(test) {
                 case 2011: case 2012: case 2013: case 2014: case 2026: case 2111: case 2113: case 2126: case 2213: case 2313:
                 case 2701: case 2703: case 2707: case 2709: case 2713: case 2720: case 2721: case 2723: case 2724: case 2730: case 2732:
+                case 3841: case 3842: case 3843: case 3901: case 3908: case 3909:
                 case 2739: case 3109: case 3333: case 3362: case 3368: case 3573: case 3807: case 3808:
                 case 2803: case 2820: case 2832: case 2835: case 2836: case 2840: case 2841: case 2842: case 2843:
                 case 3403: case 3410: case 3411: case 3414: case 3417: case 3418: case 3425: case 3426: case 3430: case 3431: case 3435: case 3436:
@@ -113,7 +117,7 @@ namespace AirPilot
         internal static bool IsOfflineCommandAudio(int test)
         {
             return test>=1831 && test<=1838 || test==3109 || test==3333 || test==3362 ||
-                test==3573 || test==3807 || test==3808;
+                test==3573 || test==3807 || test==3808 || (test>=3841 && test<=3843) || test==3901 || test==3908 || test==3909;
         }
         internal static bool IsOfflineSpeech(int test)
         {
@@ -159,14 +163,14 @@ namespace AirPilot
             if(!int.TryParse(args[3],out test) || !int.TryParse(args[5],out port) || port<1024 || port>65535 ||
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
-                (IsOfflineSpeech(test) && (sense || bilingual)) || ((test==2113 || test==2213 || test==2313) && args[2]!="en") ||
+                (IsOfflineSpeech(test) && (sense || bilingual)) || ((test==2113 || test==2213 || test==2313 || test==3909) && args[2]!="en") ||
                 ((test==720 || test==721 || test==723 || test==724 || test==730 || (test>=732 && test<=740) || IsSpokenScroll(test) || test==1109 || test==1211 ||
                   test==1301 || test==1312 || test==1321 || test==1333 || test==1346 || test==1360 ||
                   test==1362 || test==1386 || test==1398 || test==1518 || test==1529 || test==1539 ||
                   (test>=1548 && test<=1550) || test==1557 || test==1558 || test==1573 || test==1578 || test==1581 || test==1582 || test==1590 ||
                   test==1592 || test==1608 || test==1613 || test==1704 || test==1709 ||
                   test==1801 || test==1802 || test==1807 || test==1808 || (test>=1811 && test<=1816) ||
-                  IsSpokenToggle(test)) && !bilingual) ||
+                  test==1901 || test==1908 || IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test==1007 || test==1008 || test>=501 && test<=515 || IsOfflineSpeech(test) || IsDictationCase(test) || IsScrollCase(test) ||

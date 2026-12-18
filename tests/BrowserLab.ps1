@@ -11,7 +11,7 @@ param(
     [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1599) -or ($_ -ge 1801 -and $_ -le 1825)})][int[]]$SwitchCase,
+    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1599) -or ($_ -ge 1801 -and $_ -le 1825) -or ($_ -ge 1841 -and $_ -le 1850) -or ($_ -ge 1901 -and $_ -le 1911)})][int[]]$SwitchCase,
     [ValidateRange(1401,1438)][int[]]$VoiceToggleCase,
     [ValidateRange(1601,1613)][int[]]$PlannerCase,
     [ValidateRange(1701,1704)][int[]]$PointerCase,
@@ -20,7 +20,7 @@ param(
         2011,2012,2013,2014,2026,2111,2113,2126,2213,2313
         2701,2703,2707,2709,2713,2720,2721,2723,2724,2730,2732
         2803,2820,2832,2835,2836,2840,2841,2842,2843
-        2739,3109,3333,3362,3368,3573,3807,3808
+        2739,3109,3333,3362,3368,3573,3807,3808,3841,3842,3843,3901,3908,3909
         3403,3410,3411,3414,3417,3418,3425,3426,3430,3431,3435,3436
     ) })][int[]]$OfflineSpeechCase,
     [switch]$HandoffAudioOnly,
@@ -78,12 +78,12 @@ if (!$Bilingual -and ($VoiceToggleCase | Where-Object { $_ -in 1402,1410,1411,14
 if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$SwitchCase)) {
     throw 'Window switch cases require -PrivateDesktop and one or more case numbers.'
 }
-$spokenSwitch=1301,1312,1321,1333,1346,1360,1362,1386,1398,1518,1529,1539,1548,1549,1550,1557,1558,1573,1578,1581,1582,1590,1592,1801,1802,1807,1808,1811,1812,1813,1814,1815,1816
+$spokenSwitch=1301,1312,1321,1333,1346,1360,1362,1386,1398,1518,1529,1539,1548,1549,1550,1557,1558,1573,1578,1581,1582,1590,1592,1801,1802,1807,1808,1811,1812,1813,1814,1815,1816,1901,1908
 if (($SwitchCase | Where-Object { $_ -in $spokenSwitch }) -and !$Bilingual) {
     throw 'Spoken window switching, copying, checkbox and listening commands require -Bilingual with both local recognizers running.'
 }
 if ($PSBoundParameters.ContainsKey('VoiceNoise')) {
-    $nativeCommands=@(1831..1838)+@(3109,3333,3362,3573,3807,3808)
+    $nativeCommands=@(1831..1838)+@(3109,3333,3362,3573,3807,3808,3841,3842,3843,3901,3908,3909)
     $nativeNoise=$OfflineSpeechCase -and !$Sense -and !$Bilingual -and
         !($OfflineSpeechCase | Where-Object { $_ -notin $nativeCommands })
     $switchNoise=$Bilingual -and $SwitchCase -and !($SwitchCase | Where-Object { $_ -notin $spokenSwitch })
@@ -102,6 +102,9 @@ if (!$Bilingual -and ($DictationCase | Where-Object { $_ -in 720,721,723,724,730
 }
 if ($PSBoundParameters.ContainsKey('OfflineSpeechCase') -and (!$PrivateDesktop -or !$OfflineSpeechCase -or $Sense -or $Bilingual)) {
     throw 'Offline speech cases require a private desktop without external speech services.'
+}
+if (($OfflineSpeechCase -contains 3909) -and $Language -ne 'en') {
+    throw 'Paired copy recovery case 3909 requires -Language en.'
 }
 if (($OfflineSpeechCase -contains 2113 -or $OfflineSpeechCase -contains 2213 -or $OfflineSpeechCase -contains 2313) -and $Language -ne 'en') {
     throw 'Offline transcript alternative cases 2113, 2213 and 2313 require -Language en.'
@@ -182,6 +185,7 @@ $labSources+="$PSScriptRoot\SpokenRevisionLab.cs"
 $labSources+="$PSScriptRoot\SpokenHandoffLab.cs"
 $labSources+="$PSScriptRoot\HandoffLab.cs"
 $labSources+="$PSScriptRoot\WindowSwitchLab.cs"
+$labSources+="$PSScriptRoot\PairedCopyLab.cs"
 $labSources+="$PSScriptRoot\SpokenWindowSwitchLab.cs"
 $labSources+="$PSScriptRoot\PairedCommandLab.cs"
 $labSources+="$PSScriptRoot\PairedPageLab.cs"

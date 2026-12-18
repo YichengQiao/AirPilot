@@ -1,5 +1,6 @@
 // Exercise the live preview handoff using the private Edge form and the
-// capture session's own callbacks. Only 1539 uses the local recognizers.
+// capture session's own callbacks. The offline variants use the actual
+// built-in worker and synthesized speech for the initial request.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -23,6 +24,205 @@ namespace AirPilot
                 LabNotices().Contains(Description(page,new Step { Op=op,Id=field.Id,Text=value })),
                 "Wrong field or value in preview / "+LabNotices());
             return entry;
+        }
+
+        async Task TypedPreviewLab(Shot initial,int id)
+        {
+            bool native=OfflineActionLab,cn=Ui.Chinese,append=id==1847;
+            Require(id>=1841 && id<=1850 && FixtureDesktop.PrivateWorker && Preferences.Isolated && demo &&
+                shortcuts==null && SameFixture(initial) && !initialPin && mode=="preview" && prefs.Provider=="local" &&
+                prefs.SpeechKey=="" && !prefs.Speak && labSpeech!=null && labSpeech.KeepAlive && !labTimer.IsRunning &&
+                voice.CaptureReleased && !recording && !live && job==null && decision==null && !takeover.Armed &&
+                !LiveInputActive && approvals==0 && Desktop.FieldEditProbe==null && Desktop.ToggleProbe==null,
+                "Expected a fresh private form in Preview.");
+            FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
+            if(native) {
+                Require(id<=1843 && offlineCase==id+2000,"Wrong offline typed revision case.");
+                CheckOfflineCommandWorker(false);
+            } else { prefs.Bilingual=true;prefs.SelectLocalVoice(cn); }
+            prefs.KeepHistory=true;
+            string title="",notes=append?"Seed-":"",log=append?" notes":"";
+            if(append)initial=await ChangeValueFixture(initial,notes);
+            var from=One(initial,"field",L("备注","Notes"));
+            var other=One(initial,"field",L("标题","Title"));
+            string prompt=append?L("在备注追加 Green","Append Notes with Green"):
+                native && !cn?"Please fill Notes with Green":NotePrompt("Green");
+            string reply=id==1842?L("改填标题","Use Title instead"):
+                id==1843 || id==1845 || id==1846?L("核对这一步","Review this step"):
+                id==1848?L("在标题填入 Manual","Fill Title with Manual"):L("改成 Gold","Change to Gold");
+            var pcm=native?await Task.Run(()=>SpokenDesktop.Synthesize(cn,prompt)):null;
+            var stages=new ConcurrentQueue<string>();
+            var run=new SpokenRun();
+            string raw=null;
+            long closed=-1;
+            Action<int> onset=n=>{
+                if(++run.Starts!=n || run.Finals+1!=n)run.Error="Unexpected onset.";
+                run.Onset=labTimer.ElapsedMilliseconds;
+            };
+            Action<int> boundary=n=>{
+                if(!native || n!=1 || run.Starts!=1 || run.Finals!=0 || closed>=0)run.Error="Unexpected boundary.";
+                closed=labTimer.ElapsedMilliseconds;
+            };
+            Action<int,string> final=(n,text)=>{
+                if(++run.Finals!=n || run.Starts!=n)run.Error="Duplicate or mismatched final.";
+                raw=text;run.Final=labTimer.ElapsedMilliseconds;
+            };
+            Action<int> miss=n=>run.Error="Missed speech.";
+            Action<string> fail=s=>run.Error=s;
+            voice.PhraseStarted+=onset;voice.CommandSegmentClosed+=boundary;voice.PhraseReady+=final;
+            voice.PhraseMissed+=miss;voice.Error+=fail;
+            Desktop.FieldEditProbe=stages.Enqueue;Desktop.ToggleProbe=stages.Enqueue;
+            try {
+                labTimer.Start();
+                await BeginHandsFree();
+                int gen=voiceGeneration,sound=voice.OnsetVersion;
+                var route=commandRoute;
+                long start=labTimer.ElapsedMilliseconds,end=-1;
+                if(native) {
+                    labSpeech.SayCommand(pcm);
+                    end=start+labSpeech.SpeechEnd;
+                } else {
+                    await HintLabOnset(1);
+                    voice.HintLabResult(1,prompt,true);
+                }
+                await GuideWait(()=>run.Error!=null || run.Finals!=0,"No initial preview transcript.",25000);
+                Console.WriteLine("Typed preview case={0} lang={1} source={2} onset_ms={3} audio_ms={4} "+
+                    "closed_vs_end_ms={5} final_vs_end_ms={6} transcript=[{7}]",native?offlineCase:id,L("zh","en"),
+                    native?"synthesis":"controlled",run.Onset-start,native?(end-start).ToString():"NA",
+                    native?ScrollOffset(closed,end):"NA",native?ScrollOffset(run.Final,end):"NA",raw);
+                Require(run.Error==null && run.Starts==1 && run.Finals==1 && voice.OnsetVersion==sound+1 &&
+                    voice.CommandSession(1) && Words(raw)==Words(prompt) &&
+                    (!native || (run.Onset>=start && run.Onset<end && closed>=end && run.Final>=closed)),
+                    "Wrong first phrase or timing / "+run.Error);
+                var original=await RevisionPreviewCard(initial,from,append?"append":"set","Green");
+                var history=recent.ToArray();var saved=prefs.History.ToArray();
+                await InspectLab(title,notes,log);
+                Require(previous==null && stages.IsEmpty && original.IsEnabled,"The voice preview wrote or expired.");
+                input.Text=reply.Substring(0,1);
+                Require(!original.IsEnabled && ValueControl<Button>("ReviewSpokenPreview")==null,
+                    "The first typed character did not retire the voice button.");
+                SwitchClick(original);
+                Require(input.Text==reply.Substring(0,1) && mode=="preview" && job==null && decision==null,
+                    "The old preview consumed the first character.");
+                if(id==1844) {
+                    var changed=One(await ChangeValueFixture(initial,"External"),"field",from.Name);
+                    Require(Rules.SameControl(from,changed) && from.ValueHash!=changed.ValueHash &&
+                        string.Join(" ",stages)==DirectEditStages,"Expected a single independent edit of Notes.");
+                    notes="External";log=" notes";
+                }
+                if(id==1845) {
+                    input.Clear();
+                    SwitchClick(original);
+                    Require(input.Text=="" && job==null && decision==null && mode=="preview",
+                        "Clearing the draft revived the retired voice button.");
+                }
+                input.AppendText(reply.Substring(input.Text.Length));
+                Require(input.Text==reply,"The typed follow-up lost part of its draft.");
+                CheckListeningButton(send);
+                if(id==1846) {
+                    // Advance the capture version before the dispatcher can
+                    // process (or suppress) the queued onset notification.
+                    voice.HintLabResult(2);
+                    Require(voice.OnsetVersion==sound+2 && voice.CommandSession(2) && run.Starts==1,
+                        "The recording did not advance ahead of the UI.");
+                }
+                long submitted=labTimer.ElapsedMilliseconds;
+                SwitchClick(send);
+                if(id==1848) {
+                    await WaitLab();
+                    await CheckHighlight(initial,other);
+                    Require(mode=="preview" && decision==null && stages.IsEmpty && input.Text=="" &&
+                        LabNotices().Contains(Description(initial,new Step { Op="set",Id=other.Id,Text="Manual" })),
+                        "A complete typed command inherited the pending voice field.");
+                    await HintLabOnset(2);
+                    voice.HintLabResult(2,NotePrompt("Blue"),true);
+                    await GuideWait(()=>run.Finals==2,"Speech did not continue after typed input.");
+                    Require(raw==NotePrompt("Blue"),"Unexpected follow-up transcript.");
+                }
+                bool alternate=id==1849 || id==1850;
+                bool write=id<=1843 || id==1848 || alternate;
+                if(write) {
+                    bool toTitle=id==1842 || id==1849;
+                    var field=toTitle?other:from;
+                    string value=id==1841 || alternate?"Gold":id==1848?"Blue":"Green";
+                    Button entry=original,revised=original;
+                    long click=submitted;
+                    if(alternate) {
+                        revised=await RevisionPreviewCard(initial,from,"set","Gold");
+                        SwitchClick(original);
+                        Require(revised!=original && ValueControl<Button>("ReviewSpokenPreview")==revised &&
+                            mode=="preview" && job==null && decision==null && stages.IsEmpty && approvals==0 &&
+                            run.Finals==1 && voice.OnsetVersion==sound+1 && history.SequenceEqual(recent) &&
+                            saved.SequenceEqual(prefs.History),"The first correction lost its scope or ran a step.");
+                        await InspectLab("","","");
+                        string follow=id==1849?L("改填标题","Use Title instead"):L("核对这一步","Review this step");
+                        if(id==1849)await HintLabOnset(2);
+                        else input.Text=follow.Substring(0,1);
+                        SwitchClick(original);SwitchClick(revised);
+                        Require(!revised.IsEnabled && ValueControl<Button>("ReviewSpokenPreview")==null &&
+                            input.Text==(id==1849?"":follow.Substring(0,1)) && mode=="preview" &&
+                            job==null && decision==null && stages.IsEmpty,"A prior preview survived the second correction.");
+                        if(id==1849) {
+                            voice.HintLabResult(2,follow,true);
+                            await GuideWait(()=>run.Finals==2,"Missing spoken field change after typing.");
+                            Require(raw==follow && voice.CommandSession(2),"Wrong spoken field change.");
+                        } else {
+                            input.AppendText(follow.Substring(1));
+                            CheckListeningButton(send);
+                            click=labTimer.ElapsedMilliseconds;
+                            SwitchClick(send);
+                        }
+                    }
+                    if(id!=1843 && id!=1850) {
+                        entry=await RevisionPreviewCard(initial,field,"set",value);
+                        SwitchClick(original);
+                        if(alternate)SwitchClick(revised);
+                        Require(entry!=original && entry!=revised && ValueControl<Button>("ReviewSpokenPreview")==entry &&
+                            mode=="preview" && job==null && decision==null && stages.IsEmpty,
+                            "An old button displaced or approved the revised preview.");
+                        await InspectLab(title,notes,log);
+                        click=labTimer.ElapsedMilliseconds;
+                        SwitchClick(entry);
+                    }
+                    var stale=alternate?new[]{original,revised,entry}:new[]{original,entry};
+                    var accept=await FreshPreviewApproval(field,"set",value,click,stale);
+                    await InspectLab(title,notes,log);
+                    Require(stages.IsEmpty && approvals==0,"A draft or double click reached a provider.");
+                    await Review("set",field.Name,value);
+                    if(toTitle) { title=value;log=" subject"; }
+                    else { notes=value;log=" notes"; }
+                    Require(previous!=null && previous.Text==value && previous.RuntimeKey==field.RuntimeKey,
+                        "The typed revision wrote to the wrong field.");
+                    SwitchClick(accept);SwitchClick(entry);
+                    if(alternate)SwitchClick(revised);
+                } else {
+                    await WaitLab();
+                    Require(job==null && decision==null && mode=="preview" &&
+                        ValueControl<Button>("ReviewSpokenPreview")==null && previous==null,
+                        "An invalid or expired reference produced a preview or approval / "+LabNotices());
+                }
+                SwitchClick(original);
+                await InspectLab(title,notes,log);
+                bool secondPhrase=id==1848 || id==1849;
+                Require(run.Error==null && run.Finals==(secondPhrase?2:1) && live && recording && voice.CommandSession() &&
+                    voiceGeneration==gen && commandRoute==route && voice.OnsetVersion==sound+(id==1846 || secondPhrase?2:1) &&
+                    !PendingSpeech && heardViews.Count==0 && !takeover.Armed && job==null && decision==null &&
+                    ValueControl<Button>("ReviewSpokenPreview")==null && approvals==(write?1:0) && cancellations==0 &&
+                    string.Join(" ",stages)==(write || id==1844?DirectEditStages:"") &&
+                    ((id>1843 && !alternate) || (history.SequenceEqual(recent) && saved.SequenceEqual(prefs.History))),
+                    "Unexpected edit, history or speech state / "+LabNotices());
+                if(native)CheckOfflineCommandWorker(true);
+                elapsed=labTimer.ElapsedMilliseconds-submitted;
+                Console.WriteLine("Typed preview case={0} preserved_session=True approvals={1} finals={2} events=[{3}]",
+                    native?offlineCase:id,approvals,run.Finals,events);
+            } finally {
+                Desktop.FieldEditProbe=null;Desktop.ToggleProbe=null;
+                voice.PhraseStarted-=onset;voice.CommandSegmentClosed-=boundary;voice.PhraseReady-=final;
+                voice.PhraseMissed-=miss;voice.Error-=fail;
+                Stop();
+            }
+            await GuideWait(()=>voice.CaptureReleased && !voice.CommandSession(),"Typed preview retained the session.");
+            if(native)CheckOfflineCommandWorker(false);
         }
 
         async Task PreviewRevisionLab(Shot initial,int id)

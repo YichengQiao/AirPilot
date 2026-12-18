@@ -758,7 +758,8 @@ namespace AirPilot
             bool pairedForm=(id>=1557 && id<=1577) ||
                 id==1580 || (id>=1586 && id<=1589);
             bool preparedForm=(OfflineActionLab || fieldChange || correctionSuite || pairedForm || (id>=1831 && id<=1838)) && FixtureDesktop.PrivateWorker;
-            string initialMode=OfflineActionLab && (id==11 || id==111)?"guide":"background";
+            string initialMode=FixtureDesktop.IsTypedPreviewCase(id)?"preview":
+                OfflineActionLab && (id==11 || id==111)?"guide":"background";
             if(preparedForm)SelectMode(initialMode);
             // Opening the speech panel can take several seconds. Collect both
             // initial accessibility samples only after the worker is ready.
@@ -779,7 +780,7 @@ namespace AirPilot
             // controls and renderer are ready. Only wait before the first request.
             var initial=await WaitForFixture(fixture,FixtureDesktop.IsTemporaryPointerCase(id)?id:0);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
-            bool defaultPreview=FixtureDesktop.IsPreviewReviewCase(id) || FixtureDesktop.IsCaptionCase(id);
+            bool defaultPreview=FixtureDesktop.IsTypedPreviewCase(id) || FixtureDesktop.IsPreviewReviewCase(id) || FixtureDesktop.IsCaptionCase(id);
             if(!defaultPreview && !preparedForm)SelectMode(id==1 || id==11 || visionRun?"guide":"background");
             string title=L("标题","Title"),notes=L("备注","Notes");
             string expectedTitle="",expectedNotes="",log="";
@@ -839,6 +840,7 @@ namespace AirPilot
             if((id>=1803 && id<=1806) || id==1809 || id==1810) { await QuickCorrectionLab(initial,id);return; }
             if(id>=1817 && id<=1820) { await QuickRetirementLab(initial,id);return; }
             if(FixtureDesktop.IsCaptionCase(id)) { await LiveCaptionLab(initial,id);return; }
+            if(FixtureDesktop.IsTypedPreviewCase(id)) { await TypedPreviewLab(initial,id);return; }
             if(id>=1534 && id<=1539) { await PreviewRevisionLab(initial,id);return; }
             if(id>=1529 && id<=1533) { await PreviewCheckboxLab(initial,id);return; }
             if(FixtureDesktop.IsPreviewReviewCase(id)) { await PreviewReviewLab(initial,id);return; }

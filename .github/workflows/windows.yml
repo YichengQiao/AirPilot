@@ -57,6 +57,7 @@ jobs:
           .\tests\MicTrial.ps1 -SelfTest
           .\tests\TransferTests.ps1
           .\tests\TransferIntentTests.ps1
+          .\tests\TransferRequestTests.ps1
           .\tests\WatchRequestTests.ps1
           .\tests\SheetRequestTests.ps1
           python -I -S -B .\tests\SenseTests.py
