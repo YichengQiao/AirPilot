@@ -12,6 +12,13 @@ using System.Threading.Tasks;
 
 namespace AirPilot
 {
+    // The local HTTP recognizer can own clients for one decoder worker.
+    // In-memory recognizers do not require a transport or a lifetime.
+    internal interface ILocalSpeechTransport : IDisposable
+    {
+        void Prepare();
+    }
+
     // Each Start/LoadWave snapshots settings for the entire session. UI hosts
     // supply a FIFO dispatcher that runs callbacks on the Start/Cancel thread.
     public sealed partial class VoiceInput : IDisposable
@@ -418,7 +425,7 @@ namespace AirPilot
         sealed class Session
         {
             readonly VoiceInput host;
-            readonly bool continuous, whisperPartials, localDictationPreviews, anticipateSilence;
+            readonly bool continuous, whisperPartials, localDictationPreviews, anticipateSilence, prepareClient;
             internal bool Continuous { get { return continuous; } }
             internal bool Commands { get { return continuous && DictationLimit==0 && Freeze==null; } }
             int level;
@@ -490,6 +497,9 @@ namespace AirPilot
                 anticipateSilence=continuous && file==null && dictationLimit==0 && freeze==null &&
                     host.LocalDictationPreviews && hintEndpoint!=null && LocalAudio(hintEndpoint) && LocalAudio(endpoint) &&
                     new Uri(hintEndpoint).Port!=new Uri(endpoint).Port;
+                prepareClient=whisperPartials && host.LocalDictationPreviews && file==null && LocalAudio(endpoint) &&
+                    (model=="sensevoice" || (hintEndpoint!=null && LocalAudio(hintEndpoint) &&
+                    new Uri(hintEndpoint).Port!=new Uri(endpoint).Port));
                 if(Paired && !(host.LocalDictationPreviews && host.WhisperPartials && String.IsNullOrEmpty(key) &&
                     LocalAudio(endpoint) && (model=="sensevoice" || (language=="en-US" && model=="whisper-1" &&
                     host.HintEndpoint!=endpoint && LocalAudio(host.HintEndpoint)))))
@@ -853,14 +863,22 @@ namespace AirPilot
                 return true;
             }
 
+            ILocalSpeechTransport Transport(object recognizer)
+            {
+                return prepareClient ? recognizer as ILocalSpeechTransport : null;
+            }
+
             void PreviewLoop(WhisperQueue segments)
             {
                 // No saved settings, tokens or final callbacks reach this client.
                 var preview = new LoopbackWhisper(hintEndpoint, "", "sensevoice", language);
-                int id,voiced;
-                byte[] chunk;
-                while ((chunk = segments.TakePreview(cancel.Token, out id,out voiced)) != null)
-                    if (!Hint(segments,preview,chunk,id,voiced)) return;
+                using(var transport=Transport(preview)) {
+                    if(transport!=null && !Finishing && !Canceled)transport.Prepare();
+                    int id,voiced;
+                    byte[] chunk;
+                    while ((chunk = segments.TakePreview(cancel.Token, out id,out voiced)) != null)
+                        if (!Hint(segments,preview,chunk,id,voiced)) return;
+                }
             }
 
             void Whisper()
@@ -893,6 +911,7 @@ namespace AirPilot
                     }
                     segments.Final(data);
                 };
+                using (var transport=Transport(stt))
                 using (detector = new SpeechSegments(continuous, closed, preview, null,
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
                     scrollControl:Freeze!=null,independentDictation:DictationLimit>0 && hintEndpoint!=null,
@@ -907,6 +926,9 @@ namespace AirPilot
                     Task hints = hintEndpoint==null ? null : Task.Run(()=>PreviewLoop(segments));
                     try
                     {
+                        // Capture is already running. Prepare on this decoder
+                        // worker while the first speech frames accumulate.
+                        if(transport!=null && !Finishing && !Canceled)transport.Prepare();
                         bool previewFailed = false;
                         int? previewId;
                         int voiced;

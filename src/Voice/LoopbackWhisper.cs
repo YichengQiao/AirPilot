@@ -8,7 +8,7 @@ using System.Web.Script.Serialization;
 
 namespace AirPilot
 {
-    internal sealed class LoopbackWhisper
+    internal sealed partial class LoopbackWhisper : ILocalSpeechTransport
     {
         readonly Uri endpoint;
         readonly string token, model, language;
@@ -34,43 +34,96 @@ namespace AirPilot
             simplified = String.Equals(locale, "zh-CN", StringComparison.OrdinalIgnoreCase);
         }
 
+        // One owner per decoder, with immutable timeouts. Neither client
+        // is ever shared across endpoints, credentials or recording sessions.
+        HttpClient quick, full;
+
+        HttpClient Client(bool preview)
+        {
+            var http = new HttpClient(new HttpClientHandler
+            {
+                AllowAutoRedirect = false, UseProxy = false, UseCookies = false, UseDefaultCredentials = false
+            });
+            try
+            {
+                http.Timeout = TimeSpan.FromMilliseconds(preview ? 1500 : 45000);
+                http.MaxResponseContentBufferSize = MaxResponse;
+                if (token.Length > 0)
+                    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                return http;
+            }
+            catch { http.Dispose(); throw; }
+        }
+
+        void Fill(MultipartFormDataContent data, byte[] pcm)
+        {
+            var audio = new ByteArrayContent(SpeechAudio.Wave(pcm));
+            audio.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+            data.Add(audio, "file", "voice.wav");
+            data.Add(new StringContent(model), "model");
+            data.Add(new StringContent("json"), "response_format");
+            if (language.Length == 2) data.Add(new StringContent(language), "language");
+            // "zh" alone may produce traditional characters that do not match
+            // the simplified command vocabulary. Avoid rewriting dictated text.
+            if (simplified) data.Add(new StringContent("以下是简体中文的语音转写。"), "prompt");
+        }
+
+        static string Parse(string body)
+        {
+            var json = new JavaScriptSerializer { RecursionLimit = 8, MaxJsonLength = MaxResponse };
+            var obj = json.DeserializeObject(body) as Dictionary<string, object>;
+            object value;
+            if (obj == null || !obj.TryGetValue("text", out value) || !(value is string) ||
+                ((string)value).Length > 4000)
+                throw new VoiceProblem("Whisper · Invalid transcript / 转写响应无效");
+            return (string)value;
+        }
+
+        public void Prepare()
+        {
+            if (quick != null || token.Length != 0 || endpoint.Scheme != Uri.UriSchemeHttp ||
+                endpoint.Host != "127.0.0.1") return;
+            try
+            {
+                quick = Client(true);
+                full = Client(false);
+                // Initialize the Framework HTTP stack, form encoder and JSON
+                // parser locally. No socket, request or microphone data.
+                System.Net.ServicePointManager.FindServicePoint(endpoint, null);
+                using (var data = new MultipartFormDataContent())
+                {
+                    Fill(data, new byte[2]);
+                    data.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                }
+                Parse("{\"text\":\"\"}");
+            }
+            catch (Exception) { Dispose(); } // Fall back to the per-request path.
+        }
+
+        public void Dispose()
+        {
+            if (quick != null) quick.Dispose();
+            if (full != null) full.Dispose();
+            quick = full = null;
+        }
+
         internal string Transcribe(byte[] pcm, CancellationToken stop, bool preview = false)
         {
             stop.ThrowIfCancellationRequested();
             try
             {
-                using (var http = new HttpClient(new HttpClientHandler
-                {
-                    AllowAutoRedirect = false, UseProxy = false, UseCookies = false, UseDefaultCredentials = false
-                }))
+                var shared = preview ? quick : full;
+                using (var temporary = shared == null ? Client(preview) : null)
                 using (var data = new MultipartFormDataContent())
                 {
-                    http.Timeout = TimeSpan.FromMilliseconds(preview ? 1500 : 45000);
-                    http.MaxResponseContentBufferSize = MaxResponse;
-                    if (token.Length > 0)
-                        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                    var audio = new ByteArrayContent(SpeechAudio.Wave(pcm));
-                    audio.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
-                    data.Add(audio, "file", "voice.wav");
-                    data.Add(new StringContent(model), "model");
-                    data.Add(new StringContent("json"), "response_format");
-                    if (language.Length == 2) data.Add(new StringContent(language), "language");
-                    // "zh" alone may produce traditional characters that do not match
-                    // the simplified command vocabulary. Avoid rewriting dictated text.
-                    if (simplified) data.Add(new StringContent("以下是简体中文的语音转写。"), "prompt");
-                    using (var response = http.PostAsync(endpoint, data, stop).GetAwaiter().GetResult())
+                    Fill(data, pcm);
+                    using (var response = (shared ?? temporary).PostAsync(endpoint, data, stop).GetAwaiter().GetResult())
                     {
                         stop.ThrowIfCancellationRequested();
                         if (!response.IsSuccessStatusCode)
                             throw new VoiceProblem("Whisper HTTP " + (int)response.StatusCode + " · 请检查本机语音服务");
                         var raw = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
-                        var json = new JavaScriptSerializer { RecursionLimit = 8, MaxJsonLength = MaxResponse };
-                        var obj = json.DeserializeObject(Encoding.UTF8.GetString(raw)) as Dictionary<string, object>;
-                        object value;
-                        if (obj == null || !obj.TryGetValue("text", out value) || !(value is string) ||
-                            ((string)value).Length > 4000)
-                            throw new VoiceProblem("Whisper · Invalid transcript / 转写响应无效");
-                        return (string)value;
+                        return Parse(Encoding.UTF8.GetString(raw));
                     }
                 }
             }

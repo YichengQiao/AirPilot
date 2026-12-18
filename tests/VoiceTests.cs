@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Speech.AudioFormat;
 using System.Speech.Synthesis;
@@ -16,6 +17,11 @@ using AirPilot;
 
 namespace AirPilot
 {
+    internal sealed partial class LoopbackWhisper
+    {
+        internal HttpClient TestClient(bool preview) { return preview ? quick : full; }
+    }
+
     public sealed partial class VoiceInput
     {
         internal Action PredecodeCompletedProbe;
@@ -283,6 +289,61 @@ internal static class VoiceTests
         Action callback;
         Check(queue.TryTake(out callback, 5000), "Missing queued voice event");
         return callback;
+    }
+
+    static void PreparedClientCheck()
+    {
+        var listener=new TcpListener(IPAddress.Loopback,0);
+        listener.Start();
+        try {
+            string url="http://"+listener.LocalEndpoint;
+            using(var keyed=new LoopbackWhisper(url,"test-only","whisper-1","en-US")) {
+                keyed.Prepare();
+                Check(keyed.TestClient(true)==null && keyed.TestClient(false)==null,"Prepared a keyed speech client");
+            }
+            HttpClient quick,full;
+            var pcm=Enumerable.Repeat((byte)30,32000).ToArray();
+            using(var recognizer=new LoopbackWhisper(url,"","sensevoice","zh-CN")) {
+                recognizer.Prepare();
+                quick=recognizer.TestClient(true);full=recognizer.TestClient(false);
+                Check(!listener.Pending() && quick!=null && full!=null && quick!=full &&
+                    quick.Timeout.TotalMilliseconds==1500 && full.Timeout.TotalMilliseconds==45000 &&
+                    quick.MaxResponseContentBufferSize==65536 && full.MaxResponseContentBufferSize==65536,
+                    "Preparation contacted the endpoint or changed request limits");
+
+                // Cancel an actual pending request. It must not retire the
+                // client or cancel the next short or long request.
+                using(var stop=new CancellationTokenSource()) {
+                    var accepted=listener.AcceptTcpClientAsync();
+                    var request=Task.Run(()=>{
+                        try { recognizer.Transcribe(pcm,stop.Token,true);return false; }
+                        catch(OperationCanceledException) { return true; }
+                    });
+                    Check(accepted.Wait(5000),"No cancellable preview request");
+                    using(var client=accepted.Result) {
+                        client.ReceiveTimeout=5000;
+                        Check(client.GetStream().ReadByte()=='P',"Pending request was not a POST");
+                        stop.Cancel();
+                        Check(request.Wait(5000) && request.Result,"Preview did not honor cancellation");
+                    }
+                }
+                foreach(string kind in new[]{"redirect","draft","final","another draft","another final"}) {
+                    bool redirect=kind=="redirect",preview=!kind.EndsWith("final",StringComparison.Ordinal);
+                    var reply=Task.Run(()=>Reply(listener,redirect,"zh-CN",kind,"sensevoice",expectedPcm:pcm));
+                    Func<string> submit=()=>recognizer.Transcribe(pcm,CancellationToken.None,preview);
+                    if(redirect)Rejected(()=>submit());
+                    else Check(submit()==kind,"Speech client reused old content");
+                    Check(reply.Wait(5000) && !listener.Pending() && recognizer.TestClient(true)==quick &&
+                        recognizer.TestClient(false)==full,"Extra HTTP request or unbounded client lifetime");
+                }
+            }
+            foreach(var client in new[]{quick,full}) {
+                bool disposed=false;
+                try { client.CancelPendingRequests(); } catch(ObjectDisposedException) { disposed=true; }
+                Check(disposed,"Speech client survived its decoder");
+            }
+            Console.WriteLine("PASS local speech preparation without traffic, cancellation, reuse and disposal");
+        } finally { listener.Stop(); }
     }
 
     static void CommandFeedbackCheck()
@@ -1389,6 +1450,7 @@ internal static class VoiceTests
                 sources.Add(send);
                 while(!stop())Thread.Sleep(5);
             }){ Language=language, Model=model, Endpoint="http://"+finals.LocalEndpoint, WhisperPartials=true,
+                LocalDictationPreviews=!separate,
                 HintEndpoint=separate?"http://"+hints.LocalEndpoint:null, Post=events.Add }) {
                 var seen=new List<string>();
                 input.HintSkippedProbe=skipped.Add;
@@ -1785,6 +1847,7 @@ internal static class VoiceTests
                 Rejected(() => new LoopbackWhisper(bad, "", "", "en-US"));
             EndpointCheck(false);
             EndpointCheck(true);
+            PreparedClientCheck();
             SpokenCorrections();
             OnePhraseCheck();
             Console.WriteLine("PASS one-phrase capture, ignored tail buffers and independent microphone cancellation");
