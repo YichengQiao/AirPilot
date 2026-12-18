@@ -1,0 +1,140 @@
+stage	batch	order	lang	case	input	result	review_ms	elapsed_ms	approvals	cancellations	events	failure	source_rechecks	audio_ms	vote1_vs_end_ms	vote2_vs_end_ms	send_vs_end_ms	verified_vs_end_ms	typed_vs_end_ms	typed_to_review_ms	resubmitted	speech_starts	speech_finals	provider_calls
+baseline	beforeCopy24	1	zh	1912	controlled	FAIL	633	NA	1	0	Events timer	stale_source	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeCopy24	2	en	1912	controlled	FAIL	733	NA	1	0	Events timer	stale_source	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeRoll24	1	zh	847	controlled	FAIL	594	NA	1	0	Events	scroll_still_authorized	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeRoll24	2	zh	848	controlled	FAIL	422	NA	1	0	Events	scroll_still_authorized	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeRoll24	3	en	847	controlled	FAIL	456	NA	1	0	Events	scroll_still_authorized	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeRoll24	4	en	848	controlled	FAIL	446	NA	1	0	Events	scroll_still_authorized	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeGuide24	1	zh	516	controlled	FAIL	NA	NA	0	0	Events	old_guide_button	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeGuide24	2	zh	517	controlled	FAIL	NA	NA	0	0	Events	old_guide_onset	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeGuide24	3	en	516	controlled	FAIL	NA	NA	0	0	Events	old_guide_button	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeGuide24	4	en	517	controlled	FAIL	NA	NA	0	0	Events	old_guide_onset	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	1	zh	1912	controlled	PASS	952	8339	1	0	Events timer	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	2	zh	1313	controlled	PASS	686	7578	1	0	Events timer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	3	zh	1314	controlled	PASS	576	2021	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	4	zh	1320	controlled	PASS	593	1752	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	5	zh	1322	controlled	PASS	920	5653	1	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	6	zh	1315	controlled	PASS	896	4436	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	7	zh	1316	controlled	PASS	912	1722	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	8	zh	1317	controlled	PASS	639	1630	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	9	en	1912	controlled	PASS	711	7884	1	0	Events timer	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	10	en	1313	controlled	PASS	808	7874	1	0	Events timer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	11	en	1314	controlled	PASS	606	2051	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	12	en	1320	controlled	PASS	630	1780	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	13	en	1322	controlled	PASS	754	5585	1	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	14	en	1315	controlled	PASS	922	4498	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	15	en	1316	controlled	PASS	931	1847	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	copy24	16	en	1317	controlled	PASS	971	2112	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24	1	zh	847	controlled	FAIL	799	NA	1	0	Events	hidden_composer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24	2	zh	848	controlled	FAIL	529	NA	1	0	Events	hidden_composer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24	3	en	847	controlled	FAIL	562	NA	1	0	Events	hidden_composer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24	4	en	848	controlled	FAIL	611	NA	1	0	Events	hidden_composer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	button24	1	zh	847	controlled	FAIL	677	NA	1	0	Events	hidden_composer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	1	zh	516	controlled	PASS	3123	4389	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	2	zh	517	controlled	PASS	NA	2469	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	3	zh	501	controlled	PASS	4781	5955	1	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	4	zh	509	controlled	PASS	2494	3548	1	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	5	zh	514	controlled	PASS	NA	4047	0	0	Events subject subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	6	zh	515	controlled	PASS	NA	5852	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	7	en	516	controlled	PASS	2214	5034	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	8	en	517	controlled	PASS	NA	2573	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	9	en	501	controlled	PASS	5241	7952	1	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	10	en	509	controlled	PASS	2640	5383	1	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	11	en	514	controlled	PASS	NA	7029	0	0	Events subject subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	guide24	12	en	515	controlled	PASS	NA	6787	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	1	zh	847	controlled	PASS	521	3439	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	2	zh	848	controlled	PASS	725	2893	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	3	zh	844	controlled	PASS	948	3146	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	4	zh	845	controlled	PASS	969	3116	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	5	zh	846	controlled	PASS	885	3660	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	6	en	847	controlled	PASS	942	4940	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	7	en	848	controlled	PASS	1043	3108	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	8	en	844	controlled	PASS	572	2457	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	9	en	845	controlled	PASS	439	2335	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	roll24b	10	en	846	controlled	PASS	458	2497	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	dict24	1	zh	741	controlled	PASS	776	3234	2	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	582	False	NA	NA	NA
+development	dict24	2	zh	742	controlled	PASS	881	2634	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	dict24	3	zh	743	controlled	PASS	1297	5295	2	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	580	True	NA	NA	NA
+development	dict24	4	en	741	controlled	PASS	1028	4297	2	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	704	False	NA	NA	NA
+development	dict24	5	en	742	controlled	PASS	805	2661	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	dict24	6	en	743	controlled	PASS	751	4796	2	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	608	True	NA	NA	NA
+development	toggle24	1	zh	1439	controlled	PASS	1054	3924	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	toggle24	2	zh	1440	controlled	PASS	1071	3006	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	toggle24	3	zh	1401	controlled	PASS	970	2908	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	toggle24	4	en	1439	controlled	PASS	1178	4295	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	toggle24	5	en	1440	controlled	PASS	1155	2542	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	toggle24	6	en	1401	controlled	PASS	1015	2551	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	spoken24	1	zh	2849	synthesis	PASS	680	5097	2	0	Events down notes	NA	NA	3250	NA	NA	NA	-2193	-2185	490	NA	1	0	1
+development	spoken24	2	en	2849	synthesis	PASS	777	5232	2	0	Events down notes	NA	NA	1900	NA	NA	NA	-930	-908	505	NA	1	0	1
+development	late24	1	zh	850	controlled	PASS	630	7795	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	late24	2	zh	851	controlled	FAIL	789	NA	1	0	Events	pending_provider	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	late24	3	en	850	controlled	PASS	846	7640	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+development	late24	4	en	851	controlled	FAIL	516	NA	1	0	Events	pending_provider	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	1	zh	851	controlled	PASS	541	4407	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	2	zh	850	controlled	PASS	1132	8349	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	3	zh	847	controlled	PASS	869	4294	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	4	zh	848	controlled	PASS	681	2705	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	5	zh	806	controlled	PASS	749	3216	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	6	zh	844	controlled	PASS	585	2484	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	7	zh	845	controlled	PASS	414	2247	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	8	zh	846	controlled	PASS	513	2504	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	9	en	851	controlled	PASS	668	4387	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	10	en	850	controlled	PASS	530	7175	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	11	en	847	controlled	PASS	491	3175	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	12	en	848	controlled	PASS	432	2472	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	13	en	806	controlled	PASS	1061	3475	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	14	en	844	controlled	PASS	505	2481	1	0	Events down	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	15	en	845	controlled	PASS	489	2427	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	roll24c	16	en	846	controlled	PASS	365	2415	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	dict24b	1	zh	741	controlled	PASS	594	3470	2	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	790	False	NA	NA	NA
+regression	dict24b	2	zh	742	controlled	PASS	415	2092	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	dict24b	3	zh	743	controlled	PASS	703	4225	2	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	504	True	NA	NA	NA
+regression	dict24b	4	zh	703	controlled	PASS	835	3120	1	0	Events notes notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	dict24b	5	zh	705	controlled	PASS	521	2340	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	dict24b	6	en	741	controlled	PASS	841	3427	2	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	651	False	NA	NA	NA
+regression	dict24b	7	en	742	controlled	PASS	439	2156	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	dict24b	8	en	743	controlled	PASS	417	3652	2	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	425	True	NA	NA	NA
+regression	dict24b	9	en	703	controlled	PASS	473	2611	1	0	Events notes notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	dict24b	10	en	705	controlled	PASS	363	2237	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	toggle24b	1	zh	1439	controlled	PASS	525	3279	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	toggle24b	2	zh	1440	controlled	PASS	739	1871	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	toggle24b	3	zh	1405	controlled	PASS	627	1911	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	toggle24b	4	zh	1406	controlled	PASS	765	2209	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	toggle24b	5	en	1439	controlled	PASS	564	2990	2	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	toggle24b	6	en	1440	controlled	PASS	1150	2580	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	toggle24b	7	en	1405	controlled	PASS	926	2232	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	toggle24b	8	en	1406	controlled	PASS	1142	2639	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalGuide24	1	zh	516	controlled	PASS	2503	3600	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalGuide24	2	zh	517	controlled	PASS	NA	2967	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalGuide24	3	zh	514	controlled	PASS	NA	4988	0	0	Events subject subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalGuide24	4	en	516	controlled	PASS	3011	6037	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalGuide24	5	en	517	controlled	PASS	NA	3228	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalGuide24	6	en	514	controlled	PASS	NA	7212	0	0	Events subject subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	1	zh	1912	controlled	PASS	1177	8795	1	0	Events timer	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	2	zh	1313	controlled	PASS	1016	8430	1	0	Events timer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	3	zh	1320	controlled	PASS	1111	2644	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	4	zh	1910	controlled	PASS	486	5841	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	5	zh	1911	controlled	PASS	477	3979	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	6	zh	1907	controlled	PASS	489	9792	1	0	Events timer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	7	en	1912	controlled	PASS	889	8472	1	0	Events timer	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	8	en	1313	controlled	PASS	1171	8555	1	0	Events timer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	9	en	1320	controlled	PASS	751	1852	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	10	en	1910	controlled	PASS	424	5408	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	11	en	1911	controlled	PASS	332	2994	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	finalCopy24	12	en	1907	controlled	PASS	286	9108	1	0	Events timer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+concurrent	spoken24b	1	zh	2849	synthesis	PASS	848	5888	2	0	Events down notes	NA	NA	3250	NA	NA	NA	-2003	-1974	586	NA	1	0	1
+concurrent	spoken24b	2	zh	2840	synthesis	PASS	592	6001	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	1	0
+concurrent	spoken24b	3	zh	2832	synthesis	PASS	518	12273	1	0	Events down down down up up	NA	NA	1675	NA	NA	-380	-353	NA	NA	NA	5	4	5
+concurrent	spoken24b	4	zh	2849	synthesis	PASS	1045	6536	2	0	Events down notes	NA	NA	3250	NA	NA	NA	-2036	-2035	717	NA	1	0	1
+concurrent	spoken24b	5	zh	3908	synthesis	PASS	1169	12792	1	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+concurrent	spoken24b	6	en	2849	synthesis	FAIL	1395	NA	1	0	Events	final_preceded_readback	NA	NA	NA	NA	NA	NA	NA	NA	NA	1	1	1
+concurrent	spoken24b	7	en	2840	synthesis	PASS	672	5711	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2	1	0
+concurrent	spoken24b	8	en	2832	synthesis	FAIL	705	13141	1	0	Events down down down up up	late_motion	NA	1500	NA	NA	126	164	NA	NA	NA	5	4	5
+concurrent	spoken24b	9	en	2849	synthesis	PASS	974	6205	2	0	Events down notes	NA	NA	1900	NA	NA	NA	-731	-713	758	NA	1	0	1
+concurrent	spoken24b	10	en	3908	synthesis	PASS	1347	13100	1	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+serial	solo24	1	zh	2849	synthesis	PASS	720	5417	2	0	Events down notes	NA	NA	3250	-2396	-2291	-2171	-2108	-2094	546	NA	1	0	1
+serial	solo24	2	zh	2832	synthesis	PASS	593	12502	1	0	Events down down down up up	NA	NA	1675	NA	NA	-362	-327	NA	NA	NA	5	4	5
+serial	solo24	3	zh	2849	synthesis	PASS	701	5353	2	0	Events down notes	NA	NA	3250	-2404	-2303	-2224	-2193	-2161	523	NA	1	0	1
+serial	solo24	4	en	2849	synthesis	PASS	660	5245	2	0	Events down notes	NA	NA	1900	-1167	-1104	-933	-883	-862	583	NA	1	0	1
+serial	solo24	5	en	2832	synthesis	PASS	526	12142	1	0	Events down down down up up	NA	NA	1500	NA	NA	-355	-314	NA	NA	NA	5	4	5
+serial	solo24	6	en	2849	synthesis	PASS	564	5042	2	0	Events down notes	NA	NA	1900	-1140	-1062	-927	-881	-876	572	NA	1	0	1

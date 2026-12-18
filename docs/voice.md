@@ -32,6 +32,16 @@ If a spoken request needs a planner, you can review or exclude [custom instructi
 
 With the built-in bilingual launcher, Whisper can start transcribing an English hands-free command during a quiet pause. AirPilot waits for the actual end of the phrase and checks every audio byte before using that result. If the recording matches, a slow request can finish without sending the same audio to Whisper twice. [Local speech details](local-speech.md)
 
+### Type during a voice action
+
+**Source builds only.** Type in AirPilot during voice scrolling, dictation or a voice toggle. The first character ends that voice action. Press Enter or click Send. AirPilot waits for the old task to finish and checks the window and tab before processing the new command. A new edit needs its own approval. Start listening again to use voice.
+
+For example, allow voice scrolling in the item list and say “Scroll down”. Once the list moves, type “Fill Notes with Gold” and send it. Check that the review names Notes and Gold. Editing the pending draft or clicking Cancel withdraws the submission. Restoring its original text does not resend it.
+
+<img src="media/live-composer-en.png" alt="The compact voice scrolling panel keeps the command box and Stop button visible" width="446">
+
+If you switch windows or tabs, check the retained draft before resending it. An edit already sent to an app can finish later. If AirPilot could not verify it, check the result first. When following a highlight, typing or starting a new utterance also retires the old review button. [Bilingual trials and timings](parity.md#语音操作中途改用键盘)
+
 ### Stop a task and keep listening
 
 Select a window, send or clear any draft, then click **Listen**. During a review, click **Stop task** or say “Drop this task” or “Drop the current task” on its own. You can also type the phrase and click Send. The review expires and the microphone stays on. Your selected window and any window pair stay in place. To end the task and close the microphone, click **End voice**, say “Stop” or press **Esc twice**.
@@ -309,6 +319,16 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 语音请求需要调用模型时，可以在授权卡查看[自定义指令](models.md#自定义指令)，或取消勾选。等待授权时键入新指令会替换原请求。得到回复后可以继续说。
 
 内置双语启动器可在英文指令的句尾静音时让本机 Whisper 提前转写。程序等到实际断句并逐字节核对录音后才使用结果。录音完全一致时，即使识别较慢也能继续等同一次请求。[查看实测](parity.md#英文终稿的慢响应与线程对照)
+
+## 语音操作中途改用键盘
+
+**仅源码开发版。** 语音滚动、听写或语音开关进行中，在 AirPilot 输入框键入新指令。第一个字会结束这段语音操作。按 Enter 或点发送，程序等旧操作退出，复核窗口和标签页，再处理新指令。写入仍需单独批准。想继续用语音时，重新开启聆听。
+
+例如，先批准项目列表的语音滚动，说「向下滚动列表，一直往下滚动」。看到列表移动后，键入「在备注填入 Gold」并发送。确认卡应只显示备注和 Gold。新指令在等待发送时，改稿或点取消都能撤回它。即使把文字改回原样，也要再次发送。
+
+<img src="media/live-composer-zh.png" alt="语音滚动时，面板下方仍显示输入框和停止键" width="446">
+
+切换窗口或同名标签页可能使发送失效，请核对保留的草稿。已交给应用的写入可能稍后才完成。若上一步写入无法核实，先检查目标内容，再决定是否重新发送。跟随标注时，开始输入或重新开口也会撤销旧的核对按钮。[中英文测试与计时](parity.md#语音操作中途改用键盘)
 
 ## 停止任务后继续说
 
