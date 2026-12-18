@@ -47,6 +47,25 @@ namespace AirPilot
                 !Rules.Restricted(new Step { Op="toggle" },new Node { Name=key });
         }
 
+        // A selectable row can contain a checkbox. A sibling in the same
+        // renderer can also cover it without hiding its clickable point.
+        // Require an unclipped box and the exact ancestor from this tree.
+        static bool ToggleRow(Shot scene,Node field,Node row)
+        {
+            if(row.X>field.X || row.Y>field.Y || row.X+row.W<field.X+field.W ||
+                row.Y+row.H<field.Y+field.H)return false;
+            var ancestor=Reference(scene,row.Id).Element;
+            if(ancestor==null || ancestor.Cached.ControlType!=
+                (row.Role=="listitem"?ControlType.ListItem:ControlType.TreeItem))return false;
+            var current=Reference(scene,field.Id).Element;
+            for(int depth=0;depth<60;depth++) {
+                current=current.CachedParent;
+                if(current==null)return false;
+                if(object.ReferenceEquals(current,ancestor))return true;
+            }
+            return false;
+        }
+
         static bool ToggleUnique(Shot scene,Node field)
         {
             string key=ToggleLabel(field.Name);
@@ -60,6 +79,9 @@ namespace AirPilot
                 switch(other.Role) {
                     case "field":case "button":case "checkbox":case "radio":case "link":case "combobox":
                     case "menuitem":case "slider":case "spinner":case "tabitem":return false;
+                    case "listitem":case "treeitem":
+                        if(!ToggleRow(scene,field,other))return false;
+                        break;
                 }
                 if(other.Editable)return false;
             }

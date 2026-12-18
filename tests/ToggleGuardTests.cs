@@ -11,7 +11,7 @@ using System.Windows.Automation;
 
 namespace System.Windows.Automation
 {
-    enum ControlType { Window,CheckBox }
+    enum ControlType { Window,CheckBox,ListItem,TreeItem }
     enum ToggleState { Off,On,Indeterminate }
     sealed class TogglePattern
     {
@@ -32,7 +32,7 @@ namespace System.Windows.Automation
         internal bool IsPassword,IsEnabled=true,IsOffscreen;
         internal string Name="Pin";
         internal ControlType ControlType=ControlType.CheckBox;
-        internal int[] GetRuntimeId() { return new[]{7,ControlType==ControlType.Window?1:2}; }
+        internal int[] GetRuntimeId() { return new[]{7,ControlType==ControlType.Window?1:ControlType==ControlType.CheckBox?2:8}; }
     }
 }
 
@@ -55,6 +55,7 @@ namespace AirPilot
             public bool ToggleOnly;
             public readonly object Scroll=null;
             public readonly Anchor Box=new Anchor();
+            public Anchor Row;
         }
         static readonly ConditionalWeakTable<Shot,Frame> Frames=new ConditionalWeakTable<Shot,Frame>();
         static readonly Regex SecretLabel=new Regex("Secret");
@@ -67,7 +68,13 @@ namespace AirPilot
         static IntPtr MonitorFromPoint(PointPx p,int flags) { return new IntPtr(monitor); }
         static bool SameSurface(Shot a,Shot b) { return a.Surface==b.Surface && a.Target.Title==b.Target.Title; }
         static bool SameReference(Anchor a,Anchor b) { return a.Element.GetRuntimeId().SequenceEqual(b.Element.GetRuntimeId()); }
-        static Anchor Reference(Shot s,int id) { return Frames.GetOrCreateValue(s).Box; }
+        static Anchor Reference(Shot s,int id)
+        {
+            var frame=Frames.GetOrCreateValue(s);
+            if(id==1)return frame.Box;
+            if(id==8 && frame.Row!=null)return frame.Row;
+            throw new InvalidOperationException("Missing anchor");
+        }
         static bool SafeElement(AutomationElement e,Target t) { return e.ProcessId==t.Pid && !e.IsPassword; }
         static T Pattern<T>(AutomationElement e,object pattern) where T:class { return provider as T; }
         static Receipt Result(bool verified,string detail) { return new Receipt { Verified=verified,Detail=detail }; }
@@ -116,6 +123,22 @@ namespace AirPilot
                 s.Nodes.Add(new Node { Id=3,Role="document",Name="Form",RuntimeKey="doc",ValueHash="AQ==" });
             }
             return s;
+        }
+        static void AddRow(Shot s,string role,int x,int y,bool parent=false)
+        {
+            var frame=Frames.GetOrCreateValue(s);
+            var box=frame.Box.Element;
+            var root=box.CachedParent;
+            var row=new AutomationElement { CachedParent=root,Name="Row",
+                ControlType=role=="listitem"?ControlType.ListItem:ControlType.TreeItem };
+            root.CachedChildren.Add(row);
+            if(parent) {
+                root.CachedChildren.Remove(box);
+                box.CachedParent=row;
+                row.CachedChildren.Add(box);
+            }
+            frame.Row=new Anchor { Element=row };
+            s.Nodes.Add(new Node { Id=8,RuntimeKey="7,8",Role=role,Name=row.Name,X=x,Y=y,W=60,H=40 });
         }
         static Shot ReadTree(Target target,CancellationToken stop,string findButton,bool copySource,bool toggleOnly)
         {
@@ -188,6 +211,39 @@ namespace AirPilot
             Check(ToggleCandidate(approved,field),"Unrelated ordinary editor blocked");
             editor.X=30;
             Check(!ToggleCandidate(approved,field),"Overlapping editor admitted");
+            foreach(var role in new[]{"listitem","treeitem"}) {
+                // The checkbox occupies [20,40) x [140,160). Adjacency is
+                // safe, even a one-pixel intersection with a sibling is not.
+                foreach(var pos in new[]{new[]{40,140},new[]{20,160},new[]{20,100}}) {
+                    Reset(true);
+                    change=s=>AddRow(s,role,pos[0],pos[1]);
+                    Check(Run().Verified && claims==1 && writes==1,"Adjacent row blocked");
+                }
+                foreach(var pos in new[]{new[]{39,140},new[]{20,159},new[]{20,101},new[]{0,130}}) {
+                    Reset(true);
+                    hook=stage=>{ if(stage=="bound")change=s=>AddRow(s,role,pos[0],pos[1]); };
+                    Reject(()=>Run());
+                    Closed();
+                }
+                Reset(true);AddRow(approved,role,0,130,true);
+                change=s=>AddRow(s,role,0,130,true);
+                Check(Run().Verified && writes==1,"Verified ancestor blocked");
+                Reset(true);AddRow(approved,role,39,140,true);
+                Reject(()=>Run());
+                Reset(true);AddRow(approved,role,0,130,true);
+                Frames.GetOrCreateValue(approved).Row=null;
+                Reject(()=>Run());
+                // Identical role, name, runtime ID and rectangle are not
+                // sufficient once a row stops being the checkbox's parent.
+                foreach(var stage in new[]{"bound","sent"}) {
+                    Reset(true);AddRow(approved,role,0,130,true);
+                    change=s=>AddRow(s,role,0,130,!stages.Contains(stage));
+                    if(stage=="bound")Reject(()=>Run());
+                    else Check(!Run().Verified && claims==1 && writes==1 && !stages.Contains("verified"),
+                        "Overlapping sibling accepted at read-back");
+                    Closed();
+                }
+            }
             foreach(var browser in new[]{false,true})foreach(var state in new[]{ToggleState.Off,ToggleState.On}) {
                 Reset(browser,state);
                 binding=CheckToggle(approved,field,lease.Token);
