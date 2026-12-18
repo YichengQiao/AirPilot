@@ -35,6 +35,12 @@ Type to take over the prompt. That phrase can no longer submit an edit, even if 
 
 [Live panel during synthesized speech](media/listening-caption-en.png) · [Long caption in compact view](media/listening-compact-en.png) · [Windows measurements](parity.md#持续聆听的字幕和音量) · [First request and verified clicks](parity.md#首段识别与短口令回读)
 
+### Live outlines
+
+Say “Click Save” while listening. Once the name matches a unique, visible button, a temporary outline can appear before you finish the command. The outline only shows what AirPilot heard. It can't click, approve a change, or give “it” a target in the next phrase.
+
+If another window covers the button while you're speaking, AirPilot checks it again during the next screen sample. A hidden target loses its outline even if the recognizer hasn't sent more words. Moving the covering window away won't restore the old marker on its own. The same applies to a checkbox or a field while you're dictating its value. [Windows trials](parity.md#说话时的临时标注和遮挡)
+
 ### Review a spoken preview
 
 1. Select the [practice form](../tests/fixtures/lab.html) in Edge. Leave **Preview** selected, click **Listen** and say “Fill Notes with Red”. Wait for the completed preview and the outline around Notes.
@@ -258,6 +264,12 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 打字会撤下本句字幕。即使马上清空草稿，迟到的语音也不能提交本句编辑。「停止」口令仍然有效。临时字幕不会填入草稿或写进指令历史。重新开口、切换模式或窗口、停止任务都会清除字幕。如果本机临时识别出错，本句不再重试临时识别。只要持续聆听仍在运行，下一句会重新尝试。
 
 [合成语音时的面板](media/listening-caption-zh.png) · [精简视图中的长句](media/listening-compact-zh.png) · [本机实测](parity.md#持续聆听的字幕和音量) · [首段识别与短口令回读](parity.md#首段识别与短口令回读)
+
+## 说话时的临时标注
+
+在「持续聆听」中说「点击保存」。如果识别器提前听清了按钮名，且页面上只有一个符合条件的可见按钮，说完之前就可能看到「聆听中」标注。这个框只提示当前识别的目标，不会触发点击或批准，也不能在下一句用「它」指代。
+
+说话时若有其他窗口挡住目标，即使没有新的临时文字，程序也会在下一次画面检查时核实并撤下被挡住的标注。移开遮挡不会自动恢复旧框。说「勾选置顶」或边说边填备注时也会检查遮挡。[本机实测](parity.md#说话时的临时标注和遮挡)
 
 ## 从语音预览转到确认
 
