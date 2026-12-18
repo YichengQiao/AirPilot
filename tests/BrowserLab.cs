@@ -587,6 +587,7 @@ namespace AirPilot
             } else if(labMonitor!="auto")initial=id>=1101 || id==415 || id==507 ?
                 await PlaceSpeechFixture(initial,labMonitor=="primary",id) :
                 await MoveFixture(initial,labMonitor=="primary");
+            if(FixtureDesktop.IsCheckboxStateCase(id)) { await CheckboxStateLab(initial,id);return; }
             if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
             if(FixtureDesktop.IsToggleCase(id)) { await VoiceToggleLab(initial,id);return; }
             if(id==1211) { await SpokenHandoffLab(initial);return; }
