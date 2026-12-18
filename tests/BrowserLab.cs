@@ -592,6 +592,10 @@ namespace AirPilot
             if(FixtureDesktop.IsCheckboxStateCase(id)) { await CheckboxStateLab(initial,id);return; }
             if(FixtureDesktop.IsListeningControlCase(id)) { await ListeningControlLab(initial,id);return; }
             if(FixtureDesktop.IsFieldEditCase(id)) { await FieldEditLab(initial,id);return; }
+            if(id==1386 || id==1387 || id==1398 || id==1399) { await SpokenValueLab(initial,id);return; }
+            if(id>=1501 && id<=1504) { await ValueReplySafetyLab(initial,id);return; }
+            if(id==1505) { await GuidedValueLab(initial);return; }
+            if(FixtureDesktop.IsValueCase(id)) { await ValueEditLab(initial,id);return; }
             if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
             if(FixtureDesktop.IsToggleCase(id)) { await VoiceToggleLab(initial,id);return; }
             if(id==1211) { await SpokenHandoffLab(initial);return; }

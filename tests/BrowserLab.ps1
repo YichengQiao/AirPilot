@@ -11,7 +11,7 @@ param(
     [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateRange(1301,1385)][int[]]$SwitchCase,
+    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1505)})][int[]]$SwitchCase,
     [ValidateRange(1401,1436)][int[]]$VoiceToggleCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
@@ -52,7 +52,7 @@ if (!$Bilingual -and ($VoiceToggleCase | Where-Object { $_ -in 1402,1410,1411,14
 if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$SwitchCase)) {
     throw 'Window switch cases require -PrivateDesktop and one or more case numbers.'
 }
-if (($SwitchCase | Where-Object { $_ -in 1301,1312,1321,1333,1346,1360,1362 }) -and !$Bilingual) {
+if (($SwitchCase | Where-Object { $_ -in 1301,1312,1321,1333,1346,1360,1362,1386,1398 }) -and !$Bilingual) {
     throw 'Spoken window switching, copying, checkbox and listening commands require -Bilingual with both local recognizers running.'
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
@@ -151,6 +151,8 @@ $labSources+="$PSScriptRoot\VoiceToggleLab.cs"
 $labSources+="$PSScriptRoot\CheckboxStateLab.cs"
 $labSources+="$PSScriptRoot\ListeningControlLab.cs"
 $labSources+="$PSScriptRoot\FieldEditLab.cs"
+$labSources+="$PSScriptRoot\SpokenValueLab.cs"
+$labSources+="$PSScriptRoot\ValueEditLab.cs"
 $labSources+="$PSScriptRoot\ScrollTraceLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"
 $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[IO.File]::ReadAllText("$PSScriptRoot\CalcFixture.py")
