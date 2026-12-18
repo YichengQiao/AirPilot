@@ -1007,7 +1007,14 @@ namespace AirPilot
             Desktop.SpeechView pending=null,ControlChoices choices=null,GuidedRequest guided=null,VisualRequest visual=null,
             ValueReply valueReply=null,int spokenPhrase=0,PairedWork paired=null,string transcript=null)
         {
-            if (paired==null && valueReply==null && visual==null && guided==null && choices==null && await TrySheetRequest(chosen,request,actionMode,stop,onset)) return;
+            if(paired==null && valueReply==null && visual==null && guided==null && choices==null) {
+                string fieldName;
+                if(FieldSearchRequest(request,out fieldName)) {
+                    await FindListField(chosen,fieldName,actionMode,onset,stop);
+                    return;
+                }
+                if(await TrySheetRequest(chosen,request,actionMode,stop,onset))return;
+            }
             bool driving=actionMode=="drive";
             bool preview=actionMode=="preview", guide=actionMode=="guide";
             bool revisingPreview=preview && guided!=null && guided.RevisingPreview;

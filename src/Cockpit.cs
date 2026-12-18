@@ -248,21 +248,32 @@ namespace AirPilot
             if(CanShowOfflineSpeech && target==null)AddOfflineEntry();
             feed.Children.Add(Ui.Txt(L("试试这些指令","Try a command"),12,Ui.Muted,true).Margin(4,0,0,5));
             Example("\uE7C9",L("高亮标题","Highlight Title"),L("标注","Point"));
+            if(target!=null && target.Name=="msedge")
+                Example("\uE721",L("滚动列表，找到送货备注","Scroll the list to Delivery notes"),
+                    L("找字段","Find"),L("送货备注","Delivery notes"));
             Example("\uE8A9",L("带我填写表单","Walk me through this form"),L("分步指引","Guide"));
             Example("\uE70F",L("在标题填入周五例会，然后在备注填入十点","Fill Title with Review, then fill Notes with 10am"),L("多步","Steps"));
             Example("\uE74B",L("点击保存","Click Save"),L("点击","Click"));
             if(target!=null)Example("\uE9D9",L("等标题变化后，把新值填入备注","When Title changes, put the new value in Notes"),
                 L("观察","Watch"));
         }
-        void Example(string icon,string command,string kind)
+        void Example(string icon,string command,string kind,string replaceLabel=null)
         {
             var b=Ui.Btn(Ui.LineUp(Ui.Icon(icon,14,Ui.Violet).Margin(0,0,10,0),Ui.Txt(kind+"  ↗",11,Ui.Muted),Ui.Txt(command)),
                 async delegate {
                     if(recording || job!=null) return;
                     string draft=input.Text;
+                    if(replaceLabel!=null && draft.Length!=0) {
+                        Notice(L("请先处理输入框里的指令。","Finish the current draft first."),true);
+                        return;
+                    }
                     if(target==null && !await PracticeAsync()) return;
                     if(input.Text!=draft || recording || job!=null) return;
                     input.Text=command; input.CaretIndex=input.Text.Length; input.Focus();
+                    if(replaceLabel!=null) {
+                        int start=command.LastIndexOf(replaceLabel,StringComparison.Ordinal);
+                        if(start>=0)input.Select(start,replaceLabel.Length);
+                    }
                 },"#1C2030",Ui.Ink,36,11,command);
             b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             feed.Children.Add(b.Margin(0,2,0,2));

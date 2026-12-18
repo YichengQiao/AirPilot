@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,36 +8,6 @@ namespace AirPilot
 {
     public static partial class Desktop
     {
-        // Preserve the order and contents of the displayed alternatives without
-        // keeping a window tree in a button closure or pending utterance.
-        internal static string ChoiceStamp(Shot shot)
-        {
-            // Edge adds/removes a status suffix on its own selected tab after
-            // loading. Keep the full document title, address, tab runtime ID,
-            // window caption and all web content bound to the choice.
-            Frame frame;
-            int tab=Frames.TryGetValue(shot,out frame)?frame.SelectedBrowserTab:0;
-            var documents=tab==0?null:shot.Nodes.Where(n=>n.Role=="document" && !n.Editable &&
-                n.ValueHash!=null && !string.IsNullOrEmpty(n.Name)).Take(2).ToList();
-            string title=documents!=null && documents.Count==1?documents[0].Name:null;
-            using(var stream=new MemoryStream())
-            using(var writer=new BinaryWriter(stream,System.Text.Encoding.Unicode))
-            using(var hash=System.Security.Cryptography.SHA256.Create()) {
-                writer.Write(shot.Surface??"");writer.Write(shot.Sensitive);
-                writer.Write(shot.Left);writer.Write(shot.Top);writer.Write(shot.Width);writer.Write(shot.Height);
-                writer.Write(CompleteControlTree(shot));
-                foreach(var n in shot.Nodes) {
-                    var name=n.Name??"";
-                    if(n.Id==tab && n.Role=="tabitem")name=StableTabName(name,title);
-                    writer.Write(n.Id);writer.Write(n.RuntimeKey??"");writer.Write(name);
-                    writer.Write(n.Role??"");writer.Write(n.ValueHash??"");writer.Write(n.Value??"");
-                    writer.Write(n.Enabled);writer.Write(n.Editable);writer.Write(n.ValueClipped);
-                    writer.Write(n.X);writer.Write(n.Y);writer.Write(n.W);writer.Write(n.H);
-                }
-                writer.Flush();stream.Position=0;
-                return Convert.ToBase64String(hash.ComputeHash(stream));
-            }
-        }
         // Only digests survive each read. No UIA object,
         // screenshot, window caption or field text is held in the speech queue.
         internal sealed partial class SpeechView

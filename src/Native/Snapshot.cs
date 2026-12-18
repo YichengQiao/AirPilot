@@ -63,6 +63,37 @@ namespace AirPilot
                 !char.IsLetterOrDigit(name[title.Length]))return title;
             return name;
         }
+        // Preserve the order and contents of the displayed alternatives without
+        // keeping a window tree in a button closure or pending utterance.
+        internal static string ChoiceStamp(Shot shot)
+        {
+            // Edge adds/removes a status suffix on its own selected tab after
+            // loading. Keep the full document title, address, tab runtime ID,
+            // window caption and all web content bound to the choice.
+            Frame frame;
+            int tab=Frames.TryGetValue(shot,out frame)?frame.SelectedBrowserTab:0;
+            var documents=tab==0?null:shot.Nodes.Where(n=>n.Role=="document" && !n.Editable &&
+                n.ValueHash!=null && !string.IsNullOrEmpty(n.Name)).Take(2).ToList();
+            string title=documents!=null && documents.Count==1?documents[0].Name:null;
+            using(var stream=new MemoryStream())
+            using(var writer=new BinaryWriter(stream,System.Text.Encoding.Unicode))
+            using(var hash=System.Security.Cryptography.SHA256.Create()) {
+                writer.Write(shot.Surface??"");writer.Write(shot.Sensitive);
+                writer.Write(shot.Left);writer.Write(shot.Top);writer.Write(shot.Width);writer.Write(shot.Height);
+                writer.Write(frame!=null && !frame.Incomplete);
+                foreach(var n in shot.Nodes) {
+                    var name=n.Name??"";
+                    if(n.Id==tab && n.Role=="tabitem")name=StableTabName(name,title);
+                    writer.Write(n.Id);writer.Write(n.RuntimeKey??"");writer.Write(name);
+                    writer.Write(n.Role??"");writer.Write(n.ValueHash??"");writer.Write(n.Value??"");
+                    writer.Write(n.Enabled);writer.Write(n.Editable);writer.Write(n.ValueClipped);
+                    writer.Write(n.X);writer.Write(n.Y);writer.Write(n.W);writer.Write(n.H);
+                }
+                writer.Flush();stream.Position=0;
+                return Convert.ToBase64String(hash.ComputeHash(stream));
+            }
+        }
+
         static bool SameSurface(Shot before, Shot after)
         {
             Frame a, b;
@@ -130,7 +161,7 @@ namespace AirPilot
 
         static partial void OnTreeGap(string reason,int depth,bool inDocument);
         static void Walk(AutomationElement e, Shot shot, Frame frame, int depth, CancellationToken token,
-            bool inDocument=false)
+            bool inDocument=false,FieldSearch fields=null)
         {
             token.ThrowIfCancellationRequested();
             if (++frame.Visited > 3500 || depth > 60)
@@ -157,6 +188,9 @@ namespace AirPilot
             // Groups and panes can own a ScrollPattern even when they have no
             // model-facing node. Keep their providers local to this request.
             if(frame.Scroll!=null)frame.Scroll.Visit(e,depth,inDocument || c.ControlType==ControlType.Document,role);
+            // Only an explicit find-field request indexes off-screen edits.
+            // This index never becomes part of a Shot or model payload.
+            if(fields!=null)fields.Visit(e,shot,depth,inDocument || c.ControlType==ControlType.Document,role);
             // An explicit list search may inspect button names beyond the
             // viewport. Never include hidden items in a Shot or model payload.
             if(frame.FindButton!=null && c.ControlType==ControlType.Button && !e.Current.IsPassword &&
@@ -299,7 +333,7 @@ namespace AirPilot
             foreach (AutomationElement child in children)
             {
                 if (frame.Visited > 3500) break;
-                try { Walk(child, shot, frame, depth + 1, token,inDocument); }
+                try { Walk(child, shot, frame, depth + 1, token,inDocument,fields); }
                 catch (ElementNotAvailableException) { frame.Incomplete=shot.Sensitive=true;OnTreeGap("unavailable",depth+1,inDocument); }
                 catch (COMException) { frame.Incomplete=shot.Sensitive=true;OnTreeGap("provider",depth+1,inDocument); }
                 catch (InvalidOperationException) { frame.Incomplete=shot.Sensitive=true;OnTreeGap("invalid",depth+1,inDocument); }
@@ -347,7 +381,7 @@ namespace AirPilot
         // Compiled away unless a test host measures access to the UIA subtree.
         static partial void OnTreeRead(Target target);
         static Shot ReadTree(Target target, CancellationToken token, string findButton=null,bool copySource=false,
-            bool artworkOnly=false,bool scrollRegions=false,bool toggleOnly=false)
+            bool artworkOnly=false,bool scrollRegions=false,bool toggleOnly=false,FieldSearch fields=null)
         {
             token.ThrowIfCancellationRequested();
             if (target == null) throw new InvalidOperationException("Select an application first.");
@@ -371,7 +405,7 @@ namespace AirPilot
             request.Add(AutomationElement.ControlTypeProperty);
             request.Add(AutomationElement.BoundingRectangleProperty);
             if(!toggleOnly)request.Add(SelectionItemPattern.IsSelectedProperty);
-            if(scrollRegions)request.Add(AutomationElement.IsScrollPatternAvailableProperty);
+            if(scrollRegions || fields!=null)request.Add(AutomationElement.IsScrollPatternAvailableProperty);
             IntPtr hwnd = new IntPtr(target.Handle);
             AutomationElement root = AutomationElement.FromHandle(hwnd);
             if (root == null || root.Current.ProcessId != target.Pid)
@@ -400,7 +434,7 @@ namespace AirPilot
             }
             if(scrollRegions)OnScrollStage("cached");
             if(toggleOnly)OnToggleTiming("cached");
-            Walk(cached, shot, frame, 0, token);
+            Walk(cached, shot, frame, 0, token,false,fields);
             shot.Surface = string.Join("|", target.Pid, target.Born, target.Handle, frame.Class,
                 string.Join(",", frame.Root), string.Join("/", frame.Pages), frame.Caption);
             Guard(shot, token);
