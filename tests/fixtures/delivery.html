@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AirPilot · 长表单练习</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f5f6fb; color:#202440; font:16px/1.55 "Segoe UI","Microsoft YaHei",sans-serif }
+  header,main,footer { max-width:1020px; margin:auto; padding-inline:32px }
+  header,.brand,.line,.pack { display:flex; align-items:center }
+  header,.line,.pack { justify-content:space-between }
+  header { height:82px }
+  .brand { gap:10px; font-size:21px; letter-spacing:-.6px; font-weight:700 }
+  svg { flex:none; width:32px; height:32px }
+  a { font-size:14px; color:#4c42b5; text-underline-offset:4px }
+  main { display:grid; grid-template-columns:.97fr 1fr; gap:clamp(22px,4vw,60px); align-items:center }
+  h1 { font-size:clamp(27px,3.2vw,39px); letter-spacing:-.8px; line-height:1.15; margin:10px 0 15px }
+  p { margin:0; color:#575d75 }
+  .tag { margin-top:4px; font-size:13px; font-weight:650; color:#5d4abd; letter-spacing:.6px }
+  ol { padding:0; list-style:none; counter-reset:steps; margin:22px 0 0 }
+  li { counter-increment:steps; position:relative; padding-left:36px; margin-top:15px; font-size:14px; color:#585f79 }
+  li::before { content:counter(steps); position:absolute; left:0; top:1px; width:24px; height:24px; border-radius:8px;
+    background:#e6e4fc; color:#4b43a5; text-align:center; font-size:14px; font-weight:650; line-height:24px }
+  strong { display:block; color:#242745; font-size:18px; line-height:1.45; margin-bottom:4px; user-select:all }
+  section { min-width:0; border:1px solid #dce0ec; border-radius:20px; background:#fff; box-shadow:0 10px 32px #2b2e600c; overflow:hidden }
+  .pack { padding:16px 22px; background:#292c53; color:#fff }
+  h2 { font-size:17px; margin:0 }
+  .count { font:600 12px/1.5 "Segoe UI",sans-serif; letter-spacing:.5px; color:#d4d5fb }
+  #rows { overflow-y:auto; height:clamp(155px,40vh,290px); padding:0 20px 12px; scrollbar-color:#c4c5dc transparent }
+  .line { min-height:54px; gap:12px; border-bottom:1px solid #edf0f5 }
+  .line span { color:#676d87; white-space:nowrap; font-variant-numeric:tabular-nums }
+  .line b { font-size:15px; font-weight:500; flex:1 }
+  .line i { height:10px; width:10px; background:#7165db; border-radius:3px }
+  .line:nth-child(3n+2) i { background:#32ac96 }
+  .line:nth-child(3n) i { background:#edaa5f }
+  input { display:block; width:100%; min-height:46px; border-radius:9px; padding:8px 12px; border:1px solid #7872be; font:inherit; margin:12px 0; color:inherit }
+  input:focus { outline:3px solid #ddd8ff }
+  #status { display:block; padding:14px 22px; background:#eeeffc; color:#4d4980; font-size:14px }
+  #status.done { background:#e3f6ef; color:#17674f }
+  footer { margin-top:26px; color:#686d84; font-size:13px }
+  output { display:block; margin-top:4px }
+  @media(max-width:720px) {
+    header { height:58px }
+    header,main,footer { padding-inline:18px }
+    main { grid-template-columns:1fr }
+    #rows { height:190px }
+    footer { margin:18px 0 }
+  }
+</style>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="10" fill="#5146bf"/>
+      <path d="M7 23 15 7h3l7 16-9-5z" fill="white"/>
+      <path d="M16 12v6l9 5z" fill="#86ead9"/>
+    </svg>AirPilot
+  </div>
+  <a id="language" href="?lang=en">English</a>
+</header>
+<main>
+  <article>
+    <div id="tag" class="tag"></div>
+    <h1 id="title"></h1>
+    <p id="intro"></p>
+    <ol>
+      <li><strong id="find"></strong><span id="first"></span></li>
+      <li><strong id="fill"></strong><span id="second"></span></li>
+    </ol>
+  </article>
+  <section>
+    <div class="pack"><h2 id="heading"></h2><span class="count">AP &middot; 024</span></div>
+    <div id="rows" role="region" tabindex="0"></div>
+    <span id="status" aria-live="polite"></span>
+  </section>
+</main>
+<footer><span id="note"></span></footer>
+<script>
+  const query = new URLSearchParams(location.search)
+  const test = /^[a-f0-9]{32}$/.test(query.get('run'))
+  const en = query.get('lang') === 'en'
+  const L = (cn, us) => en ? us : cn
+  const el = id => document.getElementById(id)
+  const put = (id, cn, us) => { el(id).textContent = L(cn, us) }
+  document.documentElement.lang = L('zh-CN', 'en')
+  el('language').href = '?lang=' + L('en', 'zh')
+  put('language', 'English', '简体中文')
+  put('tag', '长表单练习', 'LONG FORM PRACTICE')
+  put('title', '找到列表里的输入框', 'Find a field out of view')
+  put('intro', '在 AirPilot 里选择这个 Edge 窗口，切到「后台」。说出或输入下面两句指令。', 'Choose this Edge window in AirPilot and switch to Background. Say or type each command in turn.')
+  put('find', '滚动列表，找到送货备注', 'Scroll the list to Delivery notes')
+  put('first', '确认滚动，等输入框出现并被标出。', 'Approve the scroll. Wait for the field to be highlighted.')
+  put('fill', '在这里填入 Blue', 'Fill this with Blue')
+  put('second', '在标注消失前发出指令，核对文字后再确认。', 'Ask while the highlight is visible. Review the text and approve the edit.')
+  put('heading', '工作室补给清单', 'Studio supplies')
+  put('status', '送货备注在清单末尾', 'Delivery notes are at the end of this list')
+  put('note', '本页离线运行。只用示例文字，刷新即可重新练习。', 'This page works offline. Use sample text only. Reload to start over.')
+  const list = el('rows')
+  list.setAttribute('aria-label', L('项目列表', 'Item list'))
+  const items = L('素描本 铅笔 橡皮 便签 索引卡 文件夹 书签 裁切垫 纸胶带 记号笔 直尺 画纸 彩铅 双面胶 水彩笔 画板 信封 文件袋 标签纸 长尾夹', 'Sketchbooks|Pencils|Erasers|Sticky notes|Index cards|Folders|Bookmarks|Cutting mats|Paper tape|Markers|Rulers|Drawing paper|Colored pencils|Double-sided tape|Paintbrushes|Drawing boards|Envelopes|Pouches|Labels|Binder clips')
+  items.split(en ? '|' : ' ').forEach((name, index) => {
+    const row = document.createElement('div')
+    row.className = 'line'
+    const label = document.createElement('b'), quantity = document.createElement('span')
+    label.textContent = name
+    quantity.textContent = '× ' + [2, 12, 3, 4, 6][index % 5]
+    row.append(document.createElement('i'), label, quantity)
+    list.append(row)
+  })
+  const field = document.createElement('input')
+  field.id = 'delivery'
+  field.autocomplete = 'off'
+  field.placeholder = L('送货备注', 'Delivery notes')
+  field.setAttribute('aria-label', field.placeholder)
+  list.append(field)
+  field.addEventListener('input', () => {
+    const done = field.value.trim().toLowerCase() === 'blue'
+    el('status').classList.toggle('done', done)
+    if (done) put('status', '已填入 Blue，练习完成', 'Blue entered. Practice complete.')
+    else put('status', '请核对送货备注', 'Check the delivery notes')
+  })
+  if (test) {
+    const log = document.createElement('output')
+    document.querySelector('footer').append(log)
+    log.value = 'Events'
+    list.addEventListener('scroll', () => { log.value += ' scrolled' })
+    document.addEventListener('scroll', () => { log.value += ' page' })
+    field.addEventListener('input', () => { log.value += ' delivery' })
+  }
+  document.title = test ? 'AirPilot Lab ' + query.get('run') : L('AirPilot · 长表单练习', 'AirPilot · Long form practice')
+</script>
+</html>

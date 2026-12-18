@@ -287,6 +287,37 @@
     if (q.get('watchScroll') === '1') {
       el('rows').addEventListener('scroll', () => log.value += ' scrolled', { once: true })
     }
+    if (/^5(?:3[89]|4[0-9])$/.test(q.get('reveal'))) {
+      const rows = el('rows'), anchor = rows.children[23]
+      for (const id of (q.get('reveal') === '541' ? ['delivery', 'delivery-copy'] : ['delivery'])) {
+        const field = document.createElement('input')
+        field.id = id
+        field.autocomplete = 'off'
+        field.placeholder = L('送货备注','Delivery notes')
+        field.setAttribute('aria-label', field.placeholder)
+        field.style.cssText = 'display:block;width:260px;height:40px;box-sizing:border-box'
+        field.addEventListener('input', () => log.value += ' ' + id)
+        rows.insertBefore(field, anchor)
+      }
+      if (q.get('reveal') === '545') {
+        const change = document.createElement('button')
+        change.id = 'change-delivery'
+        change.textContent = 'Change delivery text'
+        change.onclick = () => {
+          const field = el('delivery')
+          if (field.value !== '') throw new Error('Expected an untouched field')
+          change.setAttribute('aria-label', 'Edit scheduled')
+          setTimeout(() => {
+            if (field.value !== '') throw new Error('Concurrent delivery edit')
+            field.value = 'User text'
+            field.dispatchEvent(new Event('input', { bubbles: true }))
+          }, 850)
+        }
+        el('timer').after(change)
+      }
+      rows.addEventListener('scroll', () => log.value += ' scrolled')
+      document.addEventListener('scroll', () => log.value += ' page')
+    }
     if (q.has('scrollVoice')) {
       const list = el('rows')
       let previous = list.scrollTop

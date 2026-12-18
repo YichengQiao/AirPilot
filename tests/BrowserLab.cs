@@ -301,6 +301,7 @@ namespace AirPilot
             page=FixtureDesktop.ScrollPage(page,id);
             string url=new Uri(page).AbsoluteUri+"?lang="+language+"&id=A&run="+RunId;
             if(id==0) url+="&watchScroll=1";
+            if(id>=538 && id<=549)url+="&reveal="+id;
             if(id==332 || id==333 || id==336)url+="&driveMutation="+id;
             if(id==722 || id==1377)url+="&driveMutation=333";
             if(id==501 || id==509 || id==510 || id==906)url+="&guide=1";
@@ -337,11 +338,11 @@ namespace AirPilot
                         // display is in use. The application still checks real
                         // occlusion and the actual UIA tree on every request.
                         "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding "+
-                        ((id>=601 || id==502 || (id>=518 && id<=537) || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 ||
+                        ((id>=601 || id==502 || (id>=518 && id<=552) || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 ||
                             (FixtureDesktop.PrivateWorker && id<=126 && FixtureDesktop.IsOfflineAction(2000+id)) ||
                             (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
                         "--proxy-server=http://"+proxy.LocalEndPoint+position+" --window-size="+size+" --new-window \""+url+"\""+
-                        (id==28 || id==30 || id==210 || id==531 || id==502 || id==850 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
+                        (id==28 || id==30 || id==210 || id==531 || id==546 || id==502 || id==850 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
                         { UseShellExecute=false };
                     host.labSafetyStart=start;
                     using (var edge=FixtureDesktop.StartEdge(start)) {
@@ -782,6 +783,11 @@ namespace AirPilot
             }
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
+            if(id==552) {
+                SelectMode("background");
+                await DeliveryPracticeLab(fixture);
+                return;
+            }
             var initial=await WaitForFixture(fixture,FixtureDesktop.IsTemporaryPointerCase(id)?id:0);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
             bool defaultPreview=FixtureDesktop.IsTypedPreviewCase(id) || FixtureDesktop.IsPreviewReviewCase(id) || FixtureDesktop.IsCaptionCase(id);
@@ -875,6 +881,18 @@ namespace AirPilot
                     return;
                 case 525: case 526: case 532:
                     await ChoiceVoiceLab(initial,id);
+                    return;
+                case 546: case 547: case 549:
+                    await RevealBoundaryLab(initial,id);
+                    return;
+                case 551:
+                    await RevealGrammarLab(initial);
+                    return;
+                case 544: case 545: case 548:
+                    await RevealFieldVoiceLab(initial,id);
+                    return;
+                case 538: case 539: case 540: case 541: case 542: case 543:
+                    await RevealFieldLab(initial,id);
                     return;
                 case 535: case 536: case 537:
                     await ChoicePreviewLab(initial,id);
@@ -1054,7 +1072,7 @@ namespace AirPilot
                         "Missing changed code in the response.");
                     log=" timer";
                     break;
-                case 18:
+                case 18: case 550:
                     double before=await Task.Run(()=>ScrollPosition(fixture,item,false));
                     await SendLab(listCommand);
                     await Review("reveal",item,item);
