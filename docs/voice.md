@@ -45,6 +45,12 @@ Say “Click Save” while listening. Once the name matches a unique, visible bu
 
 If another window covers the button while you're speaking, AirPilot checks it again during the next screen sample. A hidden target loses its outline even if the recognizer hasn't sent more words. Moving the covering window away won't restore the old marker on its own. The same applies to a checkbox or a field while you're dictating its value. [Windows trials](parity.md#说话时的临时标注和遮挡)
 
+### Edit an unmatched transcript
+
+When a local voice command cannot find a control, choose **Edit transcript** to put the last complete transcript back into the empty prompt. Correct the field name or value and press **Enter** to submit. The button also appears for a rejected switch-back phrase. Editing alone sends nothing and leaves the selected window in place.
+
+The button disappears when you start typing, speak again, change mode, unpair the windows or stop listening. Clearing the prompt does not restore an old button. Only a single line of up to 512 characters is eligible. If no words were recognized, repeat the request or type it.
+
 ### Review a spoken preview
 
 1. Select the [practice form](../tests/fixtures/lab.html) in Edge. Leave **Preview** selected, click **Listen** and say “Fill Notes with Red”. Wait for the completed preview and the outline around Notes.
@@ -76,6 +82,8 @@ Choose a window yourself. **Switch & listen** starts a fresh session with the sa
 1. While listening, open the window list. Check **Pair for this session** and choose a different window with **Switch & listen**. The box starts unchecked. Pairing alone does not turn on the microphone.
 2. Verify both titles and process IDs. Say or type **“Switch back to the previous window”** to change the target without bringing it to the foreground. Repeat to return. Listening continues.
 3. You can include a single field in the same request. Try **“Switch back to the previous window and highlight Notes”**. Once the outline appears, “Type Orchid here” refers to the new field. To go straight to a review in Background, try **“Switch back to the previous window and fill Notes with Red”**. Switching cancels the old approval and clears the previous field reference. Check the destination and exact replacement before approving. [See the Windows results](parity.md#一句话切回并操作指定字段).
+
+In Preview, say the same fill command. Wait for the Notes outline in the destination window and say **“Change to Gold”** as your next phrase. Choose **Review in Background**, check the window name and value, then choose **Run once**. Starting the correction retires the Red preview. Unpairing cancels any pending paired review, including a correction still being transcribed.
 
 Use the full name of one editable field and a short value. The combined command accepts letters, digits, Chinese characters and spaces in values up to 80 characters. For punctuation, longer text or a sequence, switch first and give the instruction separately. The app waits for a complete transcript, then checks the other window locally. If the field is missing, duplicated or protected, AirPilot stays in that window without writing. It does not send the request to a planner or add it to command history. In Preview and Guide, a fill request only shows the proposed action.
 
@@ -283,6 +291,12 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 说话时若有其他窗口挡住目标，即使没有新的临时文字，程序也会在下一次画面检查时核实并撤下被挡住的标注。移开遮挡不会自动恢复旧框。说「勾选置顶」或边说边填备注时也会检查遮挡。[本机实测](parity.md#说话时的临时标注和遮挡)
 
+## 编辑未匹配的转写
+
+持续聆听时，本机找不到对应控件，或者拒绝了不明确的切回指令，可以点 **「编辑转写」**。程序把刚才的整句转写放回空输入框，保留原来的大小写和标点。改好后按 **Enter** 发送。单点编辑不会切换窗口、申请写入或自动发送。
+
+只支持不超过 512 个字符的单行可见文字。开始打字、说下一句、改变模式、解除配对或结束聆听后，之前的按钮失效。清空草稿不会恢复旧按钮。如果没有识别出文字，请重新说或直接键入。
+
 ## 从语音预览转到确认
 
 1. 用 Edge 打开[练习表单](../tests/fixtures/lab.html)，在文件地址末尾加上 `?lang=zh`，选中该窗口。保持默认的「预览」模式，点「持续聆听」，说「在备注填入 Red」。等整句预览出现，确认标注指向备注框。
@@ -314,6 +328,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 1. 持续聆听时打开窗口列表，勾选「配对两个窗口」，再选另一个窗口的「切换并聆听」。配对默认关闭，仅勾选不会开启麦克风。
 2. 核对面板上的两个窗口标题和进程号。说出或键入 **「切回上一个窗口」**，再说一次即可切回来。往返时保持收音，只改变 AirPilot 的操作目标，应用本身不会被拉到前台。
 3. 也可以用一句话指定字段。试说 **「切回上一个窗口，然后高亮备注」**，看到标记后再说「在这里填入 Orchid」，就会沿用新窗口的备注框。在后台模式下，也可以直接说 **「切回上一个窗口，然后在备注填入 Red」**。切回会取消旧审批并清除之前的字段引用。核对新窗口和替换文字后，再点击确认。[查看 Windows 实测](parity.md#一句话切回并操作指定字段)。
+
+在「预览」中说同一句填写指令，等新窗口的备注框标出后，下一句说 **「改成 Gold」**。原来的 Red 预览会在开口时撤销。点「切换到后台并核对」，确认窗口名、字段和新值，再点「确认执行」。在等待核对或改口还没识别完时解除配对，都会使这次配对填写失效。[查看跨窗改口和转写修正实测](parity.md#跨窗改口和带背景声的指令)
 
 请用可编辑输入框的全名。合并指令支持 80 个字符以内的简短文字，可含汉字、英文字母、数字和空格。要填写含标点的原文、长文本或执行多步操作，先单独切回，再下指令。程序收到完整转写后才在本机核对另一扇窗口。如果字段缺失、重名或受保护，会留在新窗口且不写入。合并指令不会交给规划模型，也不加入指令历史。预览和指引模式只显示拟执行的填写操作。
 
