@@ -57,10 +57,7 @@ namespace AirPilot
             voice.PhrasePartial += DictationPartial;
             voice.PhrasePartial += (id,text)=>ScrollWords(id,text,false);
             voice.PhrasePartial += (id,text)=>ShowToggleWords(id,text,false);
-            voice.PhrasePartial += (id,text)=>{
-                if(recording && live && !LiveInputActive && PendingSpeech &&
-                    spokenTurn.Phrase==id && !Local.StopWord(text))HearPartial(text);
-            };
+            voice.PhrasePartial += CommandPartial;
             voice.DictationSegmentClosed+=DictationClosed;
             voice.DictationCaptured+=delegate {
                 if(toggling!=null) {
@@ -77,10 +74,7 @@ namespace AirPilot
             };
             voice.Partial += text => {
                 if(!recording || LiveInputActive)return;
-                if(live) {
-                    if(Local.StopWord(text))HearPartial(text);
-                    return;
-                }
+                if(live)return;
                 input.Text=text; input.CaretIndex=text.Length;
             };
             voice.Error += text => {
@@ -122,6 +116,26 @@ namespace AirPilot
                 var shot=await ReadSpeechHint(target);
                 if (shot==null || generation!=hintGeneration || !live || job!=null || input.Text.Length!=0 ||
                     string.IsNullOrWhiteSpace(partialText)) return;
+                string boxName;
+                bool desired;
+                if(CheckboxRequest.Parse(partialText,out boxName,out desired)) {
+                    // This outline is not a selection, approval or reusable
+                    // field anchor. The final request starts from a fresh read.
+                    ClearSpeechHint();
+                    if(boxName==null || !PendingSpeech || listeningViews==null)return;
+                    var box=NamedCheckbox(shot,boxName);
+                    if(!CanHint(shot,box))return;
+                    var token=listeningViews.Token;
+                    string words=partialText;
+                    int phrase=spokenTurn.Phrase;
+                    bool visible=await Task.Run(()=>Desktop.GuideVisible(shot,box.Id,token),token);
+                    if(visible && !token.IsCancellationRequested && generation==hintGeneration && PendingSpeech &&
+                        spokenTurn.Phrase==phrase && job==null && live && input.Text.Length==0 &&
+                        words==partialText && CanHint(shot,box) && voice.CommandSession(phrase))
+                        Mark(shot,new Step { Op="point",Id=box.Id },L("聆听中 · ","Hearing · ")+
+                            CheckboxAction(box,desired),2600,true);
+                    return;
+                }
                 var step=Local.Parse(shot,Local.Commands(partialText)[0],previous);
                 var n=step==null?null:Rules.Bound(shot,step);
                 if(CanHint(shot,n) && !Rules.Restricted(step,n)) {
@@ -569,7 +583,15 @@ namespace AirPilot
             string toggleName=null;
             bool toggle=toggleId!=0 || (!redirect && !tour && !dictate && !scroll && guided==null && !answer &&
                 !pair && selectedId==0 && ToggleSpeech.Parse(request,out toggleName));
-            bool liveRequest=dictate || scroll || toggle || tour || redirect;
+            // A request for a specific final state must not be reduced to
+            // an unconditional toggle by a local plan or a model fallback.
+            const string tail="，先让我看一下";
+            string boxName=null;
+            bool desiredOn=false;
+            bool checkbox=fresh && !redirect && !tour && !dictate && !scroll && !toggle && !answer && !pair &&
+                CheckboxRequest.Parse(request.EndsWith(tail,StringComparison.Ordinal)?
+                    request.Substring(0,request.Length-tail.Length):request,out boxName,out desiredOn);
+            bool liveRequest=dictate || scroll || toggle || checkbox || tour || redirect;
             bool picture=!liveRequest && guided==null && !answer && !pair && selectedId==0 && VisualRequest.Parse(request,out visual);
             Step intent;
             if(!liveRequest && !picture && guided==null && !answer && !pair && selectedId==0 && GuideReply.TryParse(request,out intent)) {
@@ -673,7 +695,6 @@ namespace AirPilot
                 }
                 string actual=answer || pair?available.Mode:mode;
                 if(guided!=null && activeTrail!=null)actual="guide";
-                const string tail="，先让我看一下";
                 if(!answer && !pair && request.EndsWith(tail,StringComparison.Ordinal)) {
                     request=request.Substring(0,request.Length-tail.Length);
                     actual="preview";
@@ -692,8 +713,9 @@ namespace AirPilot
                     await StartTrail(chosen,walkthrough,onset,source.Token);
                     return;
                 }
-                if(toggle) {
-                    await VoiceToggle(chosen,toggleName,toggleId,actual,previewed,onset,source);
+                if(toggle || checkbox) {
+                    await VoiceToggle(chosen,checkbox?boxName:toggleName,toggleId,actual,previewed,onset,source,
+                        checkbox?(bool?)desiredOn:null,spoken==null?0:spoken.Phrase);
                     return;
                 }
                 if(scroll) {

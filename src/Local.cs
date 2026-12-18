@@ -170,12 +170,12 @@ namespace AirPilot
                     return new Step {Op="set",Id=last.Id,Text=Regex.Replace(pendingText ?? last.Value,clock,m.Groups[1].Value)};
                 return null;
             }
-            m = M(bare, @"^(?:点击|单击|点一下|按下按钮|双击|聚焦|选中|切换开关|标出|标记|高亮|指出|找到|圈出|指向|click\s+|double click\s+|focus\s+|toggle\s+|highlight\s+|point (?:at |to )?|show me\s+)(.+?)\s*(?:按钮)?$");
+            m = M(bare, @"^(?:点击|单击|点一下|按下按钮|双击|聚焦|切换开关|标出|标记|高亮|指出|找到|圈出|指向|click\s+|double click\s+|focus\s+|toggle\s+|highlight\s+|point (?:at |to )?|show me\s+)(.+?)\s*(?:按钮)?$");
             if (m.Success)
             {
                 string op = M(bare, "^(双击|double)").Success ? "double" :
                     M(bare, "^(聚焦|focus)").Success ? "focus" :
-                    M(bare, "^(选中|切换开关|toggle)").Success ? "toggle" :
+                    M(bare, "^(切换开关|toggle)").Success ? "toggle" :
                     M(bare, "^(高亮|标出|标记|圈出|highlight)").Success ? "highlight" :
                     M(bare, "^(指出|指向|找到|point|show me)").Success ? "point" : "click";
                 return Named(shot, m.Groups[1].Value, op, "",alternatives);

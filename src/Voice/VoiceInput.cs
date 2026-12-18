@@ -655,11 +655,13 @@ namespace AirPilot
             {
                 string[] phrases = chinese ? new[] {
                     "高亮标题","点击保存","高亮备注","高亮保存","聚焦标题","聚焦备注",
+                    "勾选置顶","取消勾选置顶","勾选自动换行","取消勾选自动换行",
                     "停止","取消","停下","暂停","停止操作","别动","向下滚动","向上滚动","再来一次",
                     "撤销","重做","放大","缩小","刷新","切换窗口","切换应用","切回上一个窗口","切回上个窗口",
                     "上一个标签页","下一个标签页","全选","上一页","下一页","上页","下页","回到顶部","到底部"
                 } : new[] {
                     "Highlight Title","Click Save","Highlight Notes","Highlight Save","Focus Title","Focus Notes",
+                    "Check Pin","Uncheck Pin","Check Word Wrap","Uncheck Word Wrap",
                     "Stop","Cancel","Scroll down","Scroll up","Again","Undo","Redo","Zoom in","Zoom out",
                     "Refresh","Previous tab","Next tab","Select all","Page up","Page down","Switch windows","Switch apps",
                     "Switch back to the previous window","Return to the previous window"

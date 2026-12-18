@@ -125,7 +125,7 @@ namespace AirPilot
         sealed class SpokenTurn
         {
             internal int Phrase,Sequence;
-            internal bool Interrupted,RevisingWrite;
+            internal bool Interrupted,RevisingWrite,CancelPrefix;
             internal Step Draft;
             internal GuideAnchor DraftAnchor;
             internal Desktop.SpeechView Original;
@@ -175,6 +175,7 @@ namespace AirPilot
             if(toggling!=null) { ToggleHearing(phrase);return; }
             if(scrolling!=null) { ScrollHearing(phrase);return; }
             if(dictation!=null) { DictationBegan(phrase);return; }
+            if(PendingSpeech && spokenTurn.CancelPrefix) { Stop();return; }
             bool overlap=PendingSpeech;
             if(detected==0)detected=System.Diagnostics.Stopwatch.GetTimestamp();
             var early=AdjacentHint(phrase,detected);
@@ -220,6 +221,41 @@ namespace AirPilot
                 SampleSpeech(target,sampling);
             }
         }
+        // 取消 may be the first word of 取消勾选. Revoke the prior action
+        // immediately, then allow only a complete uncheck request from the
+        // same utterance. A correction cannot turn it into a different task.
+        void CommandPartial(int phrase,string text)
+        {
+            if(!recording || !live || LiveInputActive || quitting || string.IsNullOrWhiteSpace(text))return;
+            bool current=PendingSpeech && spokenTurn.Phrase==phrase;
+            if(Local.StopWord(text)) {
+                if(!current || text.Trim().TrimEnd('。','！','!','.')!="取消" || input.Text.Length!=0 ||
+                    !voice.CommandSession(phrase)) { Stop();return; }
+                if(spokenTurn.CancelPrefix)return;
+                spokenTurn.CancelPrefix=true;
+                takeover.Interrupt();
+                CancelTask();
+                previous=null;
+                hintGeneration++;
+                status.Text=L("已中断操作 · 正在听完整句话","Action stopped · Listening for the rest of the phrase");
+                ExpireCancelPrefix(spokenTurn);
+                return;
+            }
+            if(!current)return;
+            if(spokenTurn.CancelPrefix && !CheckboxRequest.UncheckAfterCancel(text)) {
+                ClearSpeechHint();
+                partialText=null;
+                return;
+            }
+            HearPartial(text);
+        }
+        async void ExpireCancelPrefix(SpokenTurn turn)
+        {
+            // A stalled decoder must not keep recording indefinitely after
+            // hearing a possible cancel. A later turn owns its own lifetime.
+            await Task.Delay(3000);
+            if(PendingSpeech && turn==spokenTurn && turn.CancelPrefix)Stop();
+        }
         void SpeechMissed(int phrase)
         {
             if(!live || !recording || quitting)return;
@@ -227,6 +263,7 @@ namespace AirPilot
             if(scrolling!=null) { ScrollWords(phrase,"",true);return; }
             if(dictation!=null) { CancelTask();return; }
             var turn=spokenTurn;
+            if(PendingSpeech && turn.Phrase==phrase && turn.CancelPrefix) { Stop();return; }
             if(!DropSpeechView(phrase) || turn==null || turn.Phrase!=phrase ||
                 turn.Sequence!=dispatchSequence || input.Text.Length!=0 || job!=null)return;
             hintGeneration++;
@@ -249,6 +286,11 @@ namespace AirPilot
                 return;
             }
             var turn=spokenTurn;
+            if(PendingSpeech && turn.Phrase==phrase && turn.CancelPrefix) {
+                if(!voice.CommandSession(phrase) || !CheckboxRequest.UncheckAfterCancel(original)) {
+                    Stop();return;
+                }
+            }
             // A delayed first final can only attest to the field painted
             // before the next onset. It can never dispatch its own request.
             if(PendingSpeech && turn.Early!=null && turn.Early.Phrase==phrase) {

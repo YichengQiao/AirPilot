@@ -1473,6 +1473,7 @@ internal static class VoiceTests
                 Check(gate.Remaining().Length > 0, "Lost final segment");
             }
             SpeechCheck(path, "zh-CN", new[] { "高亮标题", "点击保存", "高亮备注", "在标题填入周五例会", "向下滚动", "切换窗口" }, true);
+            SpeechCheck(path, "zh-CN", new[] { "勾选置顶", "取消勾选置顶", "勾选自动换行", "取消勾选自动换行" });
             SpeechCheck(path, "zh-CN", new[] {
                 "把纯文本文档的正文填入浏览器的备注",
                 "把浏览器中的代号追加到纯文本文档另起一行",
@@ -1489,7 +1490,7 @@ internal static class VoiceTests
                 "请把名称复制到其他窗口的主题"
             });
             SpeechCheck(path, "en-US", new[] { "Highlight Title", "Click Save", "Highlight Notes", "Scroll down", "Switch windows",
-                "Copy Code to Notes in another window" });
+                "Copy Code to Notes in another window", "Check Pin", "Uncheck Pin", "Check Word Wrap", "Uncheck Word Wrap" });
             Console.WriteLine("PASS VoiceTests");
             return 0;
         }

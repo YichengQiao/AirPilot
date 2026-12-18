@@ -31,6 +31,7 @@ namespace AirPilot
         partial void BeforeToggleClaim();
         partial void OnToggleSent();
         partial void OnToggleVerified();
+        partial void OnCheckboxOutcome(bool desired,bool changed);
 
         void ToggleHearing(int phrase)
         {
@@ -77,11 +78,31 @@ namespace AirPilot
             return field.Name+(field.Value=="Off"?L(" · 未勾选"," · Unchecked"):L(" · 已勾选"," · Checked"));
         }
 
+        static string CheckboxAction(Node field,bool desired)
+        {
+            string action=desired?L("勾选","Check"):L("取消勾选","Uncheck");
+            return action+L("「"+field.Name+"」"," “"+field.Name+"”");
+        }
+
+        static Node NamedCheckbox(Shot scene,string name)
+        {
+            var matches=scene.Nodes.Where(n=>n.Role=="checkbox" &&
+                string.Equals(n.Name,name,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            return matches.Length==1 && ToggleSpeech.Label(matches[0].Name) &&
+                Desktop.ToggleCandidate(scene,matches[0])?matches[0]:null;
+        }
+
         async Task VoiceToggle(Target chosen,string name,int id,string actionMode,Shot prior,
-            Desktop.SpeechView onset,CancellationTokenSource source)
+            Desktop.SpeechView onset,CancellationTokenSource source,bool? desired,int phrase)
         {
             var stop=source.Token;
+            int sound=voice.OnsetVersion;
             if((id==0 && name==null) || actionMode=="drive" || (calc!=null && calc.Owns(chosen))) {
+                if(desired.HasValue) {
+                    Notice(L("未操作。请在普通窗口的后台模式下单独说「勾选」或「取消勾选」，再加上复选框名称。",
+                        "No change. In Background, say Check or Uncheck followed by one checkbox name."),true);
+                    return;
+                }
                 Notice(L("请选择普通窗口，在后台输入「语音开关」和复选框名称。",
                     "Choose a regular window in Background and enter “Voice toggle” followed by the checkbox name."),true);
                 return;
@@ -89,16 +110,16 @@ namespace AirPilot
             var scene=await Snapshot(chosen,false,stop);
             stop.ThrowIfCancellationRequested();
             var fields=scene.Nodes.Where(n=>n.Role=="checkbox" && Desktop.ToggleCandidate(scene,n) &&
-                ToggleSpeech.Label(n.Name)).ToList();
+                ToggleSpeech.Label(n.Name));
             Node field=null;
             if(id>0) {
                 if(prior!=null && Rules.StillBound(prior,scene,new Step {Op="toggle",Id=id}))
                     field=fields.SingleOrDefault(n=>n.Id==id);
-            } else if(name.Length==0 && fields.Count!=0) {
-                field=await TransferChoice(L("选择一个复选框","Choose one checkbox"),fields,
+            } else if(name.Length==0 && fields.Any()) {
+                field=await TransferChoice(L("选择一个复选框","Choose one checkbox"),fields.ToList(),
                     ToggleLabel,n=>"Voice toggle "+n.Id,stop);
                 if(field==null)return;
-            } else field=fields.SingleOrDefault(n=>string.Equals(n.Name,name,StringComparison.OrdinalIgnoreCase));
+            } else field=NamedCheckbox(scene,name);
             bool changed;
             if(field==null || (onset!=null && (!onset.SameWindow(scene) || !onset.Known(field,out changed) || changed))) {
                 Notice(L("未找到可核实的复选框。请确认名称唯一、状态明确且整个复选框可见。",
@@ -108,9 +129,12 @@ namespace AirPilot
 
             MakeRoom(scene,field);
             await LiveInputWork(token=>{Desktop.CheckToggle(scene,field,token);return true;},stop);
+            if(desired.HasValue) {
+                await SetCheckbox(chosen,scene,field,desired.Value,actionMode,source,sound,phrase);
+                return;
+            }
             var s=new VoiceToggleSession(scene,field);
-            string action=s.DesiredOn?L("勾选","Check"):L("取消勾选","Uncheck");
-            string label=action+L("「"+field.Name+"」"," “"+field.Name+"”");
+            string label=CheckboxAction(field,s.DesiredOn);
             ShowLayer(Overlay.Follow(scene,field,label,actionMode=="background"?90000:60000));
             if(actionMode!="background") {
                 int sequence=dispatchSequence;
@@ -155,6 +179,60 @@ namespace AirPilot
                 s.Intent.End();
                 takeover.Disarm();
                 Unmark();
+            }
+        }
+
+        // A finished command names the desired state. Keep the existing
+        // audio session and give each actual change a separate review.
+        async Task SetCheckbox(Target chosen,Shot scene,Node field,bool desired,string actionMode,
+            CancellationTokenSource source,int sound,int phrase)
+        {
+            var stop=source.Token;
+            Func<bool> current=()=>voice.OnsetVersion==sound && (phrase==0 || voice.CommandSession(phrase));
+            stop.ThrowIfCancellationRequested();
+            if(!current() || target!=chosen || input.Text.Length!=0 || quitting)throw new OperationCanceledException(stop);
+            if(field.Value==(desired?"On":"Off")) {
+                Notice(field.Name+(desired?L(" · 已勾选，无需操作。"," · Already checked. No change needed."):
+                    L(" · 未勾选，无需操作。"," · Already unchecked. No change needed.")));
+                OnCheckboxOutcome(desired,false);
+                return;
+            }
+            string label=CheckboxAction(field,desired);
+            string change=desired?L("未勾选 → 已勾选","Unchecked → Checked"):L("已勾选 → 未勾选","Checked → Unchecked");
+            ShowLayer(Overlay.Follow(scene,field,label,actionMode=="background"?90000:60000));
+            if(actionMode!="background") {
+                Notice(label+" · "+change+L("。只标注，未点击。"," · Outlined only. No click sent."));
+                return;
+            }
+            bool claimed=false,verified=false;
+            try {
+                string origin=scene.Nodes.Where(n=>n.Role=="document").Select(n=>Desktop.DriveOrigin(n.Value))
+                    .FirstOrDefault(v=>v!=null);
+                string details=change+"\n"+WindowId(scene.Target,origin)+"\n"+WindowTitle(scene.Target);
+                if(!await Ask(label,details,L("确认执行","Run once"),stop,liveInput:true)) {
+                    Notice(L("未点击复选框。","No checkbox click was sent."));return;
+                }
+                CheckLiveTarget(chosen,stop);
+                if(!current())throw new OperationCanceledException(stop);
+                var result=await LiveInputWork(token=>{
+                    var binding=Desktop.CheckToggle(scene,field,token);
+                    return Desktop.LiveToggle(binding,token,()=>{
+                        if(!current() || !takeover.Owns(source) || token.IsCancellationRequested)return false;
+                        claimed=true;
+                        return true;
+                    });
+                },stop);
+                CheckLiveTarget(chosen,stop);
+                if(result==null)throw new OperationCanceledException(stop);
+                if(!result.Verified)return;
+                verified=true;
+                Notice(L("已核实"+label+"。","Verified · "+label+"."));
+                OnCheckboxOutcome(desired,true);
+            } finally {
+                takeover.Disarm();
+                Unmark();
+                if(claimed && !verified)Notice(L("未能核实结果，请检查复选框。不会重试。",
+                    "Could not verify the result. Check the box state. No retry will be sent."),true);
             }
         }
 
