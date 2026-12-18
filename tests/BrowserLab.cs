@@ -576,7 +576,8 @@ namespace AirPilot
             // controls and renderer are ready. Only wait before the first request.
             await WaitForFixture(fixture);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
-            SelectMode(id==1 || id==11 || visionRun?"guide":"background");
+            if(!FixtureDesktop.IsPreviewReviewCase(id))
+                SelectMode(id==1 || id==11 || visionRun?"guide":"background");
             string title=L("标题","Title"),notes=L("备注","Notes");
             string expectedTitle="",expectedNotes="",log="";
             var initial=await InspectLab("","","");
@@ -604,6 +605,9 @@ namespace AirPilot
             if(id>=1501 && id<=1504) { await ValueReplySafetyLab(initial,id);return; }
             if(id==1505) { await GuidedValueLab(initial);return; }
             if(FixtureDesktop.IsHintRefreshCase(id)) { await HintRefreshLab(initial,id);return; }
+            if(id>=1534 && id<=1539) { await PreviewRevisionLab(initial,id);return; }
+            if(id>=1529 && id<=1533) { await PreviewCheckboxLab(initial,id);return; }
+            if(FixtureDesktop.IsPreviewReviewCase(id)) { await PreviewReviewLab(initial,id);return; }
             if(FixtureDesktop.IsValueCase(id)) { await ValueEditLab(initial,id);return; }
             if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
             if(FixtureDesktop.IsToggleCase(id)) { await VoiceToggleLab(initial,id);return; }

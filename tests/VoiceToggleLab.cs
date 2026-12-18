@@ -688,8 +688,9 @@ namespace AirPilot
                     return "Expected a complete opposite checkbox command without a claim or provider call.";
                 return null;
             }
-            if(id==1430 || id==1431) {
-                string text=id==1430?L("勾选这个选项并保存","check this box and save"):L("勾选这个选项","check this box");
+            if(id==1430 || id==1431 || id==1437) {
+                string text=id==1430?L("勾选这个选项并保存","check this box and save"):
+                    id==1437?L("勾选这个选项卡","check this box office"):L("勾选这个选项","check this box");
                 if(finals!=1 || final<end || elapsed<final || Words(last.Text)!=text || matchingFinal!=(id==1431))
                     return "Missing or incorrect complete transcript for the wait-for-final option.";
                 return null;
@@ -707,7 +708,7 @@ namespace AirPilot
         async Task VoiceToggleLab(Shot initial,int id)
         {
             bool spoken=FixtureDesktop.IsSpokenToggle(id);
-            bool waitForFinal=id>=1428 && id<=1431;
+            bool waitForFinal=(id>=1428 && id<=1431) || id==1437;
             bool uncheck=FixtureDesktop.InitiallyChecked(id);
             Require(FixtureDesktop.PrivateWorker && Preferences.Isolated && demo && shortcuts==null &&
                 FixtureDesktop.IsToggleCase(id) && SameFixture(initial) && prefs.Provider=="local" &&
@@ -736,6 +737,7 @@ namespace AirPilot
                 ToggleLead(id)!=0?L("勾选这个选集","Check this bot"):
                 id==1427?L("取消勾选这个选项","Uncheck this box"):
                 id==1430?L("勾选这个选项并保存","Check this box and save"):
+                id==1437?L("勾选这个选项卡","Check this box office"):
                 id==1410 || id==1426 || id==1431?L("勾选这个选项","Check this box"):L("不要勾选置顶","Don't check the Pin checkbox");
             var pcm=spoken?await Task.Run(()=>ToggleAudio(id,Ui.Chinese,phrase)):null;
             int starts=0,version=voice.OnsetVersion;
