@@ -238,7 +238,7 @@ namespace AirPilot
                 return item;
             }
 
-            internal static Action<string> BindDictation(Shot scene,int id,AutomationElement element,
+            internal static Action<string> BindValue(Shot scene,int id,AutomationElement element,
                 string expected,CancellationToken stop)
             {
                 // Require the same direct route from initial consent through

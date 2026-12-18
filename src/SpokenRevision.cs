@@ -55,8 +55,11 @@ namespace AirPilot
         Receipt BackgroundStep(Shot scene,Step step,Func<Shot,bool> guard,CancellationTokenSource owner,
             RunProgress progress,VerifiedRevision next,int approvalSound)
         {
+            Func<bool> editAllowed=null;
+            if(step.Op=="set" || step.Op=="append")
+                editAllowed=()=>voice.OnsetVersion==approvalSound && takeover.Owns(owner);
             var result=Desktop.Execute(scene,step,false,owner.Token,guard,null,
-                ()=>BeginBackgroundSend(owner,progress,approvalSound));
+                ()=>BeginBackgroundSend(owner,progress,approvalSound),editAllowed);
             lock(revisionGate) {
                 // Already-matching fields retire the previous offer too.
                 bool sent=progress.Finish(result.Verified);

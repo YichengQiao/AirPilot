@@ -24,12 +24,12 @@ namespace AirPilot
         // Pure shortlist check. A row in the chooser never grants a write.
         internal static bool DictationCandidate(Shot shot,Node field)
         {
-            try { return DictationField(shot,field,""); }
+            try { return ExactField(shot,field,""); }
             catch(ArgumentException) { return false; }
             catch(RegexMatchTimeoutException) { return false; }
         }
 
-        static bool DictationField(Shot shot,Node field,string expected)
+        static bool ExactField(Shot shot,Node field,string expected)
         {
             Frame frame;
             Anchor anchor;
@@ -108,20 +108,17 @@ namespace AirPilot
             catch(Exception) { stop.ThrowIfCancellationRequested(); throw DictationStopped(); }
         }
 
-        // Keep a detached binding and the last exact verified value. A later
-        // frame number is meaningful only on its own freshly captured tree.
-        sealed class DictationSession
+        // Only immutable identity and geometry cross reads. The same proof
+        // protects a single approved edit and successive dictation drafts.
+        abstract class FieldBinding
         {
-            readonly Target target;
+            protected readonly Target target;
             readonly string surface,key,name,windowClass;
             readonly int[] root;
             readonly bool sensitive;
             readonly NativeRect window,box;
             readonly Tuple<int,long> pane;
-            string previous="";
-            int state; // 0 ready, 1 checking or writing, 2 revoked
-
-            internal DictationSession(Shot scene,Node field)
+            protected FieldBinding(Shot scene,Node field)
             {
                 var t=scene.Target;
                 target=new Target { Pid=t.Pid,Handle=t.Handle,Born=t.Born,Name=t.Name,Title=t.Title };
@@ -137,7 +134,7 @@ namespace AirPilot
                 pane=frame.Panes.SingleOrDefault();
             }
 
-            Node Bound(Shot scene,string expected)
+            internal Node Bound(Shot scene,string expected)
             {
                 Frame frame;
                 var t=scene.Target;
@@ -149,17 +146,20 @@ namespace AirPilot
                     !frame.Root.SequenceEqual(root) || !object.Equals(frame.Panes.SingleOrDefault(),pane))
                     throw DictationStopped();
                 var n=scene.Nodes.SingleOrDefault(x=>x.RuntimeKey==key);
-                if(!DictationField(scene,n,expected) || n.Name!=name || n.X!=box.Left-window.Left ||
+                if(!ExactField(scene,n,expected) || n.Name!=name || n.X!=box.Left-window.Left ||
                     n.Y!=box.Top-window.Top || n.W!=box.Right-box.Left || n.H!=box.Bottom-box.Top)
                     throw DictationStopped();
                 return n;
             }
 
-            // Also called at the last possible point before Edit dispatches.
-            // Only UIA ValuePattern can carry a transcript.
-            void Confirm(Shot scene,Node n,string expected,CancellationToken stop)
+            protected abstract bool CheckSurface(Shot scene,Node n,NativeRect bounds,CancellationToken stop);
+            protected abstract bool CheckLocation(Shot scene,NativeRect bounds,IntPtr pane,CancellationToken stop);
+
+            // Recheck the page, live edit and current text after binding
+            // the provider and again on the independent read after a write.
+            internal void Confirm(Shot scene,Node n,string expected,CancellationToken stop)
             {
-                if(!DriveScope(scene,n.Id) || !GuideVisible(scene,n.Id,stop))throw DictationStopped();
+                if(!DriveScope(scene,n.Id) || !CheckSurface(scene,n,box,stop))throw DictationStopped();
                 var element=Reference(scene,n.Id).Element;
                 var pattern=Pattern<ValuePattern>(element,ValuePattern.Pattern);
                 var c=element.Current;
@@ -175,16 +175,13 @@ namespace AirPilot
                     if(selection==null || !selection.Current.IsSelected)throw DictationStopped();
                 }
                 Guard(scene,stop);
-                var center=new PointPx(box.Left+n.W/2,box.Top+n.H/2);
-                var monitor=MonitorFromPoint(new PointPx(box.Left,box.Top),0);
-                if(monitor==IntPtr.Zero || MonitorFromPoint(new PointPx(box.Right-1,box.Bottom-1),0)!=monitor ||
-                    !GuideClear(scene,box,center,pane==null?IntPtr.Zero:new IntPtr(pane.Item2),stop) ||
+                if(!CheckLocation(scene,box,pane==null?IntPtr.Zero:new IntPtr(pane.Item2),stop) ||
                     element.Current.IsPassword || pattern.Current.Value!=expected)
                     throw DictationStopped();
                 stop.ThrowIfCancellationRequested();
             }
 
-            void Verify(string expected,CancellationToken stop,bool opening=false)
+            internal void Verify(string expected,CancellationToken stop,bool opening=false)
             {
                 var now=ReadTree(target,stop,null,true);
                 var field=Bound(now,expected);
@@ -192,11 +189,30 @@ namespace AirPilot
                 // Refuse an unsupported renderer before starting audio. Do
                 // not keep this provider or share it across worker threads.
                 if(opening && now.Target.Name=="msedge" && now.Sensitive) {
-                    EdgeProvider.BindDictation(now,field.Id,Reference(now,field.Id).Element,expected,stop);
+                    EdgeProvider.BindValue(now,field.Id,Reference(now,field.Id).Element,expected,stop);
                     stop.ThrowIfCancellationRequested();
                 }
             }
 
+        }
+
+        sealed class DictationSession : FieldBinding
+        {
+            string previous="";
+            int state; // 0 ready, 1 checking or writing, 2 revoked
+
+            internal DictationSession(Shot scene,Node field) : base(scene,field) {}
+            protected override bool CheckSurface(Shot scene,Node n,NativeRect box,CancellationToken stop)
+            {
+                return GuideVisible(scene,n.Id,stop);
+            }
+            protected override bool CheckLocation(Shot scene,NativeRect box,IntPtr pane,CancellationToken stop)
+            {
+                var center=new PointPx(box.Left+(box.Right-box.Left)/2,box.Top+(box.Bottom-box.Top)/2);
+                var monitor=MonitorFromPoint(new PointPx(box.Left,box.Top),0);
+                return monitor!=IntPtr.Zero && MonitorFromPoint(new PointPx(box.Right-1,box.Bottom-1),0)==monitor &&
+                    GuideClear(scene,box,center,pane,stop);
+            }
             internal void VerifyEmpty(CancellationToken stop) { Verify("",stop,true); }
 
             sealed class SupersededDraft : Exception {}

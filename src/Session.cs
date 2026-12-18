@@ -1129,12 +1129,17 @@ namespace AirPilot
                             receipt=await Task.Run(()=>BackgroundStep(scene,step,guard,owner,progress,next,approvalSound),stop);
                         } else {
                             status.Text=L("正在执行…","Working…");
-                            // A fresh onset may still be queued on the UI thread.
-                            // Check again immediately before sending a revised edit.
+                            // Audio can revoke an edit before its onset reaches
+                            // the dispatcher. Check again at the actual write.
+                            Func<bool> editAllowed=null;
                             Action signal=null;
-                            if(guided!=null && (onset!=null || live))
-                                signal=()=>{ if(voice.OnsetVersion!=reviewSound)throw new OperationCanceledException(stop); };
-                            receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving && guided==null,stop,guard,listItem,signal),stop);
+                            if(onset!=null || live) {
+                                if(step.Op=="set" || step.Op=="append")
+                                    editAllowed=()=>voice.OnsetVersion==reviewSound;
+                                else if(guided!=null)
+                                    signal=()=>{ if(voice.OnsetVersion!=reviewSound)throw new OperationCanceledException(stop); };
+                            }
+                            receipt=await Task.Run(()=>Desktop.Execute(scene,step,driving && guided==null,stop,guard,listItem,signal,editAllowed),stop);
                         }
                     }
                 } finally {

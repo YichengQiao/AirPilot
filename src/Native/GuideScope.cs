@@ -8,6 +8,7 @@ namespace AirPilot
     public static partial class Desktop
     {
         static partial void OnGuideCheck(string stage);
+        static partial void OnToggleGuideTiming(bool toggle,string stage);
         static bool RejectGuide(string reason)
         {
             OnGuideCheck(reason);
@@ -87,7 +88,8 @@ namespace AirPilot
         // The snapshot's DocumentControls index intentionally contains only
         // Drive fields/buttons. Follow can also guide checkboxes and links, so
         // prove document ancestry directly, without expanding that index.
-        static bool GuidePage(Shot scene,Frame frame,Node node,Anchor anchor,NativeRect box,CancellationToken stop,out IntPtr pane)
+        static bool GuidePage(Shot scene,Frame frame,Node node,Anchor anchor,NativeRect box,CancellationToken stop,
+            out IntPtr pane,bool fieldEdit=false)
         {
             pane=IntPtr.Zero;
             bool edge=string.Equals(scene.Target.Name,"msedge",StringComparison.OrdinalIgnoreCase);
@@ -107,12 +109,18 @@ namespace AirPilot
                     AutomationElement page=null;
                     if(!VerifiedSurface(scene.Target,frame.Panes,box,
                         ()=>GuideDocument(scene,frame,doc,anchor,stop,p=>page=p)))return RejectGuide("Checkbox surface");
+                    OnToggleGuideTiming(true,"surface-checked");
                     // The signature check can take longer than the ancestry
                     // walk. Read the selected tab and URL only after joining.
                     stop.ThrowIfCancellationRequested();
                     pane=new IntPtr(frame.Panes.Single().Item2);
                     return page!=null && GuideSelected(Reference(scene,frame.SelectedBrowserTab).Element) &&
                         GuideAddress(page,Reference(scene,doc.Id));
+                } else if(fieldEdit) {
+                    // Recheck ownership after binding. A popup elsewhere in
+                    // the same browser can also invalidate an approved edit.
+                    if(!BrowserCompositor(scene.Target,frame.Panes))return RejectGuide("Edit surface");
+                    pane=new IntPtr(frame.Panes.Single().Item2);
                 } else if(!GuideCompositor(scene.Target,frame,box,out pane))
                     return RejectGuide("Drawing surface or browser popup");
             } else if(frame.Panes.Count!=0)return false;
@@ -140,6 +148,7 @@ namespace AirPilot
             stop.ThrowIfCancellationRequested();
             var tab=Reference(scene,frame.SelectedBrowserTab).Element;
             if(!SafeElement(tab,scene.Target))return RejectGuide("Tab ownership");
+            OnToggleGuideTiming(frame.ToggleOnly,"tab-owned");
             if(checkedPage==null && !GuideSelected(tab))return false;
             var document=Reference(scene,doc.Id);
             var current=anchor.Element;
@@ -155,6 +164,7 @@ namespace AirPilot
                     leaf.ControlType!=ControlType.CheckBox || !current.GetRuntimeId().SequenceEqual(anchor.RuntimeId) ||
                     (leaf.NativeWindowHandle!=0 && !Owned(new IntPtr(leaf.NativeWindowHandle),scene.Target)))
                     return RejectGuide("Checkbox ownership");
+                OnToggleGuideTiming(true,"leaf-owned");
             }
             for(int depth=0;depth<60;depth++) {
                 stop.ThrowIfCancellationRequested();
@@ -226,6 +236,7 @@ namespace AirPilot
         {
             var center=new PointPx(box.Left+node.W/2,box.Top+node.H/2);
             if(!GuideClear(scene,box,center,pane,stop))return RejectGuide("Occlusion");
+            OnToggleGuideTiming(branchVerified,"front-clear");
             var element=anchor.Element;
             CacheRequest fields=null;
             if(branchVerified) {
@@ -236,6 +247,7 @@ namespace AirPilot
                 fields.Add(AutomationElement.IsEnabledProperty);
                 fields.Add(AutomationElement.BoundingRectangleProperty);
                 if(!FreshToggleBox(scene,anchor,box,fields))return false;
+                OnToggleGuideTiming(true,"front-box");
             } else {
                 GuardElement(scene,element,stop);
                 var c=element.Current;
@@ -245,15 +257,22 @@ namespace AirPilot
             if((element.Current.Name??"").Trim()!=node.Name)return false;
             var edit=EditHandle(element,scene.Target);
             if(edit!=IntPtr.Zero && ProtectedEdit(edit))return false;
+            OnToggleGuideTiming(branchVerified,"name-checked");
             // Ask this element for a visible point. Do not resolve a
             // desktop point to an arbitrary application's UIA element.
             System.Windows.Point point;
             if(!element.TryGetClickablePoint(out point) || !(point.X>=box.Left && point.X<box.Right &&
                 point.Y>=box.Top && point.Y<box.Bottom))return RejectGuide("Clickable point");
+            OnToggleGuideTiming(branchVerified,"point-checked");
             stop.ThrowIfCancellationRequested();
             CheckCopySource(scene.Target);
             Guard(scene,stop);
-            if(branchVerified)return FreshToggleBox(scene,anchor,box,fields) && GuideClear(scene,box,center,pane,stop);
+            if(branchVerified) {
+                OnToggleGuideTiming(true,"window-checked");
+                if(!FreshToggleBox(scene,anchor,box,fields))return false;
+                OnToggleGuideTiming(true,"back-box");
+                return GuideClear(scene,box,center,pane,stop);
+            }
             return !element.Current.IsPassword && !element.Current.IsOffscreen && element.Current.IsEnabled &&
                 GuideBox(element,box) && GuideClear(scene,box,center,pane,stop);
         }
@@ -272,6 +291,7 @@ namespace AirPilot
                     var box=GuideRect(scene,node);
                     IntPtr pane;
                     if(!GuidePage(scene,frame,node,anchor,box,stop,out pane))return RejectGuide("Page");
+                    OnToggleGuideTiming(frame.ToggleOnly,"page-checked");
                     return GuideControl(scene,node,anchor,box,pane,stop,
                         frame.ToggleOnly && scene.Target.Name=="msedge");
                 }

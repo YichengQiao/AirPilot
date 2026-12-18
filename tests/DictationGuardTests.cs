@@ -101,7 +101,7 @@ namespace AirPilot
         static readonly CancellationToken active=CancellationToken.None;
         static class EdgeProvider
         {
-            public static Action<string> BindDictation(Shot s,int id,FakeElement element,string expected,CancellationToken stop)
+            public static Action<string> BindValue(Shot s,int id,FakeElement element,string expected,CancellationToken stop)
             {
                 Check(s==scene && id==field.Id && element==live && expected=="" && stop==active,
                     "Preflight did not inspect the approved empty field");

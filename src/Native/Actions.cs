@@ -108,8 +108,82 @@ namespace AirPilot
         }
 
         static partial void OnDictationProvider(bool direct);
+        static partial void OnFieldEditStage(string stage);
 
-        static Receipt Edit(Shot shot, Anchor anchor, Step step, CancellationToken stop,Action sending,
+        static bool Echo(Shot shot,AutomationElement element,ValuePattern pattern,IntPtr edit,string value,CancellationToken stop)
+        {
+            // Read only. A stale or delayed echo never authorizes a retry.
+            for(int i=0;i<4;i++) {
+                if(i!=0)Pause(45,stop);
+                GuardElement(shot,element,stop);
+                if(EditableValue(element,shot.Target,pattern,edit)==value)return true;
+            }
+            return false;
+        }
+
+        // A single approved background edit addresses a control, never a
+        // screen point. Another app may be in front of this window. Require
+        // the live selected page, raw ancestry and renderer that own the
+        // field. A hidden tab, popup or changed page still fails the proof.
+        sealed class PageEditBinding : FieldBinding
+        {
+            internal PageEditBinding(Shot approved,Node field) : base(approved,field) {}
+            protected override bool CheckSurface(Shot scene,Node field,NativeRect box,CancellationToken stop)
+            {
+                Frame frame;Node node;Anchor anchor;IntPtr pane;
+                if(scene.Target.Name!="msedge" || !scene.Sensitive ||
+                    !GuideTarget(scene,field.Id,out frame,out node,out anchor) || node!=field ||
+                    !GuidePage(scene,frame,node,anchor,box,stop,out pane,true))return false;
+                GuardElement(scene,anchor.Element,stop);
+                return true;
+            }
+            protected override bool CheckLocation(Shot scene,NativeRect box,IntPtr pane,CancellationToken stop)
+            {
+                stop.ThrowIfCancellationRequested();
+                CheckCopySource(scene.Target);
+                NativeRect bounds;
+                return pane!=IntPtr.Zero && GetAncestor(pane,1)==new IntPtr(scene.Target.Handle) &&
+                    IsWindowVisible(pane) && GetWindowRect(pane,out bounds) && bounds.Left<=box.Left &&
+                    bounds.Top<=box.Top && bounds.Right>=box.Right && bounds.Bottom>=box.Bottom;
+            }
+        }
+
+        // The client-side SetValue call can wait for foreground activation.
+        // Bind a single native provider for a fully readable Edge page field.
+        // Neither the provider nor a snapshot survives this approved edit.
+        static Receipt EditPage(PageEditBinding binding,Shot shot,Anchor anchor,Step step,ValuePattern pattern,
+            IntPtr edit,string before,string value,CancellationToken stop,Action sending,Func<bool> editAllowed)
+        {
+            bool sent=false;
+            try {
+                var field=binding.Bound(shot,before);
+                if(field.Id!=step.Id || pattern==null)throw new InvalidOperationException();
+                var set=EdgeProvider.BindValue(shot,field.Id,anchor.Element,before,stop);
+                if(set==null)throw new InvalidOperationException();
+                OnFieldEditStage("bound");
+                binding.Confirm(shot,field,before,stop);
+                OnFieldEditStage("ready");
+                ApplyEdit(stop,sending,editAllowed,null,delegate {
+                    sent=true;
+                    OnFieldEditStage("sending");
+                    set(value);
+                });
+                OnFieldEditStage("sent");
+                if(!Echo(shot,anchor.Element,pattern,edit,value,stop))throw new InvalidOperationException();
+                OnFieldEditStage("echo");
+                binding.Verify(value,stop);
+                OnFieldEditStage("verified");
+                stop.ThrowIfCancellationRequested();
+                return Result(true,"Text verified");
+            } catch(OperationCanceledException) { throw; }
+            catch(Exception) {
+                stop.ThrowIfCancellationRequested();
+                if(sent)return Result(false,"Write dispatched. Check the field before trying again.");
+                throw new InvalidOperationException("字段或页面已变化，请重新预览。 Field or page changed. Preview again.");
+            }
+        }
+
+        static Receipt Edit(Shot approved,Shot shot, Anchor anchor, Step step, CancellationToken stop,Action sending,
             bool requireValuePattern,Func<bool> editAllowed)
         {
             var e = anchor.Element;
@@ -129,23 +203,23 @@ namespace AirPilot
             }
             GuardElement(shot, e, stop);
             if (value.IndexOf('\0') >= 0) throw new InvalidOperationException("Invalid text.");
-            var direct=requireValuePattern?EdgeProvider.BindDictation(shot,step.Id,e,before,stop):null;
+            if(!requireValuePattern && approved!=null && approved.Target.Name=="msedge" && approved.Sensitive &&
+                DictationLine.VisibleLine(value,512) && (before.Length==0 || DictationLine.VisibleLine(before,512))) {
+                var original=Rules.Bound(approved,step);
+                if(ExactField(approved,original,before))
+                    return EditPage(new PageEditBinding(approved,original),shot,anchor,step,pattern,edit,
+                        before,value,stop,sending,editAllowed);
+            }
+            var direct=requireValuePattern?EdgeProvider.BindValue(shot,step.Id,e,before,stop):null;
             if (direct!=null) OnDictationBoundary("bound");
+            if (!requireValuePattern) OnFieldEditStage("classic");
             if (pattern == null) SetClassicValue(e,shot,before,step,stop,sending,editAllowed);
             else ApplyEdit(stop,sending,editAllowed,null,delegate {
                 if(direct!=null)direct(value);
                 else pattern.SetValue(value);
             });
             if (requireValuePattern) OnDictationProvider(direct!=null);
-            // Single write, bounded read-back. A stale or delayed echo is never
-            // an excuse to replay a mutating operation.
-            for (int i = 0; i < 4; i++)
-            {
-                if (i != 0) Pause(45, stop);
-                GuardElement(shot, e, stop);
-                string after=EditableValue(e,shot.Target,pattern,edit);
-                if (after == value) return Result(true, "Text verified");
-            }
+            if (Echo(shot,e,pattern,edit,value,stop))return Result(true,"Text verified");
             return Result(false, "Write dispatched. Text did not match during read-back.");
         }
 
@@ -316,7 +390,7 @@ namespace AirPilot
                     GuardElement(now, anchor.Element, token);
                 }
                 if (step.Op == "scroll") return Wheel(now, step, node, token);
-                if (step.Op == "set" || step.Op == "append") return Edit(now,anchor,step,token,sending,requireValuePattern,editAllowed);
+                if (step.Op == "set" || step.Op == "append") return Edit(drive?null:shot,now,anchor,step,token,sending,requireValuePattern,editAllowed);
                 if ((step.Op == "click" || step.Op == "toggle") && node != null)
                 {
                     Receipt result = Press(now, anchor.Element, step, token,sending);
