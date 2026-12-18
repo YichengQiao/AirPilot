@@ -1,0 +1,100 @@
+batch	order	language	case	input	result	review_ms	elapsed_ms	approvals	cancellations	events	first_final_vs_end_ms	correction_final_vs_end_ms	first_transcript	second_transcript	recovery	title_copies	notes_copies	saves	foreign_reads	enumerations
+typing23	1	zh	1841	controlled	PASS	2027	2244	1	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+typing23	2	zh	1842	controlled	PASS	1806	2041	1	0	Events subject	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+typing23	3	zh	1843	controlled	PASS	1591	1736	1	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+typing23	4	zh	1844	controlled	PASS	NA	76	0	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+typing23	5	zh	1845	controlled	PASS	NA	43	0	0	Events	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+typing23	6	zh	1846	controlled	PASS	NA	36	0	0	Events	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+typing23	7	zh	1847	controlled	PASS	NA	98	0	0	Events notes	NA	NA	在备注追加 Green	NA	NA	NA	NA	NA	NA	NA
+typing23	8	zh	1848	controlled	PASS	2464	2629	1	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+typing23	9	en	1841	controlled	PASS	1967	2140	1	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+typing23	10	en	1842	controlled	PASS	2029	2138	1	0	Events subject	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+typing23	11	en	1843	controlled	PASS	1592	1931	1	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+typing23	12	en	1844	controlled	PASS	NA	192	0	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+typing23	13	en	1845	controlled	PASS	NA	112	0	0	Events	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+typing23	14	en	1846	controlled	PASS	NA	75	0	0	Events	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+typing23	15	en	1847	controlled	PASS	NA	166	0	0	Events notes	NA	NA	Append Notes with Green	NA	NA	NA	NA	NA	NA	NA
+typing23	16	en	1848	controlled	PASS	2813	2938	1	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+nativeTyping23	1	zh	3841	synthesis	PASS	4218	2205	1	0	Events notes	813	NA	在备注填入green。	NA	NA	NA	NA	NA	NA	NA
+nativeTyping23	2	zh	3842	synthesis	PASS	4292	2275	1	0	Events subject	831	NA	在备注填入green。	NA	NA	NA	NA	NA	NA	NA
+nativeTyping23	3	zh	3843	synthesis	PASS	4169	2157	1	0	Events notes	850	NA	在备注填入green。	NA	NA	NA	NA	NA	NA	NA
+nativeTyping23	4	en	3841	synthesis	PASS	4844	2756	1	0	Events notes	951	NA	Please fill notes with green.	NA	NA	NA	NA	NA	NA	NA
+nativeTyping23	5	en	3842	synthesis	PASS	4485	2266	1	0	Events subject	845	NA	Please fill notes with green.	NA	NA	NA	NA	NA	NA	NA
+nativeTyping23	6	en	3843	synthesis	PASS	4007	1855	1	0	Events notes	896	NA	Please fill notes with green.	NA	NA	NA	NA	NA	NA	NA
+chain23	1	zh	1849	controlled	PASS	3009	3171	1	0	Events subject	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+chain23	2	zh	1850	controlled	PASS	2193	2466	1	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+chain23	3	zh	1534	controlled	PASS	284	3870	2	0	Events subject notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+chain23	4	zh	1535	controlled	PASS	NA	1996	0	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+chain23	5	zh	1536	controlled	PASS	621	2349	1	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+chain23	6	en	1849	controlled	PASS	3298	3345	1	0	Events subject	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+chain23	7	en	1850	controlled	PASS	2594	2865	1	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+chain23	8	en	1534	controlled	PASS	393	5740	2	0	Events subject notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+chain23	9	en	1535	controlled	PASS	NA	2248	0	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+chain23	10	en	1536	controlled	PASS	572	2600	1	0	Events notes subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+copy23	1	zh	1906	controlled	PASS	422	7109	1	1	Events	NA	NA	NA	NA	NA	1	0	0	0	1
+copy23	2	zh	1902	controlled	PASS	585	3653	0	1	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	3	zh	1903	controlled	PASS	NA	2104	0	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	4	zh	1904	controlled	PASS	427	3494	1	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	5	zh	1905	controlled	PASS	NA	2250	0	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	6	zh	1907	controlled	PASS	500	9855	1	0	Events timer	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	7	en	1906	controlled	PASS	356	6551	1	1	Events	NA	NA	NA	NA	NA	1	0	0	0	1
+copy23	8	en	1902	controlled	PASS	337	2965	0	1	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	9	en	1903	controlled	PASS	NA	1947	0	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	10	en	1904	controlled	PASS	323	2889	1	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	11	en	1905	controlled	PASS	NA	2062	0	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+copy23	12	en	1907	controlled	PASS	678	10539	1	0	Events timer	NA	NA	NA	NA	NA	0	0	0	0	1
+copyVoice23	1	zh	3901	synthesis	PASS	1089	12962	1	1	Events	734	678	把代号复制到配对窗口的备注。	改填标题。	NA	1	0	0	0	1
+copyVoice23	2	en	3901	synthesis	FAIL	NA	NA	0	0	Events	NA	NA	Copy code denotees in the paired window.	NA	NA	NA	NA	NA	NA	NA
+into23	1	en	3901	synthesis	PASS	1203	12271	1	1	Events	770	677	Copy code into notes in the paired window.	Use title instead.	NA	1	0	0	0	1
+composer23	1	zh	1841	controlled	PASS	1961	2237	1	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	2	zh	1842	controlled	PASS	2073	2357	1	0	Events subject	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	3	zh	1843	controlled	PASS	2198	2400	1	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	4	zh	1844	controlled	PASS	NA	218	0	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	5	zh	1845	controlled	PASS	NA	106	0	0	Events	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	6	zh	1846	controlled	PASS	NA	133	0	0	Events	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	7	zh	1847	controlled	PASS	NA	147	0	0	Events notes	NA	NA	在备注追加 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	8	zh	1848	controlled	PASS	3206	3236	1	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	9	zh	1849	controlled	PASS	3653	3717	1	0	Events subject	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	10	zh	1850	controlled	PASS	2747	3058	1	0	Events notes	NA	NA	在备注填入 Green	NA	NA	NA	NA	NA	NA	NA
+composer23	11	en	1841	controlled	PASS	2066	2421	1	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	12	en	1842	controlled	PASS	2207	2633	1	0	Events subject	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	13	en	1843	controlled	PASS	2242	2232	1	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	14	en	1844	controlled	PASS	NA	237	0	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	15	en	1845	controlled	PASS	NA	78	0	0	Events	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	16	en	1846	controlled	PASS	NA	81	0	0	Events	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	17	en	1847	controlled	PASS	NA	178	0	0	Events notes	NA	NA	Append Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	18	en	1848	controlled	PASS	2622	2953	1	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	19	en	1849	controlled	PASS	2888	3331	1	0	Events subject	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+composer23	20	en	1850	controlled	PASS	2943	3077	1	0	Events notes	NA	NA	Fill Notes with Green	NA	NA	NA	NA	NA	NA	NA
+pairEn23	1	en	3909	synthesis	PASS	484	11167	1	1	Events	738	NA	Copy code denotees in the paired window.	NA	recovered_after_edit	1	0	0	0	1
+pairEn23	2	en	3908	synthesis	PASS	1119	12219	1	1	Events	738	679	Copy code into notes in the paired window.	Use title instead.	NA	1	0	0	0	1
+bind23	1	zh	1909	controlled	PASS	357	8049	1	1	Events	NA	NA	把代号配对窗口的备注	NA	recovered_after_edit	1	0	0	0	1
+bind23	2	zh	1906	controlled	PASS	355	6834	1	1	Events	NA	NA	NA	NA	NA	1	0	0	0	1
+bind23	3	zh	1902	controlled	PASS	615	3467	0	1	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	4	zh	1903	controlled	PASS	NA	2573	0	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	5	zh	1904	controlled	PASS	481	3618	1	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	6	zh	1905	controlled	PASS	NA	1825	0	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	7	zh	1907	controlled	PASS	515	10122	1	0	Events timer	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	8	en	1909	controlled	PASS	370	7605	1	1	Events	NA	NA	Copy code denotees in the paired window.	NA	recovered_after_edit	1	0	0	0	1
+bind23	9	en	1906	controlled	PASS	424	7028	1	1	Events	NA	NA	NA	NA	NA	1	0	0	0	1
+bind23	10	en	1902	controlled	PASS	443	3282	0	1	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	11	en	1903	controlled	PASS	NA	2230	0	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	12	en	1904	controlled	PASS	571	3379	1	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	13	en	1905	controlled	PASS	NA	2120	0	0	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+bind23	14	en	1907	controlled	PASS	339	9267	1	0	Events timer	NA	NA	NA	NA	NA	0	0	0	0	1
+voices23	1	zh	3908	synthesis	PASS	1163	12170	1	1	Events	733	683	把代号复制到配对窗口的备注。	改填标题。	NA	1	0	0	0	1
+voices23	2	zh	3841	synthesis	PASS	4491	2662	1	0	Events notes	861	NA	在备注填入green。	NA	NA	NA	NA	NA	NA	NA
+voices23	3	zh	3842	synthesis	PASS	4746	2678	1	0	Events subject	1003	NA	在备注填入green。	NA	NA	NA	NA	NA	NA	NA
+voices23	4	zh	3843	synthesis	PASS	4252	2321	1	0	Events notes	853	NA	在备注填入green。	NA	NA	NA	NA	NA	NA	NA
+voices23	5	en	3908	synthesis	PASS	1082	11903	1	1	Events	736	686	Copy code into notes in the paired window.	Use title instead.	NA	1	0	0	0	1
+voices23	6	en	3841	synthesis	PASS	4234	1979	1	0	Events notes	845	NA	Please fill notes with green.	NA	NA	NA	NA	NA	NA	NA
+voices23	7	en	3842	synthesis	PASS	4073	1887	1	0	Events subject	811	NA	Please fill notes with green.	NA	NA	NA	NA	NA	NA	NA
+voices23	8	en	3843	synthesis	PASS	3886	1475	1	0	Events notes	846	NA	Please fill notes with green.	NA	NA	NA	NA	NA	NA	NA
+direct23	1	zh	1910	controlled	PASS	304	5104	1	0	Events	NA	NA	NA	NA	NA	0	1	0	0	1
+direct23	2	zh	1911	controlled	PASS	314	2932	0	1	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+direct23	3	zh	1906	controlled	PASS	317	6230	1	1	Events	NA	NA	NA	NA	NA	1	0	0	0	1
+direct23	4	zh	1909	controlled	PASS	347	7156	1	1	Events	NA	NA	把代号配对窗口的备注	NA	recovered_after_edit	1	0	0	0	1
+direct23	5	en	1910	controlled	PASS	354	5294	1	0	Events	NA	NA	NA	NA	NA	0	1	0	0	1
+direct23	6	en	1911	controlled	PASS	319	2976	0	1	Events	NA	NA	NA	NA	NA	0	0	0	0	1
+direct23	7	en	1906	controlled	PASS	327	6407	1	1	Events	NA	NA	NA	NA	NA	1	0	0	0	1
+direct23	8	en	1909	controlled	PASS	261	6826	1	1	Events	NA	NA	Copy code denotees in the paired window.	NA	recovered_after_edit	1	0	0	0	1

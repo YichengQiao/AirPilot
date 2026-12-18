@@ -86,6 +86,10 @@ If a field is ambiguous, a value changes, or the wording is unclear, give the wh
 2. To keep Red and change the field, say **“Use Title instead”**. Check that the outline moves to Title. To change the text in the current field, say **“Change to Gold”**.
 3. Say **“Review this step”** while the replacement preview is visible, or click **Review in Background**. AirPilot switches to Background and checks the window, field, original value and visibility again. Check the new card and choose **Run once** or **Cancel**. Background stays selected.
 
+**Source build only · Type over a spoken preview.** While listening in Preview, say “Please fill Notes with Green”. Wait until the proposed replacement is visible. Type “Change to Gold”, “Use Title instead” or “Review this step” and press Enter. The first character retires the old button. AirPilot checks the field again before showing the new preview or a separate review. You can switch between voice and typing on successive previews. Writing always needs approval.
+
+The draft keeps the link for up to 60 seconds. Clearing the box, starting a new utterance, changing modes or ending the session drops it. This shortcut applies to replacing text only. If the field has moved or changed, name the field and value again.
+
 You can also change the field while a spoken replacement is awaiting approval, including after switching back to a paired window. Starting the next phrase retires the old offer. Say the full name of a different, unique editable field. If the control or value changed, repeat the complete instruction. These short replies stay local and out of command history. [Windows measurements](parity.md#语音改填字段和核对预览)
 
 Use the **button** for a single spoken append, check or uncheck, such as “Check Pin”. It keeps the requested state. It cannot start a dedicated voice toggle. To change an append request, name the field and the text explicitly. A new utterance, typing in the prompt, switching windows, ending the session or losing the outline retires the old button. If it disappears, make a fresh request. Commands from a model and multi-step plans are excluded.
@@ -123,6 +127,10 @@ Use the full name of one editable field and a short value. The combined command 
 Use **Unpair windows** on the pairing card to keep listening here. **Stop**, reopening the window list, or starting another recording ends the pair. A changed title, a closed window or a different process will prevent a return. Pairing identifies the two windows. Browser tabs can still change, so check the current page before approving an action. Saying “Switch back” can be transcribed as the noun “switchback”. Use the full command above.
 
 ### Copy a field to another window
+
+**Source build only · Copy to a paired window.** Pair two windows while listening. With the source selected in Background, say or type “Copy Code into Notes in the paired window”. This request lets AirPilot check both fields locally. Review the proposed value, or say “Use Title instead” for a fresh review within the original 60 seconds. Approve once to replace the destination and verify its value. Listening stays at the source. “Another window” still asks you to pick one.
+
+In our English synthesis test, “to Notes” sometimes became “denotees”. If **Edit transcript** appears, it only restores the words for editing. Check both field names and submit the corrected request. [Windows test results](parity.md#键入修改语音预览与配对复制)
 
 Select a window with a short, readable **Code** field. In Background, say or type “Copy Code to Notes in another window”. Choose the destination yourself. The list shows window titles, process IDs and window handles. AirPilot reads the destination fields only after you choose a window. Check both identities and the full replacement before pressing **Run once**. Choosing a window grants no permission to write.
 
@@ -350,6 +358,10 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 2. 想把 Red 填到另一个字段，就说 **「改填标题」**，看标注是否移到了标题框。想改当前字段的文字，就说 **「改成 Gold」**。
 3. 在填写预览消失前说 **「核对这一步」**，或点「切换到后台并核对」。程序会切换到「后台」，再次检查窗口、字段、原值和遮挡。核对新卡后，点「确认执行」或「取消」。操作后仍处于「后台」模式。
 
+**仅源码开发版 · 用键盘修改语音预览。** 在「预览」连续聆听时说「在备注填入 Green」。等屏幕显示替换内容后，键入「改成 Gold」「改填标题」或「核对这一步」，再按 Enter。输入第一个字时，旧按钮就会失效。程序重新检查字段，显示新预览或独立确认卡。可以接着说，也可以继续打字。写入前仍需确认。
+
+这条关联最多保留 60 秒。清空输入框、重新开口、切换模式或结束会话都会解除关联。只有替换文字支持这种改法。字段移动或内容变化后，请重新说出字段和文字。
+
 语音填写进入确认卡后也能改填，切回配对窗口后同样适用。开口即撤销旧卡，请说出另一个可编辑字段的全名。找不到唯一目标、控件或原值发生变化时，请重新说出字段和文字。改填和核对的短句只在本机处理，不进入指令历史。[Windows 实测](parity.md#语音改填字段和核对预览)
 
 单步追加、勾选和取消勾选请用 **按钮** 核对。例如说「勾选置顶」，程序会保留你要求的状态，不会开启专门的语音开关。要修改追加操作，请重新说出字段和要追加的内容。重新开口、在输入框打字、切换窗口、结束聆听或标注消失，旧按钮都会失效。按钮消失后请重新发出指令。模型提议和多步计划不提供这个入口。
@@ -387,6 +399,10 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 点配对卡上的「解除配对」，可留在当前窗口继续聆听。停止聆听、重新打开窗口列表或重新收音都会解除配对。窗口关闭、标题变化或同名进程替代时，程序会拒绝切回。配对只认窗口，浏览器标签页可能变化，批准操作前请核对当前页面。
 
 ## 复制字段到另一个窗口
+
+**仅源码开发版 · 复制到配对窗口。** 连续聆听时先手动配对。在「后台」选中来源窗口，说出或键入「把代号复制到配对窗口的备注」。程序会在本机核对两个字段。你可以检查后确认一次，也可以说「改填标题」，在原来的 60 秒期限内重新核对并确认。写入后程序会读回结果，聆听仍停在来源窗口。说「另一个窗口」仍需手选。
+
+英文合成测试中，原句里的 “to Notes” 曾被听成 “denotees”。建议使用 “Copy Code into Notes in the paired window”。若出现「编辑转写」，点击只会把听到的原文放回输入框。请核对字段名，改好后再提交。[Windows 实测](parity.md#键入修改语音预览与配对复制)
 
 选中有「代号」字段的来源窗口，在「后台」说出或键入「把代号复制到另一个窗口的备注」。列表会显示窗口标题、进程号和窗口句柄。只有手选目标窗口后，程序才读取它的字段。选窗口不会批准写入。核对来源、目标和替换后的完整内容，再点「确认执行」。
 

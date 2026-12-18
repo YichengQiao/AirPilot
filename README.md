@@ -19,7 +19,7 @@
 
 **New in v0.2.0** · [Correct a request before the preview appears](docs/voice.md#correct-a-request-before-the-preview-appears) or [work across two paired windows](docs/voice.md#switch-windows-while-listening). The ZIP includes the app and an offline practice note. Speech needs a recognizer. The [bilingual setup](docs/local-speech.md#双语快捷切换) uses scripts from the source tree and two separate models.
 
-**Source builds only** · [Set up offline speech](docs/voice.md#offline-speech-in-source-builds) from the panel and check a synthetic phrase with the mic off. Import a cache or download about 258 MB. This option needs no Python and is not included in v0.2.0.
+**Source builds only** · You can [type a correction after a spoken preview](docs/voice.md#review-a-spoken-preview) or [copy a field to a paired window](docs/voice.md#copy-a-field-to-another-window). [Set up offline speech](docs/voice.md#offline-speech-in-source-builds) from the panel and check a synthetic phrase with the mic off. Import a cache or download about 258 MB. This option needs no Python and is not included in v0.2.0.
 
 ![AirPilot previews the Title field, asks for approval, fills a practice note, points to Save, then clicks it once after approval.](docs/media/demo-en.gif)
 
