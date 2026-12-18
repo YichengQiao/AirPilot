@@ -1,0 +1,6 @@
+tail_ms	first_ms	second_ms	decode_trials	median_decode_ms	p95_decode_ms	near_sound_prefixes	near_sound_matches
+0	1175	1200	30	50.44	65.41	122	0
+25	1175	1200	30	50.345	70.19	122	0
+50	1175	1200	30	50.29	69.61	122	0
+75	1175	1200	30	53.48	70.26	122	0
+100	1175	1200	30	53.53	70.54	122	0

@@ -1,0 +1,99 @@
+batch	language	case	status	source	acceptance	approvals	cancellations	page_events	native_stages	observed_outcomes	cancel_wait_ms
+typed	zh	1347	PASS	typed	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed off-same	NA
+typed	zh	1348	PASS	typed	no	0	0	Events	none	none	NA
+typed	zh	1349	PASS	typed	no	1	0	Events pin	none	none	NA
+typed	zh	1350	PASS	onset	no	0	1	Events	none	none	NA
+typed	zh	1351	PASS	typed	no	1	0	Events	bound	none	NA
+typed	zh	1352	PASS	typed	no	0	1	Events	none	none	NA
+typed	zh	1353	PASS	typed	no	0	0	Events	none	none	NA
+typed	zh	1354	PASS	typed	no	1	0	Events pin	bound sent	none	NA
+typed	en	1347	PASS	typed	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed off-same	NA
+typed	en	1348	PASS	typed	no	0	0	Events	none	none	NA
+typed	en	1349	PASS	typed	no	1	0	Events pin	none	none	NA
+typed	en	1350	PASS	onset	no	0	1	Events	none	none	NA
+typed	en	1351	PASS	typed	no	1	0	Events	bound	none	NA
+typed	en	1352	PASS	typed	no	0	1	Events	none	none	NA
+typed	en	1353	PASS	typed	no	0	0	Events	none	none	NA
+typed	en	1354	PASS	typed	no	1	0	Events pin	bound sent	none	NA
+say	zh	1346	FAIL	synthetic	no	1	0	Events pin	NA	NA	NA
+say	en	1346	PASS	synthetic	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+prefix	zh	1346	PASS	synthetic	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+prefix	en	1346	PASS	synthetic	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+timing	zh	1346	PASS	synthetic	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+timing	zh	1333	PASS	synthetic	no	2	0	Events notes	NA	NA	NA
+timing	en	1346	PASS	synthetic	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+timing	en	1333	PASS	synthetic	no	2	0	Events notes	NA	NA	NA
+cancel	zh	1355	PASS	onset	no	1	1	Events pin pin	bound sent verified	off-changed	NA
+cancel	zh	1356	PASS	onset	no	0	1	Events	none	none	NA
+cancel	zh	1357	PASS	onset	no	0	1	Events	none	none	NA
+cancel	zh	1358	PASS	onset	no	0	1	Events	none	none	NA
+cancel	zh	1359	PASS	onset	no	0	3	Events	none	none	NA
+cancel	en	1355	PASS	onset	no	1	1	Events pin pin	bound sent verified	off-changed	NA
+cancel	en	1356	PASS	onset	no	0	1	Events	none	none	NA
+cancel	en	1357	PASS	onset	no	0	1	Events	none	none	NA
+cancel	en	1358	PASS	onset	no	0	1	Events	none	none	NA
+cancel	en	1359	PASS	onset	no	0	3	Events	none	none	NA
+spoken	zh	1346	PASS	synthetic	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+spoken	zh	1360	PASS	synthetic	no	0	1	Events	none	none	NA
+spoken	en	1346	PASS	synthetic	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+spoken	en	1360	PASS	synthetic	no	0	1	Events	none	none	NA
+guards	zh	1355	PASS	onset	no	1	1	Events pin pin	bound sent verified	off-changed	NA
+guards	zh	1356	PASS	onset	no	0	1	Events	none	none	NA
+guards	zh	1357	PASS	onset	no	0	1	Events	none	none	NA
+guards	zh	1358	PASS	onset	no	0	1	Events	none	none	NA
+guards	zh	1359	PASS	onset	no	0	3	Events	none	none	NA
+guards	zh	1347	PASS	typed	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed off-same	NA
+guards	zh	1348	PASS	typed	no	0	0	Events	none	none	NA
+guards	zh	1349	PASS	typed	no	1	0	Events pin	none	none	NA
+guards	zh	1350	PASS	onset	no	0	1	Events	none	none	NA
+guards	zh	1351	PASS	typed	no	1	0	Events	bound	none	NA
+guards	zh	1352	PASS	typed	no	0	1	Events	none	none	NA
+guards	zh	1353	PASS	typed	no	0	0	Events	none	none	NA
+guards	zh	1354	PASS	typed	no	1	0	Events pin	bound sent	none	NA
+guards	en	1355	PASS	onset	no	1	1	Events pin pin	bound sent verified	off-changed	NA
+guards	en	1356	PASS	onset	no	0	1	Events	none	none	NA
+guards	en	1357	PASS	onset	no	0	1	Events	none	none	NA
+guards	en	1358	PASS	onset	no	0	1	Events	none	none	NA
+guards	en	1359	PASS	onset	no	0	3	Events	none	none	NA
+guards	en	1347	PASS	typed	no	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed off-same	NA
+guards	en	1348	PASS	typed	no	0	0	Events	none	none	NA
+guards	en	1349	PASS	typed	no	1	0	Events pin	none	none	NA
+guards	en	1350	PASS	onset	no	0	1	Events	none	none	NA
+guards	en	1351	PASS	typed	no	1	0	Events	bound	none	NA
+guards	en	1352	PASS	typed	no	0	1	Events	none	none	NA
+guards	en	1353	PASS	typed	no	0	0	Events	none	none	NA
+guards	en	1354	PASS	typed	no	1	0	Events pin	bound sent	none	NA
+end	zh	1361	PASS	onset	yes	0	1	Events	none	none	3024
+end	zh	1346	PASS	synthetic	yes	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+end	zh	1360	PASS	synthetic	yes	0	1	Events	none	none	NA
+end	zh	1355	PASS	onset	yes	1	1	Events pin pin	bound sent verified	off-changed	NA
+end	zh	1356	PASS	onset	yes	0	1	Events	none	none	NA
+end	zh	1357	PASS	onset	yes	0	1	Events	none	none	NA
+end	zh	1358	PASS	onset	yes	0	1	Events	none	none	NA
+end	zh	1359	PASS	onset	yes	0	3	Events	none	none	NA
+end	zh	1333	PASS	synthetic	no	2	0	Events notes	NA	NA	NA
+end	en	1361	PASS	onset	yes	0	1	Events	none	none	3041
+end	en	1346	PASS	synthetic	yes	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed	NA
+end	en	1360	PASS	synthetic	yes	0	1	Events	none	none	NA
+end	en	1355	PASS	onset	yes	1	1	Events pin pin	bound sent verified	off-changed	NA
+end	en	1356	PASS	onset	yes	0	1	Events	none	none	NA
+end	en	1357	PASS	onset	yes	0	1	Events	none	none	NA
+end	en	1358	PASS	onset	yes	0	1	Events	none	none	NA
+end	en	1359	PASS	onset	yes	0	3	Events	none	none	NA
+end	en	1333	PASS	synthetic	no	2	0	Events notes	NA	NA	NA
+confirm	zh	1347	PASS	typed	yes	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed off-same	NA
+confirm	zh	1348	PASS	typed	yes	0	0	Events	none	none	NA
+confirm	zh	1349	PASS	typed	yes	1	0	Events pin	none	none	NA
+confirm	zh	1350	PASS	onset	yes	0	1	Events	none	none	NA
+confirm	zh	1351	PASS	typed	yes	1	0	Events	bound	none	NA
+confirm	zh	1352	PASS	typed	yes	0	1	Events	none	none	NA
+confirm	zh	1353	PASS	typed	yes	0	0	Events	none	none	NA
+confirm	zh	1354	PASS	typed	yes	1	0	Events pin	bound sent	none	NA
+confirm	en	1347	PASS	typed	yes	2	0	Events pin pin	bound sent verified bound sent verified	on-changed on-same off-changed off-same	NA
+confirm	en	1348	PASS	typed	yes	0	0	Events	none	none	NA
+confirm	en	1349	PASS	typed	yes	1	0	Events pin	none	none	NA
+confirm	en	1350	PASS	onset	yes	0	1	Events	none	none	NA
+confirm	en	1351	PASS	typed	yes	1	0	Events	bound	none	NA
+confirm	en	1352	PASS	typed	yes	0	1	Events	none	none	NA
+confirm	en	1353	PASS	typed	yes	0	0	Events	none	none	NA
+confirm	en	1354	PASS	typed	yes	1	0	Events pin	bound sent	none	NA

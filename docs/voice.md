@@ -37,6 +37,18 @@ While the card is open, type “Use Title instead” and press **Enter**, or say
 
 This replaces one uniquely named field. Each field must be readable in full and contain at most 512 UTF-16 code units. Protected fields and source text with hidden formatting controls are excluded. The field value stays on this PC and bypasses the clipboard and planner. Speaking again while listening hands-free can interrupt the copy until the write is sent. AirPilot cannot recall a write already sent. Later commands still go to the original window. To change that, say “Switch windows”.
 
+### Ask for a specific checkbox state
+
+Select the window in **Background**. You can type or use hands-free listening. In the [offline form](../tests/fixtures/lab.html) with `?lang=en`, try these three commands one at a time.
+
+1. Say **Check Pin**. A provisional outline may appear while the recognizer finishes. Review the checkbox name, window and **Unchecked → Checked** on the approval card. Choose **Run once**.
+2. Repeat **Check Pin**. If the box is still checked, AirPilot reports **Already checked** and leaves it alone.
+3. Say **Uncheck Pin**. Verify **Checked → Unchecked** and approve separately. You can keep listening without starting a new recording.
+
+Use the exact name of one fully visible, unambiguous checkbox. Sensitive options, such as permissions and payments, are excluded. Preview and Guide can outline the target. Each write requires Background mode and a complete command. Speaking again cancels a pending approval. Changes to the target or its state invalidate the original request. If AirPilot cannot verify the result, check the box yourself before asking again. It will not retry automatically.
+
+To approve one direction **before** speaking, use [Voice toggle](#voice-toggle).
+
 ### Voice toggle
 
 1. With the [local speech models](local-speech.md) ready, start [Start-Dictation.cmd](../Start-Dictation.cmd) and choose English. Open the [offline form](../tests/fixtures/lab.html) in Edge and append `?lang=en` to the local file URL. Without the query, the file opens a different exercise.
@@ -210,6 +222,20 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 确认前，在持续聆听中说「改填标题」，也可以键入「改到标题」并按 **Enter**。开口即撤销旧审批。程序重新核对同一对窗口后，会请你单独确认新字段。两次审批共用原来的 60 秒，改口不会延长时限。窗口或内容有变化、识别不清或已超时时，请重新发起复制。本机曾将「改到标题」听成「改造标题」，待确认时会拦截这种说法。[查看逐次记录](copy-revision-runs.tsv)。
 
 每次只能替换一个字段。两端都要有唯一的字段名，原值能完整读取，各自不超过 512 个 UTF-16 代码单元。受保护的字段和带隐藏控制字符的来源正文不可复制。字段值只在本机处理，不走剪贴板或规划模型。持续聆听时，写入发出前检测到新语音会停止复制。已经发给应用的写入无法撤回。下一条指令仍在原窗口执行。需要在新窗口继续时，单独说「切换窗口」。
+
+## 直接指定复选框状态
+
+选好目标窗口，切到「后台」。可以键入，也可以持续聆听。用 Edge 打开[离线练习页](../tests/fixtures/lab.html)，在文件地址末尾加上 `?lang=zh`，依次试下面三句。
+
+1. 说「**勾选置顶**」。转写期间可能先标出目标。等整句听清后，核对审批卡的控件名称、窗口和「未勾选 → 已勾选」，点「确认执行」。
+2. 再说「**勾选置顶**」。如果仍处在已勾选状态，程序会报告「已勾选，无需操作」，不会再次点击。「选中置顶」也表示要勾选。
+3. 说「**取消勾选置顶**」。核对「已勾选 → 未勾选」后重新确认。三句话可共用一次收音。
+
+请单独说一个完整、唯一的复选框名称。控件要完整可见。权限、支付等敏感选项不能操作。「预览」和「指引」只做标注。审批时再次开口会取消旧审批。目标或状态在审批期间改变，原操作会失效。若未能核实结果，请先检查选项的当前状态，程序不会自动重试。
+
+听到「取消」时，程序立即中断当前操作。为区分「取消」与「取消勾选」，普通持续聆听最多再等 3 秒接收本句终稿。只有明确取消勾选某一项才会继续核对。单说「取消」、听不清或另起一句都会停止。说「停止」可直接结束聆听。
+
+需要先批准方向、再边说边点时，用下方的[语音开关](#语音开关)。[查看双语实测](parity.md#持续聆听时直接勾选和取消勾选)
 
 ## 语音开关
 

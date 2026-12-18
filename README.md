@@ -70,7 +70,9 @@ cd AirPilot
 
 **[Move between two windows](docs/voice.md#go-back-and-forth-without-reopening-the-list).** Check **Pair for this session** when choosing another window. Say “Switch back to the previous window” on its own to move between the two without interrupting audio. Switching cancels pending approvals. Stopping listening clears the pair.
 
-**[Change one checkbox by voice](docs/voice.md#voice-toggle).** In Edge, open the [offline form](tests/fixtures/lab.html) and add `?lang=en` to the file URL. In Background, enter “Voice toggle Pin”. Check the outline and direction. Choose **Allow voice check**, then say “Check this box for me, please”. A click can happen before you finish. Each approval covers one phrase and one change. [See timings and limits](docs/parity.md#语音开关的点击与核实).
+**[Check or uncheck a box](docs/voice.md#ask-for-a-specific-checkbox-state).** In Edge, open the [offline form](tests/fixtures/lab.html) and add `?lang=en` to the file URL. In Background, say or type “Check Pin”. Review the change and choose **Run once**. Repeat the command to see whether Pin is already checked. “Uncheck Pin” asks for a new approval. You can keep listening throughout.
+
+**[Click while speaking](docs/voice.md#voice-toggle).** In Background, enter “Voice toggle Pin”. Check the outline and direction. Choose **Allow voice check**, then say “Check this box for me, please”. A click can happen before you finish. Each approval covers one phrase and one change. [See timings and limits](docs/parity.md#语音开关的点击与核实).
 
 **Scroll as you speak.** With the [local speech models](docs/local-speech.md) ready, run [Start-Dictation.cmd](Start-Dictation.cmd) and switch to English. Open [As the tide goes out](tests/fixtures/page-scroll.html) in Edge and append `?lang=en` to the local URL. Place Edge and AirPilot side by side. Select the window in Background and enter “Voice scroll the page”. This targets only the verified Edge document. It never falls back to a list named “Page”.
 
