@@ -1,6 +1,24 @@
 # 本机中英文语音识别
 
-下面先介绍 Whisper。需要识别中文句子里的英文单词或编号时，也可试用 [SenseVoiceSmall](#sensevoicesmall)。
+使用 v0.2.0 预览版时，可以在设置中选 Windows 识别器，或用源码脚本启动 [Whisper](#whisper-base) 和 [SenseVoiceSmall](#sensevoicesmall)。直接在面板里安装语音包的入口只在 0.3.0-dev 源码开发版中提供。
+
+## 面板内启用离线语音
+
+1. 正常启动 `AirPilot.exe`，点击首页或语音菜单里的「离线语音」。阅读[模型许可](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)后，点「下载、启用并测试」。首次从 Hugging Face 和 PyPI 下载约 258 MB。使用 Windows 系统代理设置，下载中可取消。
+2. 已有源码启动器缓存时，点「从已有缓存导入」，选择 `.build\sense\model.int8.onnx`。同一目录应有 `tokens.txt`、`LICENSE` 和 `sherpa_onnx_core-2.0.4-py3-none-win_amd64.whl`。仅复制及校验所需文件，无需 Python，原缓存不变。
+3. 核对示例原文和实际转写。自检使用 Windows 合成音色，缺少相应音色时会显示提示。自检不开麦，也不执行指令。点击「完成」后选练习便笺，在「预览」里试「在备注填入 Green」。要试连续改口，请用「持续聆听」。
+4. 在语音菜单里再次打开「离线语音」可切换中英文或恢复原识别器。退出后释放模型，下次启动点「启用并测试离线语音」即可复用缓存。脚本启动的临时双语配置保留原来的识别服务。
+
+<p align="center">
+  <img src="media/offline-zh-start.png" width="43%" alt="首页练习便笺下方的离线语音入口">
+  <img src="media/offline-zh-enabled.png" width="43%" alt="合成示例与实际转写对照，未开启麦克风">
+</p>
+
+语音包保存在 `%LOCALAPPDATA%\AirPilot\Speech\sense-20240717-2.0.4`。程序按固定长度和 SHA-256 校验下载和导入的文件。子进程加载前会再次校验并锁定五个文件。识别使用 1 至 4 个 CPU 线程，音频与转写通过进程管道传递。识别进程退出后需要手动重新启用，不会自动切换到其他识别服务。若另行授权规划模型，文字或窗口数据可能随请求发送。
+
+若文件损坏，点「检查并备份损坏的语音包」。确认损坏后，程序将原目录改名并加上 `.damaged-<编号>`，显示保留位置。返回设置后再下载或导入。遇到占用、链接或未知文件，先关闭其他实例并检查目录。备份会继续占用磁盘空间。
+
+## 用脚本启动本机服务
 
 已经准备好 [Base.en 和 SenseVoice 双语缓存](#双语快捷切换)时，可双击 [Start-Dictation.cmd](../Start-Dictation.cmd)。这会用临时设置启动中文界面、空白练习便笺和两个 CPU 识别服务。可切换至英文，使用本地指令和[实时听写](voice.md#实时听写一句)。此入口不加载规划或视觉模型，无法做依赖它们的图片定位。保持终端打开，退出面板时两个服务会自动关闭。
 

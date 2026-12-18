@@ -2,6 +2,19 @@
 
 Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”** and release. Check the transcript before pressing **Enter**. The microphone button works the same way. Use **Esc twice** or the stop button to cancel.
 
+## Offline speech in source builds
+
+In **0.3.0-dev**, open **Offline speech** on the welcome screen or in the voice menu. The public v0.2.0 ZIP uses the [Windows recognizer](#windows-speech) or a separately configured service.
+
+1. Read the [model license](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE). Choose **Download, enable and test** for about 258 MB from Hugging Face and PyPI. Alternatively, choose **Import an existing cache** and select `model.int8.onnx` from the source launcher's `.build\sense` folder. Keep the matching tokens, license and core wheel together.
+2. Check the sample and transcript. Setup uses a Windows synthesis voice when available. It records no microphone input and issues no commands. If no voice is installed, the sample is skipped.
+3. Choose a practice note. Hold the microphone button, say “Fill Notes with Green” and release. Check the text before pressing Enter. For spoken corrections, start **Listen** in **Preview**.
+4. To change languages or restore your previous recognizer, open **Offline speech** again. The selected recognizer lasts until you quit or change your speech configuration. On the next launch, enable it again to reuse the verified files.
+
+The x64 app runs SenseVoice Small in a local child process with up to four CPU threads. It uses no Python or speech server. Audio goes to this process over pipes. Separately approved planner requests can still include text or window data. The script-based bilingual launcher keeps its own speech settings.
+
+If the worker stops, re-enable it explicitly. If a pack fails verification, **Check and set aside a damaged pack** preserves a damaged folder with a new name. Return to setup to download or import again. An in-use pack, a valid pack or a folder with unrecognized entries stays in place. [Cache paths and checks](local-speech.md#面板内启用离线语音)
+
 ## Input modes
 
 | Workflow | What happens |
@@ -268,6 +281,8 @@ The second script creates 30 named samples and a per-clip report in `.build\voic
 Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜” for “下一页”, used “纪要” for “记要”, and rejected “Page up”. Hardware microphone capture, actual speaker playback and inference on a separately installed Whisper model remain separate checks.
 
 ## 中文快速上手
+
+**0.3.0-dev 源码版**可直接在首页或语音菜单点[离线语音](local-speech.md#面板内启用离线语音)，使用本机合成示例自检。以下系统识别器和本机服务配置也适用于 v0.2.0。
 
 在设置里选择中文识别，确认本机识别器中有 `zh-CN`。选中练习窗口后，按住 **Ctrl + Alt + V** 说「高亮标题」或「在备注填入明天上午十点」。松开后核对文字，按 **Enter** 提交。语音菜单也能导入 WAV。
 

@@ -1,0 +1,73 @@
+run	language	case	status	setup_sample_ms	final_after_speech_ms	preview_after_speech_ms	review_after_click_ms	verified_after_approval_ms	approvals	page_events
+first	zh	1826	PASS	1874	-	-	NA	NA	0	NA
+first	zh	1827	PASS	-	-	-	NA	NA	0	NA
+first	zh	1828	PASS	-	-	-	NA	NA	0	NA
+first	zh	1829	PASS	1819,1444	-	-	NA	NA	0	NA
+first	zh	1830	PASS	1965	-	-	NA	NA	0	NA
+first	zh	1831	PASS	2084	861	1057	189	471	1	Events notes
+first	zh	1832	PASS	2009	823,712	1054,936	162	472	1	Events notes
+first	zh	1833	PASS	2017	846,722	1066,1005	181	657	1	Events subject
+first	zh	1834	PASS	2262	842,721	1030	161	494	1	Events notes
+first	en	1826	PASS	1980	-	-	NA	NA	0	NA
+first	en	1827	PASS	-	-	-	NA	NA	0	NA
+first	en	1828	PASS	-	-	-	NA	NA	0	NA
+first	en	1829	PASS	2085,1431	-	-	NA	NA	0	NA
+first	en	1830	PASS	1920	-	-	NA	NA	0	NA
+first	en	1831	PASS	1961	816	1035	196	566	1	Events notes
+first	en	1832	PASS	1989	836,717	1033,929	177	591	1	Events notes
+first	en	1833	PASS	2041	824,736	1020,1041	183	499	1	Events subject
+first	en	1834	PASS	2113	820,715	1014	206	467	1	Events notes
+quick1	zh	1835	PASS	4550	1459	1977	318	852	1	Events notes
+quick1	zh	1836	PASS	6820	1387	2079	392	845	1	Events subject
+quick1	zh	1837	PASS	6775	1309	1884	350	967	1	Events notes
+quick1	zh	1838	PASS	5085	1295	1796	290	876	1	Events subject
+quick1	en	1835	PASS	4492	1072	1351	307	937	1	Events notes
+quick1	en	1836	PASS	4834	980	1472	297	848	1	Events subject
+quick1	en	1837	FAIL	4338	1016	-	NA	NA	0	Events
+quick1	en	1838	PASS	4684	975	1493	354	847	1	Events subject
+restart	zh	1826	PASS	2998	-	-	NA	NA	0	NA
+restart	zh	1827	PASS	-	-	-	NA	NA	0	NA
+restart	zh	1828	PASS	-	-	-	NA	NA	0	NA
+restart	zh	1829	PASS	2553,2148	-	-	NA	NA	0	NA
+restart	zh	1830	PASS	2382	-	-	NA	NA	0	NA
+restart	en	1826	PASS	2520	-	-	NA	NA	0	NA
+restart	en	1827	PASS	-	-	-	NA	NA	0	NA
+restart	en	1828	PASS	-	-	-	NA	NA	0	NA
+restart	en	1829	PASS	2621,1857	-	-	NA	NA	0	NA
+restart	en	1830	PASS	2129	-	-	NA	NA	0	NA
+norm	zh	1826	PASS	2098	-	-	NA	NA	0	NA
+norm	zh	1827	PASS	-	-	-	NA	NA	0	NA
+norm	zh	1828	PASS	-	-	-	NA	NA	0	NA
+norm	zh	1829	PASS	2554,1943	-	-	NA	NA	0	NA
+norm	zh	1830	PASS	2215	-	-	NA	NA	0	NA
+norm	zh	1831	PASS	2479	932	1175	264	747	1	Events notes
+norm	zh	1832	PASS	3362	912,799	1134,1107	252	764	1	Events notes
+norm	zh	1833	PASS	3012	900,810	1145,1193	255	760	1	Events subject
+norm	zh	1834	PASS	2517	884,762	1111	258	720	1	Events notes
+norm	zh	1835	PASS	2686	1085	1531	246	757	1	Events notes
+norm	zh	1836	PASS	2329	1067	1456	209	588	1	Events subject
+norm	zh	1837	PASS	2786	1068	1478	235	774	1	Events notes
+norm	zh	1838	PASS	2667	1021	1414	201	586	1	Events subject
+norm	en	1826	PASS	2340	-	-	NA	NA	0	NA
+norm	en	1827	PASS	-	-	-	NA	NA	0	NA
+norm	en	1828	PASS	-	-	-	NA	NA	0	NA
+norm	en	1829	PASS	2363,1719	-	-	NA	NA	0	NA
+norm	en	1830	PASS	2214	-	-	NA	NA	0	NA
+norm	en	1831	PASS	2735	909	1146	312	658	1	Events notes
+norm	en	1832	PASS	2702	999,774	1225,1081	227	722	1	Events notes
+norm	en	1833	PASS	2949	948,822	1190,1159	220	623	1	Events subject
+norm	en	1834	PASS	4099	782,795	1197	243	681	1	Events notes
+norm	en	1835	PASS	2472	950	1189	231	659	1	Events notes
+norm	en	1836	PASS	2547	1053	1486	593	855	1	Events subject
+norm	en	1837	PASS	3011	1003	1256	252	773	1	Events notes
+norm	en	1838	PASS	4991	992	1551	318	789	1	Events subject
+last	zh	1828	PASS	-	-	-	NA	NA	0	NA
+last	zh	1829	PASS	2366,1604	-	-	NA	NA	0	NA
+last	zh	1831	PASS	2759	1004	1228	228	654	1	Events notes
+last	zh	1837	PASS	3535	1090	1552	230	733	1	Events notes
+last	zh	1838	PASS	2751	1100	1568	296	848	1	Events subject
+last	en	1828	PASS	-	-	-	NA	NA	0	NA
+last	en	1829	PASS	3042,2912	-	-	NA	NA	0	NA
+last	en	1831	PASS	3155	911	1200	302	786	1	Events notes
+last	en	1837	PASS	3179	900	1131	253	1019	1	Events notes
+last	en	1838	PASS	4332	890	1389	314	850	1	Events subject
