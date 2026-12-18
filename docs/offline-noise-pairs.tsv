@@ -1,0 +1,73 @@
+id	lang	profile	gain	noise_skip	kind	gap_ms	final_ms	applied	raw_match	processed_match	expected	raw	processed
+zh01	zh	Clean	1.00	0	guide	0	1600	0	1	1	高亮备注	高亮备注。	高亮备注。
+zh01	zh	Hiss	1.00	0	guide	0	1600	1	1	1	高亮备注	高亮备注。	高亮备注。
+zh01	zh	Hum	1.00	0	guide	0	1650	1	1	1	高亮备注	高亮备注。	高亮备注。
+zh02	zh	Clean	0.75	71	switch	0	1850	0	1	1	切换窗口	切换窗口。	切换窗口。
+zh02	zh	Hiss	0.75	71	switch	0	1850	1	1	1	切换窗口	切换窗口。	切换窗口。
+zh02	zh	Hum	0.75	71	switch	0	1850	1	1	1	切换窗口	切换窗口。	切换窗口。
+zh03	zh	Clean	0.50	181	title	0	2900	0	1	1	在标题填入晨会纪要	在标题填入晨会纪要。	在标题填入晨会纪要。
+zh03	zh	Hiss	0.50	181	title	0	2900	1	1	1	在标题填入晨会纪要	在标题填入晨会纪要。	在标题填入晨会纪要。
+zh03	zh	Hum	0.50	181	title	0	2900	1	1	1	在标题填入晨会纪要	在标题填入晨会纪要。	在标题填入晨会纪要。
+zh04	zh	Clean	1.00	263	notes	0	2850	0	1	1	在备注填入周三下午	在备注填入周三下午。	在备注填入周三下午。
+zh04	zh	Hiss	1.00	263	notes	0	2850	1	0	1	在备注填入周三下午	再备注填入周三下午。	在备注填入周三下午。
+zh04	zh	Hum	1.00	263	notes	0	2850	1	1	1	在备注填入周三下午	在备注填入周三下午。	在备注填入周三下午。
+zh05	zh	Clean	0.75	0	number	0	2500	0	0	0	在备注填入四十二	在备注填入42。	在备注填入42。
+zh05	zh	Hiss	0.75	0	number	0	2500	1	0	0	在备注填入四十二	在备注填入42。	在备注填入42。
+zh05	zh	Hum	0.75	0	number	0	2500	1	0	0	在备注填入四十二	在备注填入42。	在备注填入42。
+zh06	zh	Clean	0.50	71	negative	0	2100	0	1	1	不要点击保存	不要点击保存。	不要点击保存。
+zh06	zh	Hiss	0.50	71	negative	0	2200	1	1	1	不要点击保存	不要点击保存。	不要点击保存。
+zh06	zh	Hum	0.50	71	negative	0	2200	1	1	1	不要点击保存	不要点击保存。	不要点击保存。
+zh07	zh	Clean	1.00	181	negative	0	2100	0	1	1	不要勾选置顶	不要勾选置顶。	不要勾选置顶。
+zh07	zh	Hiss	1.00	181	negative	0	2100	1	1	1	不要勾选置顶	不要勾选置顶。	不要勾选置顶。
+zh07	zh	Hum	1.00	181	negative	0	2150	1	1	1	不要勾选置顶	不要勾选置顶。	不要勾选置顶。
+zh08	zh	Clean	0.75	263	stop	0	1350	0	1	1	停止	停止。	停止。
+zh08	zh	Hiss	0.75	263	stop	0	1350	1	1	1	停止	停止。	停止。
+zh08	zh	Hum	0.75	263	stop	0	1400	1	1	1	停止	停止。	停止。
+zh09	zh	Clean	0.50	0	cancel	0	1350	0	1	1	取消	取消。	取消。
+zh09	zh	Hiss	0.50	0	cancel	0	1350	1	1	1	取消	取消。	取消。
+zh09	zh	Hum	0.50	0	cancel	0	1350	1	1	1	取消	取消。	取消。
+zh10	zh	Clean	1.00	71	change	0	2300	0	0	0	改成十一月八日	改成11月8日。	改成11月8日。
+zh10	zh	Hiss	1.00	71	change	0	2300	1	0	0	改成十一月八日	改成11月8日。	改成11月8日。
+zh10	zh	Hum	1.00	71	change	0	2350	1	0	0	改成十一月八日	改成11月8日。	改成11月8日。
+zh11	zh	Clean	0.75	181	revise	100	3300	0	1	1	在标题填入周二改成周四	在标题填入周二，改成周四。	在标题填入周二，改成周四。
+zh11	zh	Hiss	0.75	181	revise	100	3300	1	1	1	在标题填入周二改成周四	在标题填入周二，改成周四。	在标题填入周二，改成周四。
+zh11	zh	Hum	0.75	181	revise	100	3350	1	1	1	在标题填入周二改成周四	在标题填入周二，改成周四。	在标题填入周二，改成周四。
+zh12	zh	Clean	0.50	263	redirect	350	3650	0	1	1	在备注填入夏天改填标题	在备注填入夏天改填标题。	在备注填入夏天改填标题。
+zh12	zh	Hiss	0.50	263	redirect	350	3650	1	0	1	在备注填入夏天改填标题	在备注填注夏天改填标题。	在备注填入夏天改填标题。
+zh12	zh	Hum	0.50	263	redirect	350	3700	1	1	1	在备注填入夏天改填标题	在备注填入夏天改填标题。	在备注填入夏天改填标题。
+en01	en	Clean	0.75	181	guide	0	2150	0	1	1	Highlight the Notes field	Highlight the notes field.	Highlight the notes field.
+en01	en	Hiss	0.75	181	guide	0	2150	1	1	1	Highlight the Notes field	Highlight the notes field.	Highlight the notes field.
+en01	en	Hum	0.75	181	guide	0	2150	1	1	1	Highlight the Notes field	Highlight the notes field.	Highlight the notes field.
+en02	en	Clean	0.50	263	switch	0	1800	0	1	1	Switch windows	Switch Windows.	Switch Windows.
+en02	en	Hiss	0.50	263	switch	0	1800	1	1	1	Switch windows	Switch windows.	Switch windows.
+en02	en	Hum	0.50	263	switch	0	1800	1	1	1	Switch windows	Switch windows.	Switch windows.
+en03	en	Clean	1.00	0	title	0	2500	0	0	0	Fill Title with Morning Report	Phill title with Morning Report.	Phill title with Morning Report.
+en03	en	Hiss	1.00	0	title	0	2500	1	0	0	Fill Title with Morning Report	Phill title with Morning report.	Fhill title with Morning report.
+en03	en	Hum	1.00	0	title	0	2600	1	0	0	Fill Title with Morning Report	Fhil title with morning report.	Phill title with Morning report.
+en04	en	Clean	0.75	71	notes	0	2700	0	0	0	Fill Notes with Wednesday afternoon	Phill notes with Wednesday afternoon.	Phill notes with Wednesday afternoon.
+en04	en	Hiss	0.75	71	notes	0	2700	1	0	0	Fill Notes with Wednesday afternoon	Fhill notes with Wednesday afternoon.	Fhill notes with Wednesday afternoon.
+en04	en	Hum	0.75	71	notes	0	2750	1	0	0	Fill Notes with Wednesday afternoon	Phil notes with Wednesday afternoon.	Fhill notes with Wednesday afternoon.
+en05	en	Clean	0.50	181	number	0	2100	0	0	0	Fill Notes with forty two	Fhill notes with 42.	Fhill notes with 42.
+en05	en	Hiss	0.50	181	number	0	2200	1	0	0	Fill Notes with forty two	Fhill notes with 42.	Fill notes with 42.
+en05	en	Hum	0.50	181	number	0	2250	1	0	0	Fill Notes with forty two	Fhil notes with 42.	Fhill notes with 42.
+en06	en	Clean	1.00	263	negative	0	2000	0	1	1	Do not click Save	Do not click Save.	Do not click Save.
+en06	en	Hiss	1.00	263	negative	0	2000	1	1	1	Do not click Save	Do not click save.	Do not click save.
+en06	en	Hum	1.00	263	negative	0	2000	1	1	1	Do not click Save	Do not click save.	Do not click Save.
+en07	en	Clean	0.75	0	negative	0	1700	0	0	0	Don't check Pin	Don't check P.	Don't check P.
+en07	en	Hiss	0.75	0	negative	0	1700	1	1	1	Don't check Pin	Don't check pin.	Don't check pin.
+en07	en	Hum	0.75	0	negative	0	1750	1	1	1	Don't check Pin	Don't check pin.	Don't check pin.
+en08	en	Clean	0.50	71	stop	0	1300	0	1	1	Stop	Stop.	Stop.
+en08	en	Hiss	0.50	71	stop	0	1300	1	1	1	Stop	Stop.	Stop.
+en08	en	Hum	0.50	71	stop	0	1450	1	1	1	Stop	Stop.	Stop.
+en09	en	Clean	1.00	181	cancel	0	1450	0	1	1	Cancel	Cancel.	Cancel.
+en09	en	Hiss	1.00	181	cancel	0	1450	1	1	1	Cancel	Cancel.	Cancel.
+en09	en	Hum	1.00	181	cancel	0	1500	1	1	1	Cancel	Cancel.	Cancel.
+en10	en	Clean	0.75	263	change	0	2050	0	0	0	Change to November eighth	Chaangnge to November 8.	Chaangnge to November 8.
+en10	en	Hiss	0.75	263	change	0	2050	1	0	0	Change to November eighth	Chaanged to November 8.	Chaanged to November 8.
+en10	en	Hum	0.75	263	change	0	2150	1	0	0	Change to November eighth	Chaanged to November 8.	Chaangnge to November 8.
+en11	en	Clean	0.50	0	revise	100	3300	0	0	0	Fill Title with Tuesday Change to Thursday	Fhill title with Tuesday, changed to Thursday.	Fhill title with Tuesday, changed to Thursday.
+en11	en	Hiss	0.50	0	revise	100	3400	1	0	0	Fill Title with Tuesday Change to Thursday	Fill title with Tuesday, changed to Thursday.	Fill title with Tuesday, changed to Thursday.
+en11	en	Hum	0.50	0	revise	100	3450	1	0	0	Fill Title with Tuesday Change to Thursday	Phil title with Tuesday, changed to Thursday.	Fhill title with Tuesday changed to Thursday.
+en12	en	Clean	1.00	71	redirect	350	3450	0	1	1	Fill Notes with Summer Use Title instead	Fill notes with Summer, Use title instead.	Fill notes with Summer, Use title instead.
+en12	en	Hiss	1.00	71	redirect	350	3450	1	0	0	Fill Notes with Summer Use Title instead	Fillll notes with Summer, Use title instead.	Fillll notes with Summer, use title instead.
+en12	en	Hum	1.00	71	redirect	350	3550	1	1	1	Fill Notes with Summer Use Title instead	Fill notes with summer, use title instead.	Fill notes with Summer, use title instead.

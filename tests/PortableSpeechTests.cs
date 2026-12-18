@@ -12,7 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AirPilot;
 
-internal static class PortableSpeechTests
+internal static partial class PortableSpeechTests
 {
     static void Check(bool ok,string reason)
     {
@@ -41,7 +41,7 @@ internal static class PortableSpeechTests
             BitConverter.ToInt32(code,i+1)==run.MetadataToken),"Missing speech worker entry point.");
     }
 
-    static byte[] Synthesize(string locale,string text)
+    static byte[] Synthesize(string locale,string text,bool command=false)
     {
         using(var audio=new MemoryStream())
         using(var voice=new SpeechSynthesizer()) {
@@ -49,10 +49,11 @@ internal static class PortableSpeechTests
             var selected=voice.GetInstalledVoices().FirstOrDefault(v=>v.Enabled && v.VoiceInfo.Culture.Name==locale);
             Check(selected!=null,"Missing Windows synthesis voice for "+locale);
             voice.SelectVoice(selected.VoiceInfo.Name);
-            audio.Write(new byte[4800],0,4800);
+            if(!command)audio.Write(new byte[4800],0,4800);
             voice.Speak(text);
             voice.SetOutputToNull();
-            audio.Write(new byte[20800],0,20800);
+            int tail=command?32000:20800;
+            audio.Write(new byte[tail],0,tail);
             return audio.ToArray();
         }
     }
@@ -239,8 +240,10 @@ internal static class PortableSpeechTests
         string temp=Directory.CreateDirectory(Path.Combine(root,"tmp")).FullName;
         Environment.SetEnvironmentVariable("TEMP",temp);
         Environment.SetEnvironmentVariable("TMP",temp);
+#if !COMMAND_NOISE_STUDY
         var zh=Synthesize("zh-CN","点击保存");
         var en=Synthesize("en-US","Highlight Notes");
+#endif
         int progress=-1;
         SpeechPack.Prepare(pack,source,CancellationToken.None,p=>{
             Check(p>=progress && p<=100,"Invalid preparation progress.");
@@ -250,6 +253,9 @@ internal static class PortableSpeechTests
         var files=new[]{"LICENSE","model.int8.onnx","onnxruntime.dll","sherpa-onnx-c-api.dll","tokens.txt"};
         Check(Directory.GetFileSystemEntries(pack).Select(Path.GetFileName).OrderBy(n=>n,StringComparer.Ordinal)
             .SequenceEqual(files),"Unexpected package contents.");
+#if COMMAND_NOISE_STUDY
+        RunNoiseStudy(app,pack);
+#else
         RejectCorruption(app,pack);
         int changes=0;
         using(var watch=new FileSystemWatcher(root)) {
@@ -273,5 +279,6 @@ internal static class PortableSpeechTests
         using(SpeechPack.VerifyAndLock(pack,CancellationToken.None)){}
         Console.WriteLine("PASS packaged CPU worker: zh/en, cancellation and reuse, pinned assets, "+
             "tamper refusal, no fallback, process exit, no listening sockets or scratch/TEMP writes observed.");
+#endif
     }
 }

@@ -1,7 +1,9 @@
 # Optional offline test. Build AirPilot separately and populate .build\sense
 # first. No model download, microphone, recognition service or UI is used.
+# -NoiseStudy runs only the paired synthetic measurement and writes
+# .build\portable-speech-tests\CommandNoiseStudy.tsv.
 [CmdletBinding()]
-param([switch]$BuildOnly)
+param([switch]$BuildOnly,[switch]$NoiseStudy)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -11,9 +13,18 @@ $cache = Join-Path $root '.build\sense'
 $output = Join-Path $root '.build\portable-speech-tests'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 $exe = Join-Path $output 'PortableSpeechTests.exe'
+$extra = @()
+if ($NoiseStudy) {
+    $exe = Join-Path $output 'CommandNoiseStudy.exe'
+    $voice = Join-Path $root 'src\Voice'
+    $extra = @('/define:COMMAND_NOISE_STUDY','/r:System.Web.Extensions.dll',
+        "$voice\SpeechAudio.cs","$voice\CommandNoise.cs","$voice\VoiceInput.cs",
+        "$voice\WhisperQueue.cs","$voice\LoopbackWhisper.cs",
+        "$PSScriptRoot\SpeechBackground.cs","$PSScriptRoot\CommandNoiseStudy.cs")
+}
 & "$fx\csc.exe" /nologo /platform:x64 /langversion:5 /codepage:65001 /optimize+ /main:PortableSpeechTests `
     /r:System.IO.Compression.dll /r:System.Net.Http.dll "/r:$fx\WPF\System.Speech.dll" `
-    "/out:$exe" "$root\src\Portable\*.cs" "$PSScriptRoot\PortableSpeechTests.cs"
+    "/out:$exe" "$root\src\Portable\*.cs" "$PSScriptRoot\PortableSpeechTests.cs" @extra
 if ($LASTEXITCODE) { throw 'Portable speech test build failed.' }
 if ($BuildOnly) { return }
 if (!(Test-Path -LiteralPath $app -PathType Leaf)) { throw 'Build out\AirPilot.exe first.' }
