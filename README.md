@@ -39,6 +39,8 @@ Hold **Ctrl + Alt + V** to speak, release to check the transcript, then press **
 | Background | Fill a named field, toggle a checkbox, invoke a button or scroll without moving your pointer. Support depends on the app's controls. |
 | Drive | Approve keyboard and pointer actions individually or review a complete local form plan. Move the mouse or press a key to interrupt. |
 
+For more time to follow or interrupt the pointer, open **Settings → Control & history → Mouse speed in Drive** and choose **Normal** or **Slow**. **Preview speed** moves only the sample icon inside the panel. [See the three speeds and measurements](docs/parity.md#接管时的鼠标速度).
+
 AirPilot binds a task to one window, checks the target again after approval and stops when it cannot verify a model-driven action. **Check the destination app after a click.** A button accepting a click does not prove that a document was saved. Some custom-drawn, elevated and GPU-rendered windows provide limited controls or blank images.
 
 ## Bring a model when you need one
