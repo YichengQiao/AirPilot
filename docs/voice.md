@@ -53,10 +53,18 @@ The button disappears when you start typing, speak again, change mode, unpair th
 
 If you see the one-minute prompt, you can keep a short value and name the correct field in your very next phrase. For example, after “Fill Color with Red” on a form with no Color field, say **“Use Notes instead”**. Wait for the new preview or review. This works for an explicit local fill or set command in Preview or Background. If the verb was misheard, the field was protected or the minute has elapsed, edit the transcript or repeat the full instruction.
 
+### Correct a request before the preview appears
+
+Say “Fill Notes with Green”, pause briefly, then say **“Use Title instead”**. The intended result is Green in Title. To change only the text, try **“Change to Gold”** as the second phrase. Wait for the revised preview before saying **“Review this step”**. Confirm the highlighted field and exact spelling before approving.
+
+This works for one short, explicit replacement in Preview or Background. The second phrase can begin while the first is still being transcribed. Both complete phrases must be available and the controls must still match. If the recognizer joins the phrases, an explicit punctuation break can separate the correction. The built-in Chinese recognizer can also check one short pause by listening again to each part in memory. When **Heard in two parts** appears, compare both parts with the original transcript above them.
+
+If a field is ambiguous, a value changes, or the wording is unclear, give the whole instruction again. To enter a literal phrase containing a correction, quote the value or use **Edit text**. When returning to a paired window, wait for the first preview or review in that window before changing the field. [Windows results and limitations](parity.md#连续说两句时的改口)
+
 ### Review a spoken preview
 
 1. Select the [practice form](../tests/fixtures/lab.html) in Edge. Leave **Preview** selected, click **Listen** and say “Fill Notes with Red”. Wait for the completed preview and the outline around Notes.
-2. To keep Red and change the field, say **“Use Title instead”**. Check that the outline moves to Title. To change the text in the current field, say **“Change to Gold”**. Wait for each new preview before speaking again.
+2. To keep Red and change the field, say **“Use Title instead”**. Check that the outline moves to Title. To change the text in the current field, say **“Change to Gold”**.
 3. Say **“Review this step”** while the replacement preview is visible, or click **Review in Background**. AirPilot switches to Background and checks the window, field, original value and visibility again. Check the new card and choose **Run once** or **Cancel**. Background stays selected.
 
 You can also change the field while a spoken replacement is awaiting approval, including after switching back to a paired window. Starting the next phrase retires the old offer. Say the full name of a different, unique editable field. If the control or value changed, repeat the complete instruction. These short replies stay local and out of command history. [Windows measurements](parity.md#语音改填字段和核对预览)
@@ -303,10 +311,18 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 看到一分钟内可以改填的提示时，下一句可直接指定新字段。例如表单没有「颜色」，说「在颜色填入 Red」后，再说 **「改填备注」**，就能保留 Red。仅适用于「预览」或「后台」中动词和短文字都明确的本机填写指令。若动词听错、原字段受保护或已过一分钟，请编辑转写或重说完整指令。
 
+## 预览出现前改口
+
+试说「在备注填入 Green」，稍停一下，接着说 **「改填标题」**。这时应看到标题框被标出，准备填入 Green。若只想改文字，第二句说 **「改成 Gold」**，应看到备注框和 Gold。等修正后的预览出现再说 **「核对这一步」**，检查字段和文字后单独批准。
+
+此用法适合「预览」和「后台」中的一次短文字填写。即使第一句还在转写，也可以开口改一次。程序会等两句都识别完，再检查窗口和字段。两句被听成一句时，明确的标点可分隔改口。内置中文识别器还会在符合条件时按一处短停顿分段重听，音频只在内存中处理。看到 **「分段核对」** 时，请对照上方的整句转写检查两段文字。
+
+字段不唯一、内容有变化或改口不清楚时，请重说完整指令。正文里本来就有「改成」或「改填」时，可用引号包住正文，或点「编辑文字」。如果正在切回配对窗口，请先等新窗口的预览或确认卡出现再改填。[实测及限制](parity.md#连续说两句时的改口)
+
 ## 从语音预览转到确认
 
 1. 用 Edge 打开[练习表单](../tests/fixtures/lab.html)，在文件地址末尾加上 `?lang=zh`，选中该窗口。保持默认的「预览」模式，点「持续聆听」，说「在备注填入 Red」。等整句预览出现，确认标注指向备注框。
-2. 想把 Red 填到另一个字段，就说 **「改填标题」**，看标注是否移到了标题框。想改当前字段的文字，就说 **「改成 Gold」**。每次都等新预览出现再继续说。
+2. 想把 Red 填到另一个字段，就说 **「改填标题」**，看标注是否移到了标题框。想改当前字段的文字，就说 **「改成 Gold」**。
 3. 在填写预览消失前说 **「核对这一步」**，或点「切换到后台并核对」。程序会切换到「后台」，再次检查窗口、字段、原值和遮挡。核对新卡后，点「确认执行」或「取消」。操作后仍处于「后台」模式。
 
 语音填写进入确认卡后也能改填，切回配对窗口后同样适用。开口即撤销旧卡，请说出另一个可编辑字段的全名。找不到唯一目标、控件或原值发生变化时，请重新说出字段和文字。改填和核对的短句只在本机处理，不进入指令历史。[Windows 实测](parity.md#语音改填字段和核对预览)

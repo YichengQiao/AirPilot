@@ -73,7 +73,7 @@ cd AirPilot
 
 **[See live captions](docs/voice.md#live-captions).** With **Listen** on, the meter and provisional words appear above the prompt. Long captions keep the latest words in view. Start typing to dismiss the phrase. Erasing your draft won’t submit the old phrase.
 
-**[Review a spoken preview](docs/voice.md#review-a-spoken-preview).** In Preview, click **Listen** and say “Fill Notes with Green”. Wait for the preview. Say “Use Title instead” to change the field or “Change to Gold” to change the text. When the new preview appears, say “Review this step”. Check the field and value, then click **Run once** to write.
+**[Correct a request as you speak](docs/voice.md#correct-a-request-before-the-preview-appears).** In Preview, click **Listen** and say “Fill Notes with Green”. You can follow immediately with “Use Title instead” to change the field or “Change to Gold” to change the text. Once you see the revised preview, say “Review this step”. Check the field and value, then click **Run once** to write.
 
 **[Correct the text before writing](docs/voice.md#keep-the-original-text-or-edit-it).** If a spoken fill suggests `Api` for `api.`, say “Use the original” to keep the period or choose **Edit text** to enter `api`. Check the new review and approve once.
 
