@@ -167,7 +167,7 @@ Open either practice file in Edge and add `?lang=en` to the local URL. Place Edg
 
 In Preview or Guide, select **Review in Background** first. Check the outline, app and recognizer. Each scrolling session needs separate approval. Choose **Allow voice scrolling** to start a new microphone session and wait for **Ready to listen**.
 
-Say “Scroll down” or “Scroll up” to keep moving. “Scroll down a little” moves once. Try “Speed up”, “Slow down”, “Pause” and “Resume”. At the top or bottom, give a new direction. “Resume” alone won't move the page away from the edge.
+Say “Scroll down” or “Scroll up” to keep moving. For a single step, try the example shown under **One step**. The panel suggests “Please scroll down a little” near the top and “Please scroll up a bit” from halfway down. You can still choose either direction. Try “Speed up”, “Slow down”, “Pause” and “Resume”. At the top or bottom, give a new direction. “Resume” alone won't move the page away from the edge.
 
 A new phrase pauses movement while AirPilot listens. An unclear phrase leaves it paused. The microphone stays on during pauses, which count toward the 30-second limit. To end the session, say “Stop” or “Stop, stop”, choose **End scrolling**, move the mouse, press a key or press Esc twice.
 
@@ -433,7 +433,7 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 在「预览」或「指引」中，先点「切换到后台并核对」。每次开始语音滚动都需单独批准。核对边框、应用和识别器，点「允许语音滚动」开启一段新的收音，等「可以说话了」。
 
-说「向下滚动」或「向上滚动」可连续翻阅。「向下滚动一点」只移动一次。可说「快一点」「慢一点」「暂停」「继续」。到达顶部或底部后，需要重新说出方向。只说「继续」会停在原处。
+说「向下滚动」或「向上滚动」可连续翻阅。想只滚一次，可照着面板的示例说。位于上半段时提示「请向下滚动一点」，从中点开始提示「请往上滚一点」。两个方向都可以自己选。可说「快一点」「慢一点」「暂停」「继续」。到达顶部或底部后，需要重新说出方向。只说「继续」会停在原处。
 
 检测到新一句的声音时，程序先暂停后续移动。没听清会保持暂停。暂停期间麦克风仍开着，计入 30 秒上限。说「停止」「别动」或连说「停，停」均可退出。也可以点「结束滚动」、移动鼠标、按键或连按两次 Esc。
 

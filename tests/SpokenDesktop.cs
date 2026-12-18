@@ -113,6 +113,40 @@ namespace AirPilot
                 }
             }
         }
+
+        // Both clips are queued before playback. A shared Say stopwatch will
+        // then be at least one clip old as the second clip starts, making its
+        // frames arrive in a burst. No recognizer or audio device is involved.
+        internal static void CheckQueuedClocks()
+        {
+            foreach(int frameMs in new[]{25,50}) {
+                const int duration=200;
+                var source=new SpokenDesktop();
+                for(byte marker=1;marker<=2;marker++) {
+                    var pcm=new byte[duration*32];
+                    for(int j=1;j<pcm.Length;j+=2)pcm[j]=marker;
+                    source.Say(pcm);
+                }
+                int frames=duration/frameMs,n=0;
+                var at=new long[2*frames+1];
+                var clock=Stopwatch.StartNew();
+                source.PumpFrames((block,clip,first)=>{
+                    if(!clip || first!=(n%frames==0) || block[1]!=1+n/frames)
+                        throw new InvalidOperationException("Unexpected queued PCM frame or clip boundary.");
+                    at[++n]=clock.ElapsedMilliseconds;
+                },()=>n==2*frames || clock.ElapsedMilliseconds>5000,frameMs*32);
+                if(n!=2*frames)throw new TimeoutException("Missing queued PCM frames.");
+                // Measure from the previous clip's last delivery. A slow
+                // host may run late, but no frame may be a full frame early.
+                for(int i=0;i<2;i++)
+                    for(int j=1;j<=frames;j++)
+                        if(at[i*frames+j]-at[i*frames]<=(j-1)*frameMs)
+                            throw new InvalidOperationException("Accelerated PCM playback in clip "+(i+1)+", frame "+j+".");
+                Console.WriteLine("Queued PCM clocks frame_ms={0} clip_ms={1} first_ms={2} second_ms={3}",
+                    frameMs,duration,at[frames],at[n]-at[frames]);
+            }
+        }
+
         static int LastLoudBlock(byte[] pcm,int bytes)
         {
             int end=0;

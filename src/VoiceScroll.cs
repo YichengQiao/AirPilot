@@ -189,7 +189,12 @@ namespace AirPilot
             var s=new ScrollSession { Region=area };
             var group=new StackPanel();
             s.State=Ui.Txt(L("可以说话了","Ready to listen"),15,Ui.Mint,true);
-            s.Words=Ui.Wrap(L("请说「向下滚动」或「向上滚动」","Say “Scroll down” or “Scroll up”"),14,Ui.Ink);
+            // Demonstrate one step towards the side with more room. The
+            // example is display-only and never becomes a direction vote.
+            string step=area.Position>=50?L("请往上滚一点","Please scroll up a bit"):
+                L("请向下滚动一点","Please scroll down a little");
+            s.Words=Ui.Wrap(L("连续滚动　「向下滚动」或「向上滚动」\n只滚一次　「"+step+"」",
+                "Keep scrolling · “Scroll down” or “Scroll up”\nOne step · “"+step+"”"),14,Ui.Ink);
             s.Progress=Ui.Txt("",13,Ui.Violet,true);
             s.Remaining=Ui.Txt("30 s",12,Ui.Soft);
             ScrollProgress(s);

@@ -22,7 +22,7 @@ namespace AirPilot
         static partial void OnScrollProvider(bool direct)
         {
             Interlocked.Increment(ref ScrollProviderCalls);
-            Console.WriteLine("Scroll provider "+(direct?"Edge":"UIA client"));
+            ScrollTrace.Provider(direct);
             if(LoseScrollReply && direct)
                 throw new InvalidOperationException("Simulated failure after the provider accepted a scroll.");
         }
@@ -195,6 +195,16 @@ namespace AirPilot
         {
             bool up=FixtureDesktop.StartsUp(scenario);
             int direction=up?-1:1;
+            // Read the actual prompt. Its example must parse as one step,
+            // with room to move, and it must not have started scrolling.
+            var examples=session.Words.Text.Split('\n');
+            string sample=examples.Last().Split('「','」','“','”').Skip(1).FirstOrDefault();
+            Require(examples.Length==2 && examples[0].Contains(L("向上滚动","Scroll up")) &&
+                examples[0].Contains(L("向下滚动","Scroll down")) && !string.IsNullOrEmpty(sample) &&
+                ScrollSpeech.SingleStep(sample) &&
+                ScrollSpeech.Control(sample,false)==(session.Region.Position>=50?"up":"down") &&
+                session.Motion.Direction==0 && Volatile.Read(ref Desktop.ScrollProviderCalls)==0,
+                "Bad one-step example or movement before speech.");
             bool single=scenario==832 || scenario==836;
             bool continuous=scenario==831 || scenario==835 || scenario==842;
             firstScrollWord=up?"up":"down";
@@ -205,6 +215,7 @@ namespace AirPilot
             if(scenario==835)phrases[0]=L("向上滚动","Scroll up");
             if(scenario==836)phrases[0]=L("请往上滚一点","Please scroll up a bit");
             if(scenario==842)phrases[0]=L("请向上滚动","Please scroll up");
+            if(single)Require(phrases[0]==sample,"Single-step audio differs from the displayed example.");
             Console.WriteLine("Scroll direction case={0} first={1} position={2:F2}%",scenario,firstScrollWord,session.Region.Position);
             int n=0,starts=0,atStop=-1;
             long onset=-1,firstEnd=-1;
@@ -581,6 +592,7 @@ namespace AirPilot
             } finally {
                 start.TrySetResult(true);resume.TrySetResult(true);Desktop.ScrollTiming=null;
             }
+            if(id==844)await Task.Run(()=>SpokenDesktop.CheckQueuedClocks());
         }
         // The offline cases use the same commands, PCM, approval and timing
         // gates as the original cases. No voice events are synthesized here.
@@ -589,7 +601,7 @@ namespace AirPilot
             bool preview=id==803,controlled=id==843;
             int count=preview || controlled?0:id==840?2:id==841?3:5;
             var worker=offlineVoice;
-            Require((preview || controlled || id==820 || id==835 || id==836 || id==840 || id==841 || id==842) &&
+            Require((preview || controlled || id==820 || id==832 || id==835 || id==836 || id==840 || id==841 || id==842) &&
                 FixtureDesktop.IsSpokenScroll(id)==(count>0) && FixtureDesktop.PrivateWorker &&
                 prefs.Provider=="local" && !prefs.Bilingual && !prefs.Speak && string.IsNullOrEmpty(prefs.SpeechEndpoint) &&
                 string.IsNullOrEmpty(prefs.SpeechKey) && worker!=null && worker.Available && offlineChinese==Ui.Chinese &&

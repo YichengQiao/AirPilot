@@ -18,6 +18,7 @@ namespace AirPilot
         static class ScrollTrace
         {
             static readonly List<Tuple<string,long>> marks=new List<Tuple<string,long>>(128);
+            static readonly List<bool> providers=new List<bool>(16);
             static ScrollTrace()
             {
                 AppDomain.CurrentDomain.ProcessExit+=delegate {
@@ -35,7 +36,14 @@ namespace AirPilot
                         prior=mark.Item2;
                     }
                     if(line.Length!=0)Console.WriteLine(line);
+                    lock(providers)foreach(bool direct in providers)
+                        Console.WriteLine("Scroll provider "+(direct?"Edge":"UIA client"));
                 };
+            }
+
+            internal static void Provider(bool direct)
+            {
+                lock(providers)providers.Add(direct);
             }
 
             internal static void Mark(string stage)
