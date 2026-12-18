@@ -17,7 +17,7 @@ param(
     [ValidateRange(1701,1704)][int[]]$PointerCase,
     [ValidateRange(1705,1711)][int[]]$PointerDriveCase,
     [ValidateScript({ ($_ -ge 1826 -and $_ -le 1838) -or $_ -in @(
-        2011,2012,2013,2014,2026,2111,2126
+        2011,2012,2013,2014,2026,2111,2113,2126,2213,2313
         2701,2703,2707,2709,2713,2720,2721,2723,2724,2730,2732
         2803,2820,2835,2836,2840,2841,2842,2843
         2739,3109,3333,3362,3368,3573,3807,3808
@@ -102,6 +102,9 @@ if (!$Bilingual -and ($DictationCase | Where-Object { $_ -in 720,721,723,724,730
 }
 if ($PSBoundParameters.ContainsKey('OfflineSpeechCase') -and (!$PrivateDesktop -or !$OfflineSpeechCase -or $Sense -or $Bilingual)) {
     throw 'Offline speech cases require a private desktop without external speech services.'
+}
+if (($OfflineSpeechCase -contains 2113 -or $OfflineSpeechCase -contains 2213 -or $OfflineSpeechCase -contains 2313) -and $Language -ne 'en') {
+    throw 'Offline transcript alternative cases 2113, 2213 and 2313 require -Language en.'
 }
 $panelOnly=($OfflineSpeechCase -and !($OfflineSpeechCase -ge 1831)) -or $PointerCase -or ($PointerDriveCase -and $PointerDriveCase -notcontains 1711) -or
     ($DisplayCase -and $DisplayCase.Count -eq 1 -and $DisplayCase[0] -in 1007,1008)

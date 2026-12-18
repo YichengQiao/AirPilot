@@ -2,8 +2,10 @@
 # first. No model download, microphone, recognition service or UI is used.
 # -NoiseStudy runs only the paired synthetic measurement and writes
 # .build\portable-speech-tests\CommandNoiseStudy.tsv.
+# -DraftStudy measures an optional second reading and four English phrasings
+# in CommandDraftStudy.tsv and CommandPhrasing.tsv in that same directory.
 [CmdletBinding()]
-param([switch]$BuildOnly,[switch]$NoiseStudy)
+param([switch]$BuildOnly,[switch]$NoiseStudy,[switch]$DraftStudy)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -14,13 +16,19 @@ $output = Join-Path $root '.build\portable-speech-tests'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 $exe = Join-Path $output 'PortableSpeechTests.exe'
 $extra = @()
-if ($NoiseStudy) {
+if ($DraftStudy -and $NoiseStudy) { throw 'Run only one study at a time.' }
+if ($NoiseStudy -or $DraftStudy) {
     $exe = Join-Path $output 'CommandNoiseStudy.exe'
     $voice = Join-Path $root 'src\Voice'
     $extra = @('/define:COMMAND_NOISE_STUDY','/r:System.Web.Extensions.dll',
         "$voice\SpeechAudio.cs","$voice\CommandNoise.cs","$voice\VoiceInput.cs",
         "$voice\WhisperQueue.cs","$voice\LoopbackWhisper.cs",
         "$PSScriptRoot\SpeechBackground.cs","$PSScriptRoot\CommandNoiseStudy.cs")
+    if ($DraftStudy) {
+        $exe = Join-Path $output 'CommandDraftStudy.exe'
+        $extra += @('/define:COMMAND_DRAFT_STUDY',"$root\src\Contracts.cs",
+            "$voice\SpokenCommand.cs","$voice\SpokenPause.cs","$PSScriptRoot\CommandDraftStudy.cs")
+    }
 }
 & "$fx\csc.exe" /nologo /platform:x64 /langversion:5 /codepage:65001 /optimize+ /main:PortableSpeechTests `
     /r:System.IO.Compression.dll /r:System.Net.Http.dll "/r:$fx\WPF\System.Speech.dll" `

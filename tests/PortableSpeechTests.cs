@@ -253,7 +253,9 @@ internal static partial class PortableSpeechTests
         var files=new[]{"LICENSE","model.int8.onnx","onnxruntime.dll","sherpa-onnx-c-api.dll","tokens.txt"};
         Check(Directory.GetFileSystemEntries(pack).Select(Path.GetFileName).OrderBy(n=>n,StringComparer.Ordinal)
             .SequenceEqual(files),"Unexpected package contents.");
-#if COMMAND_NOISE_STUDY
+#if COMMAND_DRAFT_STUDY
+        RunDraftStudy(app,pack);
+#elif COMMAND_NOISE_STUDY
         RunNoiseStudy(app,pack);
 #else
         RejectCorruption(app,pack);

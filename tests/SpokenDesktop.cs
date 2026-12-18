@@ -100,8 +100,12 @@ namespace AirPilot
                     if(KeepAlive && !stop())deliver(new byte[bytes],false,false);
                     continue;
                 }
+                // The UI may already be timing the next utterance while we
+                // drain this one. Never let another Say reset playback time
+                // or make a queued clip catch up by sending frames in a burst.
+                var playback=Stopwatch.StartNew();
                 for(int pos=0;pos<pcm.Length && !stop();pos+=bytes) {
-                    int delay=(pos+bytes)/32-(int)elapsed.ElapsedMilliseconds;
+                    int delay=(pos+bytes)/32-(int)playback.ElapsedMilliseconds;
                     if(delay>0)Thread.Sleep(delay);
                     var block=new byte[bytes];
                     Buffer.BlockCopy(pcm,pos,block,0,Math.Min(block.Length,pcm.Length-pos));
@@ -121,6 +125,15 @@ namespace AirPilot
                 if(energy/(bytes/2)>=180*180)end=(i+bytes)/32;
             }
             return end;
+        }
+        internal void SayCommand(byte[] pcm)
+        {
+            if(!KeepAlive)throw new InvalidOperationException("A continuous source is required.");
+            // Keep the full 650 ms acoustic boundary, including weak samples.
+            // Only remove extra digital silence from the synthetic fixture.
+            int count=(LastLoudBlock(pcm,1600)+650)*32;
+            if(count<pcm.Length && Array.FindIndex(pcm,count,b=>b!=0)<0)Array.Resize(ref pcm,count);
+            Say(pcm);
         }
         internal void Say(byte[] pcm,bool liveTiming=false)
         {
