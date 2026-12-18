@@ -53,6 +53,7 @@ jobs:
           .\tests\VoiceTests.ps1
           .\tests\SpeechPackTests.ps1 -BuildOnly
           .\tests\PortableSpeechTests.ps1 -BuildOnly
+          .\tests\PortableSpeechTests.ps1 -BuildOnly -ThreadStudy
           .\tests\MicTrial.ps1 -SelfTest
           .\tests\TransferTests.ps1
           .\tests\TransferIntentTests.ps1

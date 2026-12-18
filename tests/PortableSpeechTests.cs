@@ -230,12 +230,15 @@ internal static partial class PortableSpeechTests
     {
         CheckGreeting();
         Check(args.Length==3 && IntPtr.Size==8,"Expected app, cache and fresh test directory.");
-        string app=Path.GetFullPath(args[0]),source=Path.GetFullPath(args[1]),root=Path.GetFullPath(args[2]);
+        string source=Path.GetFullPath(args[1]),root=Path.GetFullPath(args[2]);
         Guid run;
         Check(Directory.Exists(source) && Guid.TryParseExact(Path.GetFileName(root),"N",out run) &&
             Path.GetDirectoryName(root)==Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) &&
             Directory.GetFileSystemEntries(root).Length==0,"Expected a fresh local test directory.");
+#if !COMMAND_THREAD_STUDY
+        string app=Path.GetFullPath(args[0]);
         CheckEntry(app);
+#endif
         string pack=Path.Combine(root,"便携 speech");
         string temp=Directory.CreateDirectory(Path.Combine(root,"tmp")).FullName;
         Environment.SetEnvironmentVariable("TEMP",temp);
@@ -253,7 +256,9 @@ internal static partial class PortableSpeechTests
         var files=new[]{"LICENSE","model.int8.onnx","onnxruntime.dll","sherpa-onnx-c-api.dll","tokens.txt"};
         Check(Directory.GetFileSystemEntries(pack).Select(Path.GetFileName).OrderBy(n=>n,StringComparer.Ordinal)
             .SequenceEqual(files),"Unexpected package contents.");
-#if COMMAND_DRAFT_STUDY
+#if COMMAND_THREAD_STUDY
+        RunThreadStudy(pack);
+#elif COMMAND_DRAFT_STUDY
         RunDraftStudy(app,pack);
 #elif COMMAND_NOISE_STUDY
         RunNoiseStudy(app,pack);
