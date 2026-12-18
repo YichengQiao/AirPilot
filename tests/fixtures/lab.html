@@ -56,6 +56,12 @@
   el('pinLabel').textContent = L('置顶','Pin')
   el('save').textContent = L('保存','Save')
   el('save').onclick = () => el('count').value = Number(el('count').value) + 1
+  if (q.get('protectedPointer') === '1') {
+    const secret = document.createElement('input')
+    secret.type = 'password'
+    secret.setAttribute('aria-label', 'Lab password')
+    el('save').after(secret)
+  }
   for (const side of ['left','right']) {
     el(side).textContent = L('检查','Check')
     el(side).onclick = () => el('choice').value = side

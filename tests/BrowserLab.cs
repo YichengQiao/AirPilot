@@ -293,6 +293,7 @@ namespace AirPilot
             if(id==613)url+="&motion=1&practice=1";
             if(id==710 || id==1378 || id==1382)url+="&pictureSafety=1";
             if(id==1385)url+="&renamePage=1";
+            if(id==1711)url+="&protectedPointer=1";
             if(FixtureDesktop.IsScrollCase(id))url+="&scrollVoice="+id;
             if(FixtureDesktop.InitiallyChecked(id) || id==1420 || (id>=1432 && id<=1434) || id==1438)
                 url+="&toggleVoice="+id;
@@ -399,6 +400,11 @@ namespace AirPilot
                 try {
                     if(args.Length>7 && bool.Parse(args[7]))host.CheckLocalVoices(args[2]=="zh");
                     if(id==1007 || id==1008) await host.DisplayPanelLab(id==1008);
+                    else if(id==1701 || id==1702)await host.PointerSettingsLab(id);
+                    else if(id==1703 || id==1704)await host.PointerAuthorityLab(id);
+#if AIRPILOT_POINTER_LAB
+                    else if(FixtureDesktop.IsPointerPractice(id))await host.PointerPracticeLab(id);
+#endif
                     else if(id==22) await host.SheetLab();
                     else await Run(host,args[0],args[1],args[2],id);
                     result=0;
@@ -752,6 +758,14 @@ namespace AirPilot
             } else if(labMonitor!="auto")initial=id>=1101 || id==415 || id==507 ?
                 await PlaceSpeechFixture(initial,labMonitor=="primary",id) :
                 await MoveFixture(initial,labMonitor=="primary");
+            if(FixtureDesktop.IsPointerDrive(id)) {
+#if AIRPILOT_POINTER_LAB
+                await ProtectedPointerLab(initial);
+                return;
+#else
+                throw new InvalidOperationException("Pointer cases need a simulated input sender.");
+#endif
+            }
             if(FixtureDesktop.IsPlannerCase(id)) {
                 if(id<=1602)await InstructionSettingsLab(id);
                 else if(id>=1611)await LocalInstructionLab(initial,id);
@@ -819,7 +833,7 @@ namespace AirPilot
                 case 23:
                     await SheetBrowser(initial);
                     return;
-#if AIRPILOT_DRIVE_LAB
+#if AIRPILOT_DRIVE_LAB && !AIRPILOT_POINTER_LAB
                 case 324: case 325: case 326: case 327: case 328: case 329: case 330: case 331:
                 case 332: case 333: case 334: case 335: case 336: case 337:
                     await DriveSignal(initial,id);

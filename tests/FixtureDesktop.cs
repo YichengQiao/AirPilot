@@ -72,6 +72,9 @@ namespace AirPilot
         }
         internal static bool IsToggleCase(int test) { return test>=1401 && test<=1438; }
         internal static bool IsPlannerCase(int test) { return test>=1601 && test<=1613; }
+        internal static bool IsPointerCase(int test) { return test>=1701 && test<=1704; }
+        internal static bool IsPointerDrive(int test) { return test>=1705 && test<=1711; }
+        internal static bool IsPointerPractice(int test) { return IsPointerDrive(test) && test!=1711; }
         internal static bool IsSpokenToggle(int test)
         {
             return test==1402 || test==1410 || test==1411 || test==1417 || test==1418 ||
@@ -95,6 +98,7 @@ namespace AirPilot
         internal static bool RequiresPrivateDesktop(int test)
         {
             return test==1008 || IsSwitchCase(test) || IsToggleCase(test) || IsPlannerCase(test) ||
+                IsPointerCase(test) || IsPointerDrive(test) ||
                 (IsScrollCase(test) && test>=817) || (IsDictationCase(test) && test>=719);
         }
 
@@ -128,12 +132,13 @@ namespace AirPilot
                 ((test==720 || test==721 || test==723 || test==724 || test==730 || (test>=732 && test<=740) || IsSpokenScroll(test) || test==1109 || test==1211 ||
                   test==1301 || test==1312 || test==1321 || test==1333 || test==1346 || test==1360 ||
                   test==1362 || test==1386 || test==1398 || test==1518 || test==1529 || test==1539 ||
-                  (test>=1548 && test<=1550) || test==1608 || test==1613 || IsSpokenToggle(test)) && !bilingual) ||
+                  (test>=1548 && test<=1550) || test==1608 || test==1613 || test==1704 || test==1709 ||
+                  IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test==1007 || test==1008 || test>=501 && test<=515 || IsDictationCase(test) || IsScrollCase(test) ||
                   test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test) ||
-                  IsToggleCase(test) || IsPlannerCase(test)))
+                  IsToggleCase(test) || IsPlannerCase(test) || IsPointerCase(test) || IsPointerDrive(test)))
                 throw new InvalidOperationException("Expected an isolated guidance, speech or window switch case.");
             var edge=new[]{Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.ProgramFiles}
                 .Select(f=>Path.Combine(Environment.GetFolderPath(f),@"Microsoft\Edge\Application\msedge.exe"));
@@ -143,7 +148,8 @@ namespace AirPilot
             string log=Path.GetFileName(args[4]);
             Guid result;
             if(!Named(GetProcessWindowStation(),"WinSta0") ||
-                (test==1007 || test==1008 ? args[0]!="unused" : !edge.Contains(args[0],StringComparer.OrdinalIgnoreCase)) ||
+                (test==1007 || test==1008 || IsPointerCase(test) || IsPointerPractice(test)
+                    ? args[0]!="unused" : !edge.Contains(args[0],StringComparer.OrdinalIgnoreCase)) ||
                 !string.Equals(page,args[1],StringComparison.OrdinalIgnoreCase) ||
                 log.Length!=44 || !Guid.TryParseExact(log.Substring(8,32),"N",out result) ||
                 !string.Equals(args[4],Path.Combine(root,"results-"+result.ToString("N")+".tsv"),StringComparison.OrdinalIgnoreCase) ||
@@ -170,7 +176,7 @@ namespace AirPilot
             CheckDesktop(id);
             workerDesktop="AirPilotLab-"+id;
             workerEdge=args[0]=="unused"?null:args[0];
-            if(IsSwitchCase(int.Parse(args[3])))switchId=id;
+            if(IsSwitchCase(int.Parse(args[3])) || IsPointerPractice(int.Parse(args[3])))switchId=id;
             var log=new StreamWriter(new FileStream(Log(id),FileMode.CreateNew,FileAccess.Write,FileShare.Read),
                 new UTF8Encoding(false)) { AutoFlush=true };
             Console.SetOut(log);

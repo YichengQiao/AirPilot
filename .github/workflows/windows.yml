@@ -68,6 +68,7 @@ jobs:
           .\build.ps1 -TestHost
           .\tests\BrowserLab.ps1 -BuildOnly
           .\tests\BrowserLab.ps1 -DriveSignalCase 324 -BuildOnly
+          .\tests\BrowserLab.ps1 -PrivateDesktop -PointerDriveCase 1705 -BuildOnly
           .\tests\EdgeTests.ps1 -BuildOnly
           .\tests\BrowserGrounding.ps1 -BuildOnly
           .\tests\CrossAppTests.ps1 -BuildOnly
