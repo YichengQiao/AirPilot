@@ -435,7 +435,8 @@ namespace AirPilot
             return shortcuts!=null && shortcuts.Watch(true);
         }
         async Task<bool> Ask(string title,string details,string yes,CancellationToken token,LocalSequence group=null,
-            byte[] previewImage=null,bool drive=false,bool liveInput=false,CopyOffer offer=null,CheckBox reviewOption=null)
+            byte[] previewImage=null,bool drive=false,bool liveInput=false,CopyOffer offer=null,CheckBox reviewOption=null,
+            SpokenValueChoice valueChoice=null)
         {
             token.ThrowIfCancellationRequested();
             // Review requires physical input. Keep the previous Drive lease
@@ -450,7 +451,7 @@ namespace AirPilot
                 Content=Ui.Wrap(details,13,Ui.Ink) };
             row.Children.Add(info.Margin(0,5,0,10));
             if(reviewOption!=null)row.Children.Add(reviewOption);
-            bool ready=previewImage==null && !liveInput && offer==null;
+            bool ready=previewImage==null && !liveInput && offer==null && (valueChoice==null || !valueChoice.Revised);
             if(previewImage!=null)row.Children.Add(LocalPreview(previewImage).Margin(0,0,0,7));
             Action<bool> approve=allSteps=>{
                 if(!ready || decision!=result || result.Task.IsCompleted || token.IsCancellationRequested ||
@@ -492,6 +493,18 @@ namespace AirPilot
             }
             var no=Ui.Btn(L("取消","Cancel"),()=>result.TrySetResult(false),"#33384D",Ui.Ink,33,16);
             var buttons=Ui.Row(accept,no.Margin(7,0,0,0));
+            if(valueChoice!=null) {
+                valueChoice.Sound=sound;
+                offeredValue=valueChoice;
+                AddValueChoices(row,buttons,valueChoice,proposal.Text,text=>{
+                    // Finish the old decision synchronously. A stale routed
+                    // click must never change a newer proposal or approve it.
+                    if(decision!=result || token.IsCancellationRequested || job==null || job.Token!=token ||
+                        sound!=voice.OnsetVersion || !result.TrySetResult(false))return;
+                    valueChoice.Edit=text==null;
+                    valueChoice.Next=text;
+                });
+            }
             if(group!=null) {
                 if(group.Foreground) {
                     string label=L("激活窗口并逐字键入。","Drive activates the window and types. ");
@@ -522,6 +535,7 @@ namespace AirPilot
                 token.ThrowIfCancellationRequested();
                 return winner==result.Task && await result.Task;
             } finally {
+                offeredValue=null;
                 decision=null; feed.Children.Remove(card);
             }
         }
@@ -557,6 +571,27 @@ namespace AirPilot
             if(superseding) {
                 previous=null;
                 EndListeningViews();
+            }
+            ValueReply valueReply=null;
+            bool? originalValue;
+            if(fresh && SpokenCommand.ValueReply(request,out originalValue)) {
+                valueReply=spoken!=null?spoken.Value:superseding?null:PendingValue(false);
+                previous=null;
+                lastTyped="";
+                if(valueReply!=null) {
+                    valueReply.Sound=voice.OnsetVersion;
+                    valueReply.Phrase=spoken==null?0:spoken.Phrase;
+                }
+                if(!originalValue.HasValue || valueReply==null || !ValueReplyCurrent(valueReply) ||
+                    (!originalValue.Value && valueReply.Heard==valueReply.Suggested)) {
+                    if(spoken==null && job!=null)CancelTask();
+                    Notice(L("请在有对应选项的确认卡上单独说「保留原文」或「用建议格式」。",
+                        "Say “Use the original” or “Use the suggestion” on its own while reviewing that option."),true);
+                    return;
+                }
+                valueReply.Field.Text=originalValue.Value?valueReply.Heard:valueReply.Suggested;
+                if(valueReply.Anchor!=null)
+                    guided=new GuidedRequest { Anchor=valueReply.Anchor,Intent=valueReply.Field };
             }
             string destination=null;
             bool redirect=fresh && TransferRequest.Redirect(request,out destination,copy!=null);
@@ -608,10 +643,13 @@ namespace AirPilot
             bool liveRequest=dictate || scroll || toggle || checkbox || tour || redirect;
             bool picture=!liveRequest && guided==null && !answer && !pair && selectedId==0 && VisualRequest.Parse(request,out visual);
             Step intent;
-            if(!liveRequest && !picture && guided==null && !answer && !pair && selectedId==0 && GuideReply.TryParse(request,out intent)) {
+            string guidedValue;
+            if(!liveRequest && !picture && guided==null && !answer && !pair && selectedId==0 &&
+                GuideReply.TryParse(request,out intent,out guidedValue)) {
                 var mark=CurrentGuide();
                 if(spoken!=null && spoken.Guide!=mark)mark=null;
-                guided=new GuidedRequest { Intent=intent, Anchor=activeTrail!=null?activeTrail.Plan.Current:mark==null?null:mark.Anchor };
+                guided=new GuidedRequest { Intent=intent, OriginalValue=guidedValue,
+                    Anchor=activeTrail!=null?activeTrail.Plan.Current:mark==null?null:mark.Anchor };
                 if(guided.Anchor==null && CanContinueField(spoken,intent)) {
                     guided.Anchor=spoken.Early.Anchor;
                     guided.Hint=spoken.Early;
@@ -685,7 +723,7 @@ namespace AirPilot
             // request (including preview-only suffixes) for history and pins.
             // A late final can arrive after an interrupted run has retired.
             // A context-dependent correction is never a replayable command.
-            bool ephemeral=guided!=null || liveRequest || (spoken!=null && Local.IsFollowUp(request));
+            bool ephemeral=valueReply!=null || guided!=null || liveRequest || (spoken!=null && Local.IsFollowUp(request));
             if(ephemeral)lastTyped="";
             else if(!answer && !pair) {
                 lastTyped=request; recent.Remove(request); recent.Insert(0,request);
@@ -739,7 +777,7 @@ namespace AirPilot
                     return;
                 }
                 await ProcessTask(target,request,actual,source.Token,previewed,original,correction,selectedId,onset,
-                    spoken==null?null:spoken.Original,answer || pair?available:null,guided,visual);
+                    spoken==null?null:spoken.Original,answer || pair?available:null,guided,visual,valueReply);
             } catch(OperationCanceledException) { previous=null; ReportInterruption(false); }
             catch(Exception e){ previous=null; Notice(Short(e.Message,380),true); }
             finally {
@@ -777,9 +815,10 @@ namespace AirPilot
         }
         internal async Task ProcessTask(Target chosen,string request,string actionMode,CancellationToken stop,Shot previewed=null,
             Shot original=null, Step correction=null,int selectedId=0,Desktop.SpeechView onset=null,
-            Desktop.SpeechView pending=null,ControlChoices choices=null,GuidedRequest guided=null,VisualRequest visual=null)
+            Desktop.SpeechView pending=null,ControlChoices choices=null,GuidedRequest guided=null,VisualRequest visual=null,
+            ValueReply valueReply=null)
         {
-            if (visual==null && guided==null && choices==null && await TrySheetRequest(chosen,request,actionMode,stop,onset)) return;
+            if (valueReply==null && visual==null && guided==null && choices==null && await TrySheetRequest(chosen,request,actionMode,stop,onset)) return;
             bool driving=actionMode=="drive";
             bool preview=actionMode=="preview", guide=actionMode=="guide";
             bool requireReview=previewed!=null || choices!=null || guided!=null;
@@ -826,7 +865,7 @@ namespace AirPilot
                     await TryTransferRequest(scene,request,actionMode,stop,onset,choices.Direction);
                     return;
                 }
-                if(guided==null && turn==0 && correction==null && choices==null) {
+                if(valueReply==null && guided==null && turn==0 && correction==null && choices==null) {
                     WatchRequest watch;
                     if(WatchRequest.Recognize(request,out watch)) {
                         previous=null;
@@ -836,8 +875,19 @@ namespace AirPilot
                     if(await TryTransferRequest(scene,request,actionMode,stop,onset))return;
                 }
                 Step step=null;
+                SpokenValueChoice valueChoice=null;
                 Desktop.ListItem listItem=null;
-                if(guided!=null) {
+                if(valueReply!=null) {
+                    step=valueReply.Field;
+                    if(!ValueReplyCurrent(valueReply) || !valueReply.Baseline.Unchanged(scene,step) ||
+                        !CanReviewValue(Rules.Bound(scene,step),step,step.Text) ||
+                        (guided!=null && !await Task.Run(()=>GuideStillValid(scene,guided,step,stop),stop))) {
+                        Notice(L("窗口或字段已变化，请重新指定。","The window or field changed. Name it again."),true);
+                        return;
+                    }
+                    valueChoice=new SpokenValueChoice(valueReply.Heard,valueReply.Suggested) { Revised=true };
+                    requireReview=true;
+                } else if(guided!=null) {
                     var match=guided.Anchor.Resolve(scene);
                     if(guided.Hint!=null && (!guided.Hint.Confirmed || guided.Hint.Generation!=voiceGeneration ||
                         !guided.Hint.Matches(scene,match) || onset==null ||
@@ -851,7 +901,6 @@ namespace AirPilot
                             Surface=scene.Surface,RuntimeKey=match.RuntimeKey };
                         var revised=Local.Parse(scene,request,draft,correction.Text);
                         if(revised!=null && revised.Op=="set" && revised.Id==match.Id) {
-                            if(onset!=null)SuggestSpokenFormat(request,match,revised);
                             guided.Intent=revised;
                         }
                     }
@@ -956,8 +1005,6 @@ namespace AirPilot
                                     Why=L("可能是这个字段 · ","Possible field · ")+suggestion.Name};
                             }
                         }
-                        if((choices==null ? onset!=null : choices.Spoken) && step!=null && step.Op=="set" &&
-                            SuggestSpokenFormat(request,Rules.Bound(scene,step),step))requireReview=true;
                     }
                     if(step==null && Local.IsFollowUp(request)) {
                         Notice(L("找不到仍然有效的上一步，请明确指定目标。","No matching previous step. Name the target again."),true);return;
@@ -996,6 +1043,23 @@ namespace AirPilot
                         msg=>UI(()=>{if (job!=null && !stop.IsCancellationRequested) status.Text=Short(msg,48);}),stop),stop);
                 }
                 stop.ThrowIfCancellationRequested();
+                if(valueReply==null && !model && plan==null && (choices==null?onset!=null:choices.Spoken) &&
+                    (step.Op=="set" || step.Op=="append")) {
+                    var field=Rules.Bound(scene,step);
+                    string heard=guided!=null && correction==null?guided.OriginalValue??step.Text:step.Text;
+                    string suggested=step.Op=="set" && (guided==null || correction!=null)
+                        ? SpokenCommand.DisplayValue(request,field,heard):step.Text;
+                    bool canChoose=CanReviewValue(field,step,heard);
+                    if(suggested!=heard && (preview || guide || canChoose)) {
+                        if(preview || guide)Notice(L("语音格式建议 · ","Suggested formatting · ")+heard+"  →  "+suggested);
+                        step.Text=suggested;
+                        if(guided!=null)guided.Intent=step;
+                    }
+                    if(!preview && !guide && canChoose) {
+                        valueChoice=new SpokenValueChoice(heard,suggested);
+                        requireReview=true;
+                    }
+                }
                 Rules.Validate(scene,step);
                 if(turn==0 && onset!=null && (plan??new[]{step}).Any(s=>!onset.Unchanged(scene,s))) {
                     Notice(L("说话期间目标字段已变化，请重新核对。","A target field changed during speech. Please review it again."),true);
@@ -1054,8 +1118,8 @@ namespace AirPilot
                     Notice(L("此操作需要接管模式。请切换后重新确认。","This action requires Drive. Switch modes and review again."),true);return;
                 }
                 int reviewSound=voice.OnsetVersion;
+                if(valueReply!=null && !ValueReplyCurrent(valueReply))throw new OperationCanceledException(stop);
                 if ((group==null || !group.Approved) && (requireReview || model || prefs.Review || driving || step.Op!="scroll")) {
-                    if(mark) Mark(scene,step,action,60000);
                     string progress=plan!=null ? (turn+1)+" / "+plan.Length+"   " :
                         model ? L("第 "+(turn+1)+" 步   ","Step "+(turn+1)+"   ") : "";
                     status.Text=progress+(live?L("等待确认 · 可说话或键入改口","Review · speak or type to revise"):
@@ -1067,16 +1131,27 @@ namespace AirPilot
                     }
                     string scope=WindowScope(scene.Target,site);
                     bool accept;
-                    try {
-                        reviewing=scene; proposal=step; proposalAnchor=guided==null?null:guided.Anchor;
-                        if(group!=null)progressPanel.Visibility=Visibility.Collapsed;
-                        string details=group==null ? action+(model && step.Why.Length>0?"\n"+step.Why:"") :
-                            string.Join("\n",plan.Select((s,i)=>(i+1)+"    "+Description(scene,s)));
-                        accept=await Ask(progress+(driving?L("接管","Drive"):L("后台","Background"))+"  ·  "+scope,
-                            details,driving?L("允许接管一次","Allow Drive once"):L("确认执行","Run once"),stop,group,null,driving);
-                    } finally {
-                        if(progressPanel!=null)progressPanel.Visibility=Visibility.Visible;
-                        reviewing=null; proposal=null; proposalAnchor=null; Unmark();
+                    while(true) {
+                        if(mark) Mark(scene,step,action,60000);
+                        try {
+                            reviewing=scene; proposal=step; proposalAnchor=guided==null?null:guided.Anchor;
+                            if(group!=null)progressPanel.Visibility=Visibility.Collapsed;
+                            string details=group==null ? action+(model && step.Why.Length>0?"\n"+step.Why:"") :
+                                string.Join("\n",plan.Select((s,i)=>(i+1)+"    "+Description(scene,s)));
+                            accept=await Ask(progress+(driving?L("接管","Drive"):L("后台","Background"))+"  ·  "+scope,
+                                details,driving?L("允许接管一次","Allow Drive once"):L("确认执行","Run once"),stop,
+                                group,null,driving,valueChoice:valueChoice);
+                        } finally {
+                            if(progressPanel!=null)progressPanel.Visibility=Visibility.Visible;
+                            reviewing=null; proposal=null; proposalAnchor=null; Unmark();
+                        }
+                        if(accept || valueChoice==null || (!valueChoice.Edit && valueChoice.Next==null))break;
+                        step=await ReviseSpokenValue(chosen,scene,step,valueChoice,guided,reviewSound,stop);
+                        if(step==null) { previous=null;return; }
+                        action=Description(scene,step);
+                        valueChoice.Revised=true;
+                        valueChoice.Edit=false;
+                        valueChoice.Next=null;
                     }
                     if(!accept) {previous=null;Notice(L("已取消本步。","Step canceled."));return;}
                     if(group!=null && !group.Approved)group=null;

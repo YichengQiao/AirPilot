@@ -1314,6 +1314,17 @@ internal static class VoiceTests
             "在标题填入周五，改成" + new string('字', 1000)
         }) Check(SpokenCommand.Review(text) == text, "Ambiguous transcript was rewritten: " + text);
         var label=new Node { Name="Subject", Role="field", Editable=true, Enabled=true };
+        bool? useOriginal;
+        foreach(var reply in new[]{"保留原文。","用原文","请使用原文！","Use the original.","USE original","Keep the original!"})
+            Check(SpokenCommand.ValueReply(reply,out useOriginal) && useOriginal==true,"Missing original selection "+reply);
+        foreach(var reply in new[]{"用建议格式。","请使用建议格式","Use the suggestion.","please use suggestion"})
+            Check(SpokenCommand.ValueReply(reply,out useOriginal) && useOriginal==false,"Missing format selection "+reply);
+        foreach(var reply in new[]{"用原文然后点击保存","不要保留原文","保留原文？","用建议格式并提交","Use original then click Save",
+                "Don't use the original.","Use suggestion?","Use original\u202e.","Use the original\nthen click Save"})
+            Check(SpokenCommand.ValueReply(reply,out useOriginal) && !useOriginal.HasValue,"Unsafe selection "+reply);
+        foreach(var value in new[]{null,"","在备注填入「保留原文」。","Append Notes with Use original","Fill Title with Use the suggestion",
+                "“Use the original”","Use originals","Change to Use the original"})
+            Check(!SpokenCommand.ValueReply(value,out useOriginal) && !useOriginal.HasValue,"Literal treated as selection "+value);
         Check(SpokenCommand.DisplayValue("Fill Subject with violet.",label,"violet.")=="Violet","Spoken label");
         Check(SpokenCommand.DisplayValue("Change to C37.",label,"C37.")=="C37","Short spoken code");
         foreach(var word in new[]{"abc.xyz.","iOS.","report v2.","12.3.","all caps.","“literal.”","NASA."})

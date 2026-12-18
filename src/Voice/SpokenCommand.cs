@@ -39,6 +39,27 @@ namespace AirPilot
             catch (RegexMatchTimeoutException) { return text; }
         }
 
+        // A value switch is meaningful only on a pending single-field card.
+        // Reserve compound or negated replies locally, but leave explicit
+        // field values to the ordinary command parser.
+        internal static bool ValueReply(string request,out bool? original)
+        {
+            original=null;
+            if(string.IsNullOrWhiteSpace(request))return false;
+            const string heard=@"(?:用原文|保留原文|使用原文|(?:use|keep) +(?:the +)?original)";
+            const string suggested=@"(?:用建议格式|使用建议格式|use +(?:the +)?suggestion)";
+            try {
+                string text=request.Trim(' ');
+                if(text.Length<=72 && !Regex.IsMatch(text,@"[^A-Za-z\u3400-\u9fff .!。！]",Options,TimeSpan.FromMilliseconds(60))) {
+                    var m=Regex.Match(text,@"\A(?:请|please +)?(?:(?<original>"+heard+@")|"+suggested+
+                        @") *[。！.!]?\z",Options,TimeSpan.FromMilliseconds(60));
+                    if(m.Success) { original=m.Groups["original"].Success;return true; }
+                }
+                return Regex.IsMatch(text,@"\A(?:请|please +)?(?:不要|别|do +not +|don['’]t +)?(?:"+
+                    heard+"|"+suggested+@")(?![a-z])",Options,TimeSpan.FromMilliseconds(60));
+            } catch(RegexMatchTimeoutException) { return true; }
+        }
+
         // Format short display labels in hands-free requests. Literal quotes,
         // mixed case, punctuation, prose and technical fields are left alone.
         // The caller shows the original transcript and reviews the exact edit.

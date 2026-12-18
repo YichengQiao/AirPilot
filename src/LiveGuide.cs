@@ -36,6 +36,7 @@ namespace AirPilot
         {
             internal GuideAnchor Anchor;
             internal Step Intent;
+            internal string OriginalValue;
             internal FieldHint Hint;
         }
         GuideSession tracking;

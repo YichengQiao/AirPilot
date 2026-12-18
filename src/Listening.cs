@@ -127,6 +127,7 @@ namespace AirPilot
             internal int Phrase,Sequence;
             internal bool Interrupted,RevisingWrite,CancelPrefix;
             internal Step Draft;
+            internal ValueReply Value;
             internal GuideAnchor DraftAnchor;
             internal Desktop.SpeechView Original;
             internal ControlChoices Choices;
@@ -138,14 +139,6 @@ namespace AirPilot
             internal int PictureId;
         }
         SpokenTurn spokenTurn;
-        bool SuggestSpokenFormat(string request,Node field,Step step)
-        {
-            string text=SpokenCommand.DisplayValue(request,field,step.Text);
-            if(text==step.Text)return false;
-            Notice(L("语音格式建议 · ","Suggested formatting · ")+step.Text+"  →  "+text);
-            step.Text=text;
-            return true;
-        }
         bool PendingSpeech { get { return spokenTurn!=null && spokenTurn.Sequence==dispatchSequence; } }
         bool DraftAvailable { get { return job!=null && !job.IsCancellationRequested && decision!=null &&
             !decision.Task.IsCompleted && reviewing!=null && proposal!=null && proposal.Op=="set"; } }
@@ -202,6 +195,7 @@ namespace AirPilot
                 turn.DraftAnchor=proposalAnchor;
                 turn.Original=new Desktop.SpeechView(reviewing);
             }
+            if(!overlap && revision==null)turn.Value=PendingValue(true,turn.Original);
             takeover.Interrupt();
             if(job!=null)CancelTask();
             if(turn.Interrupted)previous=null;
