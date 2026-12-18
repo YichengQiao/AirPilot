@@ -16,9 +16,10 @@ namespace AirPilot
     {
         static string offlineLabRoot,offlineLabCache;
         static int offlineCase;
+        bool OfflineActionLab { get { return FixtureDesktop.IsOfflineAction(offlineCase); } }
         internal static void SetOfflineLab(int id)
         {
-            Require(Preferences.Isolated && FixtureDesktop.PrivateWorker && id>=1826 && id<=1838,
+            Require(Preferences.Isolated && FixtureDesktop.PrivateWorker && FixtureDesktop.IsOfflineSpeech(id),
                 "Offline setup requires an isolated desktop.");
             var home=AppDomain.CurrentDomain.BaseDirectory;
             offlineCase=id;

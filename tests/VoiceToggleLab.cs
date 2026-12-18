@@ -915,12 +915,20 @@ namespace AirPilot
                 "Voice toggle requires the private Edge fixture with an isolated PCM source.");
             FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
             if(id==1409)CheckToggleReviewTrace();
-            // Controlled cases use this same route with a silent source. No
-            // speech is submitted to a recognizer unless the case is spoken.
-            if(!spoken) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
-            Require(prefs.Bilingual && !prefs.PreferWindowsSpeech &&
-                prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
-                prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected speech profile.");
+            var worker=OfflineActionLab?offlineVoice:null;
+            string language=Ui.Chinese?"zh-CN":"en-US";
+            if(OfflineActionLab) {
+                Require(FixtureDesktop.ActionFixture(offlineCase)==id && worker!=null && worker.Available &&
+                    worker.ProcessId>0 && offlineChinese==Ui.Chinese && voice.PortableTranscribe==null &&
+                    !prefs.Bilingual && !prefs.PreferWindowsSpeech && string.IsNullOrEmpty(prefs.SpeechEndpoint),
+                    "Expected the enabled offline worker before checkbox review.");
+            } else {
+                // Controlled cases also select the bilingual route, with a silent source.
+                if(!spoken) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
+                Require(prefs.Bilingual && !prefs.PreferWindowsSpeech &&
+                    prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
+                    prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected speech profile.");
+            }
             var label=L("置顶","Pin");
             var pin=One(initial,"checkbox",label);
             Require(pin.Enabled && !string.IsNullOrEmpty(pin.RuntimeKey) && pin.Value==(uncheck?"On":"Off"),
@@ -996,6 +1004,9 @@ namespace AirPilot
                     "Checkbox approval was not ready.");
                 var reviewed=await CheckPin(pin.RuntimeKey,uncheck,false);
                 string consent=LabNotices();
+                if(worker!=null)Require(consent.Contains("SenseVoice · "+language+" · "+L("离线","Offline")) &&
+                    voice.PortableTranscribe==null && worker.Available && offlineVoice==worker,
+                    "The review must disclose the offline recognizer before opening an audio session.");
                 Require(consent.Contains(label) && consent.Contains(L("20 秒","20 seconds")) &&
                     consent.Contains(L("可在说完前点击","May click before you finish")) &&
                     starts==0 && trace.Claims==0 && trace.Calls==0 &&
@@ -1048,6 +1059,12 @@ namespace AirPilot
                         session.Field.Value==pin.Value && session.DesiredOn!=uncheck && !session.Intent.Claimed &&
                         takeover.Owns(job) && recording && live && !voice.CommandSession() && decision==null,
                         "Wrong checkbox, source, permission or direction.");
+                    if(worker!=null)Require(offlineVoice==worker && worker.Available &&
+                        voice.PortableTranscribe==new Func<byte[],string,CancellationToken,string>(worker.Transcribe) &&
+                        voice.Model=="sensevoice" && voice.Language==language && voice.WhisperPartials &&
+                        voice.LocalDictationPreviews && string.IsNullOrEmpty(voice.Endpoint) &&
+                        string.IsNullOrEmpty(voice.HintEndpoint) && string.IsNullOrEmpty(voice.Key),
+                        "The approved recording must use the reviewed worker for both previews and finals.");
                     if(spoken) {
                         // Pre-roll only. Queue once, unmodified, at real time.
                         await Task.Delay(350);
@@ -1094,6 +1111,24 @@ namespace AirPilot
                 // rejecting a run solely for missing its acoustic deadline.
                 string audioError=spoken?ToggleAudioError(id,trace,start,onset,starts,version):null;
                 await CheckPin(pin.RuntimeKey,uncheck!=changed,changed);
+                if(worker!=null) {
+                    // Report only decoder-backed previews. Controlled takeover
+                    // injects votes and rejection never opens the recorder.
+                    int previews=trace.Audio.Count(m=>m.Stage=="host");
+                    bool retired=session==null || (session.Intent.Ended && !session.Intent.Ready);
+                    Console.WriteLine("Offline toggle case={0} lang={1} source={2} previews={3} finals={4} sent={5} "+
+                        "verified={6} retired={7} released={8} worker_alive={9}",offlineCase,language,
+                        spoken?"synthetic":id==1414?"declined":"controlled",previews,
+                        spoken?trace.Heard.Count(h=>h.Final):0,trace.Calls,trace.Receipts,retired,
+                        voice.CaptureReleased,offlineVoice==worker && worker.Available);
+                    Require(offlineVoice==worker && worker.Available && offlineChinese==Ui.Chinese && retired &&
+                        (id!=1414 || voice.PortableTranscribe==null),"The worker or offline toggle lease changed unexpectedly.");
+                    if(spoken)Require(trace.Quick && previews>0 &&
+                        trace.Audio.Any(m=>m.Stage=="return" && m.Voiced>0 && m.Bytes>0) &&
+                        !trace.Audio.Any(m=>m.Stage=="error") && trace.Heard.All(h=>h.Phrase==1) &&
+                        previews==trace.Heard.Count(h=>!h.Final && h.Voiced>0),
+                        "Missing or failed offline preview for this recording.");
+                }
                 if(ToggleLead(id)!=0)Require(session.Final && !session.Confirmed && !session.Intent.Claimed &&
                     !session.Verified && trace.Stages.All(stage=>stage=="bound"),
                     "The shifted near-match authorized or dispatched a checkbox change.");

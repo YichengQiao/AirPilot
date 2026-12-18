@@ -16,7 +16,11 @@ param(
     [ValidateRange(1601,1613)][int[]]$PlannerCase,
     [ValidateRange(1701,1704)][int[]]$PointerCase,
     [ValidateRange(1705,1711)][int[]]$PointerDriveCase,
-    [ValidateRange(1826,1838)][int[]]$OfflineSpeechCase,
+    [ValidateScript({ ($_ -ge 1826 -and $_ -le 1838) -or $_ -in @(
+        2701,2703,2707,2709,2713,2720,2721,2723,2724,2730,2732
+        2803,2820,2835,2836,2840,2841,2842,2843
+        3403,3410,3411,3414,3417,3418,3425,3426,3430,3431,3435,3436
+    ) })][int[]]$OfflineSpeechCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',

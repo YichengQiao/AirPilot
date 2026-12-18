@@ -213,7 +213,8 @@ namespace AirPilot
         int voiced, silence;
         bool speaking, openingScroll;
         int tailOffers, resumedVoice, missingLead;
-        readonly bool padCommandLead;
+        readonly bool padCommandLead,fineScroll;
+        readonly ScrollOnset scrollOnset;
         const int EndSilence=650*32;
         const int RollingBytes=6*SpeechAudio.BytesPerSecond, DictationBytes=12*SpeechAudio.BytesPerSecond;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst, fullPreviewInterval;
@@ -223,7 +224,8 @@ namespace AirPilot
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
               bool fastPreview = false, bool scrollControl = false, bool independentDictation = false,
               bool shareDecoder = false, bool fullDictation = false, bool shortFrames = false, bool toggleControl = false,
-              bool screenBackground = false, bool padCommandLead = false)
+              bool screenBackground = false, bool padCommandLead = false, bool nativeScroll = false,
+              bool nativeEnglishDictation = false)
         {
             this.live = live;
             this.emit = emit;
@@ -233,7 +235,9 @@ namespace AirPilot
             this.screenBackground=screenBackground && live && !scrollControl && !fullDictation && !toggleControl;
             this.padCommandLead=padCommandLead && this.screenBackground;
             quickToggle=toggleControl && fastPreview && scrollControl && shortFrames;
-            this.shortFrames=quickToggle || (shortFrames && fastPreview && scrollControl && !shareDecoder);
+            fineScroll=nativeScroll && !toggleControl && shortFrames && fastPreview && scrollControl;
+            if(fineScroll)scrollOnset=new ScrollOnset();
+            this.shortFrames=quickToggle || (shortFrames && fastPreview && scrollControl && (!shareDecoder || fineScroll));
             // The separate local hint decoder can overlap the first two
             // dictation hypotheses with the start of the phrase. Return to
             // normal cadence afterwards. Shared final decoders keep priority.
@@ -242,25 +246,33 @@ namespace AirPilot
             nextPreview = this.shortFrames ? SpeechAudio.BytesPerSecond*4/10 : firstPreview;
             // Look for two matching directions early. Back off sooner when
             // the same local decoder also has to handle the final audio.
-            scrollBurst = fastPreview && scrollControl ? SpeechAudio.BytesPerSecond * (shareDecoder ? 1 : 2) : 0;
+            scrollBurst = fastPreview && scrollControl ? SpeechAudio.BytesPerSecond * (shareDecoder && !fineScroll ? 1 : 2) : 0;
             openingScroll=scrollBurst>0;
-            pairedHints=openingScroll && shareDecoder?4:0;
+            pairedHints=openingScroll && shareDecoder && !fineScroll?4:0;
             previewInterval = SpeechAudio.BytesPerSecond * (fastPreview ? (scrollControl && !shareDecoder ? 2 : 3) : 8) / 10;
             secondInterval=early?SpeechAudio.BytesPerSecond/5:previewInterval;
             // A stable dictation draft must still start at the beginning of
             // the phrase. Slow down as the prefix grows, especially when
             // previews and the final utterance share one decoder.
             if(live && fastPreview && fullDictation && !scrollControl)
-                fullPreviewInterval=SpeechAudio.BytesPerSecond*(shareDecoder?10:6)/10;
+                // English punctuation can oscillate for seconds. Give the local
+                // worker more chances to establish three exact matches without
+                // increasing the six-second cap on ordinary rolling previews.
+                fullPreviewInterval=SpeechAudio.BytesPerSecond*(nativeEnglishDictation?15:shareDecoder?20:12)/20;
             quietPreview=firstPreview;
         }
         // A separate local recognizer can consume a quick pair per 200 ms
         // cycle. Space out the intermediate preview and use the next real
         // capture block for the pair. Don't replay missed deadlines.
-        static int NextScrollSample(int length)
+        int NextScrollSample(int length)
         {
             const int frame=SpeechAudio.BytesPerSecond/40, cycle=8*frame;
             int phase=(length+cycle/2)%cycle;
+            // During the first half-second of direction recognition, split
+            // the two 100 ms gaps. The native queue can discard either hint
+            // if it falls behind. Only fresh voiced audio can count twice.
+            if(fineScroll && length>=20*frame && length<38*frame && phase>=3*frame && phase<5*frame)
+                return 5*frame-phase;
             int next=phase<3*frame?3*frame:phase<7*frame?7*frame:cycle;
             return next-phase;
         }
@@ -324,6 +336,36 @@ namespace AirPilot
             }
             return true;
         }
+        // A soft 25 ms syllable boundary can split a pair of otherwise
+        // voiced 50 ms blocks. Keep the original energy test for onset only.
+        // Require loud endpoints spanning at least 100 ms. When the fourth
+        // block is soft, allow one more block to confirm the onset. Never
+        // assign voiced progress or a direction vote to the soft block.
+        sealed class ScrollOnset
+        {
+            readonly long[] powers=new long[5],times=new long[5];
+            const long threshold=180*180;
+            int count;
+            internal bool Add(long power,long at,ref long onset)
+            {
+                if(count==powers.Length) {
+                    Array.Copy(powers,1,powers,0,4);
+                    Array.Copy(times,1,times,0,4);
+                    count--;
+                }
+                times[count]=at;
+                powers[count++]=power;
+                if(power<threshold)return false;
+                for(int i=0;i+4<=count;i++) {
+                    if(powers[i]<threshold || powers[i]+powers[i+1]<2*threshold ||
+                        powers[i+2]+powers[i+3]<2*threshold)continue;
+                    onset=times[i];
+                    count=0;
+                    return true;
+                }
+                return false;
+            }
+        }
         internal void Add(byte[] pcm)
         {
             AddAt(pcm,Stopwatch.GetTimestamp());
@@ -346,13 +388,16 @@ namespace AirPilot
             {
                 lead.Enqueue(pcm);
                 if (lead.Count > (shortFrames?12:6)) lead.Dequeue();
-                voiced = loud ? voiced + 1 : 0;
-                // Confirm after 100 ms of voiced frames, but date it from
-                // the first. A burst of buffered PCM must not backdate a
-                // frame past the preceding delivery or the capture session.
-                if(voiced==1)firstLoudAt=Math.Max(prior,
-                    receivedAt-(long)pcm.Length*Stopwatch.Frequency/SpeechAudio.BytesPerSecond);
-                if (voiced < (shortFrames?4:2)) return;
+                // Don't backdate a frame past the preceding delivery or
+                // the beginning of this capture session.
+                long at=Math.Max(prior,receivedAt-(long)pcm.Length*Stopwatch.Frequency/SpeechAudio.BytesPerSecond);
+                if(fineScroll) {
+                    if(!scrollOnset.Add(power,at,ref firstLoudAt))return;
+                } else {
+                    voiced=loud?voiced+1:0;
+                    if(voiced==1)firstLoudAt=at;
+                    if(voiced<(shortFrames?4:2))return;
+                }
                 speaking = true;
                 var started=Started;
                 if(started!=null)started(firstLoudAt);
@@ -426,7 +471,8 @@ namespace AirPilot
                     opening=true;
                     interval=SpeechAudio.BytesPerSecond*(pairedHints%2==0?3:1)/20;
                     pairedHints--;
-                } else interval=length<scrollBurst?SpeechAudio.BytesPerSecond*3/20:
+                } else interval=length<(fineScroll && !openingScroll?SpeechAudio.BytesPerSecond:scrollBurst)?
+                    SpeechAudio.BytesPerSecond*3/20:
                     nextPreview==firstPreview?secondInterval:previewInterval;
                 nextPreview=length+interval;
                 quietPreview=opening || extended?nextPreview:length+interval/2;

@@ -928,7 +928,10 @@ internal static partial class VoiceTests
     {
         const int frame=800, voicedEnd=93, quietFrames=26;
         var opening=new[]{400,500,575,675,700,775,875,900,975,1075,1225,1375,1525,1675,1825,1975,2125,2325};
+        var nativeOpening=new[]{400,500,575,625,675,700,775,825,875,900,975,1075,1225,1375,1525,1675,1825,1975,2125};
         var later=new[]{500,650,800,950,1100,1250,1400,1550,1700,1850,2000,2200};
+        var sharedLater=new[]{500,650,800,950,1100,1400,1700,2000,2300};
+        foreach(bool native in new[]{false,true})
         foreach(short edge in new short[]{10,-10,11,-11}) {
             // Eight quiet blocks plus four loud blocks fill the 300 ms
             // onset buffer. A soft consonant at the very end of the first
@@ -955,7 +958,7 @@ internal static partial class VoiceTests
                     "Voiced progress included trimming, padding or trailing silence");
                 progress.Add(detector.LastVoiced);
                 if(position<=voicedEnd)samples.Add(position*25);
-            },()=>starts++,fastPreview:true,scrollControl:true,shortFrames:true)) {
+            },()=>starts++,fastPreview:true,scrollControl:true,shortFrames:true,shareDecoder:native,nativeScroll:native)) {
                 for(phrase=0;phrase<2;phrase++) {
                     samples.Clear();progress.Clear();
                     // This 75 ms spike must neither start a phrase nor survive
@@ -967,11 +970,42 @@ internal static partial class VoiceTests
                         Check(starts==phrase+(position>=12?1:0),"Expected 100 ms of speech before onset");
                         Check(finals==phrase+(position==blocks.Length?1:0),"Expected 650 ms of silence before final");
                     }
-                    Check(samples.SequenceEqual(phrase==0?opening:later),"Short scroll cadence or reset changed");
+                    var expected=phrase==0?(native?nativeOpening:opening):(native?sharedLater:later);
+                    Check(samples.SequenceEqual(expected),"Short scroll cadence or reset changed "+native+" / "+phrase+" / "+string.Join(",",samples));
                     Check(detector.LastVoiced==0,"Voiced progress survived a completed phrase");
-                    if(phrase==0)Check(progress.Count==opening.Length+1 && progress.Last()==progress[opening.Length-1],
+                    // The shared decoder's last regular preview precedes the final
+                    // 200 ms of speech. Tail silence cannot add voiced progress.
+                    if(phrase==0)Check(progress.Count==samples.Count+1 && progress.Last()==voicedEnd*frame &&
+                        progress.Last()-progress[samples.Count-1]==(native?8:0)*frame,
                         "A quiet-tail preview supplied a new direction vote");
                 }
+            }
+        }
+        // A 75 ms spike followed by silence must not freeze motion. A
+        // softer syllable inside two voiced 50 ms pairs must still do so,
+        // even on the next phrase. Neither path can invent a direction vote.
+        var soft=Enumerable.Repeat(BitConverter.GetBytes((short)120),400).SelectMany(b=>b).ToArray();
+        var strong=Enumerable.Repeat(BitConverter.GetBytes((short)250),400).SelectMany(b=>b).ToArray();
+        var silence=new byte[frame];
+        int onsets=0,ends=0;
+        using(var uneven=new SpeechSegments(true,a=>ends++,null,()=>onsets++,
+            fastPreview:true,scrollControl:true,shortFrames:true,shareDecoder:true,nativeScroll:true)) {
+            foreach(int i in new[]{0,1,2}) {
+                for(int j=0;j<3;j++)uneven.Add(strong);
+                for(int j=0;j<12;j++)uneven.Add(silence);
+                Check(onsets==i && uneven.LastVoiced==0,"A short pulse triggered a native scroll command");
+                uneven.Add(strong);
+                uneven.Add(i==0?strong:soft);
+                uneven.Add(strong);
+                Check(onsets==i,"Native scroll started before 100 ms");
+                if(i!=2) {
+                    uneven.Add(soft);
+                    Check(onsets==i && uneven.LastVoiced==0,"A soft tail supplied voiced progress");
+                }
+                uneven.Add(strong);
+                Check(onsets==i+1 && uneven.LastVoiced==12*frame,"An uneven spoken interruption was ignored");
+                for(int j=0;j<26;j++)uneven.Add(silence);
+                Check(ends==i+1 && uneven.LastVoiced==0,"An uneven scroll phrase did not close");
             }
         }
         // A non-scrolling client must keep its ordinary 50 ms source and padding.
@@ -990,7 +1024,8 @@ internal static partial class VoiceTests
         const int frame=1600, padding=6*frame;
         var frames=Enumerable.Range(1,260).Select(i=>Enumerable.Repeat((byte)(1+i%100),frame).ToArray()).ToArray();
         var quiet=new byte[frame];
-        foreach(bool shared in new[]{true,false}) {
+        foreach(int route in new[]{0,1,2}) {
+            bool shared=route!=1, nativeEnglish=route==2;
             var lengths=new List<int>();
             var queue=new WhisperQueue(!shared);
             byte[] final=null;
@@ -1001,9 +1036,11 @@ internal static partial class VoiceTests
                     a.Skip(count*frame).All(b=>b==0),"Truncated or unbounded dictation preview");
                 lengths.Add(count);
                 queue.Preview(a);
-            },null,true,independentDictation:!shared,shareDecoder:shared,fullDictation:true)) {
+            },null,true,independentDictation:!shared,shareDecoder:shared,fullDictation:true,
+                nativeEnglishDictation:nativeEnglish)) {
                 foreach(var pcm in frames)detector.Add(pcm);
-                Check(lengths.Where(n=>n>120).SequenceEqual(shared?new[]{124,144,164,184,204,224}:
+                Check(lengths.Where(n=>n>120).SequenceEqual(nativeEnglish?
+                    new[]{124,139,154,169,184,199,214,229}:shared?new[]{124,144,164,184,204,224}:
                     new[]{126,138,150,162,174,186,198,210,222,234}),"Extended dictation exceeded its decoder budget");
                 for(int i=0;i<13;i++)detector.Add(quiet);
                 queue.End();
@@ -1017,7 +1054,8 @@ internal static partial class VoiceTests
             // leave the decoder available for the full recording.
             int longest=0;
             using(var detector=new SpeechSegments(true,a=>{},a=>longest=Math.Max(longest,a.Length),
-                null,true,independentDictation:!shared,shareDecoder:shared,fullDictation:true)) {
+                null,true,independentDictation:!shared,shareDecoder:shared,fullDictation:true,
+                nativeEnglishDictation:nativeEnglish)) {
                 foreach(var pcm in frames.Take(shared?123:125))detector.Add(pcm);
                 for(int i=0;i<13;i++)detector.Add(quiet);
                 Check(longest>0 && longest<=120*frame+padding,"Silence started a long preview");

@@ -176,7 +176,9 @@ namespace AirPilot
                 if(i==0) {
                     await GuideWait(()=>scrollMoves.Count>0 && Interlocked.Read(ref firstScrollVerified)>=0,
                         "No movement while speaking.");
-                    firstEnd=end;
+                    // Retain the historical comparison and enforce the earlier
+                    // endpoint if the active 25 ms capture ends sooner.
+                    firstEnd=OfflineActionLab && voice.FineScroll?Math.Min(end,start+labSpeech.ShortFrameEnd):end;
                     Desktop.ScrollTiming=null;
                     ScrollDispatch sent;
                     long finalAt;
@@ -440,15 +442,76 @@ namespace AirPilot
                 Console.WriteLine("Opening inspection stopped by {0}. Provider calls 0.",edge?"edge":"empty hint");
             } finally { release.TrySetResult(true);Desktop.ScrollTiming=null; }
         }
+        // The offline cases use the same commands, PCM, approval and timing
+        // gates as the original cases. No voice events are synthesized here.
+        bool NativeScrollRoute(PortableSpeech worker)
+        {
+            return worker!=null && offlineVoice==worker && offlineChinese==Ui.Chinese &&
+                voice.PortableTranscribe!=null && voice.PortableTranscribe.Target==worker &&
+                voice.Language==(Ui.Chinese?"zh-CN":"en-US") && voice.Model=="sensevoice" &&
+                string.IsNullOrEmpty(voice.Endpoint) && string.IsNullOrEmpty(voice.HintEndpoint) &&
+                string.IsNullOrEmpty(voice.Key) && voice.WhisperPartials && voice.LocalDictationPreviews;
+        }
+
+        async Task OfflineScrollExercise(Shot initial,int id,string name)
+        {
+            bool preview=id==803,controlled=id==843;
+            int count=preview || controlled?0:id==840?2:id==841?3:5;
+            var worker=offlineVoice;
+            Require((preview || controlled || id==820 || id==835 || id==836 || id==840 || id==841 || id==842) &&
+                FixtureDesktop.IsSpokenScroll(id)==(count>0) && FixtureDesktop.PrivateWorker &&
+                prefs.Provider=="local" && !prefs.Bilingual && !prefs.Speak && string.IsNullOrEmpty(prefs.SpeechEndpoint) &&
+                string.IsNullOrEmpty(prefs.SpeechKey) && worker!=null && worker.Available && offlineChinese==Ui.Chinese &&
+                labSpeech!=null && labSpeech.KeepAlive && voice.CaptureReleased && voice.PortableTranscribe==null &&
+                !recording && !live && job==null && decision==null && approvals==0 && cancellations==0 &&
+                !takeover.Armed && !LiveInputActive && Volatile.Read(ref Desktop.ScrollProviderCalls)==0,
+                "Expected a new private offline scrolling fixture.");
+            FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
+            using(var child=System.Diagnostics.Process.GetProcessById(worker.ProcessId))
+                Require(!child.HasExited && child.MainModule.FileName==System.Reflection.Assembly.GetExecutingAssembly().Location,
+                    "Expected the fixture's own speech worker.");
+
+            int sound=voice.OnsetVersion,starts=0,partials=0,finals=0,errors=0;
+            Action<int> began=n=>{ if(n!=++starts || !NativeScrollRoute(worker))errors++; };
+            Action<int,string> hint=(n,text)=>{
+                if(n!=starts || !NativeScrollRoute(worker))errors++;
+                if(!string.IsNullOrWhiteSpace(text))partials++;
+            };
+            Action<int,string> ready=(n,text)=>{
+                if(n!=++finals || n!=starts || string.IsNullOrWhiteSpace(text) || !NativeScrollRoute(worker))errors++;
+            };
+            Action<string> failed=message=>errors++;
+            voice.PhraseStarted+=began;voice.PhrasePartial+=hint;voice.PhraseReady+=ready;voice.Error+=failed;
+            try {
+                await ScrollExercise(initial,id,name);
+                await GuideWait(()=>voice.CaptureReleased,"Offline scroll still capturing.",2000);
+                Require(errors==0 && starts==count && voice.OnsetVersion==sound+count &&
+                    (count==0?partials==0 && finals==0 && scrollStop==0:
+                        partials>=2 && finals>=count-1 && finals<=count && scrollStop==count) &&
+                    offlineVoice==worker && worker.Available && (preview?voice.PortableTranscribe==null:NativeScrollRoute(worker)) &&
+                    approvals==(preview?0:1) && cancellations==(preview?1:0) &&
+                    job==null && decision==null && !recording && !live && !LiveInputActive && !takeover.Armed,
+                    "Unexpected offline scroll route, speech evidence, approval or stop.");
+            } finally {
+                voice.PhraseStarted-=began;voice.PhrasePartial-=hint;voice.PhraseReady-=ready;voice.Error-=failed;
+                Console.WriteLine("Offline scroll case={0} lang={1} source={2} starts={3} partials={4} finals={5} "+
+                    "errors={6} stop={7} released={8} provider_calls={9} verified={10} events=[{11}]",id,L("zh","en"),
+                    preview?"preview":controlled?"silent":"pcm",starts,partials,finals,errors,scrollStop,voice.CaptureReleased,
+                    Volatile.Read(ref Desktop.ScrollProviderCalls),scrollMoves.Count,events);
+            }
+        }
+
         async Task ScrollExercise(Shot initial,int id,string name)
         {
             bool synthesized=FixtureDesktop.IsSpokenScroll(id);
             bool midpoint=FixtureDesktop.StartsAtMiddle(id);
             bool page=FixtureDesktop.IsDocumentCase(id) && id!=821;
             if(page)name=L("整页","Whole page");
-            if(synthesized)Require(prefs.Bilingual,"Use the two local speech services.");
-            else prefs.PreferWindowsSpeech=false;
-            if(id>=840 && id<=842) {
+            if(!OfflineActionLab) {
+                if(synthesized)Require(prefs.Bilingual,"Use the two local speech services.");
+                else prefs.PreferWindowsSpeech=false;
+            }
+            if(!OfflineActionLab && id>=840 && id<=842) {
                 Require(FixtureDesktop.PrivateWorker && synthesized && prefs.Provider=="local" && !prefs.PreferWindowsSpeech &&
                     prefs.SpeechKey=="" && prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
                     prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1") && labSpeech!=null && labSpeech.KeepAlive,
@@ -496,6 +559,10 @@ namespace AirPilot
             }
             Require(decision!=null && !recording && !takeover.Armed && mode=="background" && LabNotices().Contains(name) &&
                 LabNotices().Contains("30"),"No specific review / "+LabNotices());
+            if(OfflineActionLab)Require(voice.CaptureReleased && voice.PortableTranscribe==null && scrollSends==0 &&
+                Volatile.Read(ref Desktop.ScrollProviderCalls)==0 &&
+                LabNotices().Contains("SenseVoice · "+(Ui.Chinese?"zh-CN":"en-US")+" · "+L("离线","Offline")),
+                "Missing offline recognizer disclosure or premature capture.");
             firstReview=labTimer.ElapsedMilliseconds;
             var allow=button(L("允许语音滚动","Allow voice scrolling"));
             if(!allow.IsEnabled) {
@@ -522,6 +589,12 @@ namespace AirPilot
             Require(session!=null && session.Region.WholePage==page && ScrollLabel(session.Region)==name &&
                 (midpoint?Math.Abs(session.Region.Position-50)<=0.25:session.Region.Position==0) && takeover.Armed &&
                 recording && live && !heardViews.Any(),"Unexpected scroll source / "+LabNotices());
+            if(OfflineActionLab) {
+                await GuideWait(()=>job==null || !voice.CaptureReleased,"No isolated capture for offline scrolling.");
+                Require(job!=null && scrolling==session && NativeScrollRoute(offlineVoice) && offlineVoice.Available &&
+                    scrollSends==0 && Volatile.Read(ref Desktop.ScrollProviderCalls)==0,
+                    "The approved offline route was not selected before the first phrase.");
+            }
             if(id==834 || id==840 || id==841) { await StationaryScrollAudio(session,id);return; }
             if(synthesized) {
                 try { await ScrollAudio(session,id); }
@@ -716,6 +789,7 @@ namespace AirPilot
             Require(demo && Preferences.Isolated && shortcuts==null && SameFixture(initial) && mode=="background",
                 "Only the isolated form may be scrolled.");
             string name=L("项目列表","Item list");
+            if(OfflineActionLab) { await OfflineScrollExercise(initial,id,name);return; }
             if(id!=801){await ScrollExercise(initial,id,name);return;}
             labTimer.Start();
             var list=await Task.Run(()=>Desktop.ScrollRegions(initial,CancellationToken.None));

@@ -58,6 +58,10 @@ namespace AirPilot
         // Only valid inside PhrasePartial. Zero means no measured PCM offset
         // (for example, Windows speech recognition).
         internal int ScrollVoiced { get; private set; }
+        internal bool FineScroll
+        {
+            get { lock(gate)return active!=null && active.NativeScroll; }
+        }
         internal event Action<int,string> PhraseReady;
         // Optional evidence for one final, scoped to delivery on the UI
         // thread. Keep the recognizer's original transcript unchanged.
@@ -595,7 +599,13 @@ namespace AirPilot
             // Capture on a separate worker so SAPI startup and local HTTP inference
             // do not drop the beginning of the next phrase.
             internal bool QuickToggle { get { return ToggleEvidence!=null && localDictationPreviews && host.shortFrames!=null; } }
-            bool ShortCapture { get { return QuickToggle || (Freeze!=null && hintEndpoint!=null && host.shortFrames!=null); } }
+            // The native English recognizer can consume the same fine-grained
+            // scroll prefixes as the separate English preview service. It still
+            // has one decoder and must prioritize finals over pending hints.
+            internal bool NativeScroll { get { return portable!=null && !chinese && Freeze!=null && ToggleEvidence==null &&
+                whisperPartials && host.shortFrames!=null; } }
+            bool ShortCapture { get { return QuickToggle || NativeScroll ||
+                (Freeze!=null && hintEndpoint!=null && host.shortFrames!=null); } }
             Task Produce(Action<byte[]> send, Action end)
             {
                 return Task.Factory.StartNew(() =>
@@ -1017,7 +1027,8 @@ namespace AirPilot
                     scrollControl:Freeze!=null,independentDictation:DictationLimit>0 && hintEndpoint!=null,
                     shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews,shortFrames:ShortCapture,
                     toggleControl:QuickToggle,screenBackground:screenBackground,
-                    padCommandLead:portable!=null && language=="en-US"))
+                    padCommandLead:portable!=null && language=="en-US",nativeScroll:NativeScroll,
+                    nativeEnglishDictation:portable!=null && language=="en-US" && DictationLimit>0))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     if(Commands)detector.FramePower+=Measure;

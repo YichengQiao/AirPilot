@@ -69,6 +69,32 @@ namespace AirPilot
             return await InspectLab("",value,string.Concat(Enumerable.Repeat(" notes",count)));
         }
 
+        void CheckNativeDictation(bool review)
+        {
+            string language=Ui.Chinese?"zh-CN":"en-US";
+            Require(offlineVoice!=null && offlineVoice.Available && offlineChinese==Ui.Chinese &&
+                !prefs.Bilingual && string.IsNullOrEmpty(prefs.SpeechEndpoint) && string.IsNullOrEmpty(prefs.SpeechKey),
+                "Expected the isolated offline worker without an HTTP profile.");
+            if(review) {
+                Require(LabNotices().Contains("SenseVoice · "+language+" · "+L("离线","Offline")) &&
+                    !voice.DictationOpen && !takeover.Armed && approvals==0,"Wrong offline recognizer or premature grant.");
+                return;
+            }
+            Require(voice.PortableTranscribe!=null && voice.PortableTranscribe.Target==offlineVoice &&
+                voice.Language==language && voice.Model=="sensevoice" && voice.LocalDictationPreviews &&
+                voice.WhisperPartials && string.IsNullOrEmpty(voice.Endpoint) && string.IsNullOrEmpty(voice.Key) &&
+                string.IsNullOrEmpty(voice.HintEndpoint),"The approved offline speech route changed.");
+        }
+
+        async Task OpenDictationCommand()
+        {
+            if(!OfflineActionLab) { await OpenLabSpeech();return; }
+            CheckListeningButton(handsFree);
+            SwitchClick(handsFree);
+            await GuideWait(()=>voice.CommandSession() && !voice.CaptureReleased,"Offline command capture did not open.");
+            CheckNativeDictation(false);
+        }
+
         async Task StopSecondDraft()
         {
             var ready=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -135,10 +161,11 @@ namespace AirPilot
             }
         }
 
-        async Task TwoPhraseLab(int id)
+        async Task TwoPhraseLab(Shot initial,int id)
         {
             dictationMetricsOnly=true;
             bool spoken=id==724 || id==730 || id==732,command=id==730;
+            bool nativePair=OfflineActionLab && (id==724 || id==732);
             string request=L("听写两句到备注","Dictate two sentences into Notes");
             string label=L("备注","Notes"),permission=L("允许听写两句","Dictate two phrases");
             string first=L("明天上午我们一起讨论新的项目计划和下周的工作安排",
@@ -147,7 +174,7 @@ namespace AirPilot
             byte[] a=null,b=null;
             PairedAudio track=null;
             if(spoken) {
-                Require(prefs.Bilingual && labSpeech.KeepAlive,"Two local recognizers and an isolated source are required.");
+                Require((OfflineActionLab || prefs.Bilingual) && labSpeech.KeepAlive,"Local recognition and an isolated source are required.");
                 a=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,first));
                 b=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,second));
                 if(id==732) {
@@ -168,6 +195,16 @@ namespace AirPilot
             }
             int starts=0,closed=0,writes=0,directWrites=0,errors=0;
             var transcripts=new List<string>();
+            // Observe each stream independently. PhraseReady can run after
+            // the cockpit has already retired the recording for final 2.
+            var segmentIds=new List<int>();
+            var taggedFinals=new List<Tuple<int,string>>();
+            Action<int> segment=segmentIds.Add;
+            Action<int,string> tagged=(number,text)=>taggedFinals.Add(Tuple.Create(number,text));
+            if(nativePair) {
+                voice.DictationSegmentClosed+=segment;
+                voice.PhraseReady+=tagged;
+            }
             var pairs=new List<Tuple<int,string,string,long>>();
             var receipts=new List<Tuple<DictationSession,string,int,long>>();
             var sessions=new HashSet<int>();
@@ -235,7 +272,7 @@ namespace AirPilot
             try {
                 if(command) {
                     var pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,request));
-                    await OpenLabSpeech();
+                    await OpenDictationCommand();
                     await SayLab(launch,request,pcm);
                     command=false;
                     string name;int count;
@@ -265,6 +302,7 @@ namespace AirPilot
                 var allow=Elements(feed).OfType<Button>().Single(x=>permission.Equals(x.Content));
                 await GuideWait(()=>allow.IsEnabled && overlay!=null && overlay.Painted,"No two-phrase consent.");
                 await DictationFieldLab("",0);
+                if(OfflineActionLab)CheckNativeDictation(true);
                 Require(decision!=null && !decision.Task.IsCompleted && recording==(id==730) && !voice.DictationOpen &&
                     starts==0 && closed==0 && transcripts.Count==0 && errors==0 &&
                     Volatile.Read(ref writes)==0,"Premature two-phrase capture or edit.");
@@ -293,6 +331,10 @@ namespace AirPilot
                 int generation=voiceGeneration,sequence=dispatchSequence;
                 Require(one!=null && one.Number==1 && one.Total==2 && one.Prefix==null && recording && live &&
                     generation>beforeApproval && takeover.Owns(owner) && decision==null,"Unexpected first grant.");
+                if(OfflineActionLab) {
+                    CheckNativeDictation(false);
+                    Require(one.Continuous && one.Next!=null && !voice.CommandSession(),"Missing paired native capture.");
+                }
                 firstGeneration=generation;
                 if(spoken) {
                     observed=one.State;
@@ -361,6 +403,7 @@ namespace AirPilot
                         "Second recording ended or advanced without speech.");
                     if(spoken) {
                         prompted=two;
+                        if(OfflineActionLab)CheckNativeDictation(false);
                         secondAt=labTimer.ElapsedMilliseconds;
                         labSpeech.Say(b);
                         secondEnd=secondAt+labSpeech.SpeechEnd;
@@ -485,14 +528,34 @@ namespace AirPilot
                     verifiedFinals==(spoken?2:id==725?0:1),"A grant or unexpected terminal result survived.");
                 if(!spoken) { DictationPartial(1,"Late draft");SpeechReady(1,"Late final"); }
                 await Task.Delay(350);
-                await DictationFieldLab(value,expectedWrites+external);
+                var settled=await DictationFieldLab(value,expectedWrites+external);
                 Require(Volatile.Read(ref writes)==expectedWrites && Volatile.Read(ref directWrites)==expectedWrites &&
                     !recording && voice.CaptureReleased && job==null && decision==null,
                     "Unreleased source, extra edit, retry or command after recording ended.");
+                if(nativePair) {
+                    var ids=new[]{1,2};
+                    var approved=One(initial,"field",label);
+                    var actualField=One(settled,"field",label);
+                    Console.WriteLine("Native pair case={0} boundaries=[{1}] finals=[{2}]",
+                        id+2000,string.Join(",",segmentIds),string.Join(",",taggedFinals.Select(t=>t.Item1)));
+                    Require(segmentIds.SequenceEqual(ids) && taggedFinals.Select(t=>t.Item1).SequenceEqual(ids) &&
+                        taggedFinals.Select(t=>t.Item2).SequenceEqual(transcripts) && starts==2 && closed==1 && errors==0 &&
+                        voice.OnsetVersion==beforeCapture+2 && dispatchSequence==sequence,
+                        "A native phrase boundary or transcript was lost, repeated or mislabeled.");
+                    Require(previous!=null && previous.Op=="set" && previous.Text==value &&
+                        !string.IsNullOrEmpty(approved.RuntimeKey) && previous.RuntimeKey==approved.RuntimeKey &&
+                        actualField.RuntimeKey==approved.RuntimeKey && previous.Surface==initial.Surface &&
+                        settled.Surface==initial.Surface,"The native receipt did not refer to the approved Notes field.");
+                }
+                if(OfflineActionLab)CheckNativeDictation(false);
                 if(firstDraft>=0)firstVerifiedMark=firstDraft;
                 Console.WriteLine("Two-phrase result case={0} verified_finals={1} writes={2} external={3} approvals={4}",
                     id,verifiedFinals,expectedWrites,external,approvals);
             } finally {
+                if(nativePair) {
+                    voice.DictationSegmentClosed-=segment;
+                    voice.PhraseReady-=tagged;
+                }
                 if(observed!=null)stateText.RemoveValueChanged(observed,observePrompt);
                 pairedReceipt=null;Desktop.DictationProviderProbe=null;Stop();
             }
@@ -502,14 +565,24 @@ namespace AirPilot
         {
             Require(demo && Preferences.Isolated && shortcuts==null && SameFixture(initial) && mode=="background",
                 "Only the isolated Edge fixture can be used.");
-            if(id>=724 && id<=732) { await TwoPhraseLab(id);return; }
+            bool offline=OfflineActionLab;
+            if(offline) {
+                Require(FixtureDesktop.PrivateWorker && labSpeech!=null && labSpeech.KeepAlive && !recording &&
+                    !live && voice.CaptureReleased && offlineVoice!=null && offlineVoice.Available && offlineChinese==Ui.Chinese &&
+                    !prefs.Bilingual && string.IsNullOrEmpty(prefs.SpeechEndpoint) && string.IsNullOrEmpty(prefs.SpeechKey) &&
+                    new[]{701,703,707,709,713,720,721,723,724,730,732}.Contains(id),"Unexpected native dictation fixture.");
+                Console.WriteLine("Native dictation case={0} lang={1} provider=SenseVoice input=synthetic",2000+id,L("zh","en"));
+            }
+            if(id>=724 && id<=732) { await TwoPhraseLab(initial,id);return; }
             var label=L("备注","Notes");
             var request=L("听写到备注","Dictate into Notes");
             string permission=L("允许听写一句","Dictate one phrase");
             var expected=L("明天上午我们一起讨论新的项目计划和下周的工作安排",
                 "Tomorrow morning we will review the new project plan and prepare the meeting notes");
-            bool measured=id==720 || id==721 || id==723;
-            dictationMetricsOnly=id>=719;
+            bool measured=id==720 || id==721 || id==723 || offline;
+            dictationMetricsOnly=id>=719 || offline;
+            if(offline && id==703)expected=L("点击保存，然后改成周一。","Click Save, then change to Monday.");
+            if(offline && id==709)expected=L("停止","Stop");
             if(id==720)expected=L("今天下午我们一起去公园散步","We can take a walk in the park this afternoon");
             if(id==721)expected=L("星期五下午我们一起整理会议记录然后准备下周的活动计划",
                 "On Friday afternoon we will review the meeting notes and make a plan for next week");
@@ -517,7 +590,7 @@ namespace AirPilot
                 "Tomorrow morning we will review the new project plan and prepare the meeting notes and then we will discuss the next steps with the rest of the team before lunch and send a summary to everyone later in the day");
             bool audioCase=id==701 || id==713 || measured;
             var data=audioCase?await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,expected)):null;
-            if(audioCase)Require(prefs.Bilingual,"Use the local bilingual services for spoken dictation.");
+            if(audioCase)Require(offline || prefs.Bilingual,"Use the local bilingual services for spoken dictation.");
             else {
                 prefs.PreferWindowsSpeech=false;
                 prefs.SpeechEndpoint=Preferences.LocalVoiceUrl;
@@ -550,6 +623,8 @@ namespace AirPilot
                         // Neither the script nor the final is a source of drafts.
                         var current=DictationText.Final(text);
                         var draft=dictation.Pending;
+                        if(offline && id==723)Console.WriteLine("Long prefix lang={0} at_ms={1} length={2} offered={3} frozen={4}",
+                            L("zh","en"),now-audio,current==null?0:current.Length,draft==null?0:draft.Length,dictation.Text.Frozen);
                         if(!string.IsNullOrEmpty(draft) && priorPartial!=null && current!=null &&
                             priorPartial.StartsWith(draft,StringComparison.Ordinal) &&
                             current.StartsWith(draft,StringComparison.Ordinal)) {
@@ -584,9 +659,10 @@ namespace AirPilot
                     voice.Final+=text=>{spoken.Finals++;spoken.Final=labTimer.ElapsedMilliseconds;};
                     voice.PhraseMissed+=phrase=>spoken.Error="Missing command";
                     var start=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,request));
-                    await OpenLabSpeech();
+                    await OpenDictationCommand();
                     await SayLab(spoken,request,start);
                     Require(starts==1 && finals==1 && live && recording,"Missing initial spoken request.");
+                    if(offline)Require(Words(transcript)==Words(request),"Unexpected native dictation command.");
                     starts=finals=hints=0;transcript=null;
                 } else if(id==702) {
                     SelectMode("preview");
@@ -620,7 +696,8 @@ namespace AirPilot
                 await GuideWait(()=>allow.IsEnabled && overlay.Painted,"Approval never became available.");
                 if(dictationMetricsOnly) {
                     await DictationFieldLab("",0);
-                    Require(overlay!=null && overlay.InPlace && overlay.Painted && !recording && decision!=null &&
+                    if(offline)CheckNativeDictation(true);
+                    Require(overlay!=null && overlay.InPlace && overlay.Painted && recording==(id==713) && decision!=null &&
                         !decision.Task.IsCompleted && Volatile.Read(ref providerWrites)==0,"Premature dictation input.");
                 }
                 if(id==701)Ui.ToPng(frame,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"dictation-review-"+L("zh","en")+".png"),1.5);
@@ -640,6 +717,12 @@ namespace AirPilot
                 Require(recording && live && dictation!=null && takeover.Armed && job!=null && decision==null,
                     "No recording"+(dictationMetricsOnly?"":" / "+LabNotices()));
                 var d=dictation;
+                int sequence=dispatchSequence;
+                if(offline) {
+                    CheckNativeDictation(false);
+                    Require(voice.DictationOpen && !voice.CommandSession() && takeover.Owns(job) && d.Total==1 &&
+                        !d.Continuous && starts==0 && finals==0 && approvals==1,"Unexpected native dictation grant.");
+                }
                 if(audioCase || hold!=null || id==719) {
                     int ui=Thread.CurrentThread.ManagedThreadId;
                     Desktop.DictationProbe=stage=>{
@@ -698,6 +781,78 @@ namespace AirPilot
                         "Unexpected write, retry or success after an unverified edit / "+order);
                     Console.WriteLine("Dictation result case={0} lang={1} elapsed_ms={2} provider_writes={3} readback=True reported_success={4}",
                         id,L("zh","en"),elapsed,Volatile.Read(ref providerWrites),d.Verified);
+                } else if(offline && (id==707 || id==709)) {
+                    // A spoken halt revokes the writer on the decoder thread.
+                    // Its UI final may correctly be discarded after cancellation.
+                    var approvedOwner=job;
+                    var lease=approvedOwner.Token;
+                    var halt=voice.DictationHalt;
+                    var revoke=voice.RevokeInput;
+                    string haltWord=null;
+                    long stopped=-1;
+                    int sound=voice.OnsetVersion,revocations=0,detached=0,failures=0;
+                    Action<string> failed=message=>failures++;
+                    Action<int> missed=number=>failures++;
+                    Require(halt!=null && revoke!=null,"Missing production halt or revocation callback.");
+                    voice.Error+=failed;
+                    voice.PhraseMissed+=missed;
+                    if(id==709) {
+                        voice.DictationHalt=text=>{
+                            bool match=halt(text);
+                            if(match && Interlocked.CompareExchange(ref haltWord,text,null)==null)
+                                Interlocked.Exchange(ref stopped,labTimer.ElapsedMilliseconds);
+                            return match;
+                        };
+                        // The predicate alone is insufficient. Verify that
+                        // the original handler detached this exact owner, then
+                        // return its cancellation action untouched to VoiceInput.
+                        voice.RevokeInput=number=>{
+                            bool owned=takeover.Owns(approvedOwner) && !lease.IsCancellationRequested;
+                            var cancel=revoke(number);
+                            Interlocked.Increment(ref revocations);
+                            if(number==1 && owned && cancel!=null && !takeover.Armed)
+                                Interlocked.Increment(ref detached);
+                            return cancel;
+                        };
+                    }
+                    try {
+                        labSpeech.Say(data);
+                        long end=audio+labSpeech.SpeechEnd;
+                        if(id==707) {
+                            await GuideWait(()=>verifiedDrafts.Count>0 || job==null,"No real draft to stop.",12000);
+                            Require(job!=null && verifiedDrafts.Count==1 && offered.Contains(verifiedDrafts[0]) &&
+                                firstDraft>=audio && firstDraft<end && hints>=2 && voice.DictationOpen &&
+                                takeover.Owns(job),"No verified in-flight draft before stop.");
+                            var button=Elements(feed).OfType<Button>().Single(b=>L("停止听写","Stop dictation").Equals(b.Content));
+                            CheckListeningButton(button);
+                            stopped=labTimer.ElapsedMilliseconds;
+                            SwitchClick(button);
+                            Require(stopped<end && lease.IsCancellationRequested && !recording,"The stop button left capture active.");
+                        }
+                        await GuideWait(()=>job==null && voice.CaptureReleased,"Native dictation stop did not settle.",8500);
+                        elapsed=labTimer.ElapsedMilliseconds;
+                        await Task.Delay(350);
+                        int count=id==707?1:0;
+                        string retained=count==0?"":verifiedDrafts.Single();
+                        await DictationFieldLab(retained,count);
+                        Console.WriteLine("Native stop case={0} lang={1} spoken={2} detected_ms={3} released_ms={4} "+
+                            "starts={5} drafts={6} writes={7} approvals={8} halt_match={9} detached={10} errors={11}",id+2000,L("zh","en"),
+                            id==709,DictationOffset(stopped,audio),elapsed-audio,starts,verifiedDrafts.Count,
+                            Volatile.Read(ref providerWrites),approvals,Words(haltWord)==Words(expected),detached,failures);
+                        Require(starts==1 && d.Phrase==1 && voice.OnsetVersion==sound+1 && failures==0 &&
+                            lease.IsCancellationRequested && !takeover.Owns(approvedOwner) && approvals==1 && !d.Final && !d.Verified &&
+                            verifiedFinals==0 && verifiedDrafts.Count==count && Volatile.Read(ref providerWrites)==count &&
+                            previous==null && stopped>=audio && stopped<=elapsed &&
+                            (id==707?elapsed<end && finals==0 && dispatchSequence==sequence+1:
+                                revocations==1 && detached==1 && Words(haltWord)==Words(expected) &&
+                                (finals==0 || (finals==1 && Words(transcript)==Words(expected))) &&
+                                !d.Attempted && dispatchSequence==sequence),
+                            "No matching native stop, or an edit or command escaped cancellation.");
+                    } finally {
+                        if(id==709) { voice.DictationHalt=halt;voice.RevokeInput=revoke; }
+                        voice.Error-=failed;
+                        voice.PhraseMissed-=missed;
+                    }
                 } else if(audioCase) {
                     labSpeech.Say(data);
                     long end=audio+labSpeech.SpeechEnd;
@@ -768,6 +923,9 @@ namespace AirPilot
                     Require(boundaries,"Missing first draft timing boundaries.");
                     Require(preview,"Missing verified draft from consecutive hypotheses.");
                     Require(early,"First verified draft did not precede speech end.");
+                    if(offline)Require(dispatchSequence==sequence && previous!=null && previous.Text==transcript &&
+                        previous.RuntimeKey==One(initial,"field",label).RuntimeKey && verifiedFinals==1,
+                        "A native transcript became a command or changed the approved field.");
                 } else if(detach) {
                     // Simulate the interval between the hook detaching a
                     // grant and invoking its cancellation callback.
@@ -902,6 +1060,11 @@ namespace AirPilot
                 }
                 if(dictationMetricsOnly)Require(Volatile.Read(ref directWrites)==Volatile.Read(ref providerWrites),
                     "The test did not use the verified Edge provider.");
+                if(offline) {
+                    CheckNativeDictation(false);
+                    Require(voice.CaptureReleased && !voice.DictationOpen && liveInputFlight==null && !voice.CommandSession(),
+                        "A native capture or write outlived its grant.");
+                }
                 Require(!recording && !live && !takeover.Armed && job==null && decision==null && overlay==null &&
                     dictation==null && heardViews.Count==0 && !recent.Contains(verifiedPhrase) && input.Text=="",
                     "Recording, command or permission survived."+(dictationMetricsOnly?"":" / "+LabNotices()));

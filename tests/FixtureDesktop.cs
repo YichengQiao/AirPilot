@@ -96,9 +96,27 @@ namespace AirPilot
         {
             return (test>=818 && test<=824) || test==827 || (test>=831 && test<=843);
         }
+        // Add 2000 to an existing case to run the same page and action
+        // through Offline speech. Reject all non-enumerated combinations.
+        internal static bool IsOfflineAction(int test)
+        {
+            switch(test) {
+                case 2701: case 2703: case 2707: case 2709: case 2713: case 2720: case 2721: case 2723: case 2724: case 2730: case 2732:
+                case 2803: case 2820: case 2835: case 2836: case 2840: case 2841: case 2842: case 2843:
+                case 3403: case 3410: case 3411: case 3414: case 3417: case 3418: case 3425: case 3426: case 3430: case 3431: case 3435: case 3436:
+                    return true;
+                default: return false;
+            }
+        }
+        internal static bool IsOfflineSpeech(int test)
+        {
+            return (test>=1826 && test<=1838) || IsOfflineAction(test);
+        }
+        internal static int ActionFixture(int test) { return IsOfflineAction(test)?test-2000:test; }
+
         internal static bool RequiresPrivateDesktop(int test)
         {
-            return test==1008 || (test>=1826 && test<=1838) || IsSwitchCase(test) || IsToggleCase(test) || IsPlannerCase(test) ||
+            return test==1008 || IsOfflineSpeech(test) || IsSwitchCase(test) || IsToggleCase(test) || IsPlannerCase(test) ||
                 IsPointerCase(test) || IsPointerDrive(test) ||
                 (IsScrollCase(test) && test>=817) || (IsDictationCase(test) && test>=719);
         }
@@ -130,7 +148,7 @@ namespace AirPilot
             if(!int.TryParse(args[3],out test) || !int.TryParse(args[5],out port) || port<1024 || port>65535 ||
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
-                (test>=1826 && test<=1838 && (sense || bilingual)) ||
+                (IsOfflineSpeech(test) && (sense || bilingual)) ||
                 ((test==720 || test==721 || test==723 || test==724 || test==730 || (test>=732 && test<=740) || IsSpokenScroll(test) || test==1109 || test==1211 ||
                   test==1301 || test==1312 || test==1321 || test==1333 || test==1346 || test==1360 ||
                   test==1362 || test==1386 || test==1398 || test==1518 || test==1529 || test==1539 ||
@@ -140,7 +158,7 @@ namespace AirPilot
                   IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
-                !(test==1007 || test==1008 || test>=501 && test<=515 || (test>=1826 && test<=1838) || IsDictationCase(test) || IsScrollCase(test) ||
+                !(test==1007 || test==1008 || test>=501 && test<=515 || IsOfflineSpeech(test) || IsDictationCase(test) || IsScrollCase(test) ||
                   test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test) ||
                   IsToggleCase(test) || IsPlannerCase(test) || IsPointerCase(test) || IsPointerDrive(test)))
                 throw new InvalidOperationException("Expected an isolated guidance, speech or window switch case.");
@@ -148,7 +166,7 @@ namespace AirPilot
                 .Select(f=>Path.Combine(Environment.GetFolderPath(f),@"Microsoft\Edge\Application\msedge.exe"));
             var root=AppDomain.CurrentDomain.BaseDirectory;
             var page=Path.GetFullPath(Path.Combine(root,@"..\..\tests\fixtures\lab.html"));
-            var fixture=ScrollPage(page,test);
+            var fixture=ScrollPage(page,ActionFixture(test));
             string log=Path.GetFileName(args[4]);
             Guid result;
             if(!Named(GetProcessWindowStation(),"WinSta0") ||

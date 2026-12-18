@@ -69,10 +69,10 @@ namespace AirPilot
                 final?ScrollSpeech.Pace(text):0,voice.ScrollVoiced))return;
             s.OpeningPrefix=phrase==1 && !final && word==null && !s.Inspected && s.Region.WholePage &&
                 ScrollSpeech.Opening(text);
-            // With a shared decoder the next voiced sample can be a full
-            // 100 ms away. Let it wake the inspection when the pair is ready.
-            // A separate preview decoder can overlap binding with that sample.
-            bool sharedCandidate=voice.ScrollVoiced>0 && string.IsNullOrEmpty(voice.HintEndpoint) &&
+            // With 100 ms between hints, let the next voiced sample wake
+            // the inspection. For fine frames the first direction can start
+            // read-only binding. Sending still needs two fresh matching votes.
+            bool sharedCandidate=voice.ScrollVoiced>0 && !voice.FineScroll && string.IsNullOrEmpty(voice.HintEndpoint) &&
                 (word=="up" || word=="down") && s.Motion.Direction==0;
             if(phrase!=1 || final || (word!=null && !sharedCandidate))s.BindHint.TrySetResult(true);
             s.Words.Text=word==null && final ? L("没听清滚动口令，请重说。","Unclear scroll command. Please repeat.") :

@@ -389,7 +389,8 @@ namespace AirPilot
                     throw new InvalidOperationException("Invalid BrowserLab route or arguments.");
             } catch(Exception error) { Console.Error.WriteLine(error);return 1; }
             int id=int.Parse(args[3]), result=1;
-            if(id>=1826 && id<=1838)Cockpit.SetOfflineLab(id);
+            if(FixtureDesktop.IsOfflineSpeech(id))Cockpit.SetOfflineLab(id);
+            bool nativeAction=FixtureDesktop.IsOfflineAction(id);
             string testTemp=null, root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
             if(id==22 || id==23) {
                 testTemp=Path.Combine(root,"sheet-"+RunId);
@@ -402,8 +403,8 @@ namespace AirPilot
             var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
             var audio=new SpokenDesktop {KeepAlive=true};
             var host=new Cockpit(new Preferences { Chinese=args[2]=="zh", Review=true,
-                PreferWindowsSpeech=!sense, SpeechModel=sense?"sensevoice":"whisper-1",
-                SpeechEndpoint="http://127.0.0.1:18237/v1/audio/transcriptions" },
+                PreferWindowsSpeech=!sense && !nativeAction, SpeechModel=(sense || nativeAction)?"sensevoice":"whisper-1",
+                SpeechEndpoint=nativeAction?"":"http://127.0.0.1:18237/v1/audio/transcriptions" },
                 true,new VoiceInput(audio.Capture,audio.CaptureShortFrames))
                 { ShowActivated=false, Topmost=false };
             host.labSpeech=audio;
@@ -422,7 +423,7 @@ namespace AirPilot
                     else if(FixtureDesktop.IsPointerPractice(id))await host.PointerPracticeLab(id);
 #endif
                     else if(id==22) await host.SheetLab();
-                    else await Run(host,args[0],args[1],args[2],id);
+                    else await Run(host,args[0],args[1],args[2],FixtureDesktop.ActionFixture(id));
                     result=0;
                 } catch(Exception ex) { Console.Error.WriteLine(ex); }
                 finally {
@@ -432,7 +433,7 @@ namespace AirPilot
                     Console.WriteLine(row);
                     File.AppendAllText(args[4],row+Environment.NewLine,Encoding.UTF8);
                     host.Quit();
-                    if(id>=1826 && id<=1838)host.EndOfflineLab();
+                    if(FixtureDesktop.IsOfflineSpeech(id))host.EndOfflineLab();
                     app.Shutdown();
                 }
             };
@@ -750,8 +751,23 @@ namespace AirPilot
             bool correctionSuite=id>=1801 && id<=1825;
             bool pairedForm=(id>=1557 && id<=1577) ||
                 id==1580 || (id>=1586 && id<=1589);
-            bool backgroundForm=(fieldChange || correctionSuite || pairedForm || (id>=1831 && id<=1838)) && FixtureDesktop.PrivateWorker;
+            bool backgroundForm=(OfflineActionLab || fieldChange || correctionSuite || pairedForm || (id>=1831 && id<=1838)) && FixtureDesktop.PrivateWorker;
             if(backgroundForm)SelectMode("background");
+            // Opening the speech panel can take several seconds. Collect both
+            // initial accessibility samples only after the worker is ready.
+            if(OfflineActionLab) {
+                Require(id==FixtureDesktop.ActionFixture(offlineCase) && mode=="background" && !prefs.Bilingual &&
+                    string.IsNullOrEmpty(prefs.SpeechEndpoint) && !prefs.PreferWindowsSpeech && !prefs.SingleSense &&
+                    prefs.Provider=="local" && shortcuts==null && FixtureDesktop.PrivateWorker &&
+                    demo && Preferences.Isolated && target==fixture && labSpeech.KeepAlive,
+                    "Expected the original action fixture with isolated speech.");
+                FixtureDesktop.CheckWindow(new IntPtr(fixture.Handle),fixture.Pid);
+                await EnableLabOffline();
+                Require(offlineVoice!=null && offlineVoice.Available && offlineChinese==Ui.Chinese &&
+                    !live && !recording && voice.CaptureReleased && !picker && job==null && !takeover.Armed &&
+                    approvals==0 && decision==null && !labTimer.IsRunning,"Setup consumed the action or its approval.");
+                Console.WriteLine("Offline action case={0} fixture={1} recognition=SenseVoice lang={2}",offlineCase,id,L("zh","en"));
+            }
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
             var initial=await WaitForFixture(fixture,FixtureDesktop.IsTemporaryPointerCase(id)?id:0);
