@@ -136,7 +136,7 @@ namespace AirPilot
                 pending.Count==1 && candidate==0 && provisional==0 && revision==version;
         }
         // null means exactly one complete, still-current direction. A reader
-        // may check the live surface one more time. Zero ends this inspection.
+        // may repeat its bounded live checks. Zero ends this inspection.
         internal int? InspectedPair(ref int version)
         {
             lock(gate) {

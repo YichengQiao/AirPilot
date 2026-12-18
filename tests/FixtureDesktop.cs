@@ -84,7 +84,7 @@ namespace AirPilot
         }
         internal static bool InitiallyChecked(int test) { return test==1412 || test==1418 || test==1426; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=740; }
-        internal static bool IsScrollCase(int test) { return test>=801 && test<=843; }
+        internal static bool IsScrollCase(int test) { return test>=801 && test<=846; }
         internal static bool IsSpokenScroll(int test)
         {
             return test==802 || test==817 || test==820 || test==831 || test==832 || test==834 || StartsAtMiddle(test);
@@ -94,7 +94,7 @@ namespace AirPilot
         internal static bool IsReadingPage(int test) { return test==815 || test==817; }
         internal static bool IsDocumentCase(int test)
         {
-            return (test>=818 && test<=824) || test==827 || (test>=831 && test<=843);
+            return (test>=818 && test<=824) || test==827 || (test>=831 && test<=846);
         }
         // Add 2000 to an existing case to run the same page and action
         // through Offline speech. Reject all non-enumerated combinations.

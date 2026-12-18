@@ -6,7 +6,7 @@ param(
     [ValidateRange(501,515)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
     [ValidateRange(701,740)][int[]]$DictationCase,
-    [ValidateRange(801,843)][int[]]$VoiceScrollCase,
+    [ValidateRange(801,846)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
@@ -85,7 +85,7 @@ if ($PSBoundParameters.ContainsKey('VoiceNoise') -and (!$PrivateDesktop -or !$Bi
     throw 'Voice noise requires -PrivateDesktop -Bilingual and only synthesized -SwitchCase commands.'
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
-    throw 'Voice scroll cases 817 through 843 require -PrivateDesktop.'
+    throw 'Voice scroll cases 817 through 846 require -PrivateDesktop.'
 }
 if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
     throw 'Dictation cases 719 through 740 require -PrivateDesktop.'

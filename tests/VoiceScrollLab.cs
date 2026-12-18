@@ -442,6 +442,81 @@ namespace AirPilot
                 Console.WriteLine("Opening inspection stopped by {0}. Provider calls 0.",edge?"edge":"empty hint");
             } finally { release.TrySetResult(true);Desktop.ScrollTiming=null; }
         }
+        async Task SecondOpeningRecheck(ScrollSession session,int id,string down)
+        {
+            const string tree="begin request cached tree surface found bound";
+            const string second=tree+" recheck recheck";
+            var stages=new System.Collections.Concurrent.ConcurrentQueue<string>();
+            var region=session.Region;
+            var owner=job;
+            var bound=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var start=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var parked=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int checks=0,calls=id==844?1:0;
+            try {
+                Desktop.ScrollTiming=stage=>{
+                    stages.Enqueue(stage);
+                    if(stage=="bound" && bound.TrySetResult(true) && !start.Task.Wait(3000))
+                        throw new TimeoutException("Opening inspection did not resume.");
+                    if(stage!="recheck")return;
+                    int pass=Interlocked.Increment(ref checks);
+                    if(pass>2)throw new InvalidOperationException("Unbounded opening recheck.");
+                    if(pass==2 && parked.TrySetResult(true) && !resume.Task.Wait(3000))
+                        throw new TimeoutException("Second recheck did not resume.");
+                };
+                ScrollWords(1,"Scroll.",false);
+                await GuideWait(()=>bound.Task.IsCompleted || job==null,"No opening inspection.");
+                var work=liveInputFlight;
+                Func<bool> pending=()=>job==owner && takeover.Owns(owner) && !owner.IsCancellationRequested &&
+                    scrolling==session && session.Inspected && session.Region==region && session.Motion.Hearing(1) &&
+                    work!=null && liveInputFlight==work && !work.IsCompleted && session.Count==0 &&
+                    scrollMoves.Count==0 && Volatile.Read(ref scrollClaims)==0 && Volatile.Read(ref scrollSends)==0 &&
+                    Volatile.Read(ref Desktop.ScrollProviderCalls)==0;
+                Require(bound.Task.IsCompleted && pending() && string.Join(" ",stages)==tree &&
+                    session.Motion.Direction==0,"A bare opening verb caused a movement.");
+                ScrollWords(1,down,false);
+                Require(pending() && session.Motion.Direction==0,"One vote authorized a step.");
+                start.TrySetResult(true);
+                await GuideWait(()=>parked.Task.IsCompleted || work.IsCompleted,"No second live recheck.");
+                Require(parked.Task.IsCompleted && pending() && string.Join(" ",stages)==second &&
+                    session.Motion.Direction==0,"The one-vote inspection was replaced or claimed.");
+                if(id!=846) {
+                    ScrollWords(1,down,false);
+                    Require(pending() && session.Motion.Direction==1,"The second direction was not accepted.");
+                    if(id==845) {
+                        ScrollWords(1,"",false);
+                        Require(pending() && session.Motion.Direction==0,"An empty hint retained the pair.");
+                    }
+                }
+                resume.TrySetResult(true);
+                await GuideWait(()=>job==null || (session.Region!=region && liveInputFlight==null),
+                    "The rechecked inspection did not settle.");
+                // A lone vote may start a separate, fresh preparation. Its
+                // BeforeScrollClaim hook is not a successful claim or a send.
+                var trace=string.Join(" ",stages);
+                string expected=second+" ready"+(calls==1?" sent echo verified":"");
+                bool prepared=id==846 && trace==expected+" "+tree+" ready";
+                Require(job==owner && scrolling==session && work.Status==TaskStatus.RanToCompletion &&
+                    (trace==expected || prepared) && Volatile.Read(ref checks)==2 &&
+                    scrollClaims==calls+(prepared?1:0) && session.Motion.Hearing(1) && session.Motion.Direction==0 &&
+                    (calls==1?session.Region.Position>0:session.Region.Position==0),
+                    "Unexpected inspection, claim or position / "+trace);
+                SpeechReady(1,calls==1?L("向下滚动一点","Scroll down a little"):L("暂停","Pause"));
+                await Task.Delay(350);
+                Require(scrolling==session && session.Motion.Direction==0 && !session.Motion.Hearing(1),
+                    "The final restarted a settled opening step.");
+                Stop();
+                await ScrollStopped(calls==1?" down":"");
+                Require(Volatile.Read(ref checks)==2 && scrollSends==calls && session.Count==calls &&
+                    Volatile.Read(ref Desktop.ScrollProviderCalls)==calls && scrollMoves.Count==calls &&
+                    (calls==0 || scrollMoves.Single()==1) && (Interlocked.Read(ref firstScrollVerified)>=0)==(calls==1),
+                    "Unexpected delivery or verification after the second recheck.");
+                Console.WriteLine("Scroll {0} rechecks=2 provider={1} verified={2} stages=[{3}]",id,calls,session.Count,trace);
+            } finally {
+                start.TrySetResult(true);resume.TrySetResult(true);Desktop.ScrollTiming=null;
+            }
+        }
         // The offline cases use the same commands, PCM, approval and timing
         // gates as the original cases. No voice events are synthesized here.
         bool NativeScrollRoute(PortableSpeech worker)
@@ -518,7 +593,7 @@ namespace AirPilot
                     "Use the private bilingual fixture with the isolated audio source.");
                 FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
             }
-            if(id==843) {
+            if(id>=843 && id<=846) {
                 Require(FixtureDesktop.PrivateWorker && !synthesized && labSpeech!=null && labSpeech.KeepAlive,
                     "Use the private fixture with the silent audio source.");
                 FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
@@ -621,6 +696,11 @@ namespace AirPilot
             if(id==838 || id==839) {
                 onset(1);
                 await CancelOpeningPair(session,id==839);
+                return;
+            }
+            if(id>=844 && id<=846) {
+                onset(1);
+                await SecondOpeningRecheck(session,id,down);
                 return;
             }
             if(id==830) {

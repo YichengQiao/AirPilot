@@ -388,10 +388,11 @@ namespace AirPilot
                 var pattern=now.Verify(stop);
                 if(inspectedPair!=null) {
                     var observed=inspectedPair();
-                    if(!observed.HasValue) {
-                        // The first complete vote arrived during the read.
-                        // Recheck immediately, at most once, without sleeping
-                        // or sending anything. A second live vote is required.
+                    // Only null denotes one still-current direction in this
+                    // inspection. Check the live surface up to two more times
+                    // without sleeping. Never carry a proof into a later read.
+                    for(int i=0;!observed.HasValue && i<2;i++) {
+                        stop.ThrowIfCancellationRequested();
                         OnScrollStage("recheck");
                         OnScrollDetail("recheck");
                         pattern=now.Verify(stop);

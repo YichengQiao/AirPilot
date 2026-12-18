@@ -519,6 +519,8 @@ namespace AirPilot
                     m.Freeze(1);m.Listen(1,null,false);
                     int ticket=Plan(m,0);
                     m.Listen(1,name,false);
+                    Check(m.InspectedPair(ref ticket)==null && m.InspectedPair(ref ticket)==null &&
+                        !m.Claim(ticket) && m.Direction==0,"Repeated inspections became a direction vote.");
                     if(interruption=="onset")m.Freeze(2);
                     else if(interruption=="reversal")m.Listen(1,name=="up"?"down":"up",false);
                     else if(interruption=="unknown")m.Listen(1,null,false);
