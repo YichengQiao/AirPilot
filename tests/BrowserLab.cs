@@ -337,11 +337,11 @@ namespace AirPilot
                         // display is in use. The application still checks real
                         // occlusion and the actual UIA tree on every request.
                         "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding "+
-                        ((id>=601 || id==502 || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 ||
+                        ((id>=601 || id==502 || (id>=518 && id<=537) || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 ||
                             (FixtureDesktop.PrivateWorker && id<=126 && FixtureDesktop.IsOfflineAction(2000+id)) ||
                             (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
                         "--proxy-server=http://"+proxy.LocalEndPoint+position+" --window-size="+size+" --new-window \""+url+"\""+
-                        (id==28 || id==30 || id==210 || id==502 || id==850 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
+                        (id==28 || id==30 || id==210 || id==531 || id==502 || id==850 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
                         { UseShellExecute=false };
                     host.labSafetyStart=start;
                     using (var edge=FixtureDesktop.StartEdge(start)) {
@@ -595,6 +595,10 @@ namespace AirPilot
             var old=decision;
             var label=cancel?L("取消","Cancel"):L("确认执行","Run once");
             var button=Elements(feed).OfType<Button>().Single(b=>b.Content as string==label);
+            if(!cancel && !button.IsEnabled) {
+                await GuideWait(()=>decision!=old || button.IsEnabled,"The current approval stayed disabled.");
+                Require(decision==old && button.IsEnabled,"Approval changed while waiting.");
+            }
             if(cancel) cancellations++; else approvals++;
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await WaitLab(old);
@@ -866,6 +870,18 @@ namespace AirPilot
                 case 611: case 612: case 613:
                     await LivePictureLab(initial,id);
                     return;
+                case 518: case 519: case 520: case 521: case 522: case 523: case 524: case 533: case 534:
+                    await ChoiceVisibilityLab(initial,id);
+                    return;
+                case 525: case 526: case 532:
+                    await ChoiceVoiceLab(initial,id);
+                    return;
+                case 535: case 536: case 537:
+                    await ChoicePreviewLab(initial,id);
+                    return;
+                case 527: case 528:
+                    await ChoiceBoundaryLab(initial,id);
+                    return;
                 case 501: case 502: case 503: case 504: case 505:
                 case 506: case 507: case 508: case 509: case 510: case 511:
                 case 512: case 513: case 514: case 515: case 516: case 517:
@@ -947,13 +963,13 @@ namespace AirPilot
                     await Task.Delay(500);
                     log=" changed";
                     break;
-                case 109:
+                case 109: case 529:
                     await ChoiceSafety(initial);
                     return;
-                case 209:
+                case 209: case 530:
                     await ChoiceReplyLab(initial);
                     return;
-                case 210:
+                case 210: case 531:
                     await ChoiceTabLab(initial);
                     return;
                 case 309: case 409:

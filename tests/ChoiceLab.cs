@@ -132,6 +132,64 @@ namespace AirPilot
             Console.WriteLine("Two numbered boxes, two badges. Tab switch to retirement {0} ms.",elapsed);
         }
 
+        async Task ChoicePreviewLab(Shot initial,int id)
+        {
+            Require(FixtureDesktop.PrivateWorker && demo && Preferences.Isolated && shortcuts==null &&
+                SameFixture(initial) && mode=="background" && !recording && !takeover.Armed &&
+                (id>=535 && id<=537),"Expected a private preview fixture.");
+            bool cover=id==536,changed=id==537;
+            if(!labTimer.IsRunning)labTimer.Start();
+            SelectMode("preview");
+            await SendLab(L("点击检查","Click Check"));
+            var proof=await CheckChoices(initial);
+            await SendLab(L("选第二个","Choose the second one"));
+            Require(mode=="preview" && decision==null && job==null &&
+                LabNotices().Contains(L("仅预览","Preview only")),"Selection bypassed Preview.");
+            await InspectLab("","","");
+            var entry=Elements(feed).OfType<Button>().Single(b=>
+                b.Content as string==L("切换到后台并重新预览","Review in Background"));
+            Window blocker=null;
+            try {
+                if(changed) {
+                    var edit=new Step { Op="set",Id=One(proof.Scene,"field",L("标题","Title")).Id,Text="Changed" };
+                    await Task.Run(()=>Desktop.Execute(proof.Scene,edit,false,CancellationToken.None));
+                    var now=await InspectLab("Changed",""," subject");
+                    Require(Desktop.ChoiceStamp(now)!=proof.Stamp &&
+                        Rules.StillBound(proof.Scene,now,new Step {Id=proof.Options[1].Id}),
+                        "Expected only the page context to change.");
+                }
+                if(cover) {
+                    // Only the unchosen control is covered. A check of the
+                    // selected button alone would still permit the review.
+                    blocker=CoverChoice(proof.Scene,proof.Options[0]);
+                    Require(await Task.Run(()=>!Desktop.GuideVisible(proof.Scene,proof.Options[0].Id,CancellationToken.None)
+                        && Desktop.GuideVisible(proof.Scene,proof.Options[1].Id,CancellationToken.None)),
+                        "The first control alone should be obscured.");
+                }
+                int before=Volatile.Read(ref Desktop.PanelOcclusions);
+                SwitchClick(entry);
+                await WaitLab();
+                Require(mode=="background" && approvals==0 && !takeover.Armed,"Unexpected review promotion.");
+                if((decision==null)!=(cover || changed) || (cover && Volatile.Read(ref Desktop.PanelOcclusions)==before))
+                    Console.WriteLine("Choice preview case={0} review={1} occlusions={2} notices={3}",
+                        id,decision!=null,Volatile.Read(ref Desktop.PanelOcclusions)-before,LabNotices());
+                if(changed) {
+                    Require(job==null && decision==null && LabNotices().Contains(L("预览后窗口或内容已变化","The preview changed")),
+                        "A page edit survived numbered preview promotion.");
+                } else if(cover) {
+                    Require(job==null && decision==null && Volatile.Read(ref Desktop.PanelOcclusions)>before &&
+                        LabNotices().Contains(L("候选目标已变化","Choices changed")),
+                        "A preview forgot its group when promoted to Background.");
+                } else {
+                    await CheckSelected(proof,true);
+                    await Review("click",proof.Options[1].Name);
+                }
+            } finally { if(blocker!=null)blocker.Close(); }
+            await Task.Delay(500);
+            await InspectLab(changed?"Changed":"","",changed?" subject":cover?"":" right");
+            elapsed=labTimer.ElapsedMilliseconds;
+        }
+
         async Task ChoiceReplyLab(Shot initial)
         {
             string question=L("点击检查","Click Check"),answer=L("选第二个","Choose the second one");
