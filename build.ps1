@@ -25,7 +25,7 @@ try {
     } else {
         & $csc @common $worker /target:winexe /out:out\AirPilot.exe @sources
         if ($LASTEXITCODE) {throw 'Desktop build failed'}
-        & $csc @common /target:exe /out:out\AirPilot.Mcp.exe src\Bridge\Bridge.cs tools\Mcp.cs
+        & $csc @common /target:exe /out:out\AirPilot.Mcp.exe src\AssemblyInfo.cs src\Bridge\Bridge.cs tools\Mcp.cs
     }
     if ($LASTEXITCODE) { throw 'AirPilot build failed' }
 } finally { Pop-Location }

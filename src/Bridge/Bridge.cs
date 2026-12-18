@@ -25,7 +25,7 @@ namespace AirPilot
         const string MetaPrefix = "io.modelcontextprotocol/";
         static readonly string[] Versions = { Modern, "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" };
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-        static readonly object Info = new { name = "AirPilot", version = "0.1.0" };
+        static readonly object Info = new { name = "AirPilot", version = typeof(Bridge).Assembly.GetName().Version.ToString(3) };
         static readonly object Capabilities = new { tools = new { listChanged = false } };
         readonly NamedPipeServerStream pipe;
         readonly Func<string, bool> propose;

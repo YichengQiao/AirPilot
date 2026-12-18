@@ -3,7 +3,8 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$zip = Join-Path $root 'dist\AirPilot-0.1.0-win-x64.zip'
+$version = [version](Get-Item -LiteralPath (Join-Path $root 'out\AirPilot.exe')).VersionInfo.FileVersion
+$zip = Join-Path $root ("dist\AirPilot-{0}-win-x64.zip" -f $version.ToString(3))
 $id = [Guid]::NewGuid().ToString('N')
 $test = [IO.Path]::GetFullPath((Join-Path $root ".build\package-$id"))
 $extract = Join-Path $test 'unpacked'
@@ -31,7 +32,12 @@ Expand-Archive -LiteralPath $zip -DestinationPath $extract
 $expected = @('AirPilot.exe','AirPilot.Mcp.exe','LICENSE','START-HERE.txt','SHA256SUMS.txt','Install.ps1','Uninstall.ps1')
 $entries = @(Get-ChildItem -LiteralPath $extract -Force | ForEach-Object Name)
 Assert-AirPilotTest (!(Compare-Object $expected $entries)) 'exact ZIP contents'
+$manifest = [xml](Get-Content -LiteralPath (Join-Path $root 'src\App.manifest') -Raw)
+Assert-AirPilotTest ($manifest.assembly.assemblyIdentity.version -eq $version.ToString()) 'Windows manifest version'
+Assert-AirPilotTest ((Get-Content -LiteralPath (Join-Path $extract 'START-HERE.txt') -TotalCount 1 -Encoding UTF8).EndsWith($version.ToString(3))) 'quick start version'
 foreach ($name in 'AirPilot.exe','AirPilot.Mcp.exe') {
+    $item = Get-Item -LiteralPath (Join-Path $extract $name)
+    Assert-AirPilotTest ($item.VersionInfo.FileVersion -eq $version.ToString() -and [Reflection.AssemblyName]::GetAssemblyName($item.FullName).Version -eq $version) "version of $name"
     $a = (Get-FileHash -LiteralPath (Join-Path $extract $name)).Hash
     $b = (Get-FileHash -LiteralPath (Join-Path $root "out\$name")).Hash
     Assert-AirPilotTest ($a -eq $b) "compiled $name"

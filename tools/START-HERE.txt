@@ -1,7 +1,11 @@
-AirPilot  ·  Windows x64  ·  0.1.0
+AirPilot  ·  Windows x64  ·  0.2.0
 
 Unzip the entire folder. Start AirPilot.exe on Windows 10/11 with .NET
 Framework 4.8. No administrator access or API key is needed for practice.
+You can type every practice step. Voice needs a Windows recognizer or a
+separately configured speech service. No speech models ship in this ZIP.
+完整解压后运行 AirPilot.exe，打开练习便笺，在预览模式输入「在标题填入周五例会」。
+确认标注位置后再切换到后台核对并批准。便携包不含语音模型，打字练习可离线完成。
 
 1. Choose Practice or run AirPilot.exe --demo. Stay in Preview first.
 2. Try “Highlight Title” and “Fill Notes with Friday at 10”.
