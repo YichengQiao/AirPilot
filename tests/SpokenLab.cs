@@ -115,6 +115,14 @@ namespace AirPilot
         {
             await CheckLabReview(name,value,title,notes,log);
             var key=Rules.Bound(reviewing,proposal).RuntimeKey;
+            if(OfflineActionLab && offlineCase<=2126) {
+                var pending=decision;
+                var button=SteeringApproval();
+                await GuideWait(()=>button.IsEnabled,"Offline field confirmation stayed disabled.");
+                Require(decision==pending && SteeringApproval()==button,"Offline approval was replaced.");
+                // Only #2014 starts with a typed write before opening capture.
+                CheckOfflineCommandWorker(offlineCase!=2014 || approvals!=0);
+            }
             await Review("set",name,value);
             Require(job==null && decision==null && previous!=null && previous.RuntimeKey==key &&
                 previous.Text==value,"Missing verified edit or unexpected follow-up action.");
@@ -127,6 +135,16 @@ namespace AirPilot
             Require((id>=11 && id<=14) || id==26,"Unsupported spoken case.");
             Require(Preferences.Isolated && labSpeech!=null && SameFixture(first) && prefs.Provider=="local" &&
                 mode==(id==11?"guide":"background") && !labTimer.IsRunning,"Unexpected spoken lab environment.");
+            bool native=OfflineActionLab;
+            int boundaries=0,stops=0,sound=voice.OnsetVersion;
+            string original=null;
+            bool neededEdit=false;
+            if(native) {
+                Require(offlineCase==(id==26 && restarts==20?2126:2000+id) &&
+                    (restarts==1 || (id==26 && restarts==20)) && !prefs.Speak && !LiveInputActive &&
+                    !takeover.Armed && approvals==0 && cancellations==0,"Wrong offline speech fixture.");
+                CheckOfflineCommandWorker(false);
+            }
             string title=L("标题","Title"),notes=L("备注","Notes");
             string prompt=id==11?L("高亮备注","Highlight Notes"):
                 id==12?L("在标题填入 Blue","Fill Title with Blue"):
@@ -136,9 +154,28 @@ namespace AirPilot
             var pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,prompt));
             var second=next==null?null:await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,next));
             var run=new SpokenRun();
+            Action<int> closed=n=>{
+                if(++boundaries!=run.Starts || run.Finals!=boundaries-1 || n!=(id==26?1:boundaries))
+                    run.Error="Unexpected offline utterance boundary.";
+            };
+            Action stopped=()=>stops++;
+            Func<Task> stopOffline=async ()=>{
+                CheckOfflineCommandWorker(true);
+                int before=voiceGeneration,expected=stops+1;
+                CheckListeningButton(handsFree);
+                SwitchClick(handsFree);
+                await GuideWait(()=>stops==expected && !recording && !live && voice.CaptureReleased &&
+                    !voice.CommandSession() && job==null && decision==null,"Offline stop did not finish.");
+                CheckOfflineCommandWorker(false);
+                Require(voiceGeneration==before+1 && commandRoute==null && previous==null && overlay==null &&
+                    !PendingSpeech && heardViews.Count==0 && !takeover.Armed,"Offline stop retained a session or action.");
+            };
             Action onset=delegate { run.Starts++; run.Onset=labTimer.ElapsedMilliseconds; };
             Action<string> final=text=>{
                 run.Finals++; run.Final=labTimer.ElapsedMilliseconds;
+                if(run.Finals==1)original=text;
+                if(native && (boundaries!=run.Finals || !OfflineRouteMatches(commandWorker)))
+                    run.Error="Unexpected offline final or recognizer.";
                 Console.WriteLine("Raw transcript {0} [{1}]",run.Finals,text);
             };
             Action<string> error=text=>{ run.Error=text; Console.WriteLine("Recognizer error {0}",text); };
@@ -147,6 +184,7 @@ namespace AirPilot
             voice.SpeechStarted+=onset;
             voice.Final+=final;
             voice.Error+=error;
+            if(native) { voice.CommandSegmentClosed+=closed;voice.Stopped+=stopped; }
             try {
                 if(id==14) {
                     run.Zero=0;
@@ -167,6 +205,30 @@ namespace AirPilot
                         run.FirstMark-run.Zero,run.FirstMark<run.Zero);
                 } else if(id==12 || id==13) {
                     string before=id==12?"Blue":"Red";
+                    if(native && id==13 && decision==null && transcriptEdit!=null) {
+                        // Measure the manual fallback independently. The spoken
+                        // trial still fails after a successful typed recovery.
+                        neededEdit=true;
+                        var edit=await WaitTranscriptButton(false);
+                        var serial=dispatchSequence;
+                        Require(approvals==0 && previous==null && !string.IsNullOrEmpty(original) &&
+                            heardViews.Count==0 && job==null && decision==null,"Unexpected action on a rejected phrase.");
+                        await InspectLab("","","");
+                        SwitchClick(edit);
+                        await GuideWait(()=>input.Text==original && TranscriptLabButton()==null,
+                            "Could not restore the exact rejected transcript.");
+                        await InspectLab("","","");
+                        CheckOfflineCommandWorker(true);
+                        Require(dispatchSequence==serial && !voice.CommandSession(1) && voiceGeneration==generation &&
+                            !PendingSpeech && approvals==0 && !takeover.Armed && job==null && decision==null,
+                            "Restoring the transcript dispatched a command.");
+                        input.Text=prompt;
+                        SwitchClick(edit);
+                        Require(input.Text==prompt && dispatchSequence==serial,"The old edit button replaced the repair.");
+                        Console.WriteLine("Offline typed recovery case={0} restored=verbatim approvals=0 writes=0",offlineCase);
+                        Submit(true);
+                        await WaitLab();
+                    }
                     await ApproveLabText(title,before,"","","");
                     if(id==12) await SayLab(run,next,second);
                     else {
@@ -186,7 +248,8 @@ namespace AirPilot
                         if(i!=0)await SayLab(run,prompt,pcm);
                         await CheckLabReview(title,"Old","","","");
                         var old=decision;
-                        send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        if(native)await stopOffline();
+                        else send.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         await WaitLab(old);
                         Require(!live && !recording && job==null && decision==null && old.Task.IsCompleted &&
                             !await old.Task && heardViews.Count==0,"Stop failed to discard the original approval.");
@@ -210,6 +273,20 @@ namespace AirPilot
                     run.Starts==run.Finals && run.Finals==(id==26?restarts+1:next==null?1:2) && heardViews.Count==0 &&
                     job==null && decision==null && approvals==(id==11?0:id==26?1:2) && cancellations==(id==26?restarts:0),
                     "Unexpected speech, approval, session change or late action.");
+                if(native) {
+                    await stopOffline();
+                    await InspectLab(expectedTitle,expectedNotes,log);
+                    Require(stops==cancellations+1 && voice.OnsetVersion==sound+run.Starts &&
+                        boundaries==run.Finals && run.Error==null && job==null && decision==null && !takeover.Armed,
+                        "Offline session count or post-stop state changed.");
+                    if(neededEdit) {
+                        Console.WriteLine("Offline typed recovery case={0} verified=Red,Green approvals=2 stopped=True",offlineCase);
+                        throw new Exception("Initial spoken write required a manual edit. Typed recovery verified separately.");
+                    }
+                    Console.WriteLine("Offline fixed case={0} listening=continuous utterances={1} boundaries={2} "+
+                        "stops={3} restarts={4} approvals={5} events=[{6}]",
+                        offlineCase,run.Finals,boundaries,stops,cancellations,approvals,events);
+                }
                 Console.WriteLine("Verified result {0} ms from first speech end or typed submission",elapsed);
             } catch(Exception ex) {
                 Console.WriteLine("FAIL spoken #{0} at {1} ms, {2} finals, {3}",id,labTimer.ElapsedMilliseconds,run.Finals,ex.Message);
@@ -220,7 +297,8 @@ namespace AirPilot
                 voice.Final-=final;
                 voice.Error-=error;
                 voice.PhraseMissed-=missed;
-                Stop();
+                if(native) { voice.CommandSegmentClosed-=closed;voice.Stopped-=stopped; }
+                if(!native || recording || job!=null)Stop();
             }
         }
     }

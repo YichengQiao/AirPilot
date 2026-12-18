@@ -337,7 +337,9 @@ namespace AirPilot
                         // display is in use. The application still checks real
                         // occlusion and the actual UIA tree on every request.
                         "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding "+
-                        ((id>=601 || id==502 || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 || (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
+                        ((id>=601 || id==502 || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 ||
+                            (FixtureDesktop.PrivateWorker && id<=126 && FixtureDesktop.IsOfflineAction(2000+id)) ||
+                            (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
                         "--proxy-server=http://"+proxy.LocalEndPoint+position+" --window-size="+size+" --new-window \""+url+"\""+
                         (id==28 || id==30 || id==210 || id==502 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
                         { UseShellExecute=false };
@@ -755,12 +757,13 @@ namespace AirPilot
             bool correctionSuite=id>=1801 && id<=1825;
             bool pairedForm=(id>=1557 && id<=1577) ||
                 id==1580 || (id>=1586 && id<=1589);
-            bool backgroundForm=(OfflineActionLab || fieldChange || correctionSuite || pairedForm || (id>=1831 && id<=1838)) && FixtureDesktop.PrivateWorker;
-            if(backgroundForm)SelectMode("background");
+            bool preparedForm=(OfflineActionLab || fieldChange || correctionSuite || pairedForm || (id>=1831 && id<=1838)) && FixtureDesktop.PrivateWorker;
+            string initialMode=OfflineActionLab && (id==11 || id==111)?"guide":"background";
+            if(preparedForm)SelectMode(initialMode);
             // Opening the speech panel can take several seconds. Collect both
             // initial accessibility samples only after the worker is ready.
             if(OfflineActionLab) {
-                Require(id==FixtureDesktop.ActionFixture(offlineCase) && mode=="background" && !prefs.Bilingual &&
+                Require(id==FixtureDesktop.ActionFixture(offlineCase) && mode==initialMode && !prefs.Bilingual &&
                     string.IsNullOrEmpty(prefs.SpeechEndpoint) && !prefs.PreferWindowsSpeech && !prefs.SingleSense &&
                     prefs.Provider=="local" && shortcuts==null && FixtureDesktop.PrivateWorker &&
                     demo && Preferences.Isolated && target==fixture && labSpeech.KeepAlive,
@@ -777,15 +780,15 @@ namespace AirPilot
             var initial=await WaitForFixture(fixture,FixtureDesktop.IsTemporaryPointerCase(id)?id:0);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
             bool defaultPreview=FixtureDesktop.IsPreviewReviewCase(id) || FixtureDesktop.IsCaptionCase(id);
-            if(!defaultPreview && !backgroundForm)SelectMode(id==1 || id==11 || visionRun?"guide":"background");
+            if(!defaultPreview && !preparedForm)SelectMode(id==1 || id==11 || visionRun?"guide":"background");
             string title=L("标题","Title"),notes=L("备注","Notes");
             string expectedTitle="",expectedNotes="",log="";
             // Validate the last stable sample before any move or utterance.
             // Monitor placement, onset, approval and readback still read afresh.
-            if(backgroundForm)Require(target==fixture && mode=="background" && !recording && job==null &&
+            if(preparedForm)Require(target==fixture && mode==initialMode && !recording && job==null &&
                 Desktop.CompleteControlTree(initial),"Speech fixture changed during initial setup.");
             bool editsFixture=id==1519 || id==1524 || id==1535 || id==1536 || id==1538;
-            bool inspectReady=backgroundForm || (defaultPreview && mode=="preview" && labMonitor=="auto" &&
+            bool inspectReady=preparedForm || (defaultPreview && mode=="preview" && labMonitor=="auto" &&
                 target==fixture && FixtureDesktop.PrivateWorker && !editsFixture);
             initial=inspectReady?InspectSnapshot(initial,"","",""):await InspectLab("","","");
             if(id>=1001 && id<=1006) {
@@ -830,6 +833,7 @@ namespace AirPilot
             if(id>=1548 && id<=1550) { await SpokenCaptionLab(initial,id);return; }
             if(id==1578 || id==1579) { await TranscriptEditLab(initial,id);return; }
             if(fieldChange) { await FieldChangeLab(initial,id);return; }
+            if(offlineCase==2111 && id==111) { await OfflineHoldLab(initial);return; }
             if(id>=1831 && id<=1838) { await OfflineCommandLab(initial,id);return; }
             if(quickAudio) { await QuickAudioLab(initial,id);return; }
             if((id>=1803 && id<=1806) || id==1809 || id==1810) { await QuickCorrectionLab(initial,id);return; }

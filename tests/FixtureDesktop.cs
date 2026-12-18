@@ -101,6 +101,7 @@ namespace AirPilot
         internal static bool IsOfflineAction(int test)
         {
             switch(test) {
+                case 2011: case 2012: case 2013: case 2014: case 2026: case 2111: case 2126:
                 case 2701: case 2703: case 2707: case 2709: case 2713: case 2720: case 2721: case 2723: case 2724: case 2730: case 2732:
                 case 2739: case 3109: case 3333: case 3362: case 3368: case 3573: case 3807: case 3808:
                 case 2803: case 2820: case 2835: case 2836: case 2840: case 2841: case 2842: case 2843:

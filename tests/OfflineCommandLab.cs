@@ -10,6 +10,95 @@ namespace AirPilot
 {
     internal sealed partial class Cockpit
     {
+        // Fixed task 11 using the actual press/release handlers and the
+        // separate transcript review. No physical button or microphone.
+        async Task OfflineHoldLab(Shot first)
+        {
+            Require(offlineCase==2111 && OfflineActionLab && FixtureDesktop.PrivateWorker && Preferences.Isolated &&
+                demo && shortcuts==null && SameFixture(first) && !initialPin && mode=="guide" &&
+                job==null && decision==null && !takeover.Armed && input.Text=="" && !heldMic &&
+                !labTimer.IsRunning && !LiveInputActive && Desktop.FieldEditProbe==null,
+                "Expected an isolated one-shot fixture.");
+            var browser=target;
+            FixtureDesktop.CheckWindow(new IntPtr(browser.Handle),browser.Pid);
+            CheckOfflineCommandWorker(false);
+            var original=offlineVoice;
+            string prompt=L("高亮备注","Highlight Notes");
+            byte[] pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,prompt));
+            var edits=new ConcurrentQueue<string>();
+            int finals=0,stopped=0,partials=0;
+            long delivered=-1;
+            string raw=null,error=null;
+            Action<string> final=t=>{ finals++;raw=t;delivered=labTimer.ElapsedMilliseconds; };
+            Action ended=()=>stopped++;
+            Action<string> hint=t=>partials++;
+            Action<string> failed=t=>error=t;
+            voice.Final+=final;voice.Stopped+=ended;voice.Partial+=hint;voice.Error+=failed;
+            Desktop.FieldEditProbe=edits.Enqueue;
+            try {
+                int generation=voiceGeneration,sequence=dispatchSequence;
+                labSpeech.ArmHold();
+                labTimer.Start();
+                HoldBegin();
+                await GuideWait(()=>error!=null || !voice.CaptureReleased,"Single capture did not start.");
+                Require(error==null && recording && heldMic && !live && commandRoute==null &&
+                    voiceGeneration==generation+1 && !voice.CommandSession() && voice.PortableTranscribe!=null &&
+                    voice.PortableTranscribe.Target==original && voice.Language==(Ui.Chinese?"zh-CN":"en-US") &&
+                    voice.Model=="sensevoice" && string.IsNullOrEmpty(voice.Endpoint) && string.IsNullOrEmpty(voice.Key) &&
+                    string.IsNullOrEmpty(voice.HintEndpoint) && !voice.WhisperPartials && !voice.LocalDictationPreviews,
+                    "Single recording used a different source or a continuous route.");
+                long start=labTimer.ElapsedMilliseconds;
+                // Keep the full second of trailing silence. A continuous
+                // recognizer would have closed this utterance before release.
+                labSpeech.Say(pcm);
+                long end=start+labSpeech.SpeechEnd;
+                int frames=(pcm.Length+1599)/1600;
+                await GuideWait(()=>error!=null || labSpeech.HoldFrames>=frames,"Incomplete held clip.",12000);
+                Require(error==null && labSpeech.HoldFrames==frames && heldMic && recording && !live && finals==0 &&
+                    stopped==0 && partials==0 && input.Text=="" && job==null && decision==null && overlay==null &&
+                    edits.IsEmpty && approvals==0 && !takeover.Armed && !voice.CaptureReleased &&
+                    dispatchSequence==sequence,"A held clip released or ran before release.");
+                long released=labTimer.ElapsedMilliseconds;
+                HoldEnd();
+                await GuideWait(()=>error!=null || (!recording && voice.CaptureReleased && stopped==1),
+                    "Single capture did not stop.",15000);
+                Console.WriteLine("Offline hold lang={0} speech_end_ms={1} released_vs_end_ms={2} final_vs_end_ms={3} raw=[{4}]",
+                    L("zh","en"),end,released-end,delivered-end,raw);
+                Require(error==null && released>=end && delivered>=released && finals==1 && partials==0 &&
+                    Words(raw)==Words(prompt) && input.Text==raw && !heldMic && !live && job==null &&
+                    decision==null && overlay==null && approvals==0 && edits.IsEmpty && previous==null,
+                    "Expected one correct unsent transcript.");
+                await InspectLab("","","");
+                Require(input.Text==raw && dispatchSequence==sequence && job==null && decision==null &&
+                    overlay==null && edits.IsEmpty && approvals==0,"The transcript ran during review.");
+                CheckListeningButton(send);
+                long reviewed=labTimer.ElapsedMilliseconds;
+                SwitchClick(send);
+                await WaitLab();
+                await CheckHighlight(first,One(first,"field",L("备注","Notes")));
+                long drawn=labTimer.ElapsedMilliseconds;
+                Require(NotesDrawn(first) && dispatchSequence==sequence+1 && voiceGeneration==generation+1 && !recording && !heldMic &&
+                    offlineVoice==original && original.Available && job==null && decision==null && !takeover.Armed,
+                    "One-shot guide did not paint the expected Notes field.");
+                firstVerifiedMark=elapsed=drawn-end;
+                await Task.Delay(5000);
+                await InspectLab("","","");
+                Require(error==null && stopped==1 && finals==1 && partials==0 && edits.IsEmpty && approvals==0 &&
+                    !live && !recording && voice.CaptureReleased && job==null && decision==null && dispatchSequence==sequence+1,
+                    "Late speech result or unexpected edit after one-shot review.");
+                Require(CurrentGuide()!=null && NotesDrawn(first),"The verified guide disappeared while the target stayed open.");
+                Stop();
+                Require(CurrentGuide()==null && overlay==null && job==null && !recording && edits.IsEmpty,
+                    "The guide remained attached after stopping.");
+                Console.WriteLine("Offline hold guide lang={0} submit_vs_end_ms={1} checked_vs_end_ms={2} "+
+                    "verified_after_submit_ms={3} finals=1 writes=0 observed_ms=5000",L("zh","en"),reviewed-end,drawn-end,drawn-reviewed);
+            } finally {
+                Desktop.FieldEditProbe=null;
+                voice.Final-=final;voice.Stopped-=ended;voice.Partial-=hint;voice.Error-=failed;
+                if(heldMic || recording || job!=null || tracking!=null)Stop();
+            }
+        }
+
         async Task OfflineCommandLab(Shot initial,int id)
         {
             bool cn=Ui.Chinese,redirect=id==1833 || id==1836 || id==1838,joined=id>=1834;

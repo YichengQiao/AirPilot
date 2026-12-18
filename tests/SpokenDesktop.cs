@@ -22,6 +22,17 @@ namespace AirPilot
         internal int Starts, Finals, Hints;
         internal bool KeepAlive { get; set; }
         internal long StartTime, FirstHint;
+
+        // Only the private hold-to-talk case arms this once. The application
+        // still opens and seals its own non-continuous recording.
+        int holdArmed,holdFrames;
+        internal int HoldFrames { get { return Volatile.Read(ref holdFrames); } }
+        internal void ArmHold()
+        {
+            if(!KeepAlive || queue.Count!=0 || Interlocked.CompareExchange(ref holdArmed,1,0)!=0)
+                throw new InvalidOperationException("Unexpected synthetic hold state.");
+            Volatile.Write(ref holdFrames,0);
+        }
         internal void Capture(Action<byte[]> send, Func<bool> stop, bool continuous)
         {
             CaptureBlocks(send,stop,continuous,1600);
@@ -32,7 +43,15 @@ namespace AirPilot
         }
         void CaptureBlocks(Action<byte[]> send, Func<bool> stop, bool continuous,int bytes)
         {
-            if(!continuous)throw new Exception("Test requires continuous listening.");
+            if(!continuous) {
+                if(bytes!=1600 || !KeepAlive || Interlocked.Exchange(ref holdArmed,0)!=1)
+                    throw new Exception("Unarmed single recording.");
+                PumpFrames((block,fromClip,first)=>{
+                    send(block);
+                    if(fromClip)Interlocked.Increment(ref holdFrames);
+                },stop,bytes);
+                return;
+            }
 #if AIRPILOT_LAB_NOISE
             // Only BrowserLab's explicitly requested private audio fixture
             // includes the mixer. Other test executables need no extra source.
