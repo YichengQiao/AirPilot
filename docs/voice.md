@@ -51,13 +51,17 @@ When a local voice command cannot find a control, choose **Edit transcript** to 
 
 The button disappears when you start typing, speak again, change mode, unpair the windows or stop listening. Clearing the prompt does not restore an old button. Only a single line of up to 512 characters is eligible. If no words were recognized, repeat the request or type it.
 
+If you see the one-minute prompt, you can keep a short value and name the correct field in your very next phrase. For example, after “Fill Color with Red” on a form with no Color field, say **“Use Notes instead”**. Wait for the new preview or review. This works for an explicit local fill or set command in Preview or Background. If the verb was misheard, the field was protected or the minute has elapsed, edit the transcript or repeat the full instruction.
+
 ### Review a spoken preview
 
 1. Select the [practice form](../tests/fixtures/lab.html) in Edge. Leave **Preview** selected, click **Listen** and say “Fill Notes with Red”. Wait for the completed preview and the outline around Notes.
-2. To replace the proposed text, say “Change to Gold” as your next phrase while the outline is visible. The new preview should still name Notes. To change an append request, name the field and the new text explicitly.
-3. Choose **Review in Background** while the preview is visible. AirPilot switches modes and checks the window, field, original value and visibility again. Check the new card and choose **Run once** or **Cancel**. The first click cannot approve a write. Background stays selected.
+2. To keep Red and change the field, say **“Use Title instead”**. Check that the outline moves to Title. To change the text in the current field, say **“Change to Gold”**. Wait for each new preview before speaking again.
+3. Say **“Review this step”** while the replacement preview is visible, or click **Review in Background**. AirPilot switches to Background and checks the window, field, original value and visibility again. Check the new card and choose **Run once** or **Cancel**. Background stays selected.
 
-This shortcut also works for a single spoken append, check or uncheck, such as “Check Pin”. It keeps the requested state. It cannot start a dedicated voice toggle. A new utterance, typing in the prompt, switching windows, ending the session or losing the outline retires the old button. If it disappears, make a fresh request. Commands from a model and multi-step plans are excluded.
+You can also change the field while a spoken replacement is awaiting approval, including after switching back to a paired window. Starting the next phrase retires the old offer. Say the full name of a different, unique editable field. If the control or value changed, repeat the complete instruction. These short replies stay local and out of command history. [Windows measurements](parity.md#语音改填字段和核对预览)
+
+Use the **button** for a single spoken append, check or uncheck, such as “Check Pin”. It keeps the requested state. It cannot start a dedicated voice toggle. To change an append request, name the field and the text explicitly. A new utterance, typing in the prompt, switching windows, ending the session or losing the outline retires the old button. If it disappears, make a fresh request. Commands from a model and multi-step plans are excluded.
 
 ### Keep the original text or edit it
 
@@ -297,13 +301,17 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 只支持不超过 512 个字符的单行可见文字。开始打字、说下一句、改变模式、解除配对或结束聆听后，之前的按钮失效。清空草稿不会恢复旧按钮。如果没有识别出文字，请重新说或直接键入。
 
+看到一分钟内可以改填的提示时，下一句可直接指定新字段。例如表单没有「颜色」，说「在颜色填入 Red」后，再说 **「改填备注」**，就能保留 Red。仅适用于「预览」或「后台」中动词和短文字都明确的本机填写指令。若动词听错、原字段受保护或已过一分钟，请编辑转写或重说完整指令。
+
 ## 从语音预览转到确认
 
 1. 用 Edge 打开[练习表单](../tests/fixtures/lab.html)，在文件地址末尾加上 `?lang=zh`，选中该窗口。保持默认的「预览」模式，点「持续聆听」，说「在备注填入 Red」。等整句预览出现，确认标注指向备注框。
-2. 想改文字时，在标注还在的情况下，下一句说「改成 Gold」。新预览仍应指向备注框。若原操作是追加，请重新说出字段和要追加的内容。
-3. 在标注消失前点「切换到后台并核对」。程序会切换模式，再次检查窗口、字段、原值和遮挡。核对新卡后，点「确认执行」或「取消」。第一次点击不会批准写入。操作后仍处于「后台」模式。
+2. 想把 Red 填到另一个字段，就说 **「改填标题」**，看标注是否移到了标题框。想改当前字段的文字，就说 **「改成 Gold」**。每次都等新预览出现再继续说。
+3. 在填写预览消失前说 **「核对这一步」**，或点「切换到后台并核对」。程序会切换到「后台」，再次检查窗口、字段、原值和遮挡。核对新卡后，点「确认执行」或「取消」。操作后仍处于「后台」模式。
 
-单步追加、勾选和取消勾选也可以这样核对。例如说「勾选置顶」，程序会保留你要求的状态，不会开启专门的语音开关。重新开口、在输入框打字、切换窗口、结束聆听或标注消失，旧按钮都会失效。按钮消失后请重新发出指令。模型提议和多步计划不提供这个入口。
+语音填写进入确认卡后也能改填，切回配对窗口后同样适用。开口即撤销旧卡，请说出另一个可编辑字段的全名。找不到唯一目标、控件或原值发生变化时，请重新说出字段和文字。改填和核对的短句只在本机处理，不进入指令历史。[Windows 实测](parity.md#语音改填字段和核对预览)
+
+单步追加、勾选和取消勾选请用 **按钮** 核对。例如说「勾选置顶」，程序会保留你要求的状态，不会开启专门的语音开关。要修改追加操作，请重新说出字段和要追加的内容。重新开口、在输入框打字、切换窗口、结束聆听或标注消失，旧按钮都会失效。按钮消失后请重新发出指令。模型提议和多步计划不提供这个入口。
 
 ## 保留原文或编辑文字
 

@@ -1,0 +1,22 @@
+language	phrase	pcm_ms	model	transcript	match	decode_ms
+zh	改填标题	1750	SenseVoiceSmall	改填标题。	yes	128
+zh	填到标题	1800	SenseVoiceSmall	填到标题。	yes	56
+zh	改到标题	1700	SenseVoiceSmall	改造标题。	no	54
+zh	改填备注	1650	SenseVoiceSmall	改填备注。	yes	55
+zh	填到备注	1650	SenseVoiceSmall	填到备注。	yes	64
+zh	改到备注	1550	SenseVoiceSmall	改道备注。	no	58
+zh	在颜色填入 Red	2300	SenseVoiceSmall	在颜色填入red。	yes	68
+zh	在备注填入 Green	2250	SenseVoiceSmall	在备注填入green。	yes	68
+zh	切换到后台核对	2400	SenseVoiceSmall	切换到后台核对。	yes	73
+zh	核对这一步	1800	SenseVoiceSmall	核对这一步。	yes	54
+zh	转到后台核对	2200	SenseVoiceSmall	转到后台核对。	yes	64
+en	Use Title instead	2000	Whisper Base.en	Use title instead.	yes	566
+en	Use the Title field instead	2350	Whisper Base.en	Use the title field instead.	yes	641
+en	Put it in Title instead	2100	Whisper Base.en	Put it in title instead.	yes	576
+en	Use Notes instead	1950	Whisper Base.en	Use notes instead.	yes	582
+en	Put it in Notes instead	2050	Whisper Base.en	Put it in notes instead.	yes	590
+en	Fill Color with Red	1900	Whisper Base.en	Fill color with red.	yes	572
+en	Fill Notes with Green	2000	Whisper Base.en	Fill notes with green.	yes	562
+en	Review in Background	2100	Whisper Base.en	Review in background	yes	664
+en	Review this in Background	2300	Whisper Base.en	Review this in background.	yes	561
+en	Review this step	1700	Whisper Base.en	Review this step.	yes	588
