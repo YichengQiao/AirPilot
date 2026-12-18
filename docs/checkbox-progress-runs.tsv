@@ -1,0 +1,89 @@
+batch	language	case	status	input	approvals	claims	provider_calls	readbacks	receipts	lost	events	audio_ms	first_voiced_ms	second_voiced_ms	vote1_vs_end_ms	vote2_vs_end_ms	sent_vs_end_ms	readback_vs_end_ms	verified_vs_end_ms	sent_to_wpf_ms	pending_vs_end_ms	receipt_to_wpf_ms	receipt_wpf_vs_end_ms	receipt_surface	echo_ms	post_cache_ms	post_walk_ms	post_visibility_ms	post_tree_ms	post_total_ms	pending_before_receipt_ms
+attrs	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-127	-11	48	120	121	NA	NA	NA	NA	NA	7	20	18	25	65	72	NA
+attrs	zh	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2450	1225	1375	-1216	-1057	-1035	-952	-951	NA	NA	NA	NA	NA	14	24	17	24	69	83	NA
+attrs	zh	1435	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+attrs	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-176	-23	13	101	102	NA	NA	NA	NA	NA	9	24	18	32	79	88	NA
+attrs	zh	1436	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+attrs	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-172	-11	13	94	95	NA	NA	NA	NA	NA	18	20	17	23	63	81	NA
+attrs	en	1410	PASS	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-326	-178	-155	-46	-45	NA	NA	NA	NA	NA	21	29	22	34	88	109	NA
+attrs	en	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2300	850	1000	-1496	-1346	-1309	-1220	-1219	NA	NA	NA	NA	NA	9	25	22	27	80	89	NA
+attrs	en	1435	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+attrs	en	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1100	1050	1200	-15	130	178	301	302	NA	NA	NA	NA	NA	21	34	31	30	102	123	NA
+attrs	en	1436	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+attrs	en	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-304	-97	-54	29	30	NA	NA	NA	NA	NA	19	21	15	25	64	83	NA
+full	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-170	2	27	114	115	NA	NA	5	120	card	9	28	22	24	78	87	NA
+full	zh	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2450	1225	1375	-1205	-1015	-1009	-912	-911	NA	NA	5	-906	card	14	36	17	27	83	97	NA
+full	zh	1435	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+full	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-165	12	30	117	119	NA	NA	4	123	card	14	29	14	27	73	87	NA
+full	zh	1436	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+full	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-177	-17	12	99	100	NA	NA	3	103	card	9	30	20	24	78	87	NA
+full	en	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-331	-142	-76	-1	0	NA	NA	3	3	card	20	19	14	20	55	75	NA
+full	en	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2300	850	1000	-1506	-1355	-1339	-1262	-1261	NA	NA	4	-1257	card	18	22	11	23	59	77	NA
+full	en	1435	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+full	en	1410	PASS	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-322	-153	-149	-53	-52	NA	NA	4	-48	card	7	30	20	36	89	96	NA
+full	en	1436	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+full	en	1410	PASS	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-330	-177	-162	-73	-71	NA	NA	8	-63	card	14	26	17	29	75	89	NA
+original	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-173	-10	9	94	95	NA	NA	5	100	card	16	25	17	25	69	85	NA
+original	zh	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2450	1225	1375	-1195	-1024	-1009	-911	-910	NA	NA	5	-905	card	21	31	21	23	77	98	NA
+original	zh	1435	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+original	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-134	21	55	141	142	NA	NA	4	146	card	10	29	17	26	76	86	NA
+original	zh	1436	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+original	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-178	-20	4	89	90	NA	NA	4	94	card	10	29	18	24	75	85	NA
+original	en	1410	PASS	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-330	-174	-146	-49	-48	NA	NA	3	-45	card	21	29	21	22	76	97	NA
+original	en	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2300	850	1000	-1499	-1306	-1244	-1156	-1156	NA	NA	4	-1152	card	12	26	21	25	76	88	NA
+original	en	1435	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+original	en	1410	PASS	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-328	-171	-161	-77	-76	NA	NA	4	-72	card	8	19	20	34	76	84	NA
+original	en	1436	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+original	en	1410	PASS	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-325	-149	-146	-56	-55	NA	NA	4	-51	card	17	23	19	28	73	90	NA
+signals	zh	1401	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	4	NA	1	NA	card	NA	NA	NA	NA	NA	NA	61
+signals	zh	1412	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	4	NA	1	NA	card	NA	NA	NA	NA	NA	NA	115
+signals	zh	1409	PASS	controlled	1	1	1	0	0	1	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	zh	1413	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	5	NA	1	NA	card	NA	NA	NA	NA	NA	NA	96
+signals	zh	1421	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	4	NA	15	NA	notice	NA	NA	NA	NA	NA	NA	91
+signals	zh	1424	PASS	controlled	1	0	0	0	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	zh	1428	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	5	NA	18	NA	notice	NA	NA	NA	NA	NA	NA	77
+signals	zh	1429	PASS	controlled	1	0	0	0	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	zh	1432	PASS	controlled	1	0	0	0	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	zh	1433	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	5	NA	2	NA	card	NA	NA	NA	NA	NA	NA	75
+signals	zh	1434	PASS	controlled	1	0	0	0	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	en	1401	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	4	NA	2	NA	card	NA	NA	NA	NA	NA	NA	98
+signals	en	1412	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	5	NA	2	NA	card	NA	NA	NA	NA	NA	NA	68
+signals	en	1409	PASS	controlled	1	1	1	0	0	1	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	en	1413	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	4	NA	2	NA	card	NA	NA	NA	NA	NA	NA	69
+signals	en	1421	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	4	NA	15	NA	notice	NA	NA	NA	NA	NA	NA	77
+signals	en	1424	PASS	controlled	1	0	0	0	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	en	1428	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	5	NA	18	NA	notice	NA	NA	NA	NA	NA	NA	111
+signals	en	1429	PASS	controlled	1	0	0	0	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	en	1432	PASS	controlled	1	0	0	0	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+signals	en	1433	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	5	NA	2	NA	card	NA	NA	NA	NA	NA	NA	101
+signals	en	1434	PASS	controlled	1	0	0	0	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+moved	zh	1438	PASS	controlled	1	1	1	0	0	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	4	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+moved	zh	1401	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	5	NA	1	NA	card	NA	NA	NA	NA	NA	NA	130
+moved	zh	1412	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	4	NA	2	NA	card	NA	NA	NA	NA	NA	NA	108
+moved	en	1438	PASS	controlled	1	1	1	0	0	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	5	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+moved	en	1401	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	6	NA	1	NA	card	NA	NA	NA	NA	NA	NA	88
+moved	en	1412	PASS	controlled	1	1	1	1	1	0	Events pin	NA	NA	NA	NA	NA	NA	NA	NA	8	NA	1	NA	card	NA	NA	NA	NA	NA	NA	122
+final	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-175	-20	8	91	92	5	13	1	93	card	14	27	15	24	69	83	79
+final	zh	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2450	1225	1375	-1222	-1068	-1026	-943	-942	5	-1021	1	-941	card	19	25	12	24	64	83	79
+final	zh	1435	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+final	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-155	35	60	152	154	6	66	2	156	card	8	33	16	30	84	92	88
+final	zh	1436	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+final	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-163	24	56	145	146	5	61	1	147	card	19	28	16	23	70	89	85
+final	en	1410	PASS	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-327	-175	-137	-34	-33	5	-132	1	-32	card	5	31	22	40	98	103	99
+final	en	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2300	1325	1475	-848	-605	-513	-414	-413	7	-506	2	-411	card	5	32	23	35	94	99	93
+final	en	1435	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+final	en	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-320	-152	-67	44	45	5	-62	2	47	card	20	32	21	34	91	111	107
+final	en	1436	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+final	en	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-296	-104	-36	58	59	5	-31	2	61	card	13	29	21	28	81	94	90
+paced	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1425	-131	47	54	136	139	4	58	1	140	card	13	25	17	24	69	82	81
+paced	zh	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2450	1225	1375	-1204	-1018	-1005	-906	-905	7	-998	2	-903	card	21	32	19	24	78	99	93
+paced	zh	1435	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+paced	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-140	31	64	165	166	6	70	2	168	card	21	30	21	25	80	101	96
+paced	zh	1436	PASS	synthetic	1	0	0	0	0	0	Events	1500	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+paced	zh	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1400	1225	1375	-161	0	73	179	180	6	79	1	181	card	21	27	20	33	85	106	101
+paced	en	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-320	-114	-10	68	69	6	-4	1	70	card	4	24	21	25	74	78	73
+paced	en	1417	PASS	synthetic	1	1	1	1	1	0	Events pin	2300	850	1000	-1504	-1350	-1314	-1251	-1250	6	-1308	1	-1249	card	4	25	12	18	59	63	58
+paced	en	1435	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+paced	en	1410	FAIL	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-271	-137	-72	35	36	5	-67	1	37	card	19	29	21	34	88	107	103
+paced	en	1436	PASS	synthetic	1	0	0	0	0	0	Events	1000	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	none	NA	NA	NA	NA	NA	NA	NA
+paced	en	1410	PASS	synthetic	1	1	1	1	1	0	Events pin	1100	825	975	-332	-178	-141	-55	-54	4	-137	2	-52	card	16	27	18	22	70	86	83

@@ -105,6 +105,8 @@ To approve one direction **before** speaking, use [Voice toggle](#voice-toggle).
 
 By default, the bilingual launcher can act while you speak. Only approve a change you are comfortable making immediately. A longer phrase may start with a valid command and a recognizer can mishear a similar word. AirPilot listens for one phrase for up to 20 seconds. It requires a matching final or successive complete matches with new voiced audio. For “box”, “checkbox” or “选项”, the last voiced frames in the matching previews must end at least 125 ms apart. Silence and repeated copies of the same audio do not count. A conflicting preview breaks the streak. This caught some [similar-sounding words in local trials](parity.md#语音开关的近音误识别). Short phrases can finish before verification.
 
+**Click sent · Verifying** means the app has returned from the click request. AirPilot then checks the same checkbox and reads the page again. **Verified** appears only after both checks succeed. If the box moves during verification, inspect the page before trying again. AirPilot won't repeat the click. [Windows measurements](parity.md#点击进度和回读)
+
 Move the pointer, type or press **Stop** to interrupt. If the check state, page or target no longer matches at the last check, AirPilot stops. A click already sent cannot be recalled. If the final differs or the result is uncertain, check the page yourself. AirPilot will neither undo the click nor try it again.
 
 The checkbox must be fully visible with a unique, readable name and a definite state. Known sensitive labels such as consent or payment are excluded. A label cannot tell AirPilot every effect a page might trigger. This mode cannot choose another control, click Save or send text to a planner.
@@ -336,6 +338,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 **如果可能说到一半改口，请在批准前勾选「等整句听清后再点击」。** 这个选择只对本次生效。整句匹配才会点击，听到「勾选这个选项并保存」就保持原状。听到停止或反向口令仍可提前中止。Windows 系统识别器始终等到整句转写完成。
 
 双语启动器默认可以边说边点。请只批准可以立即生效的操作。「勾选这个选项卡」的前半句已经是有效口令，识别器也可能听错近音词。每次只听一句，最长 20 秒。整句匹配，或连续识别出至少两次完整口令且有新的有声片段时，可以执行。口令含「选项」、“box” 或 “checkbox” 时，连续匹配中首尾两次识别的有声帧结束位置要相隔至少 125 毫秒。静音和重复识别同一段声音不计入，识别结果中途不匹配就重新计数。[本机实测](parity.md#语音开关的近音误识别)中，这项检查拦住了把「选集」听成「选项」的两次误操作。短口令有时会在状态核实前说完。
+
+看到**点击已发出 · 正在核实**，表示程序已发出点击请求。AirPilot 会核对同一个复选框，再重新读取页面，两项都通过后才显示**已核实**。如果复选框在核实时移位，程序会提示你检查结果，不会再次点击。[查看 Windows 实测](parity.md#点击进度和回读)
 
 移动鼠标、按键或点「停止」可以中断。点击前复核发现状态、页面或目标发生变化时会停止。已发出的点击无法撤回。整句与操作不符或结果无法核实时，请自行查看页面，程序不会自动反向操作或重试。
 
