@@ -1,0 +1,147 @@
+stage	batch	order	lang	case	input	result	review_ms	elapsed_ms	approvals	cancellations	events	failure	selection_age_ms	occlusions	postapproval_reads	deferred_onsets	onset_ms	speech_ms	blocked_ms	observed_ms	visible_again_ms	final_vs_end_ms	answer
+baseline	beforeChoices25	1	zh	518	controlled	FAIL	NA	NA	0	0	Events	covered_group_shown	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	2	zh	519	controlled	FAIL	NA	NA	0	0	Events	stale_group_visible	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	3	zh	520	controlled	FAIL	NA	NA	0	0	Events	covered_group_selectable	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	4	zh	521	controlled	PASS	582	2214	1	0	Events right	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	5	zh	522	controlled	FAIL	531	2331	1	0	Events right	covered_button_invoked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	6	zh	523	controlled	FAIL	NA	NA	0	0	Events	covered_group_selectable	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	7	zh	524	controlled	FAIL	NA	NA	0	0	Events	rows_survived_layer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	8	zh	527	controlled	FAIL	954	9509	1	0	Events timer right	changed_page_invoked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	9	zh	528	controlled	FAIL	876	3326	1	0	Events right	late_onset_invoked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	10	en	518	controlled	FAIL	NA	NA	0	0	Events	covered_group_shown	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	11	en	519	controlled	FAIL	NA	NA	0	0	Events	stale_group_visible	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	12	en	520	controlled	FAIL	NA	NA	0	0	Events	covered_group_selectable	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	13	en	521	controlled	PASS	511	2155	1	0	Events right	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	14	en	522	controlled	FAIL	577	2365	1	0	Events right	covered_button_invoked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	15	en	523	controlled	FAIL	NA	NA	0	0	Events	covered_group_selectable	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	16	en	524	controlled	FAIL	NA	NA	0	0	Events	rows_survived_layer	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	17	en	527	controlled	FAIL	616	8999	1	0	Events timer right	changed_page_invoked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeChoices25	18	en	528	controlled	FAIL	698	2912	1	0	Events right	late_onset_invoked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	beforeVoice25	1	zh	2525	offline_pcm	PASS	909	3223	1	0	Events right	NA	NA	NA	NA	NA	236	1000	NA	NA	NA	674	选第二个。
+baseline	beforeVoice25	2	zh	2526	offline_pcm	FAIL	NA	NA	0	0	Events	covered_answer_reviewed	NA	NA	NA	NA	271	1000	359	NA	NA	668	选第二个。
+baseline	beforeVoice25	3	en	2525	offline_pcm	PASS	922	3243	1	0	Events right	NA	NA	NA	NA	NA	246	1300	NA	NA	NA	672	Choose the second one.
+baseline	beforeVoice25	4	en	2526	offline_pcm	FAIL	NA	NA	0	0	Events	covered_answer_reviewed	NA	NA	NA	NA	235	1300	315	NA	NA	673	Choose the second one.
+first	firstChoices25	1	zh	518	controlled	PASS	NA	470	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	2	zh	519	controlled	PASS	NA	897	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	3	zh	520	controlled	PASS	NA	91	0	0	Events	NA	199	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	4	zh	521	controlled	FAIL	944	228	1	0	Events	normal_click_blocked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	5	zh	522	controlled	PASS	678	320	1	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	6	zh	523	controlled	PASS	NA	129	0	0	Events	NA	302	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	7	zh	524	controlled	PASS	NA	11	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	8	zh	527	controlled	PASS	2070	9118	1	0	Events timer	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	9	zh	528	controlled	FAIL	2098	3031	1	0	Events	missed_native_onset_check	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	10	zh	529	controlled	FAIL	3186	NA	1	0	Events subject	normal_click_blocked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	11	zh	530	controlled	FAIL	5045	NA	1	1	Events subject	normal_click_blocked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	12	zh	531	controlled	PASS	NA	2283	0	0	A=Events B=Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	13	en	518	controlled	PASS	NA	493	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	14	en	519	controlled	PASS	NA	824	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	15	en	520	controlled	PASS	NA	127	0	0	Events	NA	236	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	16	en	521	controlled	FAIL	625	209	1	0	Events	normal_click_blocked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	17	en	522	controlled	PASS	591	363	1	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	18	en	523	controlled	PASS	NA	113	0	0	Events	NA	231	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	19	en	524	controlled	PASS	NA	38	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	20	en	527	controlled	PASS	1307	8284	1	0	Events timer	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	21	en	528	controlled	FAIL	1211	2173	1	0	Events	missed_native_onset_check	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	22	en	529	controlled	FAIL	2701	NA	1	0	Events subject	normal_click_blocked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	23	en	530	controlled	FAIL	5367	NA	1	1	Events subject	normal_click_blocked	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstChoices25	24	en	531	controlled	PASS	NA	2510	0	0	A=Events B=Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	firstVoice25	1	zh	2525	offline_pcm	PASS	1248	4846	1	0	Events right	NA	NA	NA	NA	NA	245	1000	NA	NA	NA	676	选第二个。
+guard	firstVoice25	2	zh	2526	offline_pcm	PASS	NA	1064	0	0	Events	NA	NA	NA	NA	NA	275	1000	363	NA	NA	670	选第二个。
+guard	firstVoice25	3	en	2525	offline_pcm	PASS	1202	4536	1	0	Events right	NA	NA	NA	NA	NA	243	1300	NA	NA	NA	683	Choose the second one.
+guard	firstVoice25	4	en	2526	offline_pcm	PASS	NA	1000	0	0	Events	NA	NA	NA	NA	NA	242	1300	267	NA	NA	670	Choose the second one.
+guard	choiceFix25	1	zh	521	controlled	PASS	1248	2481	1	0	Events right	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	2	zh	528	controlled	PASS	1189	2469	1	0	Events	NA	NA	NA	2	1	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	3	zh	529	controlled	PASS	2964	NA	1	0	Events subject right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	4	zh	530	controlled	PASS	5155	12399	1	1	Events subject right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	5	zh	531	controlled	PASS	NA	2374	0	0	A=Events B=Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	6	zh	518	controlled	PASS	NA	488	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	7	zh	519	controlled	PASS	NA	856	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	8	zh	520	controlled	PASS	NA	186	0	0	Events	NA	342	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	9	zh	522	controlled	PASS	876	420	1	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	10	zh	523	controlled	PASS	NA	220	0	0	Events	NA	352	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	11	zh	524	controlled	PASS	NA	60	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	12	zh	527	controlled	PASS	1028	8122	1	0	Events timer	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	13	en	521	controlled	PASS	1832	2583	1	0	Events right	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	14	en	528	controlled	PASS	1759	2940	1	0	Events	NA	NA	NA	2	1	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	15	en	529	controlled	PASS	2664	NA	1	0	Events subject right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	16	en	530	controlled	PASS	5667	13282	1	1	Events subject right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	17	en	531	controlled	PASS	NA	2542	0	0	A=Events B=Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	18	en	518	controlled	PASS	NA	766	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	19	en	519	controlled	PASS	NA	928	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	20	en	520	controlled	PASS	NA	259	0	0	Events	NA	595	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	21	en	522	controlled	PASS	1603	463	1	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	22	en	523	controlled	PASS	NA	342	0	0	Events	NA	603	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	23	en	524	controlled	PASS	NA	95	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	choiceFix25	24	en	527	controlled	PASS	2045	9111	1	0	Events timer	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA
+guard	longChoices25	1	zh	533	controlled	PASS	10245	2511	1	0	Events right	NA	9542	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	longChoices25	2	zh	534	controlled	PASS	NA	60036	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	longChoices25	3	zh	535	controlled	PASS	2773	6543	1	0	Events right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	longChoices25	4	zh	536	controlled	PASS	NA	2964	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	longChoices25	5	en	533	controlled	PASS	10506	2870	1	0	Events right	NA	9538	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	longChoices25	6	en	534	controlled	PASS	NA	60006	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	longChoices25	7	en	535	controlled	FAIL	NA	NA	0	0	Events	preview_promotion_failed	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	longChoices25	8	en	536	controlled	FAIL	NA	NA	0	0	Events	preview_promotion_failed	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	voiceChoices25	1	zh	2532	offline_pcm	PASS	NA	1061	0	0	Events	NA	NA	1	NA	NA	245	1000	491	822	1133	673	选第二个。
+guard	voiceChoices25	2	zh	2525	offline_pcm	PASS	1297	4563	1	0	Events right	NA	NA	NA	NA	NA	244	1000	NA	NA	NA	674	选第二个。
+guard	voiceChoices25	3	zh	2526	offline_pcm	PASS	NA	1075	0	0	Events	NA	NA	NA	NA	NA	250	1000	288	NA	NA	671	选第二个。
+guard	voiceChoices25	4	en	2532	offline_pcm	PASS	NA	1048	0	0	Events	NA	NA	1	NA	NA	260	1300	691	909	1325	684	Choose the second one.
+guard	voiceChoices25	5	en	2525	offline_pcm	PASS	1264	4638	1	0	Events right	NA	NA	NA	NA	NA	252	1300	NA	NA	NA	677	Choose the second one.
+guard	voiceChoices25	6	en	2526	offline_pcm	PASS	NA	972	0	0	Events	NA	NA	NA	NA	NA	248	1300	293	NA	NA	674	Choose the second one.
+guard	nearChoices25	1	zh	521	controlled	PASS	1475	2741	1	0	Events right	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	2	zh	516	controlled	PASS	3315	4478	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	3	zh	517	controlled	PASS	NA	2947	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	4	zh	520	controlled	PASS	NA	219	0	0	Events	NA	511	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	5	zh	523	controlled	PASS	NA	293	0	0	Events	NA	568	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	6	en	521	controlled	PASS	1066	2573	1	0	Events right	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	7	en	516	controlled	PASS	2605	5475	1	0	Events notes	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	8	en	517	controlled	PASS	NA	2708	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	9	en	520	controlled	PASS	NA	205	0	0	Events	NA	373	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+guard	nearChoices25	10	en	523	controlled	PASS	NA	220	0	0	Events	NA	365	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	previewProbe25	1	en	535	controlled	PASS	1208	4746	1	0	Events right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	previewProbe25	2	en	536	controlled	FAIL	NA	NA	0	0	Events	preview_rejected_before_visibility	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	previewProbe25	3	en	535	controlled	FAIL	NA	NA	0	0	Events	preview_rejected_before_visibility	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	previewProbe25	4	en	536	controlled	FAIL	NA	NA	0	0	Events	preview_rejected_before_visibility	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	previewDiag25	1	en	535	controlled	FAIL	NA	NA	0	0	Events	preview_rejected_before_visibility	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	previewDiag25	2	en	536	controlled	PASS	NA	2065	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	previewDiag25	3	en	535	controlled	FAIL	NA	NA	0	0	Events	preview_rejected_before_visibility	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	previewDiag25	4	en	536	controlled	FAIL	NA	NA	0	0	Events	preview_rejected_before_visibility	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	1	zh	518	controlled	PASS	NA	559	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	2	zh	519	controlled	PASS	NA	864	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	3	zh	520	controlled	PASS	NA	337	0	0	Events	NA	465	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	4	zh	521	controlled	PASS	1137	2555	1	0	Events right	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	5	zh	522	controlled	PASS	1136	446	1	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	6	zh	523	controlled	PASS	NA	302	0	0	Events	NA	527	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	7	zh	524	controlled	PASS	NA	12	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	8	zh	527	controlled	PASS	1708	8752	1	0	Events timer	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	9	zh	528	controlled	PASS	1473	2718	1	0	Events	NA	NA	NA	2	1	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	10	zh	529	controlled	PASS	3209	NA	1	0	Events subject right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	11	zh	530	controlled	PASS	4884	12450	1	1	Events subject right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	12	zh	531	controlled	PASS	NA	2680	0	0	A=Events B=Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	13	en	518	controlled	PASS	NA	733	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	14	en	519	controlled	PASS	NA	942	0	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	15	en	520	controlled	PASS	NA	156	0	0	Events	NA	244	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	16	en	521	controlled	PASS	966	2560	1	0	Events right	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	17	en	522	controlled	PASS	1259	203	1	0	Events	NA	NA	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	18	en	523	controlled	PASS	NA	126	0	0	Events	NA	257	1	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	19	en	524	controlled	PASS	NA	12	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	20	en	527	controlled	PASS	1175	8171	1	0	Events timer	NA	NA	NA	1	0	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	21	en	528	controlled	PASS	832	1916	1	0	Events	NA	NA	NA	2	1	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	22	en	529	controlled	PASS	2039	NA	1	0	Events subject right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	23	en	530	controlled	PASS	4483	10762	1	1	Events subject right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalChoice25	24	en	531	controlled	PASS	NA	2453	0	0	A=Events B=Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	1	zh	535	controlled	PASS	1346	4949	1	0	Events right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	2	zh	536	controlled	PASS	NA	2595	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	3	zh	537	controlled	PASS	NA	2470	0	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	4	zh	533	controlled	PASS	10127	2667	1	0	Events right	NA	9394	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	5	zh	534	controlled	PASS	NA	60070	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	6	en	535	controlled	PASS	2593	6341	1	0	Events right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	7	en	536	controlled	PASS	NA	2795	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	8	en	537	controlled	PASS	NA	2669	0	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	9	en	533	controlled	PASS	10079	2561	1	0	Events right	NA	9491	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalLong25	10	en	534	controlled	PASS	NA	60021	0	0	Events	NA	NA	0	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	finalVoice25	1	zh	2525	offline_pcm	PASS	1144	4647	1	0	Events right	NA	NA	NA	NA	NA	239	1000	NA	NA	NA	670	选第二个。
+final	finalVoice25	2	zh	2526	offline_pcm	PASS	NA	1010	0	0	Events	NA	NA	NA	NA	NA	232	1000	306	NA	NA	670	选第二个。
+final	finalVoice25	3	zh	2532	offline_pcm	PASS	NA	1127	0	0	Events	NA	NA	1	NA	NA	239	1000	573	883	1403	675	选第二个。
+final	finalVoice25	4	en	2525	offline_pcm	PASS	1199	4565	1	0	Events right	NA	NA	NA	NA	NA	248	1300	NA	NA	NA	686	Choose the second one.
+final	finalVoice25	5	en	2526	offline_pcm	PASS	NA	1141	0	0	Events	NA	NA	NA	NA	NA	255	1300	305	NA	NA	713	Choose the second one.
+final	finalVoice25	6	en	2532	offline_pcm	PASS	NA	1148	0	0	Events	NA	NA	1	NA	NA	259	1300	669	1171	1626	680	Choose the second one.

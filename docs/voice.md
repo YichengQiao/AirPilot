@@ -263,7 +263,9 @@ The countdown applies to the final button in a hands-free Background sequence. I
 
 When several controls match, AirPilot labels up to 12 of them in the window and lists them in the same order in the panel. Say “Choose the second one” or type “Option 2”. For a pair in one row you can also say “Choose the right one”. The small numbers are positions in this list. The # numbers are control IDs.
 
-The outlines stay for up to 8.5 seconds. While they are visible, AirPilot rechecks controls in the selected window locally. The list expires after a minute. A new utterance retires the old buttons. After a selection, AirPilot checks the window, page and choices again. A selection never approves the action.
+In 0.3.0-dev the numbers and the list stay together for up to one minute. Keep all the numbered controls visible. If the window changes, a number disappears or AirPilot detects a cover over any choice, clear the view and ask again. When you start speaking, the old buttons retire and the answer belongs to that question alone.
+
+Check the number in the review, then approve separately. AirPilot rechecks the whole group before acting. The original minute also limits the review. Moving a cover away after AirPilot has detected it during a spoken reply does not restore the choice. [Windows trials](parity.md#同名控件的编号与遮挡)
 
 If hands-free listening asks which way to copy, say or type “From Body to Notes”. Name both fields. Pick the source window yourself, then review the two fields and the complete proposed text. If the fields are unclear, cancel and give a new request.
 
@@ -538,7 +540,11 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 ## 回答澄清问题
 
-出现同名控件时，按画面上的编号说「选第二个」或「第 2 项」。两个控件左右并排时还可以说「选右侧那个」。面板左侧的数字代表本次候选顺序，`#` 后面是控件编号。画面标注最长显示 8.5 秒，期间会在本机复查所选窗口的控件。候选列表最多保留一分钟。新开口会撤销旧按钮，选定后还要核对操作。
+出现同名控件时，按画面上的编号说「选第二个」或「第 2 项」。两个控件左右并排时还可以说「选右侧那个」。面板左侧的数字代表本次候选顺序，`#` 后面是控件编号。
+
+在 0.3.0-dev 中，编号和候选列表一起显示，最长一分钟。请保持所有编号控件可见。窗口发生变化、编号消失或任意一项被检测到遮挡时，请移开遮挡并重新发出指令。开口回答时，旧按钮会撤下。如果回答期间检测到遮挡，即使识别结束前已经移开遮挡，这次选择也会失效。
+
+选定后，核对确认卡上的序号，再单独批准。确认沿用最初一分钟的期限。执行前还会复查整组控件。[查看 Windows 实测](parity.md#同名控件的编号与遮挡)
 
 如果持续聆听时提示复制方向不明，可以说「从正文到备注」，英文用 “From Body to Notes”。两端字段必须重新说清。选择来源窗口后再核对完整结果。也可以依次手选目的字段、来源窗口和来源字段。详见[实测记录](parity.md#编号选择和复制方向)。
 
