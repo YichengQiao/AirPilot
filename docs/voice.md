@@ -264,10 +264,12 @@ The countdown applies to the final button in a hands-free Background sequence. I
 In 0.3.0-dev, open the [long form](../tests/fixtures/delivery.html) from disk in Edge and choose English. The exercise runs locally and resets on reload. Use sample text only.
 
 1. In AirPilot choose that Edge window and select Background. Choose **Find** in the examples to replace just the field name, or say “Scroll the list to Delivery notes”. Hands-free listening must already be on for speech.
-2. Review the window, list and field. Approval scrolls the list once. If the field is already visible, AirPilot can highlight it immediately. Preview and Guide leave the list in place.
+2. Check the window, list, group and field. In this exercise the group is **Delivery options**. Approval scrolls the list once. If the field is already visible, AirPilot can highlight it immediately. Preview and Guide leave the list in place.
 3. While the highlight is visible, say “Type blue here” or type “Fill this with Blue”. Check the text and approve the edit separately. If 20 seconds pass, ask for the field again.
 
-AirPilot checks the names of off-screen edits locally. It does not read their hidden values. The first verified visible value becomes the reference for the next request. Check existing text before approving a replacement. The field must be a unique editable control directly inside a named scrollable container. A hidden or partly covered list, a virtualized field missing from Windows UI Automation, a protected control or a page change can prevent verification. [Windows tests](parity.md#长表单中的屏外输入框)
+AirPilot checks the names of off-screen edits locally. It does not read their hidden values. The first verified visible value becomes the reference for the next request. Check existing text before approving a replacement. The field must have a unique name and belong to a named scrollable list. The field can sit inside groups within that list. If the list has its own scrolling parent, its viewport must fit inside the outer viewport. A covered list, a virtualized field missing from Windows UI Automation or a protected control can prevent verification.
+
+After a verified edit, try “Change to Green”. Each edit needs its own approval. If the group changes or the field moves, locate the field again. If AirPilot reports that the write was dispatched but could not be verified, check the text before retrying. [Windows tests](parity.md#分组表单和内外两层滚动区)
 
 ### Answer a question
 
@@ -553,10 +555,12 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 0.3.0-dev 支持在列表中定位屏幕外的输入框。用 Edge 从本地仓库打开[长表单练习](../tests/fixtures/delivery.html)。练习页离线运行，刷新即可重来。请只用示例文字。
 
 1. 在 AirPilot 选择这个 Edge 窗口，切到「后台」。点示例里的「找字段」可直接替换字段名。也可以开启持续聆听，说「滚动列表，找到送货备注」。
-2. 核对窗口、列表和字段名。确认只允许这一次滚动。已经可见的字段会直接标出。预览和指引模式不会滚动列表。
+2. 核对窗口、列表、分组和字段名。本例的分组是「送货安排」。确认只允许这一次滚动。已经可见的字段会直接标出。预览和指引模式不会滚动列表。
 3. 趁标注还在，说「在这里填入周五」，或输入「在这里填入 Blue」，核对后单独批准写入。练习页用 Blue 显示完成提示。标注在 20 秒后结束，届时请重新定位。
 
-程序仅在本机比对屏外输入框的名称，不读取隐藏值。首次验证可见时的值会成为下一条指令的核对依据。覆盖已有内容前请先确认原文。输入框需要名称唯一、可编辑，且直接位于具名的可滚动容器内。列表被遮挡、虚拟列表未向 Windows 提供目标控件、目标受保护或换页时，可能无法定位。[查看实测与限制](parity.md#长表单中的屏外输入框)
+程序仅在本机比对屏外输入框的名称，不读取隐藏值。首次验证可见时的值会成为下一条指令的核对依据。覆盖已有内容前请先确认原文。输入框需要名称唯一、可编辑，位于具名的滚动列表中。列表中的字段可以分组。如果外层也能滚动，内层列表的可视区域必须完整显示。列表被遮挡、虚拟列表未向 Windows 提供目标控件或字段受保护时，可能无法定位。
+
+读回核实后，可以再试「改成 Green」，每次修改都需另行确认。如果分组改变或字段移动，请重新定位。若提示指令已发出、结果未核实，请先查看实际内容再决定是否重试。[查看实测与限制](parity.md#分组表单和内外两层滚动区)
 
 ## 回答澄清问题
 

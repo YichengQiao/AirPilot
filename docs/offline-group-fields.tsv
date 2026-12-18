@@ -1,0 +1,151 @@
+stage	batch	order	lang	case	result	review_ms	elapsed_ms	approvals	cancellations	events	first_mark_ms	failure	inner_start_pct	inner_end_pct	hold	edit_stages	outcome	search_transcript	reply_transcript	onset_ms	correction_check_ms	external_echo_ms	speech_ms	final_vs_end_ms
+baseline	oldGroup27	1	zh	553	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	2	zh	554	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	3	zh	555	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	4	zh	556	PASS	NA	1096	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	5	zh	557	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	6	zh	558	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	7	zh	559	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	8	zh	562	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	9	zh	563	PASS	NA	979	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	10	zh	564	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	11	en	553	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	12	en	554	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	13	en	555	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	14	en	556	PASS	NA	1004	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	15	en	557	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	16	en	558	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	17	en	559	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	18	en	562	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	19	en	563	PASS	NA	902	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+baseline	oldGroup27	20	en	564	FAIL	NA	NA	0	0	Events	NA	no_group_support	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	1	zh	553	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	2	zh	554	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	3	zh	555	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	4	zh	556	PASS	NA	932	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	5	zh	557	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	6	zh	558	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	7	zh	559	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	8	zh	562	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	9	zh	563	PASS	NA	1352	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	10	zh	564	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	11	zh	565	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstGroup27	12	zh	566	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	whyGroup27	1	en	554	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	whyGroup27	2	en	538	PASS	654	5991	2	0	Events scrolled delivery	2281	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+probe	whyGroup27	3	en	559	FAIL	NA	NA	0	0	Events	NA	pattern_flag_unsupported	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	1	en	554	PASS	345	4559	2	0	Events scrolled delivery	1468	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	2	en	559	PASS	410	4436	2	0	Events scrolled delivery	1584	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	3	en	562	PASS	370	5810	2	0	Events scrolled	1690	NA	0.00	78.16	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	4	en	565	PASS	441	6510	2	0	Events scrolled	1830	NA	NA	NA	ready	bound=1294 ready=1355	refused	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	5	en	566	PASS	573	8490	2	0	Events scrolled delivery	2390	NA	NA	NA	sent	bound=1688 ready=1766 sending=2260 sent=2260 echo=5012	unverified	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	6	en	555	PASS	1992	5015	1	0	Events delivery	1380	NA	0.00	0.00	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	7	en	557	PASS	530	4198	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	8	en	558	PASS	623	4225	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	9	en	564	PASS	933	4779	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	10	en	553	PASS	725	7763	2	0	Events scrolled delivery	2979	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	11	en	556	PASS	NA	1594	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+patterns	nextGroup27	12	en	563	PASS	NA	1797	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+spoken	talkGroup27	1	zh	2560	PASS	4112	3736	2	0	Events scrolled delivery	5961	NA	NA	NA	NA	bound ready sending sent echo verified	NA	滚动列表找到送货备注。	在这里填入周五。	252	NA	NA	1600	669
+spoken	talkGroup27	2	zh	2561	PASS	4163	673	1	0	Events scrolled changed	5980	NA	NA	NA	NA	none	NA	滚动列表找到送货备注。	在这里填入周五。	253	NA	NA	1600	662
+spoken	talkGroup27	3	en	2560	PASS	3608	5066	2	0	Events scrolled delivery	5720	NA	NA	NA	NA	bound ready sending sent echo verified	NA	Scroll the list to delivery notes.	Type blue here.	203	NA	NA	950	721
+spoken	talkGroup27	4	en	2561	PASS	3935	681	1	0	Events scrolled changed	6271	NA	NA	NA	NA	none	NA	Scroll the list to delivery notes.	Type blue here.	202	NA	NA	950	665
+followup	afterGroup27	1	zh	567	PASS	1027	12291	3	0	Events scrolled delivery delivery	3637	NA	0.00	78.16	NA	bound ready sending sent echo verified bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+followup	afterGroup27	2	zh	568	PASS	970	10910	2	0	Events scrolled delivery	3160	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+followup	afterGroup27	3	zh	542	FAIL	361	NA	1	0	Events scrolled delivery	1459	mark_retired_without_stale_state	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+followup	afterGroup27	4	zh	543	PASS	400	3706	1	0	Events scrolled	1759	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+followup	afterGroup27	5	zh	549	PASS	503	4885	1	0	Events scrolled delivery	1740	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+conflict	checkVoice27	1	zh	2545	FAIL	670	NA	1	0	Events scrolled	2179	missing_change_notice	NA	NA	NA	NA	NA	NA	在这里填入周五。	293	NA	851	1600	682
+conflict	checkVoice27	2	zh	2560	PASS	4267	3873	2	0	Events scrolled delivery	6252	NA	NA	NA	NA	bound ready sending sent echo verified	NA	滚动列表找到送货备注。	在这里填入周五。	255	NA	NA	1600	683
+conflict	checkVoice27	3	zh	2561	PASS	4571	683	1	0	Events scrolled changed	6568	NA	NA	NA	NA	none	NA	滚动列表找到送货备注。	在这里填入周五。	254	NA	NA	1600	666
+conflict	checkVoice27	4	zh	2544	PASS	707	4011	2	0	Events scrolled delivery	2427	NA	NA	NA	NA	bound ready sending sent echo verified	NA	NA	在这里填入周五。	285	NA	NA	1600	734
+conflict	checkVoice27	5	zh	2548	PASS	4167	3845	2	0	Events scrolled delivery	6063	NA	NA	NA	NA	bound ready sending sent echo verified	NA	滚动列表找到送货备注。	在这里填入周五。	252	NA	NA	1600	667
+conflict	checkVoice27	6	en	2545	FAIL	854	NA	1	0	Events scrolled	2886	missing_change_notice	NA	NA	NA	NA	NA	NA	Type blue here.	241	NA	935	950	677
+conflict	checkVoice27	7	en	2560	PASS	3789	4358	2	0	Events scrolled delivery	5780	NA	NA	NA	NA	bound ready sending sent echo verified	NA	Scroll the list to delivery notes.	Type blue here.	202	NA	NA	950	735
+conflict	checkVoice27	8	en	2561	PASS	3479	675	1	0	Events scrolled changed	5581	NA	NA	NA	NA	none	NA	Scroll the list to delivery notes.	Type blue here.	202	NA	NA	950	658
+conflict	checkVoice27	9	en	2544	PASS	939	4796	2	0	Events scrolled delivery	2753	NA	NA	NA	NA	bound ready sending sent echo verified	NA	NA	Type blue here.	241	NA	NA	950	710
+conflict	checkVoice27	10	en	2548	PASS	3587	4395	2	0	Events scrolled delivery	5639	NA	NA	NA	NA	bound ready sending sent echo verified	NA	Scroll the list to delivery notes.	Type blue here.	202	NA	NA	950	701
+group	finalGroup27	1	zh	552	PASS	604	6885	2	0	Events scrolled delivery	2604	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	2	zh	542	PASS	834	6124	1	0	Events scrolled delivery	2588	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	3	zh	553	PASS	645	6723	2	0	Events scrolled delivery	2607	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	4	zh	554	PASS	999	6668	2	0	Events scrolled delivery	2837	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	5	zh	555	PASS	2036	5430	1	0	Events delivery	1386	NA	0.00	0.00	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	6	zh	556	PASS	NA	1186	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	7	zh	557	PASS	744	4505	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	8	zh	558	PASS	590	4230	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	9	zh	559	PASS	707	7303	2	0	Events scrolled delivery	2872	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	10	zh	562	PASS	1132	7571	2	0	Events scrolled	3103	NA	0.00	78.16	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	11	zh	563	PASS	NA	1873	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	12	zh	564	PASS	1003	4618	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	13	zh	565	PASS	1011	8201	2	0	Events scrolled	2968	NA	NA	NA	ready	bound=1513 ready=1584	refused	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	14	zh	566	PASS	978	8887	2	0	Events scrolled delivery	3006	NA	NA	NA	sent	bound=1283 ready=1383 sending=1718 sent=1719 echo=4510	unverified	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	15	zh	567	PASS	887	11278	3	0	Events scrolled delivery delivery	2978	NA	0.00	78.16	NA	bound ready sending sent echo verified bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	16	zh	568	PASS	1029	10993	2	0	Events scrolled delivery	3381	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	17	en	552	FAIL	NA	NA	0	0	NA	NA	practice_review_details_missing	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	18	en	542	PASS	679	6605	1	0	Events scrolled delivery	2757	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	19	en	553	PASS	875	6755	2	0	Events scrolled delivery	2932	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	20	en	554	PASS	837	7478	2	0	Events scrolled delivery	3026	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	21	en	555	PASS	2457	5507	1	0	Events delivery	1769	NA	0.00	0.00	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	22	en	556	PASS	NA	1213	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	23	en	557	PASS	977	4769	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	24	en	558	PASS	874	4637	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	25	en	559	PASS	922	7423	2	0	Events scrolled delivery	3009	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	26	en	562	PASS	1091	7919	2	0	Events scrolled	3204	NA	0.00	78.16	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	27	en	563	PASS	NA	1609	0	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	28	en	564	PASS	829	4685	1	0	Events	NA	NA	0.00	0.00	NA	none	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	29	en	565	PASS	896	8486	2	0	Events scrolled	3136	NA	NA	NA	ready	bound=1321 ready=1414	refused	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	30	en	566	PASS	1062	9776	2	0	Events scrolled delivery	3387	NA	NA	NA	sent	bound=1635 ready=1720 sending=2202 sent=2203 echo=4987	unverified	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	31	en	567	PASS	1494	11906	3	0	Events scrolled delivery delivery	3724	NA	0.00	78.16	NA	bound ready sending sent echo verified bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+group	finalGroup27	32	en	568	PASS	922	11084	2	0	Events scrolled delivery	2945	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+speech	atEndVoice27	1	zh	2545	PASS	795	683	1	0	Events scrolled delivery	2862	NA	NA	NA	NA	none	NA	NA	在这里填入周五。	297	NA	978	1600	679
+speech	atEndVoice27	2	zh	2560	PASS	4292	4435	2	0	Events scrolled delivery	6185	NA	NA	NA	NA	bound ready sending sent echo verified	NA	滚动列表找到送货备注。	在这里填入周五。	255	NA	NA	1600	722
+speech	atEndVoice27	3	zh	2561	PASS	4473	671	1	0	Events scrolled changed	6564	NA	NA	NA	NA	none	NA	滚动列表找到送货备注。	在这里填入周五。	251	NA	NA	1600	658
+speech	atEndVoice27	4	zh	2544	PASS	852	4360	2	0	Events scrolled delivery	2775	NA	NA	NA	NA	bound ready sending sent echo verified	NA	NA	在这里填入周五。	287	NA	NA	1600	721
+speech	atEndVoice27	5	zh	2548	PASS	4270	4755	2	0	Events scrolled delivery	6290	NA	NA	NA	NA	bound ready sending sent echo verified	NA	滚动列表找到送货备注。	在这里填入周五。	253	NA	NA	1600	698
+speech	atEndVoice27	6	en	2545	FAIL	783	NA	1	0	Events scrolled	2865	unchanged_onset_not_proved	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+speech	atEndVoice27	7	en	2560	PASS	3477	4731	2	0	Events scrolled delivery	5843	NA	NA	NA	NA	bound ready sending sent echo verified	NA	Scroll the list to delivery notes.	Type blue here.	204	NA	NA	950	705
+speech	atEndVoice27	8	en	2561	PASS	3729	682	1	0	Events scrolled changed	6084	NA	NA	NA	NA	none	NA	Scroll the list to delivery notes.	Type blue here.	204	NA	NA	950	661
+speech	atEndVoice27	9	en	2544	PASS	973	4578	2	0	Events scrolled delivery	3291	NA	NA	NA	NA	bound ready sending sent echo verified	NA	NA	Type blue here.	246	NA	NA	950	779
+speech	atEndVoice27	10	en	2548	PASS	3424	3649	2	0	Events scrolled delivery	5453	NA	NA	NA	NA	bound ready sending sent echo verified	NA	Scroll the list to delivery notes.	Type blue here.	212	NA	NA	950	672
+regression	compatGroup27	1	zh	538	PASS	658	7360	2	0	Events scrolled delivery	2962	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	2	zh	539	PASS	665	1605	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	3	zh	540	PASS	NA	1585	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	4	zh	541	PASS	NA	1120	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	5	zh	543	PASS	763	5139	1	0	Events scrolled	3064	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	6	zh	546	PASS	823	6523	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	7	zh	547	PASS	948	2317	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	8	zh	549	PASS	1177	6708	1	0	Events scrolled delivery	3137	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	9	zh	550	PASS	474	3967	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	10	zh	551	PASS	NA	279	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	11	zh	516	PASS	2662	3777	1	0	Events notes	824	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	12	zh	517	PASS	NA	2463	0	0	Events	681	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	13	en	538	PASS	434	5096	2	0	Events scrolled delivery	1996	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	14	en	539	PASS	479	1245	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	15	en	540	PASS	NA	1175	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	16	en	541	PASS	NA	1170	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	17	en	543	PASS	669	4737	1	0	Events scrolled	2794	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	18	en	546	PASS	801	6370	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	19	en	547	PASS	519	1635	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	20	en	549	PASS	448	5017	1	0	Events scrolled delivery	1692	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	21	en	550	PASS	301	3399	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	22	en	551	PASS	NA	206	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	23	en	516	PASS	3320	6262	1	0	Events notes	963	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+regression	compatGroup27	24	en	517	PASS	NA	3234	0	0	Events	1186	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+recheck	repeatGroup27	1	zh	552	PASS	936	7073	2	0	Events scrolled delivery	2879	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+recheck	repeatGroup27	2	zh	567	PASS	592	9856	3	0	Events scrolled delivery delivery	2600	NA	0.00	78.16	NA	bound ready sending sent echo verified bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+recheck	repeatGroup27	3	zh	568	PASS	973	10063	2	0	Events scrolled delivery	2875	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+recheck	repeatGroup27	4	zh	571	PASS	806	12071	2	0	Events scrolled delivery delivery delivery	2866	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+recheck	repeatGroup27	5	en	552	PASS	666	7528	2	0	Events scrolled delivery	2591	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+recheck	repeatGroup27	6	en	567	PASS	798	11488	3	0	Events scrolled delivery delivery	3160	NA	0.00	78.16	NA	bound ready sending sent echo verified bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+recheck	repeatGroup27	7	en	568	PASS	750	9825	2	0	Events scrolled delivery	2752	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+recheck	repeatGroup27	8	en	571	PASS	927	12332	2	0	Events scrolled delivery delivery delivery	2871	NA	0.00	78.16	NA	bound ready sending sent echo verified	NA	NA	NA	NA	NA	NA	NA	NA
+correction	changeVoice27	1	zh	2569	PASS	905	4854	3	0	Events scrolled delivery delivery	3010	NA	NA	NA	NA	bound ready sending sent echo verified bound ready sending sent echo verified	NA	NA	改成绿色。	285	819	NA	950	935
+correction	changeVoice27	2	zh	2570	PASS	770	833	2	0	Events scrolled delivery	2396	NA	NA	NA	NA	bound ready sending sent echo verified	NA	NA	改成绿色。	292	747	NA	950	709
+correction	changeVoice27	3	en	2569	PASS	720	3393	3	0	Events scrolled delivery delivery	2609	NA	NA	NA	NA	bound ready sending sent echo verified bound ready sending sent echo verified	NA	NA	Change to green.	249	748	NA	1100	723
+correction	changeVoice27	4	en	2570	PASS	892	836	2	0	Events scrolled delivery	2806	NA	NA	NA	NA	bound ready sending sent echo verified	NA	NA	Change to green.	233	686	NA	1100	694
+validation	cleanVoice27	1	zh	2545	PASS	762	693	1	0	Events scrolled delivery	2353	NA	NA	NA	NA	none	NA	NA	在这里填入周五。	294	NA	886	1600	676
+validation	cleanVoice27	2	zh	2560	PASS	3842	2994	2	0	Events scrolled delivery	4961	NA	NA	NA	NA	bound ready sending sent echo verified	NA	滚动列表找到送货备注。	在这里填入周五。	251	NA	NA	1600	689
+validation	cleanVoice27	3	zh	2561	PASS	4156	676	1	0	Events scrolled changed	5923	NA	NA	NA	NA	none	NA	滚动列表找到送货备注。	在这里填入周五。	252	NA	NA	1600	666
+validation	cleanVoice27	4	en	2545	PASS	740	679	1	0	Events scrolled delivery	2355	NA	NA	NA	NA	none	NA	NA	Type blue here.	242	NA	848	950	676
+validation	cleanVoice27	5	en	2560	PASS	3491	3730	2	0	Events scrolled delivery	4737	NA	NA	NA	NA	bound ready sending sent echo verified	NA	Scroll the list to delivery notes.	Type blue here.	203	NA	NA	950	675
+validation	cleanVoice27	6	en	2561	PASS	3276	668	1	0	Events scrolled changed	4981	NA	NA	NA	NA	none	NA	Scroll the list to delivery notes.	Type blue here.	202	NA	NA	950	658
