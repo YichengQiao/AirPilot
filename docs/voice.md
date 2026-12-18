@@ -27,6 +27,8 @@ For a short fill or append in Background, check the selected Edge tab and the ex
 
 ### Keep the original text or edit it
 
+When you start saying “Fill Notes …”, a temporary outline can show which field AirPilot heard. If you change the name while speaking, it checks the latest field. The outline can't approve a write or serve as the target of “Type here”. To refer to the field later, explicitly ask “Highlight Notes” first.
+
 With **Listen** on in Background, say “Fill Notes with Green”. Suppose the recognizer returns `green.` and the review shows `Green`. Check the value after the arrow. The other version appears just below it.
 
 - Say or type **“Use the original”** to keep `green.`, including the period. **“Use the suggestion”** switches back to `Green`. You can also click the corresponding button. Give each instruction on its own.
@@ -230,6 +232,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 在「后台」填入或追加短文本时，请先确认 Edge 选中的标签页，再核对卡片上的字段和文字。即使另一个窗口挡在前面，程序也能更新符合条件的字段。发送前会再次检查页面和原值。若提示已发送但无法核实，后续步骤（包括保存）会停止。请先查看字段，避免重复追加。
 
 ## 保留原文或编辑文字
+
+说到「在备注……」时，程序就可能画出临时轮廓。中途改口说出另一个字段名，程序会核对最新目标。临时轮廓不能批准写入，也不能供下一句「在这里填入」指代。需要指代时，先明确说「高亮备注」。
 
 在「后台」开启持续聆听，说「在备注填入 Green」。如果识别器返回 `green。`，确认卡可能建议填写 `Green`。箭头后面是当前准备写入的内容，下面的按钮显示另一种写法。
 
