@@ -6,9 +6,20 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace AirPilot
 {
+    internal sealed partial class Overlay
+    {
+        internal bool IsValueHint(Shot page,Node field)
+        {
+            return SpeechHint && !Following && !ShowActivated && !IsHitTestVisible && HintSerial==0 &&
+                step.Op=="point" && step.Id==field.Id && Rules.SameControl(field,Rules.Bound(shot,step)) &&
+                StillPointsTo(page);
+        }
+    }
+
     public sealed partial class VoiceInput
     {
         // Case 1399 exercises the real onset/retirement and delivery guards
@@ -75,6 +86,19 @@ namespace AirPilot
             };
             Action<int> missed=n=>run.Error="Missed phrase.";
             Action<string> failed=s=>run.Error=s;
+            long audioStart=-1,firstOutline=-1;
+            var notes=One(initial,"field",L("备注","Notes"));
+            Action<int,string> partial=(n,text)=>{
+                if(n==1)Console.WriteLine("Fill preview at_ms={0} [{1}]",labTimer.ElapsedMilliseconds-audioStart,text);
+            };
+            EventHandler paint=delegate {
+                if(run.Starts!=1 || run.Finals!=0 || overlay==null || !overlay.SpeechHint ||
+                    !overlay.Painted || !overlay.InPlace)return;
+                if(!overlay.IsValueHint(initial,notes) || fieldHint!=null || decision!=null || job!=null ||
+                    !stages.IsEmpty || takeover.Armed)run.Error="Wrong or actionable provisional fill.";
+                if(firstOutline<0)firstOutline=labTimer.ElapsedMilliseconds;
+            };
+            if(spoken) { voice.PhrasePartial+=partial;CompositionTarget.Rendering+=paint; }
             voice.PhraseStarted+=started;
             voice.PhraseReady+=ready;
             voice.PhraseMissed+=missed;
@@ -88,9 +112,12 @@ namespace AirPilot
                 long start=labTimer.ElapsedMilliseconds,end=start;
                 string heard="api.",suggested=spoken?"Green":"Api";
                 if(spoken) {
+                    audioStart=start;
                     labSpeech.Say(pcm,true);
                     end=start+labSpeech.SpeechEnd;
                     await GuideWait(()=>run.Error!=null || run.Finals>0,"No spoken value final.",25000);
+                    Console.WriteLine("Fill outline lang={0} case={1} seen_vs_end_ms={2}",
+                        L("zh","en"),id,firstOutline<0?"NA":(firstOutline-end).ToString());
                     Console.WriteLine("Spoken value lang={0} audio_ms={1} onset_ms={2} final_vs_end_ms={3} transcript=[{4}]",
                         L("zh","en"),end-start,run.Onset-start,run.Final-end,transcript);
                     // Extract the exact suffix independently from the review, preserving case and punctuation.
@@ -191,6 +218,7 @@ namespace AirPilot
                     L("zh","en"),id,transcript,selected,events);
             } finally {
                 Desktop.FieldEditProbe=null;
+                if(spoken) { voice.PhrasePartial-=partial;CompositionTarget.Rendering-=paint; }
                 voice.PhraseStarted-=started;
                 voice.PhraseReady-=ready;
                 voice.PhraseMissed-=missed;

@@ -17,6 +17,14 @@ using System.Windows.Media;
 
 namespace AirPilot
 {
+    public sealed partial class VoiceInput
+    {
+        partial void OnPredecodeCompared(int phrase,bool attempted,bool identical)
+        {
+            Console.WriteLine("English final phrase={0} predecoded={1} identical={2}",phrase,attempted,identical);
+        }
+    }
+
     internal sealed partial class Shortcuts
     {
         internal Action<bool,int,bool> InputObserved { get; set; }
@@ -595,6 +603,7 @@ namespace AirPilot
             if(id==1386 || id==1387 || id==1398 || id==1399) { await SpokenValueLab(initial,id);return; }
             if(id>=1501 && id<=1504) { await ValueReplySafetyLab(initial,id);return; }
             if(id==1505) { await GuidedValueLab(initial);return; }
+            if(FixtureDesktop.IsHintRefreshCase(id)) { await HintRefreshLab(initial,id);return; }
             if(FixtureDesktop.IsValueCase(id)) { await ValueEditLab(initial,id);return; }
             if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
             if(FixtureDesktop.IsToggleCase(id)) { await VoiceToggleLab(initial,id);return; }

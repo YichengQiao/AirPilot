@@ -11,7 +11,7 @@ param(
     [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1505)})][int[]]$SwitchCase,
+    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1517)})][int[]]$SwitchCase,
     [ValidateRange(1401,1436)][int[]]$VoiceToggleCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
@@ -153,6 +153,7 @@ $labSources+="$PSScriptRoot\ListeningControlLab.cs"
 $labSources+="$PSScriptRoot\FieldEditLab.cs"
 $labSources+="$PSScriptRoot\SpokenValueLab.cs"
 $labSources+="$PSScriptRoot\ValueEditLab.cs"
+$labSources+="$PSScriptRoot\HintRefreshLab.cs"
 $labSources+="$PSScriptRoot\ScrollTraceLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"
 $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[IO.File]::ReadAllText("$PSScriptRoot\CalcFixture.py")
