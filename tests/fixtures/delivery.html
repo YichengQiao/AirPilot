@@ -34,6 +34,7 @@
   .line i { height:10px; width:10px; background:#7165db; border-radius:3px }
   .line:nth-child(3n+2) i { background:#32ac96 }
   .line:nth-child(3n) i { background:#edaa5f }
+  #delivery-group { padding-top:16px; color:#373959; font-weight:600; font-size:15px }
   input { display:block; width:100%; min-height:46px; border-radius:9px; padding:8px 12px; border:1px solid #7872be; font:inherit; margin:12px 0; color:inherit }
   input:focus { outline:3px solid #ddd8ff }
   #status { display:block; padding:14px 22px; background:#eeeffc; color:#4d4980; font-size:14px }
@@ -89,7 +90,7 @@
   put('title', '找到列表里的输入框', 'Find a field out of view')
   put('intro', '在 AirPilot 里选择这个 Edge 窗口，切到「后台」。说出或输入下面两句指令。', 'Choose this Edge window in AirPilot and switch to Background. Say or type each command in turn.')
   put('find', '滚动列表，找到送货备注', 'Scroll the list to Delivery notes')
-  put('first', '确认滚动，等输入框出现并被标出。', 'Approve the scroll. Wait for the field to be highlighted.')
+  put('first', '核对「送货安排」分组，确认滚动，等输入框被标出。', 'Check the Delivery options group. Approve the scroll and wait for the highlight.')
   put('fill', '在这里填入 Blue', 'Fill this with Blue')
   put('second', '在标注消失前发出指令，核对文字后再确认。', 'Ask while the highlight is visible. Review the text and approve the edit.')
   put('heading', '工作室补给清单', 'Studio supplies')
@@ -112,7 +113,13 @@
   field.autocomplete = 'off'
   field.placeholder = L('送货备注', 'Delivery notes')
   field.setAttribute('aria-label', field.placeholder)
-  list.append(field)
+  const group = document.createElement('div')
+  group.id = 'delivery-group'
+  group.setAttribute('role', 'group')
+  group.textContent = L('送货安排', 'Delivery options')
+  group.setAttribute('aria-label', group.textContent)
+  group.append(field)
+  list.append(group)
   field.addEventListener('input', () => {
     const done = field.value.trim().toLowerCase() === 'blue'
     el('status').classList.toggle('done', done)

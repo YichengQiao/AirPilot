@@ -301,7 +301,7 @@ namespace AirPilot
             page=FixtureDesktop.ScrollPage(page,id);
             string url=new Uri(page).AbsoluteUri+"?lang="+language+"&id=A&run="+RunId;
             if(id==0) url+="&watchScroll=1";
-            if(id>=538 && id<=549)url+="&reveal="+id;
+            if((id>=538 && id<=549) || (id>=553 && id<=571))url+="&reveal="+(id>=565?562:id);
             if(id==332 || id==333 || id==336)url+="&driveMutation="+id;
             if(id==722 || id==1377)url+="&driveMutation=333";
             if(id==501 || id==509 || id==510 || id==906)url+="&guide=1";
@@ -338,7 +338,7 @@ namespace AirPilot
                         // display is in use. The application still checks real
                         // occlusion and the actual UIA tree on every request.
                         "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding "+
-                        ((id>=601 || id==502 || (id>=518 && id<=552) || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 ||
+                        ((id>=601 || id==502 || (id>=518 && id<=571) || host.labAttendedDrive || (id>=324 && id<=337) || id==117 || id==217 || id==210 ||
                             (FixtureDesktop.PrivateWorker && id<=126 && FixtureDesktop.IsOfflineAction(2000+id)) ||
                             (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
                         "--proxy-server=http://"+proxy.LocalEndPoint+position+" --window-size="+size+" --new-window \""+url+"\""+
@@ -881,6 +881,19 @@ namespace AirPilot
                     return;
                 case 525: case 526: case 532:
                     await ChoiceVoiceLab(initial,id);
+                    return;
+                case 553: case 554: case 555: case 556: case 557: case 558: case 559:
+                case 562: case 563: case 564: case 567: case 568: case 571:
+                    await GroupFieldLab(initial,id);
+                    return;
+                case 560: case 561:
+                    await GroupFieldVoiceLab(initial,id);
+                    return;
+                case 569: case 570:
+                    await GroupAfterVoiceLab(initial,id);
+                    return;
+                case 565: case 566:
+                    await GroupWriteBoundaryLab(initial,id);
                     return;
                 case 546: case 547: case 549:
                     await RevealBoundaryLab(initial,id);

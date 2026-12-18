@@ -15,7 +15,7 @@ namespace AirPilot
 
         // Inspect the real UIA container and its direct children, independently
         // of the production search, its cached snapshot and its provider.
-        static string DeliveryProbe(Target t,bool duplicate,string key=null,string expected=null,bool change=false,Action<Action> prepare=null)
+        static string DeliveryProbe(Target t,bool duplicate,string key=null,string expected=null,bool change=false,Action<Action> prepare=null,bool grouped=false)
         {
             Require(FixtureDesktop.PrivateWorker && Preferences.Isolated && Desktop.Current(t),"Expected the dedicated Edge process.");
             FixtureDesktop.CheckWindow(new IntPtr(t.Handle),t.Pid);
@@ -28,7 +28,13 @@ namespace AirPilot
             bool shown=expected!=null;
             Require(scroll.VerticallyScrollable && (shown?scroll.VerticalScrollPercent>0:scroll.VerticalScrollPercent==0),
                 "Unexpected list position.");
-            var fields=list.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
+            AutomationElement parent=list;
+            if(grouped) {
+                parent=list.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.AutomationIdProperty,"delivery-group"));
+                GroupMember(parent,t,"delivery-group",L("送货安排","Delivery options"),ControlType.Group);
+                Require(parent.Current.IsOffscreen!=shown,"Unexpected practice group visibility.");
+            }
+            var fields=parent.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
             Require(fields.Count==(duplicate?2:1),"Incorrect number of delivery fields.");
             for(int i=0;i<fields.Count;i++) {
                 var c=fields[i].Current;

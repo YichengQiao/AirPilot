@@ -287,9 +287,19 @@
     if (q.get('watchScroll') === '1') {
       el('rows').addEventListener('scroll', () => log.value += ' scrolled', { once: true })
     }
-    if (/^5(?:3[89]|4[0-9])$/.test(q.get('reveal'))) {
-      const rows = el('rows'), anchor = rows.children[23]
-      for (const id of (q.get('reveal') === '541' ? ['delivery', 'delivery-copy'] : ['delivery'])) {
+    if (/^5(?:3[89]|4[0-9]|5[3-9]|6[0-4])$/.test(q.get('reveal'))) {
+      const reveal = Number(q.get('reveal'))
+      const rows = el('rows'), anchor = rows.children[reveal === 555 ? 0 : 23]
+      const group = (id, name) => {
+        const box = document.createElement('div')
+        box.id = id
+        box.setAttribute('role', 'group')
+        box.setAttribute('aria-label', name)
+        box.style.display = 'flow-root'
+        return box
+      }
+      const duplicate = reveal === 541 || reveal === 556
+      for (const id of (duplicate ? ['delivery', 'delivery-copy'] : ['delivery'])) {
         const field = document.createElement('input')
         field.id = id
         field.autocomplete = 'off'
@@ -297,7 +307,49 @@
         field.setAttribute('aria-label', field.placeholder)
         field.style.cssText = 'display:block;width:260px;height:40px;box-sizing:border-box'
         field.addEventListener('input', () => log.value += ' ' + id)
-        rows.insertBefore(field, anchor)
+        let child = field
+        if (reveal >= 553) {
+          const inner = group(id + '-group', L('送货安排','Delivery options'))
+          inner.append(field)
+          child = inner
+          if (reveal !== 553) {
+            child = group(id + '-section', L('配送信息','Shipping details'))
+            child.append(inner)
+          }
+        }
+        rows.insertBefore(child, anchor)
+      }
+      if ([559,563,564].includes(reveal)) {
+        const outer = document.createElement('div'), space = document.createElement('div')
+        outer.id = 'outer-rows'
+        outer.setAttribute('role', 'region')
+        outer.setAttribute('aria-label', L('配送清单','Delivery list'))
+        outer.tabIndex = 0
+        outer.style.cssText = 'height:' + (reveal === 563 ? 100 : 145) + 'px;overflow:auto'
+        space.style.height = '300px'
+        rows.before(outer)
+        outer.append(rows, space)
+        outer.addEventListener('scroll', () => log.value += ' outer')
+      }
+      if ([557,558,561,562,564].includes(reveal)) {
+        const change = document.createElement('button')
+        change.id = 'change-group'
+        change.textContent = 'Change delivery group'
+        change.addEventListener('click', () => {
+          if (reveal === 558) {
+            const section = el('delivery-section')
+            section.removeAttribute('aria-label')
+            section.setAttribute('role', 'presentation')
+          } else if (reveal === 564) {
+            el('outer-rows').setAttribute('aria-label', L('配送历史','Delivery history'))
+          } else {
+            el('delivery-group').setAttribute('aria-label', L('配送时段','Delivery schedule'))
+          }
+          // A group change must not also invalidate the approval
+          // through a visible text change. Its effect is observed via UIA.
+          if (reveal === 561) log.value += ' changed'
+        }, { once: true })
+        el('timer').after(change)
       }
       if (q.get('reveal') === '545') {
         const change = document.createElement('button')

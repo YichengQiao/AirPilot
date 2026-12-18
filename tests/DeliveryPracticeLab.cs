@@ -59,7 +59,7 @@ namespace AirPilot
             Require(value==null?fields.Length==0:fields.Length==1 && fields[0].RuntimeKey==deliveryKey &&
                 fields[0].Enabled && fields[0].Editable && !fields[0].ValueClipped &&
                 fields[0].ValueHash!=null && fields[0].Value==value,"Unexpected delivery field or readback.");
-            await Task.Run(()=>DeliveryProbe(now.Target,false,deliveryKey,value));
+            await Task.Run(()=>DeliveryProbe(now.Target,false,deliveryKey,value,grouped:true));
             events="Events"+log;
             return now;
         }
@@ -109,13 +109,17 @@ namespace AirPilot
                     .SequenceEqual(new[]{"run="+labRun}),"Expected the isolated delivery practice fixture.");
             FixtureDesktop.CheckWindow(new IntPtr(fixture.Handle),fixture.Pid);
             var first=await WaitDeliveryPage(fixture);
-            deliveryKey=await Task.Run(()=>DeliveryProbe(fixture,false));
+            deliveryKey=await Task.Run(()=>DeliveryProbe(fixture,false,grouped:true));
             await SaveDeliveryView(first,false);
 
             await SendLab(L("滚动列表，找到送货备注","Scroll the list to Delivery notes"));
             var scroll=decision;
+            // Create the ScrollViewer's visual children before reading the
+            // approval details, which may wrap onto a second line.
+            feed.UpdateLayout();
             Require(scroll!=null && !scroll.Task.IsCompleted && job!=null && proposal!=null && proposal.Op=="reveal" &&
-                proposal.Text==DeliveryName && DeliveryPage(reviewing,"") && tracking==null && approvals==0,
+                proposal.Text==DeliveryName && DeliveryPage(reviewing,"") && tracking==null && approvals==0 &&
+                LabNotices().Contains(L("送货安排","Delivery options")),
                 "Missing the scroll-only review / "+LabNotices());
             firstReview=labTimer.ElapsedMilliseconds;
             await ReadDeliveryPage(first,null);

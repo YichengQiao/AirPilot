@@ -104,7 +104,7 @@ namespace AirPilot
         internal static bool IsOfflineAction(int test)
         {
             switch(test) {
-                case 2011: case 2012: case 2013: case 2014: case 2026: case 2111: case 2113: case 2126: case 2213: case 2313: case 2525: case 2526: case 2532: case 2544: case 2545: case 2548:
+                case 2011: case 2012: case 2013: case 2014: case 2026: case 2111: case 2113: case 2126: case 2213: case 2313: case 2525: case 2526: case 2532: case 2544: case 2545: case 2548: case 2560: case 2561: case 2569: case 2570:
                 case 2701: case 2703: case 2707: case 2709: case 2713: case 2720: case 2721: case 2723: case 2724: case 2730: case 2732:
                 case 3841: case 3842: case 3843: case 3901: case 3908: case 3909:
                 case 2739: case 3109: case 3333: case 3362: case 3368: case 3573: case 3807: case 3808:
@@ -131,7 +131,7 @@ namespace AirPilot
 
         internal static bool RequiresPrivateDesktop(int test)
         {
-            return test==1008 || (test>=516 && test<=552) || IsOfflineSpeech(test) || IsSwitchCase(test) || IsToggleCase(test) || IsPlannerCase(test) ||
+            return test==1008 || (test>=516 && test<=571) || IsOfflineSpeech(test) || IsSwitchCase(test) || IsToggleCase(test) || IsPlannerCase(test) ||
                 IsPointerCase(test) || IsPointerDrive(test) ||
                 (IsScrollCase(test) && test>=817) || (IsDictationCase(test) && test>=719);
         }
@@ -174,7 +174,7 @@ namespace AirPilot
                   test==1901 || test==1908 || IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
-                !(test==1007 || test==1008 || test>=501 && test<=524 || test>=527 && test<=531 || test>=533 && test<=543 || test==546 || test==547 || test>=549 && test<=552 || IsOfflineSpeech(test) || IsDictationCase(test) || IsScrollCase(test) ||
+                !(test==1007 || test==1008 || test>=501 && test<=524 || test>=527 && test<=531 || test>=533 && test<=543 || test==546 || test==547 || test>=549 && test<=559 || test>=562 && test<=568 || test==571 || IsOfflineSpeech(test) || IsDictationCase(test) || IsScrollCase(test) ||
                   test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test) ||
                   IsToggleCase(test) || IsPlannerCase(test) || IsPointerCase(test) || IsPointerDrive(test)))
                 throw new InvalidOperationException("Expected an isolated guidance, speech or window switch case.");

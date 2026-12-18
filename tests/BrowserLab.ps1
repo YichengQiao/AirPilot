@@ -3,7 +3,7 @@
 param(
     [ValidateSet('both','zh','en')][string]$Language='both',
     [ValidateScript({($_ -ge 1 -and $_ -le 10) -or $_ -in 15,16,18,27,28,29,30})][int[]]$Case=((1..10)+15+16+18),
-    [ValidateScript({($_ -ge 501 -and $_ -le 524) -or ($_ -ge 527 -and $_ -le 531) -or ($_ -ge 533 -and $_ -le 543) -or $_ -in 546,547,549,550,551,552})][int[]]$GuideCase,
+    [ValidateScript({($_ -ge 501 -and $_ -le 524) -or ($_ -ge 527 -and $_ -le 531) -or ($_ -ge 533 -and $_ -le 543) -or $_ -in 546,547 -or ($_ -ge 549 -and $_ -le 559) -or ($_ -ge 562 -and $_ -le 568) -or $_ -eq 571})][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
     [ValidateRange(701,743)][int[]]$DictationCase,
     [ValidateScript({($_ -ge 801 -and $_ -le 848) -or $_ -eq 850 -or $_ -eq 851})][int[]]$VoiceScrollCase,
@@ -17,7 +17,7 @@ param(
     [ValidateRange(1701,1704)][int[]]$PointerCase,
     [ValidateRange(1705,1711)][int[]]$PointerDriveCase,
     [ValidateScript({ ($_ -ge 1826 -and $_ -le 1838) -or $_ -in @(
-        2011,2012,2013,2014,2026,2111,2113,2126,2213,2313,2525,2526,2532,2544,2545,2548
+        2011,2012,2013,2014,2026,2111,2113,2126,2213,2313,2525,2526,2532,2544,2545,2548,2560,2561,2569,2570
         2701,2703,2707,2709,2713,2720,2721,2723,2724,2730,2732
         2803,2820,2832,2835,2836,2840,2841,2842,2843,2849
         2739,3109,3333,3362,3368,3573,3807,3808,3841,3842,3843,3901,3908,3909
@@ -200,6 +200,8 @@ $labSources+="$PSScriptRoot\ChoiceLab.cs"
 $labSources+="$PSScriptRoot\RevealFieldLab.cs"
 $labSources+="$PSScriptRoot\RevealFieldVoiceLab.cs"
 $labSources+="$PSScriptRoot\DeliveryPracticeLab.cs"
+$labSources+="$PSScriptRoot\GroupFieldLab.cs"
+$labSources+="$PSScriptRoot\GroupFieldVoiceLab.cs"
 $labSources+="$PSScriptRoot\ChoiceVisibilityLab.cs"
 $labSources+="$PSScriptRoot\ChoiceVoiceLab.cs"
 $labSources+="$PSScriptRoot\ChoiceBoundaryLab.cs"
