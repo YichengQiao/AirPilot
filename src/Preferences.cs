@@ -85,6 +85,14 @@ namespace AirPilot
         readonly Preferences prefs;
         readonly ComboBox provider = new ComboBox(), language = new ComboBox(), speech = new ComboBox();
         readonly TextBox url = Ui.Edit("Endpoint"), model = Ui.Edit("Model"), whisper, asrModel;
+        readonly TextBox instructions = Ui.Edit("Custom instructions");
+        readonly TextBlock instructionCount = Ui.Txt("",12,Ui.Soft);
+        readonly TextBlock clearNotice = Ui.Wrap("",12,"#FFCA9A");
+        readonly Button clearInstructions;
+        readonly Dictionary<string,ModelConfig> drafts = new Dictionary<string,ModelConfig>();
+        readonly HashSet<string> cleared = new HashSet<string>();
+        string editing;
+        bool loading;
         readonly PasswordBox key = Secret("API key"), asrKey = Secret("Whisper key");
         readonly StackPanel connection = new StackPanel();
         readonly CheckBox image, speak, review, history, bridge, preferWindows;
@@ -118,6 +126,11 @@ namespace AirPilot
                 panel.Children.Add(editor);
             } else panel.Children.Add(Ui.InputBox(editor));
         }
+        static void Identify(FrameworkElement element,string name)
+        {
+            element.Name=name;
+            AutomationProperties.SetAutomationId(element,name);
+        }
         public Settings(Preferences p, Window host)
         {
             prefs = p; Owner = host;
@@ -125,10 +138,14 @@ namespace AirPilot
             Height = Math.Min(715,SystemParameters.WorkArea.Height-12);
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true;
             var root = new DockPanel();
-            var top = Ui.LineUp(Ui.Logo(28).Margin(0,0,10,0),Ui.Tool("\uE711",L("取消","Cancel"),Close),
+            var cancel=Ui.Tool("\uE711",L("取消","Cancel"),Close);
+            Identify(cancel,"CancelSettings");
+            var top = Ui.LineUp(Ui.Logo(28).Margin(0,0,10,0),cancel,
                 Ui.Txt(L("设置","Settings"),18,Ui.Ink,true)).Margin(22,16,16,5);
             DockPanel.SetDock(top,Dock.Top); root.Children.Add(top); Ui.Draggable(this,top);
-            var bottom = Ui.LineUp(null,Ui.Btn(L("保存","Save"), Save,Ui.Violet,Ui.Ground,37,21),error.Margin(0,0,12,0)).Margin(23,12,23,20);
+            var save=Ui.Btn(L("保存","Save"), Save,Ui.Violet,Ui.Ground,37,21);
+            Identify(save,"SaveSettings");
+            var bottom = Ui.LineUp(null,save,error.Margin(0,0,12,0)).Margin(23,12,23,20);
             DockPanel.SetDock(bottom,Dock.Bottom); root.Children.Add(bottom);
             root.Children.Add(new ScrollViewer { Content = list.Margin(23,0,23,14),
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -138,16 +155,43 @@ namespace AirPilot
                     "Session settings only. Changes, history and favorites are discarded on exit."),12,Ui.Mint));
             Heading(L("模型与隐私","Model & privacy"));
             provider.ItemsSource = new string[]{L("仅使用本地快捷指令","Local commands only"),"OpenAI","Anthropic","Gemini","OpenRouter","Ollama","LM Studio",L("兼容 OpenAI 的接口","OpenAI-compatible")};
+            Identify(provider,"PlannerProvider");
+            Identify(url,"PlannerEndpoint");
+            Identify(model,"PlannerModel");
             Field(list,L("规划模型","Planner"),provider);
+            list.Children.Add(Ui.Wrap(L("仅保存当前服务的配置。","Only the selected provider’s settings are saved."),12,Ui.Muted).Margin(0,5,0,0));
+            Identify(clearNotice,"PendingInstructionClears");
+            list.Children.Add(clearNotice.Margin(0,5,0,0));
             list.Children.Add(connection);
             Field(connection,L("服务地址","Endpoint"),url);
             Field(connection,L("模型名称","Model ID"),model);
             Field(connection,L("API 密钥 · 当前 Windows 用户加密","API key · encrypted for this Windows account"),key);
+            var title=L("自定义指令","Custom instructions");
+            clearInstructions=Ui.Btn(L("清空","Clear"),()=>SetEditor(instructions,""),Ui.Panel,Ui.Violet,27,10,
+                L("清空自定义指令","Clear custom instructions"));
+            Identify(clearInstructions,"ClearCustomInstructions");
+            Identify(instructionCount,"CustomInstructionsCount");
+            connection.Children.Add(Ui.LineUp(Ui.Txt(title,12,Ui.Soft,true),clearInstructions,
+                instructionCount.Margin(10,0,5,0)).Margin(0,9,0,5));
+            Identify(instructions,"CustomInstructions");
+            AutomationProperties.SetName(instructions,title);
+            instructions.AcceptsReturn=true;
+            instructions.TextWrapping=TextWrapping.Wrap;
+            instructions.VerticalContentAlignment=VerticalAlignment.Top;
+            instructions.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+            instructions.Height=88;
+            connection.Children.Add(Ui.InputBox(instructions));
+            connection.Children.Add(Ui.Wrap(L(
+                "仅在你批准后，指令才会随普通规划请求发给此服务。本地快捷指令和专用图片定位不使用这些指令。改动地址或模型名称会清空此栏。",
+                "These instructions go to this provider only when you approve a planning request. Local commands and dedicated image targeting ignore them. Changing the endpoint or model ID clears this field."),
+                12,Ui.Muted).Margin(0,6,0,4));
             image = Choice(L("附加所选窗口的画面","Include an image of the selected window"),false);
             connection.Children.Add(image);
             connection.Children.Add(Ui.Wrap(L("无法匹配本地指令时，会先征求同意，再把请求、当前任务记录、窗口标题、控件名称和部分内容发给所选服务。请勿选择含敏感信息的窗口。","Unmatched requests require consent before sharing your task, recent steps, window title, control labels and short values with this provider. Avoid sensitive windows."),12,Ui.Muted));
             provider.SelectionChanged += delegate { LoadProvider(); };
-            url.TextChanged += delegate { key.Clear(); };
+            url.TextChanged += delegate { if(!loading) { key.Clear(); ResetInstructions(); } };
+            model.TextChanged += delegate { if(!loading)ResetInstructions(); };
+            instructions.TextChanged += delegate { if(!loading)UpdateInstructions(true); };
             provider.SelectedIndex = Math.Max(0,Array.IndexOf(ids,p.Provider));
             Heading(L("语音","Voice"));
             language.ItemsSource = new string[]{"简体中文","English"};
@@ -180,20 +224,80 @@ namespace AirPilot
             list.Children.Add(Ui.Wrap(L("快捷键   Ctrl + Alt + Space 唤起窗口。按住 Ctrl + Alt + V 说话。连续按两次 Esc 停止。","Ctrl + Alt + Space shows AirPilot. Hold Ctrl + Alt + V to speak. Double Esc stops."),12,Ui.Soft).Margin(0,10,0,0));
             PreviewKeyDown += (s,e) => { if(e.Key==System.Windows.Input.Key.Escape) Close(); };
         }
+        // Switching providers and clearing a destination must also discard
+        // undo history. Undo remains available while editing the same draft.
+        static void SetEditor(TextBox editor,string value)
+        {
+            editor.IsUndoEnabled=false;
+            try { editor.Text=value??"";editor.Select(0,0); }
+            finally { editor.IsUndoEnabled=true; }
+        }
+        void ResetInstructions()
+        {
+            loading=true;
+            try { SetEditor(instructions,""); }
+            finally { loading=false; }
+            UpdateInstructions();
+        }
+        void UpdateInstructions(bool userChange=false)
+        {
+            var value=instructions.Text;
+            clearInstructions.IsEnabled=value.Length!=0;
+            bool valid=true;
+            try { value=Planner.NormalizeCustomInstructions(value); }
+            catch(Planner.Failure) { valid=false;value=value.Replace("\r\n","\n"); }
+            if(userChange) {
+                ModelConfig saved;
+                if(valid && value.Length==0 && prefs.Profiles.TryGetValue(editing,out saved) &&
+                    !string.IsNullOrWhiteSpace(saved.CustomInstructions))cleared.Add(editing);
+                else cleared.Remove(editing);
+            }
+            instructionCount.Text=value.Length+" / 1200";
+            instructionCount.Foreground=Ui.B(valid?Ui.Soft:"#FFA999");
+            string[] pending=ids.Where(id=>id!=editing && cleared.Contains(id))
+                .Select(id=>(string)provider.Items[Array.IndexOf(ids,id)]).ToArray();
+            clearNotice.Visibility=pending.Length==0?Visibility.Collapsed:Visibility.Visible;
+            clearNotice.Text=pending.Length==0?"":L("保存时还会清空以下服务的自定义指令。","Saving will also clear custom instructions for these providers.")+
+                "\n"+string.Join(L("、",", "),pending);
+            error.Text="";
+        }
+        ModelConfig EditorProfile()
+        {
+            return new ModelConfig { Provider=editing,Endpoint=url.Text,Model=model.Text,Key=key.Password,
+                SendImage=image.IsChecked==true,CustomInstructions=editing=="local"?"":instructions.Text };
+        }
         void LoadProvider()
         {
-            string name = ids[provider.SelectedIndex]; ModelConfig cfg;
-            if (!prefs.Profiles.TryGetValue(name, out cfg)) cfg = Planner.Defaults(name);
-            connection.Visibility = name == "local" ? Visibility.Collapsed : Visibility.Visible;
-            url.IsReadOnly = !(name == "compatible" || name == "lmstudio" || name == "ollama");
-            url.Text = cfg.Endpoint; model.Text = cfg.Model; key.Password = cfg.Key ?? ""; image.IsChecked = cfg.SendImage;
+            if(provider.SelectedIndex<0)return;
+            string name=ids[provider.SelectedIndex];
+            if(editing!=null && editing!="local")drafts[editing]=EditorProfile();
+            editing=name;
+            ModelConfig cfg;
+            if(!drafts.TryGetValue(name,out cfg) && !prefs.Profiles.TryGetValue(name,out cfg))cfg=Planner.Defaults(name);
+            loading=true;
+            try {
+                connection.Visibility=name=="local"?Visibility.Collapsed:Visibility.Visible;
+                url.IsReadOnly=!(name=="compatible" || name=="lmstudio" || name=="ollama");
+                SetEditor(url,cfg.Endpoint);
+                SetEditor(model,cfg.Model);
+                key.Password=cfg.Key??"";
+                image.IsChecked=cfg.SendImage;
+                SetEditor(instructions,name=="local"?"":cfg.CustomInstructions);
+            } finally { loading=false; }
+            UpdateInstructions();
         }
         void Save()
         {
             try {
-                var cfg = new ModelConfig { Provider = ids[provider.SelectedIndex], Model = model.Text.Trim(),
-                    Endpoint = url.Text.Trim(), Key = key.Password.Trim(), SendImage = image.IsChecked == true };
+                if(provider.SelectedIndex<0)throw new ArgumentException(L("请选择规划模型。","Choose a planner."));
+                var cfg=EditorProfile();
+                cfg.Model=cfg.Model.Trim();cfg.Endpoint=cfg.Endpoint.Trim();cfg.Key=cfg.Key.Trim();
                 if (cfg.Provider != "local") {
+                    try { cfg.CustomInstructions=Planner.NormalizeCustomInstructions(cfg.CustomInstructions); }
+                    catch(Planner.Failure) {
+                        instructions.Focus();instructions.BringIntoView();
+                        throw new ArgumentException(L("自定义指令过长或含无效字符。","Custom instructions are too long or contain invalid characters."));
+                    }
                     if (cfg.Model == "") throw new ArgumentException(L("请填写模型名称。","Enter a model ID."));
                     Planner.Destination(cfg);
                 }
@@ -202,6 +306,14 @@ namespace AirPilot
                     !uri.IsLoopback || (uri.Scheme != "http" && uri.Scheme != "https") || uri.UserInfo.Length > 0))
                     throw new ArgumentException(L("语音只允许本机回环地址。","Speech requires a loopback URL."));
                 prefs.Provider = cfg.Provider; prefs.Profiles[cfg.Provider] = cfg;
+                // Only an explicit deletion crosses a provider switch. Copy
+                // the saved profile verbatim, never another editor's draft.
+                foreach(string id in cleared) {
+                    if(id==cfg.Provider)continue;
+                    var old=prefs.Profiles[id];
+                    prefs.Profiles[id]=new ModelConfig { Provider=old.Provider,Endpoint=old.Endpoint,
+                        Model=old.Model,Key=old.Key,SendImage=old.SendImage,CustomInstructions="" };
+                }
                 prefs.SetSpeechService(endpoint,asrModel.Text.Trim(),asrKey.Password,preferWindows.IsChecked==true);
                 prefs.Locale = speech.SelectedIndex == 0 ? "zh-CN" : "en-US";
                 prefs.Chinese = language.SelectedIndex == 0; prefs.Speak = speak.IsChecked == true;

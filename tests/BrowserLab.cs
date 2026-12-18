@@ -752,6 +752,13 @@ namespace AirPilot
             } else if(labMonitor!="auto")initial=id>=1101 || id==415 || id==507 ?
                 await PlaceSpeechFixture(initial,labMonitor=="primary",id) :
                 await MoveFixture(initial,labMonitor=="primary");
+            if(FixtureDesktop.IsPlannerCase(id)) {
+                if(id<=1602)await InstructionSettingsLab(id);
+                else if(id>=1611)await LocalInstructionLab(initial,id);
+                else await InstructionReviewLab(initial,id);
+                await InspectLab("","","");
+                return;
+            }
             if(FixtureDesktop.IsCheckboxStateCase(id)) { await CheckboxStateLab(initial,id);return; }
             if(FixtureDesktop.IsListeningControlCase(id)) { await ListeningControlLab(initial,id);return; }
             if(FixtureDesktop.IsFieldEditCase(id)) { await FieldEditLab(initial,id);return; }

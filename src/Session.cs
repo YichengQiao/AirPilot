@@ -489,7 +489,7 @@ namespace AirPilot
         }
         async Task<bool> Ask(string title,string details,string yes,CancellationToken token,LocalSequence group=null,
             byte[] previewImage=null,bool drive=false,bool liveInput=false,CopyOffer offer=null,CheckBox reviewOption=null,
-            SpokenValueChoice valueChoice=null)
+            SpokenValueChoice valueChoice=null,InstructionReview instructions=null)
         {
             token.ThrowIfCancellationRequested();
             // Review requires physical input. Keep the previous Drive lease
@@ -504,7 +504,9 @@ namespace AirPilot
                 Content=Ui.Wrap(details,13,Ui.Ink) };
             row.Children.Add(info.Margin(0,5,0,10));
             if(reviewOption!=null)row.Children.Add(reviewOption);
-            bool ready=previewImage==null && !liveInput && offer==null && (valueChoice==null || !valueChoice.Revised);
+            if(instructions!=null)instructions.AddTo(row);
+            bool ready=previewImage==null && !liveInput && offer==null && instructions==null &&
+                (valueChoice==null || !valueChoice.Revised);
             if(previewImage!=null)row.Children.Add(LocalPreview(previewImage).Margin(0,0,0,7));
             Action<bool> approve=allSteps=>{
                 if(!ready || decision!=result || result.Task.IsCompleted || token.IsCancellationRequested ||
@@ -518,6 +520,7 @@ namespace AirPilot
                 // Arm before the dispatcher can handle another keyboard/mouse
                 // event. A current audio onset may have raced the review.
                 if(reviewOption!=null)reviewOption.IsEnabled=false;
+                if(instructions!=null)instructions.Freeze();
                 if(monitor)takeover.Arm(job);
                 if(sound!=voice.OnsetVersion || (offer!=null && !offer.Current) ||
                     token.IsCancellationRequested || !result.TrySetResult(true)) {
@@ -1087,14 +1090,19 @@ namespace AirPilot
                     }
                     if (!model || approvedSurface!=scene.Surface) {
                         model=true;
-                        string destination=Planner.Destination(config).GetLeftPart(UriPartial.Authority);
+                        var endpoint=Planner.Destination(config);
+                        string destination=endpoint.GetLeftPart(UriPartial.Authority);
+                        var preferences=config.CustomInstructions.Length==0 ||
+                            Planner.UseGrounding(config,endpoint,request,actionMode)?null:
+                            new InstructionReview(config.CustomInstructions);
                         status.Text=L("等待模型访问授权","Waiting for model permission");
                         bool share=await Ask(L("允许本次任务访问模型？","Allow this model for this task?"),
                             destination+"  ·  "+config.Model+"\n"+WindowScope(scene.Target)+"\n"+
                             L("发送指令、当前任务步骤、标题和控件内容。","Shares the task, steps, window title and control content.")+
                             (config.SendImage?L("包含可用的窗口截图。"," Includes available window images."):""),
-                            L("允许本次","Allow once"),stop);
+                            L("允许本次","Allow once"),stop,instructions:preferences);
                         if(!share) { Notice(L("已取消，未发送。","Canceled before sharing."));return; }
+                        config.CustomInstructions=preferences==null?"":preferences.Approved;
                         approvedSurface=scene.Surface;
                         scene=await Snapshot(chosen,config.SendImage,stop);
                         if(scene.Surface!=approvedSurface) throw new InvalidOperationException(L("窗口或标签页已变化，未分享。","Window or tab changed. Sharing canceled."));
