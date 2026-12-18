@@ -17,7 +17,7 @@ namespace AirPilot
                 b.Name=="EditTranscript" && b.IsVisible && b.IsEnabled);
         }
 
-        async Task<Button> WaitTranscriptButton()
+        async Task<Button> WaitTranscriptButton(bool unmatched=true)
         {
             await GuideWait(()=>decision!=null || (job==null && !PendingSpeech && TranscriptLabButton()!=null),
                 "Missing unrecognized-transcript editor.",9000);
@@ -25,7 +25,8 @@ namespace AirPilot
             var edit=TranscriptLabButton();
             Require(edit!=null && edit.Content as string==L("编辑转写","Edit transcript") &&
                 decision==null && job==null && input.Text.Length==0 && !takeover.Armed &&
-                LabNotices().Contains(L("没有找到唯一","No unique")),"Expected a local unmatched command / "+LabNotices());
+                (!unmatched || LabNotices().Contains(L("没有找到唯一","No unique"))),
+                "Expected a local transcript editor / "+LabNotices());
             CheckListeningButton(edit);
             return edit;
         }
@@ -130,17 +131,51 @@ namespace AirPilot
                     SwitchClick(first);
                     CheckPairIdle(browser,route,gen,false);
                     Require(TranscriptLabButton()==null,"Clearing a draft revived a transcript.");
-                    await HintLabOnset(2);
-                    voice.HintLabResult(2,L("在城市填入 Blue。","Fill City with Blue."),true);
+
+                    // A complete final without punctuation or an acoustic split
+                    // cannot prove where the value ends and a correction begins.
+                    var merged=L("在备注填入green改填标题。","Fill Notes with Green use Title instead.");
+                    var history=recent.ToArray();
+                    var saved=prefs.History.ToArray();
+                    Button edit=null;
+                    for(int n=2;n<=3;n++) {
+                        await HintLabOnset(n);
+                        if(edit!=null) {
+                            SwitchClick(edit);
+                            Require(!edit.IsEnabled && TranscriptLabButton()==null && input.Text.Length==0 &&
+                                PendingSpeech && voice.CommandSession(n),"A merged transcript survived the next onset.");
+                        }
+                        voice.HintLabResult(n,merged,true);
+                        edit=await WaitTranscriptButton(false);
+                        CheckPairIdle(browser,route,gen,false);
+                        Require(run.Error==null && run.Starts==n && run.Finals==n && raw==merged &&
+                            voice.OnsetVersion==version+n && recoverField==null && resolvingFill==null &&
+                            spokenPreview==null && offeredValue==null && writes.IsEmpty && approvals==0 &&
+                            history.SequenceEqual(recent) && saved.SequenceEqual(prefs.History),
+                            "An unverified correction supplied a field, action, preview or history entry.");
+                        await InspectLab("","","");
+                    }
+                    SwitchClick(edit);
+                    await GuideWait(()=>input.Text==merged && TranscriptLabButton()==null,"The merged final was not restored verbatim.");
+                    CheckPairIdle(browser,route,gen,false,merged);
+                    CheckListeningButton(send);
+                    Require(!voice.CommandSession(3) && writes.IsEmpty && approvals==0 && recoverField==null &&
+                        history.SequenceEqual(recent) && saved.SequenceEqual(prefs.History),"Editing dispatched the merged transcript.");
+                    input.Clear();
+                    await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    Console.WriteLine("Transcript correction lang={0} source=controlled split=none edit=verbatim onset=retired writes=0",L("zh","en"));
+
+                    await HintLabOnset(4);
+                    voice.HintLabResult(4,L("在城市填入 Blue。","Fill City with Blue."),true);
                     var second=await WaitTranscriptButton();
-                    await HintLabOnset(3);
+                    await HintLabOnset(5);
                     SwitchClick(second);
                     Require(PendingSpeech && input.Text.Length==0 && TranscriptLabButton()==null &&
-                        voice.CommandSession(3),"The previous transcript crossed a new onset.");
-                    voice.HintLabResult(3,L("在日期填入 Gold。","Fill Date with Gold."),true);
+                        voice.CommandSession(5),"The previous transcript crossed a new onset.");
+                    voice.HintLabResult(5,L("在日期填入 Gold。","Fill Date with Gold."),true);
                     var third=await WaitTranscriptButton();
                     CheckPairIdle(browser,route,gen,false);
-                    Require(run.Starts==3 && run.Finals==3 && voice.OnsetVersion==version+3,
+                    Require(run.Starts==5 && run.Finals==5 && voice.OnsetVersion==version+5,
                         "The controlled fixture missed a speech turn.");
                     SwitchClick(handsFree);
                     await GuideWait(()=>!recording && !live && voice.CaptureReleased,"Listening did not stop.");

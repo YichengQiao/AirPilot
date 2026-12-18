@@ -30,6 +30,25 @@ namespace AirPilot
         static readonly TimeSpan PauseBudget=TimeSpan.FromMilliseconds(60);
         static readonly Regex RevisionVerb=new Regex(@"改填到?|填到|改写到|改成|改为|换成",Options,PauseBudget);
 
+        // This is a veto only. A missing or conflicting pause check must not
+        // turn a field change into literal text. Quoted values stay literal.
+        internal static bool UnverifiedRevision(string text)
+        {
+            if(!CanEdit(text))return false;
+            try {
+                var match=Regex.Match(text,@"\A(?:(?:请帮我|请|帮我)?(?:在|把|将|往|向)?[\u3400-\u9fff]{1,32}?"+
+                    @"(?:填入|填写|输入|写入|设为)|(?:please +)?(?:fill|set) +[a-z][a-z0-9 ]{0,47}? +(?:with|to) +)"+
+                    @" *(?<body>[\p{L}\p{Nd}][\p{L}\p{Nd} ,，。.!！?？]*)\z",Options,PauseBudget);
+                if(!match.Success)return false;
+                string body=match.Groups["body"].Value;
+                // Require some text before the change. Even a truncated
+                // correction is unsafe to submit as part of the first value.
+                return RevisionVerb.IsMatch(body,1) ||
+                    Regex.IsMatch(body,@"(?:[,，。.] *盖成|[ ,.] *(?:change +to\b|(?:use|put +it +in(?:to)?) +.+ +instead\b))",
+                        Options,PauseBudget);
+            } catch(RegexMatchTimeoutException) { return true; }
+        }
+
         // Only built-in Chinese command recognition installs this check.
         // A short internal pause can hide an explicit revision in one final.
         // Neither half is published as an onset or as a standalone command.

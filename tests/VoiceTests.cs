@@ -2259,6 +2259,16 @@ internal static partial class VoiceTests
             "在备注填入「Green，改填标题」","在备注填入 Green，别改填标题","在备注填入 Green，改填标题吗",
             "在备注填入 Green，核对这一步","在备注填入 Green改填标题","在备注填入蓝色。改填标题再点击保存"})
             Check(SpokenCommand.InlineField(text)==null,"Uncertain inline correction: "+text);
+        foreach(var text in new[]{"在备注填入green改填标题。","在备注填入gr改填标题。","在备注填入green改成gold。",
+            "在备注填入green，盖成go。","把标题写入周一改为周二","在备注填入blue不要改填标题。","在标题填入说明，换成",
+            "Fill Notes with Green use Title instead.","Please set Title to One change to two.",
+            "Fill notes with Green. Put it into Title instead."})
+            Check(SpokenCommand.UnverifiedRevision(text),"Unverified correction reached the literal parser: "+text);
+        foreach(var text in new[]{null,"","在备注填入周五例会。","在备注填入「green改填标题」","在备注填入“周五改为周一”",
+            "在备注填入改成蓝色","改填标题。","改成 Gold","Fill notes with useful feedback.",
+            "Fill Notes with “Green use Title instead.”","Use Title instead.","Fill Title with Change to schedule",
+            SpokenCommand.Review("在备注填入蓝色，改成红色。"),SpokenCommand.Review("Fill Notes with Green, change to Gold.")})
+            Check(!SpokenCommand.UnverifiedRevision(text),"Unrelated or quoted text became a correction: "+text);
         var pcm=PauseFrames(-4,19,-7,14,-13);
         const string first="在备注填入green。";
         foreach(var pair in new[]{

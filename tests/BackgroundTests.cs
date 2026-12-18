@@ -63,6 +63,65 @@ internal static partial class VoiceTests
         }
     }
 
+    // Feed the final emitted by the live detector to the actual pause parser.
+    // Every background block exceeds the raw RMS threshold, including the
+    // internal gap and all 13 frames of the real acoustic endpoint.
+    static void BackgroundPause(int hz,int gap,bool multiple=false)
+    {
+        const int frame=1600,firstEnd=4+12;
+        var random=new Random(731+hz);
+        var blocks=new List<byte[]>();
+        string label=hz+" Hz, gap="+(gap*50)+" ms, multiple="+multiple;
+        Action<int,int> add=(count,volume)=>{
+            for(int i=0;i<count;i++) {
+                var block=AmbientFrame(random,hz,blocks.Count,volume);
+                Check(SpeechAudio.MeanSquare(block)>=180*180,"Unexpected silent test frame "+label);
+                blocks.Add(block);
+            }
+        };
+        add(4,0);add(12,900);add(gap,0);add(10,900);
+        if(multiple) { add(2,0);add(8,900); }
+        add(13,0);
+        var original=blocks.SelectMany(b=>b).ToArray();
+        var finals=new List<byte[]>();
+        int starts=0,predictions=0;
+        using(var detector=new SpeechSegments(true,finals.Add,started:()=>starts++,screenBackground:true)) {
+            detector.QuietTail+=_=>predictions++;
+            foreach(var block in blocks) {
+                Check(finals.Count==0,"Early noisy boundary "+label);
+                detector.Add(block);
+            }
+            Check(starts==1 && predictions==0 && finals.Count==1 && finals[0].SequenceEqual(original) &&
+                detector.Remaining()==null,"Noisy command changed PCM, predicted silence or missed closure "+label);
+        }
+        byte[] pcm=finals[0],left,right;
+        bool split=SpeechAudio.SplitAtPause(pcm,out left,out right);
+        const string first="在备注填入green。",next="改填标题。",full="在备注填入green改填标题。";
+        int calls=0;
+        if(gap<2 || multiple) {
+            Check(!split && left==null && right==null &&
+                SpokenCommand.CheckPause(full,pcm,clip=>++calls==1?first:next)==null &&
+                calls==0 && pcm.SequenceEqual(original),"Ambiguous noisy command was split "+label);
+            return;
+        }
+        int cut=(firstEnd+gap)*frame;
+        var expectedLeft=original.Take(cut).Concat(new byte[(13-gap)*frame]).ToArray();
+        var expectedRight=new byte[4*frame].Concat(original.Skip(cut)).ToArray();
+        Check(split && left.SequenceEqual(expectedLeft) && right.SequenceEqual(expectedRight) &&
+            pcm.SequenceEqual(original),"Live and pause detectors disagree on a background frame "+label);
+        var result=SpokenCommand.CheckPause(full,pcm,clip=>{
+            Check(clip.SequenceEqual(++calls==1?expectedLeft:expectedRight),"Changed noisy recheck PCM "+label);
+            return calls==1?first:next;
+        });
+        Check(calls==2 && result!=null && result.First==first && result.Next==next,
+            "A corroborated field correction was lost in background noise "+label);
+        calls=0;
+        Check(SpokenCommand.CheckPause("在备注填入green，不要改填标题。",pcm,clip=>++calls==1?first:next)==null &&
+            calls==0,"A recheck could override a negated command "+label);
+        Check(SpokenCommand.CheckPause(full,pcm,clip=>++calls==1?first:"不要改填标题。")==null &&
+            calls==2 && pcm.SequenceEqual(original),"A negated second half became an edit "+label);
+    }
+
     // No HTTP listener, prewarm, partial decoder or final. Only give the
     // capture worker a few frames, then cancel before the first boundary.
     static void BackgroundRoute(bool english)
@@ -111,7 +170,12 @@ internal static partial class VoiceTests
 
     static void BackgroundChecks()
     {
-        foreach(int hz in new[]{0,50,60})BackgroundFrames(hz);
+        foreach(int hz in new[]{0,50,60}) {
+            BackgroundFrames(hz);
+            foreach(int gap in new[]{0,1,2,7})BackgroundPause(hz,gap);
+            BackgroundPause(hz,7,true);
+        }
+        Console.WriteLine("PASS noisy 100/350 ms correction gaps, unchanged PCM, ambiguous and negated edits refused");
         var random=new Random(19);
         var dc=Enumerable.Range(0,800).SelectMany(i=>BitConverter.GetBytes((short)180)).ToArray();
         foreach(var frame in new[]{dc,AmbientFrame(random,-1,0,250)}) {

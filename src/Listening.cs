@@ -376,8 +376,17 @@ namespace AirPilot
                     Dispatch(parts.Next,null,0,heard,turn);
                     return;
                 }
-                turn.Opening.Finish(original);
             }
+            if(!changeWindow && text==original && SpokenCommand.UnverifiedRevision(original)) {
+                previous=null;
+                ClearSpeechHint();
+                status.Text=L("未能核实改口 · 请重说或编辑转写","Correction unclear · repeat or edit transcript");
+                Notice(L("没能分清原文和改口。请重新说出字段和内容，或编辑转写。",
+                    "I couldn't separate the correction from the text. Repeat the field and value or edit the transcript."),true);
+                OfferTranscriptEdit(original,phrase);
+                return;
+            }
+            if(turn.Opening!=null && turn.Opening.First!=null)turn.Opening.Finish(original);
             if(changeWindow) {
                 if(voice.CommandSession(phrase))ChooseListeningWindow(false,phrase);
                 return;

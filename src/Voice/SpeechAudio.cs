@@ -36,7 +36,10 @@ namespace AirPilot
             int voiced=0,quiet=0,split=0,padding=0;
             for(int offset=0;offset<pcm.Length;offset+=frame) {
                 Buffer.BlockCopy(pcm,offset,block,0,frame);
-                if(MeanSquare(block)<180*180) { quiet++;continue; }
+                // Replay the command detector's decision without rewriting
+                // any samples. Low steady background can exceed 180 RMS in
+                // both the internal pause and the real 650 ms ending.
+                if(!SpeechSegments.CommandVoiced(block,MeanSquare(block))) { quiet++;continue; }
                 // Leading quiet and single-frame gaps are not candidates.
                 // Count actual voiced frames on each side, not elapsed time.
                 if(voiced>0 && quiet>=2) {
@@ -307,6 +310,10 @@ namespace AirPilot
         // No calibration interval or moving threshold. Only classify a
         // complete, low-energy command frame. A structured sound, including
         // weak voiced speech, must retain the usual interruption path.
+        internal static bool CommandVoiced(byte[] pcm,long power)
+        {
+            return power>=180*180 && !Background(pcm,power);
+        }
         static bool Background(byte[] pcm,long power)
         {
             if(pcm.Length!=1600 || power>280*280)return false;
@@ -375,7 +382,7 @@ namespace AirPilot
             long power = SpeechAudio.MeanSquare(pcm);
             var measured = FramePower;
             if (measured != null) measured(power);
-            bool loud = power >= 180 * 180 && !(screenBackground && Background(pcm,power));
+            bool loud = screenBackground ? CommandVoiced(pcm,power) : power >= 180 * 180;
             if (!live)
             {
                 speech.Write(pcm, 0, pcm.Length);
