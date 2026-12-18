@@ -3,23 +3,23 @@
 param(
     [ValidateSet('both','zh','en')][string]$Language='both',
     [ValidateScript({($_ -ge 1 -and $_ -le 10) -or $_ -in 15,16,18,27,28,29,30})][int[]]$Case=((1..10)+15+16+18),
-    [ValidateRange(501,515)][int[]]$GuideCase,
+    [ValidateRange(501,517)][int[]]$GuideCase,
     [ValidateRange(601,613)][int[]]$PictureCase,
-    [ValidateRange(701,740)][int[]]$DictationCase,
-    [ValidateRange(801,846)][int[]]$VoiceScrollCase,
+    [ValidateRange(701,743)][int[]]$DictationCase,
+    [ValidateScript({($_ -ge 801 -and $_ -le 848) -or $_ -eq 850 -or $_ -eq 851})][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
     [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1599) -or ($_ -ge 1801 -and $_ -le 1825) -or ($_ -ge 1841 -and $_ -le 1850) -or ($_ -ge 1901 -and $_ -le 1911)})][int[]]$SwitchCase,
-    [ValidateRange(1401,1438)][int[]]$VoiceToggleCase,
+    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1599) -or ($_ -ge 1801 -and $_ -le 1825) -or ($_ -ge 1841 -and $_ -le 1850) -or ($_ -ge 1901 -and $_ -le 1912)})][int[]]$SwitchCase,
+    [ValidateRange(1401,1440)][int[]]$VoiceToggleCase,
     [ValidateRange(1601,1613)][int[]]$PlannerCase,
     [ValidateRange(1701,1704)][int[]]$PointerCase,
     [ValidateRange(1705,1711)][int[]]$PointerDriveCase,
     [ValidateScript({ ($_ -ge 1826 -and $_ -le 1838) -or $_ -in @(
         2011,2012,2013,2014,2026,2111,2113,2126,2213,2313
         2701,2703,2707,2709,2713,2720,2721,2723,2724,2730,2732
-        2803,2820,2832,2835,2836,2840,2841,2842,2843
+        2803,2820,2832,2835,2836,2840,2841,2842,2843,2849
         2739,3109,3333,3362,3368,3573,3807,3808,3841,3842,3843,3901,3908,3909
         3403,3410,3411,3414,3417,3418,3425,3426,3430,3431,3435,3436
     ) })][int[]]$OfflineSpeechCase,
@@ -91,13 +91,16 @@ if ($PSBoundParameters.ContainsKey('VoiceNoise')) {
         throw 'Voice noise requires private synthesized bilingual switch commands or offline command cases.'
     }
 }
+if (!$PrivateDesktop -and ($GuideCase -ge 516)) {
+    throw 'Guide cases 516 and 517 require -PrivateDesktop.'
+}
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
-    throw 'Voice scroll cases 817 through 846 require -PrivateDesktop.'
+    throw 'Voice scroll cases from 817 onward require -PrivateDesktop.'
 }
 if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
-    throw 'Dictation cases 719 through 740 require -PrivateDesktop.'
+    throw 'Dictation cases 719 through 743 require -PrivateDesktop.'
 }
-if (!$Bilingual -and ($DictationCase | Where-Object { $_ -in 720,721,723,724,730 -or $_ -ge 732 })) {
+if (!$Bilingual -and ($DictationCase | Where-Object { $_ -in 720,721,723,724,730 -or ($_ -ge 732 -and $_ -le 740) })) {
     throw 'Dictation cases 720, 721, 723, 724, 730 and 732 through 740 require -Bilingual with both local recognizers running.'
 }
 if ($PSBoundParameters.ContainsKey('OfflineSpeechCase') -and (!$PrivateDesktop -or !$OfflineSpeechCase -or $Sense -or $Bilingual)) {

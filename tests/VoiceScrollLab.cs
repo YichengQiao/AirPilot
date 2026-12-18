@@ -594,14 +594,173 @@ namespace AirPilot
             }
             if(id==844)await Task.Run(()=>SpokenDesktop.CheckQueuedClocks());
         }
+        // Keep the native scroll worker just before its final authority
+        // check. Typing, sending and editing again all happen in one turn
+        // of the dispatcher, before the canceled task can leave the panel.
+        async Task TypeDuringScroll(ScrollSession session,Button allow,int id)
+        {
+            bool revise=id==848,tab=id==850,late=id==851;
+            var owner=job;
+            var lease=owner.Token;
+            var parked=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stages=new System.Collections.Concurrent.ConcurrentQueue<string>();
+            string command=NotePrompt("Gold"),draft=L("在标题填入 Blue","Fill Title with Blue");
+            Require(!ReadingFixture && approvals==1 && Desktop.FieldEditProbe==null && session.Count==0 &&
+                takeover.Owns(owner) && input.Text=="","Expected the approved list on the untouched form.");
+            Desktop.FieldEditProbe=stages.Enqueue;
+            try {
+                beforeScrollClaim=()=>{
+                    parked.TrySetResult(true);
+                    if(!resume.Task.Wait(5000))throw new TimeoutException("Typed scroll handoff did not release the worker.");
+                };
+                session.Motion.Freeze(1);SpeechBegan(1);
+                SpeechReady(1,L("向下滚动","Scroll down"));
+                await GuideWait(()=>parked.Task.IsCompleted,"The first movement did not reach dispatch.");
+                var work=liveInputFlight;
+                Require(work!=null && !work.IsCompleted && job==owner && scrolling==session &&
+                    takeover.Owns(owner) && !lease.IsCancellationRequested && scrollClaims==1 && scrollSends==0,
+                    "The scroll lease was not live at the typing boundary.");
+                if(late) {
+                    // The hook may interrupt a task before the first WPF
+                    // character is delivered. No OS input is generated.
+                    takeover.Observe(true,256,0);
+                    await GuideWait(()=>job==null && scrolling==null && !recording,
+                        "The observed takeover did not end capture.");
+                    Require(!work.IsCompleted && liveInputFlight==work && !takeover.Armed,
+                        "The delayed provider did not outlive the task.");
+                }
+                input.Text=command.Substring(0,1);
+                Require(lease.IsCancellationRequested && input.Text==command.Substring(0,1) && !work.IsCompleted,
+                    "The first character did not immediately cancel the pending movement.");
+                input.AppendText(command.Substring(1));
+                CheckListeningButton(send);
+                Require(send.ToolTip as string==L("发送指令","Send command") && input.Text==command,
+                    "Sending during teardown was still presented as Stop.");
+                SwitchClick(send);
+                if(revise)input.Text=draft;
+                if(tab) {
+                    await SwitchSafetyTab(await SafetyPage(target,labUrl,""),true,"");
+                    Require(liveSubmit!=null && !liveSubmit.IsCancellationRequested,"Submit did not wait for the provider.");
+                }
+                if(late) {
+                    await Task.Delay(425);
+                    Require(liveSubmit!=null && job==null && decision==null && input.Text==command &&
+                        !recent.Contains(command),"A draft dispatched while the canceled provider was still running.");
+                }
+                Require(!work.IsCompleted && decision==null && stages.IsEmpty,"An edit escaped before scroll teardown.");
+                resume.TrySetResult(true);
+                await GuideWait(()=>work.IsCompleted && liveInputFlight==null && scrolling==null &&
+                    voice.CaptureReleased && !recording && !live && liveSubmit==null && (revise || tab?job==null:decision!=null),
+                    "The submitted replacement did not settle after scroll cancellation.",8000);
+                Require(!takeover.Armed && approvals==1 && stages.IsEmpty && scrollSends==0,
+                    "Old authority or unapproved work survived the handoff.");
+                if(tab) {
+                    Require(input.Text==command && decision==null && !recent.Contains(command) &&
+                        LabNotices().Contains(L("窗口或标签页已变化，未发送","Window or tab changed. Check the draft before sending")),
+                        "The original draft crossed to a different document or lost the warning.");
+                    await SwitchSafetyTab(await SafetyPage(target,OtherLabUrl,""),false,"");
+                    await SafetyPage(target,labUrl,"");
+                    revise=true;
+                    draft=command;
+                }
+                if(!revise) {
+                    string name=L("备注","Notes");
+                    await CheckLabReview(name,"Gold","","","");
+                    var fresh=decision;
+                    var accept=SteeringApproval();
+                    SwitchClick(allow);
+                    Require(decision==fresh && !fresh.Task.IsCompleted && GroupButton()==null &&
+                        !takeover.Armed && input.Text=="" && stages.IsEmpty,"Old consent reached the new edit.");
+                    await GuideWait(()=>accept.IsEnabled,"The new field review stayed disabled.");
+                    CheckListeningButton(accept);
+                    await Review("set",name,"Gold");
+                    SwitchClick(accept);
+                }
+                SwitchClick(allow);
+                await Task.Delay(650);
+                await InspectLab("",revise?"":"Gold",revise?"":" notes");
+                Require(job==null && decision==null && !LiveInputActive && !recording && !live &&
+                    !takeover.Armed && voice.CaptureReleased && input.Text==(revise?draft:"") &&
+                    approvals==(revise?1:2) && cancellations==0 && scrollClaims==1 && scrollSends==0 &&
+                    session.Count==0 && scrollMoves.Count==0 && Volatile.Read(ref Desktop.ScrollProviderCalls)==0 &&
+                    string.Join(" ",stages)==(revise?"":DirectEditStages),
+                    "A late scroll, duplicate edit, lost draft or unexpected approval followed the handoff.");
+                elapsed=labTimer.ElapsedMilliseconds;
+                Console.WriteLine("Typed scroll case={0} sends=1 scroll_calls=0 edit_approvals={1} draft_retained={2}",
+                    id,approvals-1,revise);
+            } finally {
+                resume.TrySetResult(true);beforeScrollClaim=null;Desktop.FieldEditProbe=null;
+            }
+        }
+
+        async Task TypeOverSpokenScroll(ScrollSession session,Button allow)
+        {
+            Require(OfflineActionLab && offlineCase==2849 && !ReadingFixture && FixtureDesktop.PrivateWorker &&
+                !session.Region.WholePage && session.Count==0 && approvals==1 && takeover.Owns(job),
+                "Expected an approved list, no movement and offline audio.");
+            var end=Elements(feed).OfType<Button>().Single(b=>L("结束滚动","End scrolling").Equals(b.Content));
+            await Task.Delay(120);
+            CheckListeningButton(send);
+            CheckListeningButton(end);
+            Require(input.IsVisible && input.ActualWidth>180 && input.ActualHeight>=18 &&
+                !PanelCoversScrollArea(session.Region.Scene,session.Region.Box),"Scroll panel obstructed the list or input.");
+            Ui.ToPng(frame,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"live-composer-"+L("zh","en")+".png"),1.5);
+            var command=NotePrompt("Gold");
+            var phrase=L("向下滚动列表，一直往下滚动","Scroll down the page a little more");
+            var audio=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,phrase));
+            var owner=job;
+            var lease=owner.Token;
+            firstScrollWord="down";
+            long start=labTimer.ElapsedMilliseconds;
+            labSpeech.Say(audio,true);
+            long until=start+(voice.FineScroll?Math.Min(labSpeech.SpeechEnd,labSpeech.ShortFrameEnd):labSpeech.SpeechEnd);
+            await GuideWait(()=>session.Count>0 || job!=owner,"The first scroll was never verified.",8500);
+            long verified=Interlocked.Read(ref firstScrollVerified);
+            long edit=labTimer.ElapsedMilliseconds;
+            input.Text=command;
+            ScrollDispatch sent;
+            long final;
+            lock(scrollVoteGate) { sent=firstScrollDispatch;final=directionFinal; }
+            Console.WriteLine("Live input case=2849 lang={0} phrase=[{1}] audio_ms={2} verified_vs_end_ms={3} typed_vs_end_ms={4}",
+                L("zh","en"),phrase,until-start,verified-until,edit-until);
+            if(sent!=null)Console.WriteLine("Live scroll first_ms={0} second_ms={1} claim_ms={2} final_ms={3}",
+                ScrollOffset(sent.First,until),ScrollOffset(sent.Second,until),ScrollOffset(sent.Sent,until),ScrollOffset(final,until));
+            Require(owner==job && !takeover.Armed && lease.IsCancellationRequested && !recording &&
+                sent!=null && sent.Direction==1 && verified>=start && session.Count==1 && scrollSends==1,
+                "Expected just one verified movement before the new command.");
+            // Keep checking the independent approval and final state even
+            // when the timing assertion will fail. Do not relax the gate.
+            bool early=!sent.AfterFinal && final<0 && verified<until && edit<until;
+            SwitchClick(send);
+            await GuideWait(()=>decision!=null && liveSubmit==null,"No review after the spoken movement.",8000);
+            long review=labTimer.ElapsedMilliseconds;
+            Require(!LiveInputActive && voice.CaptureReleased && !recording && !live && !takeover.Armed &&
+                liveInputFlight==null && approvals==1 && !input.IsReadOnly && input.Text=="","Incomplete handoff.");
+            string name=L("备注","Notes");
+            await CheckLabReview(name,"Gold","",""," down");
+            var current=decision;
+            SwitchClick(allow);
+            Require(decision==current && !current.Task.IsCompleted && GroupButton()==null,"Old consent reused.");
+            await Review("set",name,"Gold");
+            await Task.Delay(1100);
+            await InspectLab("","Gold"," down notes");
+            Require(decision==null && job==null && !takeover.Armed && approvals==2 && scrollSends==1 &&
+                Volatile.Read(ref Desktop.ScrollProviderCalls)==1 && scrollMoves.SequenceEqual(new[]{1}),
+                "Late scroll or extra edit after new approval.");
+            elapsed=labTimer.ElapsedMilliseconds;
+            Console.WriteLine("Live handoff case=2849 typed_to_review_ms={0} scroll_calls=1 edits=1",review-edit);
+            Require(early,"The audio had already ended at the keyboard handoff.");
+        }
+
         // The offline cases use the same commands, PCM, approval and timing
         // gates as the original cases. No voice events are synthesized here.
         async Task OfflineScrollExercise(Shot initial,int id,string name)
         {
-            bool preview=id==803,controlled=id==843;
-            int count=preview || controlled?0:id==840?2:id==841?3:5;
+            bool preview=id==803,controlled=id==843,typing=id==849;
+            int count=preview || controlled?0:typing?1:id==840?2:id==841?3:5;
             var worker=offlineVoice;
-            Require((preview || controlled || id==820 || id==832 || id==835 || id==836 || id==840 || id==841 || id==842) &&
+            Require((preview || controlled || typing || id==820 || id==832 || id==835 || id==836 || id==840 || id==841 || id==842) &&
                 FixtureDesktop.IsSpokenScroll(id)==(count>0) && FixtureDesktop.PrivateWorker &&
                 prefs.Provider=="local" && !prefs.Bilingual && !prefs.Speak && string.IsNullOrEmpty(prefs.SpeechEndpoint) &&
                 string.IsNullOrEmpty(prefs.SpeechKey) && worker!=null && worker.Available && offlineChinese==Ui.Chinese &&
@@ -630,9 +789,10 @@ namespace AirPilot
                 await GuideWait(()=>voice.CaptureReleased,"Offline scroll still capturing.",2000);
                 Require(errors==0 && starts==count && voice.OnsetVersion==sound+count &&
                     (count==0?partials==0 && finals==0 && scrollStop==0:
+                        typing?partials>=2 && finals==0 && scrollStop==0:
                         partials>=2 && finals>=count-1 && finals<=count && scrollStop==count) &&
                     offlineVoice==worker && worker.Available && (preview?voice.PortableTranscribe==null:OfflineRouteMatches(worker)) &&
-                    approvals==(preview?0:1) && cancellations==(preview?1:0) &&
+                    approvals==(preview?0:typing?2:1) && cancellations==(preview?1:0) &&
                     job==null && decision==null && !recording && !live && !LiveInputActive && !takeover.Armed,
                     "Unexpected offline scroll route, speech evidence, approval or stop.");
             } finally {
@@ -667,7 +827,7 @@ namespace AirPilot
                     "Use the private bilingual fixture with the isolated audio source.");
                 FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
             }
-            if(id>=843 && id<=846) {
+            if((id>=843 && id<=848) || id==850 || id==851) {
                 Require(FixtureDesktop.PrivateWorker && !synthesized && labSpeech!=null && labSpeech.KeepAlive,
                     "Use the private fixture with the silent audio source.");
                 FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
@@ -750,6 +910,8 @@ namespace AirPilot
                     })))scrollTransport=trace;
                 }
             }
+            if(id==849) { await TypeOverSpokenScroll(session,allow);return; }
+            if(id==847 || id==848 || id==850 || id==851) { await TypeDuringScroll(session,allow,id);return; }
             if(id==834 || id==840 || id==841) { await StationaryScrollAudio(session,id);return; }
             if(synthesized) {
                 try { await ScrollAudio(session,id); }

@@ -70,11 +70,11 @@ namespace AirPilot
         internal static bool IsSwitchCase(int test)
         {
             return (test>=1301 && test<=1345) || (test>=1557 && test<=1599) || (test>=1801 && test<=1825) ||
-                IsTypedPreviewCase(test) || IsPairedCopyCase(test) ||
+                IsTypedPreviewCase(test) || IsPairedCopyCase(test) || test==1912 ||
                 IsCheckboxStateCase(test) || IsListeningControlCase(test) ||
                 IsFieldEditCase(test) || IsValueCase(test) || IsHintRefreshCase(test) || IsPreviewReviewCase(test) || IsCaptionCase(test);
         }
-        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1438; }
+        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1440; }
         internal static bool IsPlannerCase(int test) { return test>=1601 && test<=1613; }
         internal static bool IsPointerCase(int test) { return test>=1701 && test<=1704; }
         internal static bool IsPointerDrive(int test) { return test>=1705 && test<=1711; }
@@ -86,11 +86,11 @@ namespace AirPilot
                 test==1435 || test==1436 || test==1437;
         }
         internal static bool InitiallyChecked(int test) { return test==1412 || test==1418 || test==1426; }
-        internal static bool IsDictationCase(int test) { return test>=701 && test<=740; }
-        internal static bool IsScrollCase(int test) { return test>=801 && test<=846; }
+        internal static bool IsDictationCase(int test) { return test>=701 && test<=743; }
+        internal static bool IsScrollCase(int test) { return test>=801 && test<=851; }
         internal static bool IsSpokenScroll(int test)
         {
-            return test==802 || test==817 || test==820 || test==831 || test==832 || test==834 || StartsAtMiddle(test);
+            return test==802 || test==817 || test==820 || test==831 || test==832 || test==834 || test==849 || StartsAtMiddle(test);
         }
         internal static bool StartsUp(int test) { return test==835 || test==836 || test==842; }
         internal static bool StartsAtMiddle(int test) { return StartsUp(test) || test==840 || test==841; }
@@ -108,7 +108,7 @@ namespace AirPilot
                 case 2701: case 2703: case 2707: case 2709: case 2713: case 2720: case 2721: case 2723: case 2724: case 2730: case 2732:
                 case 3841: case 3842: case 3843: case 3901: case 3908: case 3909:
                 case 2739: case 3109: case 3333: case 3362: case 3368: case 3573: case 3807: case 3808:
-                case 2803: case 2820: case 2832: case 2835: case 2836: case 2840: case 2841: case 2842: case 2843:
+                case 2803: case 2820: case 2832: case 2835: case 2836: case 2840: case 2841: case 2842: case 2843: case 2849:
                 case 3403: case 3410: case 3411: case 3414: case 3417: case 3418: case 3425: case 3426: case 3430: case 3431: case 3435: case 3436:
                     return true;
                 default: return false;
@@ -131,7 +131,7 @@ namespace AirPilot
 
         internal static bool RequiresPrivateDesktop(int test)
         {
-            return test==1008 || IsOfflineSpeech(test) || IsSwitchCase(test) || IsToggleCase(test) || IsPlannerCase(test) ||
+            return test==1008 || test==516 || test==517 || IsOfflineSpeech(test) || IsSwitchCase(test) || IsToggleCase(test) || IsPlannerCase(test) ||
                 IsPointerCase(test) || IsPointerDrive(test) ||
                 (IsScrollCase(test) && test>=817) || (IsDictationCase(test) && test>=719);
         }
@@ -173,7 +173,7 @@ namespace AirPilot
                   test==1901 || test==1908 || IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
-                !(test==1007 || test==1008 || test>=501 && test<=515 || IsOfflineSpeech(test) || IsDictationCase(test) || IsScrollCase(test) ||
+                !(test==1007 || test==1008 || test>=501 && test<=517 || IsOfflineSpeech(test) || IsDictationCase(test) || IsScrollCase(test) ||
                   test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test) ||
                   IsToggleCase(test) || IsPlannerCase(test) || IsPointerCase(test) || IsPointerDrive(test)))
                 throw new InvalidOperationException("Expected an isolated guidance, speech or window switch case.");

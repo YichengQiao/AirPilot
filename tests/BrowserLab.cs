@@ -341,7 +341,7 @@ namespace AirPilot
                             (FixtureDesktop.PrivateWorker && id<=126 && FixtureDesktop.IsOfflineAction(2000+id)) ||
                             (id>=27 && id<=30))?"--disable-features=msEdgeTranslate ":"")+
                         "--proxy-server=http://"+proxy.LocalEndPoint+position+" --window-size="+size+" --new-window \""+url+"\""+
-                        (id==28 || id==30 || id==210 || id==502 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
+                        (id==28 || id==30 || id==210 || id==502 || id==850 || id==907?" \""+url.Replace("&id=A&","&id=B&")+"\"":""))
                         { UseShellExecute=false };
                     host.labSafetyStart=start;
                     using (var edge=FixtureDesktop.StartEdge(start)) {
@@ -868,7 +868,7 @@ namespace AirPilot
                     return;
                 case 501: case 502: case 503: case 504: case 505:
                 case 506: case 507: case 508: case 509: case 510: case 511:
-                case 512: case 513: case 514: case 515:
+                case 512: case 513: case 514: case 515: case 516: case 517:
                     await GuideLab(initial,id);
                     return;
                 case 316: case 416:

@@ -561,6 +561,110 @@ namespace AirPilot
             }
         }
 
+        // Submit(true) is the Enter handler. Keep the text change, submission
+        // and optional stop in one dispatcher turn, without keyboard events.
+        async Task TypedDictationLab(Shot initial,int id,Button oldButton,Task parked,TaskCompletionSource<bool> release)
+        {
+            var owner=job;
+            var lease=owner.Token;
+            var old=dictation;
+            var window=target;
+            string title=L("标题","Title"),command=L("在标题填入 Blue","Fill Title with Blue");
+            string late=L("点击保存","Click Save");
+            bool sent=id==743;
+            string notes=sent?"First draft":"",log=sent?" notes":"";
+            await GuideWait(()=>!voice.CaptureReleased && voice.DictationOpen,"No dedicated dictation capture.");
+            Require(dictation==old && old.Total==1 && old.Phrase==0 && job==owner && takeover.Owns(owner) &&
+                !voice.CommandSession() && !old.Attempted && approvals==1 && input.Text=="" && decision==null,
+                "The original field grant was not active.");
+            SpeechBegan(1);
+            if(sent) {
+                DictationPartial(1,"First draft here");
+                DictationPartial(1,"First draft grows");
+                await GuideWait(()=>parked.IsCompleted || job==null,"No unverified draft after provider send.",8500);
+                Require(parked.IsCompleted && old.Attempted && liveInputFlight!=null && !liveInputFlight.IsCompleted,
+                    "The first draft was not suspended after dispatch.");
+            } else {
+                DictationPartial(1,late);
+                Require(!old.Attempted && old.Pending==null && old.Transcript.Text==late,
+                    "A single command-like partial escaped dictation.");
+            }
+            Require(dictation==old && old.Phrase==1 && !old.Final && !old.Verified && takeover.Owns(owner) &&
+                !lease.IsCancellationRequested && voice.DictationOpen && verifiedDrafts.Count==0 && verifiedFinals==0,
+                "Dictation ended before the typed command.");
+            var flight=liveInputFlight;
+            long submitted=labTimer.ElapsedMilliseconds;
+            input.Text=command;
+            Require(lease.IsCancellationRequested && !takeover.Armed && !recording && !live &&
+                !voice.DictationOpen && input.Text==command && decision==null && previous==null,
+                "Typing did not synchronously revoke dictation.");
+            Submit(true);
+            if(id==742) {
+                Require(liveSubmit!=null && !liveSubmit.IsCancellationRequested,"The immediate send was never pending.");
+                var pending=liveSubmit.Token;
+                Stop();
+                Require(pending.IsCancellationRequested && liveSubmit==null,"Stop did not revoke the queued send.");
+            }
+            int after=dispatchSequence;
+            Require(decision==null && input.Text==command && approvals==1,"A new action ran before teardown.");
+            DictationPartial(1,"Late draft");
+            SpeechReady(1,late);
+            SwitchClick(oldButton);
+            if(sent) {
+                await GuideWait(()=>job==null && dictation==null && voice.CaptureReleased,
+                    "The old grant waited on an unverified provider.",2200);
+                Require(flight==liveInputFlight && !flight.IsCompleted && dispatchSequence==after &&
+                    decision==null && input.Text==command && !old.Verified && !takeover.Armed,
+                    "Submission overtook the parked native edit.");
+                release.TrySetResult(true);
+            }
+            if(id!=741) {
+                await GuideWait(()=>liveInputFlight==null && liveSubmit==null && voice.CaptureReleased &&
+                    job==null && dictation==null,"A canceled send or writer did not retire.",8500);
+                await Task.Delay(400);
+                Require(dispatchSequence==after && target==window && input.Text==command && decision==null &&
+                    previous==null && !recording && !live && !takeover.Armed && !LiveInputActive && overlay==null &&
+                    approvals==1 && !recent.Contains(command) && !prefs.History.Contains(command),
+                    "Stopped or unverified dictation dispatched the typed command.");
+                await InspectLab("",notes,log);
+                if(sent) {
+                    Require(flight.IsCompleted && LabNotices().Contains(L("听写未完成","Dictation incomplete")) &&
+                        LabNotices().Contains(L("上次写入尚未核实，已保留草稿","Previous edit unverified")) &&
+                        !LabNotices().Contains(L("并核对整句","Full phrase verified")),
+                        "Unverified dictation was reported as complete or lost its warning.");
+                    submitted=labTimer.ElapsedMilliseconds;
+                    Submit(true); // Only after inspecting the retained draft and its warning.
+                }
+            }
+            if(id!=742) {
+                await GuideWait(()=>decision!=null,"Enter did not reach a new independent approval.",9500);
+                var approve=decision;
+                Require(job!=owner && job!=null && !job.IsCancellationRequested && !approve.Task.IsCompleted &&
+                    liveSubmit==null && liveInputFlight==null && !LiveInputActive && voice.CaptureReleased &&
+                    !recording && !live && !voice.CommandSession() && !takeover.Armed && target==window &&
+                    reviewing!=null && SameFixture(reviewing) && proposal!=null && previous==null && input.Text=="" &&
+                    Rules.Bound(reviewing,proposal).RuntimeKey==One(initial,"field",title).RuntimeKey &&
+                    approvals==1 && GroupButton()==null,"The new approval inherited the old field, session or permission.");
+                Console.WriteLine("Dictation handoff case={0} lang={1} submit_to_review_ms={2} resubmitted={3}",
+                    id,L("zh","en"),labTimer.ElapsedMilliseconds-submitted,sent);
+                SwitchClick(oldButton);
+                SpeechReady(1,late);
+                Require(decision==approve && !approve.Task.IsCompleted,"An obsolete action consumed the new approval.");
+                await ApproveLabText(title,"Blue","",notes,log);
+                Require(approve.Task.IsCompleted && approve.Task.Result && approvals==2,
+                    "Expected one microphone grant and exactly one fresh Title approval.");
+            }
+            elapsed=labTimer.ElapsedMilliseconds;
+            await Task.Delay(500);
+            Require(target==window && job==null && decision==null && liveSubmit==null && liveInputFlight==null &&
+                !LiveInputActive && !recording && !live && !takeover.Armed && voice.CaptureReleased &&
+                !heldMic && heardViews.Count==0 && !old.Final && !old.Verified && old.Attempted==sent &&
+                verifiedDrafts.Count==0 && verifiedFinals==0 && verifiedPhrase==null &&
+                input.Text==(id==742?command:"") && !recent.Contains(late) && !prefs.History.Contains(late),
+                "An old dictation receipt, capture, approval or command survived.");
+            await InspectLab(id==742?"":"Blue",notes,log+(id==742?"":" subject"));
+        }
+
         async Task DictationLab(Shot initial,int id)
         {
             Require(demo && Preferences.Isolated && shortcuts==null && SameFixture(initial) && mode=="background",
@@ -574,6 +678,15 @@ namespace AirPilot
                 Console.WriteLine("Native dictation case={0} lang={1} provider=SenseVoice input=synthetic",2000+id,L("zh","en"));
             }
             if(id>=724 && id<=732) { await TwoPhraseLab(initial,id);return; }
+            bool typed=id>=741 && id<=743;
+            if(typed) {
+                Require(FixtureDesktop.PrivateWorker && !offline && labSpeech!=null && labSpeech.KeepAlive &&
+                    prefs.Provider=="local" && !prefs.Speak && prefs.SpeechKey=="" && voice.CaptureReleased &&
+                    !recording && !live && approvals==0 && job==null && decision==null && !takeover.Armed &&
+                    Desktop.DictationProbe==null && Desktop.DictationProviderProbe==null && Desktop.CopyLabRead==null,
+                    "Expected a private silent dictation fixture.");
+                FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
+            }
             var label=L("备注","Notes");
             var request=L("听写到备注","Dictate into Notes");
             string permission=L("允许听写一句","Dictate one phrase");
@@ -605,7 +718,7 @@ namespace AirPilot
             long captureEnd=-1,asrEnd=-1,firstPartial=-1,stable=-1;
             var stages=new ConcurrentQueue<Tuple<string,long>>();
             bool detach=id==717 || id==718;
-            string hold=id==715 || detach?"ready":id==716?"sent":id==722?"bound":null;
+            string hold=id==715 || detach?"ready":id==716 || id==743?"sent":id==722?"bound":null;
             int resumed=0;
             var reached=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var resume=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -739,6 +852,25 @@ namespace AirPilot
                     };
                 }
                 audio=labTimer.ElapsedMilliseconds;
+                if(typed) {
+                    // With no pending native draft even the new command's first
+                    // snapshot must wait until the old capture slot is free.
+                    int premature=0;
+                    if(id!=743)Desktop.CopyLabRead=t=>{
+                        if(!voice.CaptureReleased)Interlocked.Increment(ref premature);
+                    };
+                    try { await TypedDictationLab(initial,id,allow,reached.Task,resume); }
+                    finally { Desktop.CopyLabRead=null; }
+                    Require(Volatile.Read(ref premature)==0,"A fresh read raced the old capture.");
+                    int expectedWrites=id==743?1:0;
+                    Require(Volatile.Read(ref providerWrites)==expectedWrites && Volatile.Read(ref directWrites)==expectedWrites &&
+                        Volatile.Read(ref resumed)==expectedWrites && starts==0 && hints==0 && finals==0 &&
+                        string.Join(" ",stages.Select(x=>x.Item1))==(id==743?"checking ready sent":""),
+                        "Unexpected microphone event, dictation send, verification or retry.");
+                    Console.WriteLine("Dictation handoff case={0} lang={1} draft_sends={2} title_writes={3} saves=0 approvals={4}",
+                        id,L("zh","en"),expectedWrites,id==742?0:1,approvals);
+                    return;
+                }
                 if(id==719 || id==722) {
                     string final=L("周五一起核对计划","Review the plan on Friday");
                     var original=One(initial,"field",label);

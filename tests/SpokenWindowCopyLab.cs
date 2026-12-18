@@ -283,6 +283,55 @@ namespace AirPilot
             }
         }
 
+        // The first post-approval source check has already passed. Hold only
+        // the chosen note's UIA walk while the fixture changes its own Code.
+        async Task ChangeCodeDuringCopy(Shot page,Target chosen,Button approve)
+        {
+            var consent=decision;
+            var token=job.Token;
+            var offer=copyOffer;
+            var count=Desktop.CopyLabRead;
+            var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int before=0,after=0,blocked=0,resumed=0,sound=voice.OnsetVersion;
+            Require(FixtureDesktop.PrivateWorker && offer!=null && offer.Current &&
+                SameWindowChoice(page.Target,target) && One(page,"field",L("代号","Code")).Value=="K7",
+                "Expected a current one-time offer and the original source.");
+            Desktop.CopyLabRead=t=>{
+                count(t);
+                if(SameWindowChoice(t,page.Target)) {
+                    if(Volatile.Read(ref resumed)!=0)Interlocked.Increment(ref after);
+                    else if(!entered.Task.IsCompleted)Interlocked.Increment(ref before);
+                }
+                if(!SameWindowChoice(t,chosen) || Interlocked.Increment(ref blocked)!=1)return;
+                if(Dispatcher.CheckAccess() || !consent.Task.IsCompleted || !consent.Task.Result ||
+                    Volatile.Read(ref before)==0 || token.IsCancellationRequested)
+                    throw new InvalidOperationException("Wrong post-approval copy order.");
+                entered.TrySetResult(true);
+                if(!release.Task.Wait(12000) || !release.Task.Result)
+                    throw new InvalidOperationException("Failed to stage the source change.");
+                Interlocked.Exchange(ref resumed,1);
+            };
+            try {
+                SwitchClick(approve);approvals++;
+                await GuideWait(()=>entered.Task.IsCompleted || job==null,"The destination read did not start.",8000);
+                Require(entered.Task.IsCompleted && job!=null,"The approved copy did not reach the destination.");
+                await ChangeCopyCode(page);
+                Require(job!=null && !token.IsCancellationRequested && offer.Current && voice.OnsetVersion==sound &&
+                    Volatile.Read(ref resumed)==0,"The copy expired or ended during the controlled change.");
+                release.TrySetResult(true);
+                await WaitLab(consent);
+                Console.WriteLine("Copy drift case=1912 before={0} resumed={1} source_rechecks={2} claimed={3}",
+                    before,resumed,after,consent.Task.Result);
+                Require(job==null && Volatile.Read(ref resumed)==1 && !token.IsCancellationRequested && offer.Current &&
+                    voice.OnsetVersion==sound && Volatile.Read(ref after)>0,
+                    "No fresh source observation between destination binding and dispatch / "+LabNotices());
+            } finally {
+                release.TrySetResult(false);
+                Desktop.CopyLabRead=count;
+            }
+        }
+
         async Task SpokenWindowCopyLab(Shot initial,int id)
         {
             FixtureDesktop.CheckSwitchDesktop();
@@ -338,7 +387,7 @@ namespace AirPilot
                     var before=await InspectLab("","","");
                     await InspectPractice(first,"","");
                     var scene=await InspectPractice(second,"","");
-                    if(id>=1321) {
+                    if(id>=1321 && id<=1332) {
                         await CopyRevisionLab(id,run,browser,first,second,left,right,rows,before,scene,generation);
                         Require(Volatile.Read(ref enumerations)==1,"A correction enumerated windows again.");
                         return;
@@ -368,6 +417,8 @@ namespace AirPilot
                     };
                     if(id==1320) {
                         await InterruptCopyBeforeWrite(browser,second,accept);
+                    } else if(id==1912) {
+                        await ChangeCodeDuringCopy(before,second,accept);
                     } else if(id==1317) {
                         var onset=SteeringOnset(2);
                         Require(token.IsCancellationRequested,"A new onset left the copy live.");
@@ -390,13 +441,13 @@ namespace AirPilot
                     Desktop.CopyLabRead=null;
                     Require(Volatile.Read(ref spareReads)==0 && (approvals==0 || Volatile.Read(ref sourceChecks)>0) &&
                         (id==1320?Volatile.Read(ref destinationChecks)==1:
-                            (Volatile.Read(ref destinationChecks)>0)==(id==1312 || id==1315)),
+                            (Volatile.Read(ref destinationChecks)>0)==(id==1312 || id==1315 || id==1912)),
                         "Unexpected window access after the decision.");
-                    await InspectLab("","",id==1313?" timer":"");
+                    await InspectLab("","",id==1313 || id==1912?" timer":"");
                     await InspectPractice(first,"","");
                     await InspectPractice(second,"",id==1312?"K7":id==1315?"Delta 42":"");
                     string outcome=LabNotices();
-                    if(id==1313)Require(outcome.Contains(L("来源已变化，未复制。","Source changed. Nothing copied.")),
+                    if(id==1313 || id==1912)Require(outcome.Contains(L("来源已变化，未复制。","Source changed. Nothing copied.")),
                         "The changed code was not explicitly rejected.");
                     Require(run.Error==null && target==browser && recording && live && voiceGeneration==generation &&
                         voice.CommandSession() && !voice.CaptureReleased && !picker && job==null && previous==null &&

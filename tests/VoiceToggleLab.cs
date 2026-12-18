@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace AirPilot
@@ -330,9 +331,9 @@ namespace AirPilot
             }
         }
 
-        async Task<Shot> CheckPin(string key,bool expected,bool changed)
+        async Task<Shot> CheckPin(string key,bool expected,bool changed,bool editedNote=false)
         {
-            var scene=await InspectLab("","",changed?" pin":"");
+            var scene=await InspectLab("",editedNote?"Gold":"",editedNote?" notes":changed?" pin":"");
             var field=One(scene,"checkbox",L("置顶","Pin"));
             Require(field.RuntimeKey==key && field.Enabled && field.Value==(expected?"On":"Off"),
                 "The approved Pin checkbox or its checked state changed unexpectedly.");
@@ -475,6 +476,69 @@ namespace AirPilot
             } finally { release.TrySetResult(true);trace.Bound=null;if(rowCase)Desktop.ToggleTiming=null; }
         }
 
+        async Task TypeDuringToggle(int id,VoiceToggleSession session,ToggleTrace trace,
+            TaskCompletionSource<bool> release)
+        {
+            bool revise=id==1440;
+            var work=liveInputFlight;
+            var lease=job.Token;
+            var stages=new ConcurrentQueue<string>();
+            string command=NotePrompt("Gold");
+            Require(work!=null && !work.IsCompleted && !voice.CaptureReleased && input.Text=="" &&
+                approvals==1 && Desktop.FieldEditProbe==null,"Missing the approved checkbox or silent source.");
+            Desktop.FieldEditProbe=stages.Enqueue;
+            try {
+                input.Text=command.Substring(0,1);
+                int generation=voiceGeneration;
+                Require(lease.IsCancellationRequested && !takeover.Armed && !recording && !live &&
+                    liveSubmit==null && decision==null && input.Text==command.Substring(0,1),
+                    "The first character did not revoke the checkbox before submission.");
+                input.AppendText(command.Substring(1));
+                Require(input.Text==command && voiceGeneration==generation && liveSubmit==null &&
+                    !work.IsCompleted && trace.Claims==0,"Further typing submitted or canceled the task again.");
+                if(revise) {
+                    CheckListeningButton(send);
+                    SwitchClick(send);
+                } else {
+                    // Raise only the input box's routed event on the private
+                    // desktop. No keyboard input is sent to any window.
+                    var enter=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(input),0,Key.Enter) {
+                        RoutedEvent=Keyboard.PreviewKeyDownEvent
+                    };
+                    input.RaiseEvent(enter);
+                    Require(enter.Handled,"The command box did not handle Enter.");
+                }
+                Require(liveSubmit!=null && !liveSubmit.IsCancellationRequested && !work.IsCompleted &&
+                    decision==null && stages.IsEmpty && input.Text==command,"The explicit handoff did not wait.");
+                if(revise) {
+                    var pending=liveSubmit.Token;
+                    input.AppendText("X");
+                    input.Text=command;
+                    Require(pending.IsCancellationRequested && liveSubmit==null && input.Text==command,
+                        "Changing the draft back restored a withdrawn submission.");
+                }
+                release.TrySetResult(true);
+                await GuideWait(()=>work.IsCompleted && liveInputFlight==null && voice.CaptureReleased &&
+                    toggling==null && liveSubmit==null && (revise?job==null:decision!=null),
+                    "The old checkbox or deferred command did not settle.",8000);
+                Require(session.Intent.Ended && !session.Intent.Claimed && trace.Claims==0 && trace.Calls==0 &&
+                    !takeover.Armed && approvals==1 && stages.IsEmpty,"The checkbox or new field ran without authority.");
+                if(!revise) {
+                    string name=L("备注","Notes");
+                    await CheckLabReview(name,"Gold","","","");
+                    var accept=SteeringApproval();
+                    Require(GroupButton()==null && !LiveInputActive && !recording && !live && input.Text=="",
+                        "Expected a fresh, single-field approval after capture ended.");
+                    await GuideWait(()=>accept.IsEnabled,"New command approval stayed disabled.");
+                    CheckListeningButton(accept);
+                    await Review("set",name,"Gold");
+                    SwitchClick(accept);
+                }
+                Require(job==null && decision==null && input.Text==(revise?command:"") &&
+                    string.Join(" ",stages)==(revise?"":DirectEditStages),"A late command, duplicate write or lost draft.");
+            } finally { Desktop.FieldEditProbe=null; }
+        }
+
         // Gate the native worker after the field has been located but before
         // it consumes the paired evidence. Do not manufacture a provider reply.
         async Task InvalidateToggle(int id,VoiceToggleSession session,string word,ToggleTrace trace)
@@ -498,6 +562,10 @@ namespace AirPilot
                     session.Intent.Ready && !session.Intent.Claimed && !lease.IsCancellationRequested &&
                     trace.Checks==1 && trace.Claims==0 && trace.Calls==0 && trace.Receipts==0,
                     "The pending toggle was not held before the claim.");
+                if(id==1439 || id==1440) {
+                    await TypeDuringToggle(id,session,trace,release);
+                    return;
+                }
                 if(id==1403) {
                     CancellationTokenSource detached;
                     cancel=takeover.Revoke(out detached);
@@ -589,7 +657,7 @@ namespace AirPilot
             if(id==1419 || id==1420 || (id>=1432 && id<=1434)) {
                 await ChangeBoundToggle(id,session,word,trace);return;
             }
-            if(id==1403 || id==1405 || id==1406 || id==1408 || id==1421 || id==1424) {
+            if(id==1403 || id==1405 || id==1406 || id==1408 || id==1421 || id==1424 || id==1439 || id==1440) {
                 await InvalidateToggle(id,session,word,trace);return;
             }
             if(id==1407) {
@@ -1126,7 +1194,7 @@ namespace AirPilot
                 // page failed to change. Check the independent fixture before
                 // rejecting a run solely for missing its acoustic deadline.
                 string audioError=spoken?ToggleAudioError(id,trace,start,onset,starts,version):null;
-                await CheckPin(pin.RuntimeKey,uncheck!=changed,changed);
+                await CheckPin(pin.RuntimeKey,uncheck!=changed,changed,id==1439);
                 if(worker!=null) {
                     // Report only decoder-backed previews. Controlled takeover
                     // injects votes and rejection never opens the recorder.
@@ -1158,9 +1226,13 @@ namespace AirPilot
                     trace.Heard[3].Final && trace.Heard[2].Text==trace.Heard[3].Text &&
                     session.Final && !session.Confirmed && session.Intent.Ended && !session.Intent.Ready,
                     "A different target must retire the original pending click without a new attempt.");
+                if(id==1439 || id==1440)Require(trace.Checks==1 && trace.Stages.SequenceEqual(new[]{"bound"}) &&
+                    liveSubmit==null && session.Intent.Ended && !session.Intent.Ready && trace.Heard.Count==2,
+                    "The original toggle or the pending submission was restored.");
                 Require(job==null && liveInputFlight==null && toggling==null && !recording && !live &&
-                    !takeover.Armed && voice.CaptureReleased && overlay==null && decision==null && input.Text=="" &&
-                    heardViews.Count==0 && approvals==(id==1414?0:1) && cancellations==(id==1414?1:0) &&
+                    !takeover.Armed && voice.CaptureReleased && overlay==null && decision==null &&
+                    input.Text==(id==1440?NotePrompt("Gold"):"") && heardViews.Count==0 &&
+                    approvals==(id==1414?0:id==1439?2:1) && cancellations==(id==1414?1:0) &&
                     trace.Errors==0 && trace.Claims==sent && trace.Calls==sent && trace.DispatchNotices<=sent &&
                     trace.Readbacks==(success?1:0) && trace.Receipts==(success?1:0) && trace.Lost==(id==1409?1:0) &&
                     (sent==0 || trace.Checks==(id==1421?2:1)) && (session==null || session.Verified==success) &&

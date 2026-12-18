@@ -1771,7 +1771,7 @@ internal static partial class VoiceTests
         }
     }
 
-    static void PortableCorrection(bool changed,bool custom)
+    static void PortableCorrection(bool changed,bool custom,bool drained=false)
     {
         const int frame=1600;
         const string original="在备注填入green。",revision="改成gold。",full="在备注填入green改成gold。";
@@ -1782,6 +1782,7 @@ internal static partial class VoiceTests
         if(changed)captured[captured.Length-2]=1;
         int main=0,pieces=0,external=0;
         var seen=new List<string>();
+        using(var releaseSource=new ManualResetEvent(false))
         using(var ui=new BlockingCollection<Action>())
         using(var previewed=new ManualResetEvent(false))
         using(var finish=new ManualResetEvent(false))
@@ -1792,6 +1793,9 @@ internal static partial class VoiceTests
                 Buffer.BlockCopy(captured,pos,block,0,frame);
                 send(block);
             }
+            // Exercise both sides of natural capture completion deliberately.
+            // The live-only caption must not race the source returning.
+            if(!drained && !releaseSource.WaitOne(10000))throw new TimeoutException("Live correction was not consumed.");
         }) {Language="zh-CN",Model="sensevoice",Post=ui.Add,LocalDictationPreviews=true,
             WhisperPartials=true}) {
             input.UseLocalPauseCheck();
@@ -1824,11 +1828,21 @@ internal static partial class VoiceTests
                     seen.SequenceEqual(new[]{"start"}) && ui.Count==0 && input.PausedWords==null,
                     "Private correction escaped before the endpoint");
                 finish.Set();
-                Next(ui)();Next(ui)();Next(ui)();
-                Check(seen.SequenceEqual(new[]{"start","closed",changed?original:full,"stopped"}) &&
+                // Post queues endpoint, final and stop, in that order. After
+                // natural completion the queued endpoint must suppress itself,
+                // but the final and its split still belong to this recording.
+                if(drained)Check(SpinWait.SpinUntil(()=>ui.Count==3,5000),"Missing queued correction callbacks");
+                Next(ui)();Next(ui)();
+                releaseSource.Set();
+                Next(ui)();
+                var expected=drained?new[]{"start",changed?original:full,"stopped"}:
+                    new[]{"start","closed",changed?original:full,"stopped"};
+                Check(seen.SequenceEqual(expected) && ui.Count==0 &&
                     main==(changed?2:1) && pieces==2 && external==(custom?1:0) && input.PausedWords==null,
-                    "Stale or repeated correction reads");
-            } finally { finish.Set(); }
+                    "Stale or repeated correction reads. drained="+drained+" changed="+changed+" custom="+custom+
+                    " whole="+main+" pieces="+pieces+" external="+external+" pending="+(input.PausedWords!=null)+
+                    " callbacks="+string.Join("/",seen));
+            } finally { finish.Set();releaseSource.Set(); }
         }
     }
 
@@ -1983,6 +1997,10 @@ internal static partial class VoiceTests
         PortableCorrection(false,false);
         PortableCorrection(true,false);
         PortableCorrection(false,true);
+        PortableCorrection(false,false,true);
+        PortableCorrection(true,false,true);
+        PortableCorrection(false,true,true);
+        Console.WriteLine("PASS live and naturally completed correction callbacks, including a delayed UI");
         SharedPredictions();
         foreach(string language in new[]{"zh-CN","en-US"})
         foreach(PortableTail kind in Enum.GetValues(typeof(PortableTail)))PortablePredecode(language,kind);

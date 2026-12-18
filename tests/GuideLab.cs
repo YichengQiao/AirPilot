@@ -129,6 +129,101 @@ namespace AirPilot
             firstReview=labTimer.ElapsedMilliseconds;
         }
 
+        async Task<Button> OfferGuideLabEdit(Shot scene)
+        {
+            await SendLab(L("高亮标题","Highlight Title"));
+            await VerifyGuide(scene,One(scene,"field",L("标题","Title")));
+            await SendLab(L("在这里填入 Orchid","Type Orchid here"));
+            await GuideWait(()=>CurrentGuide()!=null && tracking.Review!=null && tracking.Review.IsEnabled &&
+                tracking.Review.IsVisible,"No active guided review.");
+            Require(mode=="guide" && job==null && decision==null && input.Text=="" && approvals==0 &&
+                tracking.Anchor.Resolve(scene)==One(scene,"field",L("标题","Title")) && LabNotices().Contains("Orchid"),
+                "Expected an unapproved Title preview.");
+            return tracking.Review;
+        }
+
+        void RejectOldGuideButton(Button old,string draft)
+        {
+            // Raise the routed event even on a disabled or detached control.
+            // A stale callback must not clear the new draft or change modes.
+            SwitchClick(old);
+            Require(!old.IsEnabled && mode=="guide" && job==null && decision==null && approvals==0 &&
+                input.Text==draft && previous==null && !takeover.Armed,"Reused an interrupted guided review.");
+        }
+
+        async Task RetiredGuideLab(Shot scene,int id)
+        {
+            Require(FixtureDesktop.PrivateWorker && SameFixture(scene) && !recording && !live &&
+                labSpeech!=null && labSpeech.KeepAlive && prefs.Provider=="local" && !prefs.Speak &&
+                prefs.SpeechKey=="" && voice.CaptureReleased && !takeover.Armed,"Expected a private idle fixture.");
+            FixtureDesktop.CheckWindow(new IntPtr(target.Handle),target.Pid);
+            SelectMode("guide");
+            if(id==516) {
+                var old=await OfferGuideLabEdit(scene);
+                string draft=L("改成 Gold","Change to Gold");
+                input.Text=draft;
+                Require(!old.IsEnabled,"Editing did not immediately retire the old review.");
+                RejectOldGuideButton(old,draft);
+                input.Clear();
+                RejectOldGuideButton(old,"");
+                await InspectLab("","","");
+
+                // A fresh, explicit request must still work. Its own approval
+                // is the only one that may modify the disposable form.
+                string notes=L("备注","Notes");
+                await SendLab(L("高亮备注","Highlight Notes"));
+                await VerifyGuide(scene,One(scene,"field",notes));
+                await SendLab(L("在这里填入 Blue","Type Blue here"));
+                await GuideReview(notes,"Blue");
+                var fresh=decision;
+                SwitchClick(old);
+                Require(fresh==decision && !fresh.Task.IsCompleted && approvals==0,"Old button consumed a fresh approval.");
+                await ApproveLabText(notes,"Blue","","","");
+                Require(approvals==1 && tracking==null,"Unexpected guided approval count.");
+                await InspectLab("","Blue"," notes");
+            } else {
+                // An empty synthetic input stream. Inject recognizer events
+                // only, so no waveform reaches either speech endpoint.
+                prefs.Bilingual=true;
+                prefs.SelectLocalVoice(Ui.Chinese);
+                var post=voice.Post;
+                try {
+                    await BeginHandsFree();
+                    int version=voice.OnsetVersion,generation=voiceGeneration;
+                    var old=await OfferGuideLabEdit(scene);
+                    Action queued=null;
+                    voice.Post=action=>{
+                        if(Dispatcher.CheckAccess() && voice.OnsetVersion==version+1 && queued==null)queued=action;
+                        else post(action);
+                    };
+                    try { voice.HintLabResult(1); }
+                    finally { voice.Post=post; }
+                    Require(queued!=null && voice.OnsetVersion==version+1 && voice.CommandSession(1) &&
+                        !PendingSpeech && heardViews.Count==0 && old.IsEnabled,"Expected onset before UI delivery.");
+                    RejectOldGuideButton(old,"");
+                    post(queued);
+                    await GuideWait(()=>PendingSpeech && heardViews.ContainsKey(1) && heardViews[1].IsCompleted,
+                        "Missing deferred onset.");
+                    Require(await heardViews[1]!=null,"No fixture at the first onset.");
+                    voice.HintLabResult(1,"",true);
+                    await GuideWait(()=>!PendingSpeech && tracking==null && heardViews.Count==0,"Missed onset survived.");
+                    RejectOldGuideButton(old,"");
+                    var second=await OfferGuideLabEdit(scene);
+                    await HintLabOnset(2);
+                    Require(!second.IsEnabled && PendingSpeech,"Delivered onset left the old button enabled.");
+                    RejectOldGuideButton(second,"");
+                    voice.HintLabResult(2,"",true);
+                    await GuideWait(()=>!PendingSpeech && tracking==null && heardViews.Count==0,"Second onset survived.");
+                    RejectOldGuideButton(second,"");
+                    Require(voiceGeneration==generation && voice.OnsetVersion==version+2 && ListeningForCommands &&
+                        voice.CommandSession(2),"A rejected review restarted or interrupted listening.");
+                    await InspectLab("","","");
+                } finally { voice.Post=post;Stop(); }
+                await GuideWait(()=>voice.CaptureReleased,"Silent command stream was not released.");
+            }
+            elapsed=labTimer.ElapsedMilliseconds;
+        }
+
         async Task CheckNoGuideReply(string request)
         {
             using(var port=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp)) {
@@ -231,6 +326,7 @@ namespace AirPilot
         {
             Require(Preferences.Isolated && demo && SameFixture(s) && shortcuts==null,"Isolated fixture required.");
             guideFixture=s;
+            if(id==516 || id==517) { await RetiredGuideLab(s,id);return; }
             if(id==507) { await SpokenGuide(s);return; }
             string title=L("标题","Title");
             string reply=L("在这里填入 Orchid","Type Orchid here");
