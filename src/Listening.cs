@@ -41,8 +41,12 @@ namespace AirPilot
         }
         // Only digests survive each read. No UIA object,
         // screenshot, window caption or field text is held in the speech queue.
-        internal sealed class SpeechView
+        internal sealed partial class SpeechView
         {
+            // Only BrowserLab implements these hooks. No extra state or
+            // diagnostic arguments are collected in a normal build.
+            partial void TraceSurfaceStart(Shot shot);
+            partial void TraceSurfaceCheck(SpeechView sample,Shot current,bool same);
             readonly string surface;
             string choiceStamp;
             readonly Dictionary<string,string> fields=new Dictionary<string,string>();
@@ -64,6 +68,7 @@ namespace AirPilot
             {
                 surface=SurfaceStamp(shot);
                 fields[Key(field)]=expectedHash;
+                TraceSurfaceStart(shot);
             }
             internal SpeechView(Shot shot)
             {
@@ -72,18 +77,22 @@ namespace AirPilot
                 foreach(var n in shot.Nodes.Where(n=>n.Enabled && !string.IsNullOrEmpty(n.RuntimeKey) &&
                     (n.ValueHash!=null || n.Role=="checkbox")))
                     fields[Key(n)]=Value(n);
+                TraceSurfaceStart(shot);
             }
             internal bool SameChoices(string stamp) { return !leftSurface && choiceStamp!=null && choiceStamp==stamp; }
             internal bool StayedOn(string stamp) { return !leftSurface && stamp==surface; }
             internal bool SameWindow(Shot now)
             {
-                return !string.IsNullOrEmpty(now.Surface) && StayedOn(SurfaceStamp(now));
+                bool same=!string.IsNullOrEmpty(now.Surface) && StayedOn(SurfaceStamp(now));
+                TraceSurfaceCheck(null,now,same);
+                return same;
             }
             // A later return to the same tab or control does not undo an
             // observed identity change. Do not retain intermediate values.
             internal void Observe(SpeechView sample)
             {
                 if(leftSurface)return;
+                TraceSurfaceCheck(sample,null,sample.surface==surface);
                 if(sample.choiceStamp!=choiceStamp)choiceStamp=null;
                 if(sample.surface!=surface) { leftSurface=true;return; }
                 foreach(var key in fields.Keys.ToArray()) {
@@ -150,6 +159,8 @@ namespace AirPilot
         Task<Shot> speechRead;
         CancellationToken readStop;
         readonly System.Diagnostics.Stopwatch speechAge=new System.Diagnostics.Stopwatch();
+        partial void TraceSpeechFinal(Task<Desktop.SpeechView> view);
+        partial void TraceSpeechRead(bool fresh,bool canceled,bool timeout,bool interrupted,bool empty);
 
         void EndListeningViews()
         {
@@ -388,16 +399,28 @@ namespace AirPilot
                 var timeout=Task.Delay(Timeout.Infinite,bounded.Token);
                 try {
                     if(speechRead!=null && (fresh || readStop.IsCancellationRequested))
-                        if(await Task.WhenAny(speechRead,timeout)==timeout)return null;
-                    if(bounded.IsCancellationRequested || !recording || !live || target!=window)return null;
+                        if(await Task.WhenAny(speechRead,timeout)==timeout) {
+                            TraceSpeechRead(fresh,stop.IsCancellationRequested,!stop.IsCancellationRequested,false,true);
+                            return null;
+                        }
+                    if(bounded.IsCancellationRequested || !recording || !live || target!=window) {
+                        TraceSpeechRead(fresh,stop.IsCancellationRequested,bounded.IsCancellationRequested &&
+                            !stop.IsCancellationRequested,!recording || !live || target!=window,true);
+                        return null;
+                    }
                     if(speechRead==null) {
                         readStop=bounded.Token;
                         var hint=fresh?early:fieldHint??(PendingSpeech?spokenTurn.Early:null);
                         speechRead=CaptureSpeech(window,readStop,hint);
                     }
                     var work=speechRead;
-                    if(await Task.WhenAny(work,timeout)==timeout || bounded.IsCancellationRequested)return null;
-                    return await work;
+                    if(await Task.WhenAny(work,timeout)==timeout || bounded.IsCancellationRequested) {
+                        TraceSpeechRead(fresh,stop.IsCancellationRequested,!stop.IsCancellationRequested,false,true);
+                        return null;
+                    }
+                    var result=await work;
+                    TraceSpeechRead(fresh,stop.IsCancellationRequested,false,target!=window,result==null);
+                    return result;
                 } finally { bounded.Cancel(); }
             }
         }
@@ -475,6 +498,7 @@ namespace AirPilot
             Task<Desktop.SpeechView> result;
             if(!heardViews.TryGetValue(phrase,out result))return null;
             DropSpeechView(phrase,true,keepHint);
+            TraceSpeechFinal(result);
             return result;
         }
     }

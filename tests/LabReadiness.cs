@@ -49,7 +49,7 @@ namespace AirPilot
 
         // Called before the first command, or by DisplayLab after moving its
         // empty test form. This only reads. It never navigates or replays input.
-        async Task WaitForFixture(Target fixture)
+        async Task<Shot> WaitForFixture(Target fixture)
         {
             Guid run;
             Uri page;
@@ -121,7 +121,7 @@ namespace AirPilot
                             previous.Left==now.Left && previous.Top==now.Top &&
                             previous.Width==now.Width && previous.Height==now.Height &&
                             SameLabNode(oldDocument,doc) && SameLabNode(oldEvents,marker);
-                        if(ready && stable) { budget.Token.ThrowIfCancellationRequested();return; }
+                        if(ready && stable) { budget.Token.ThrowIfCancellationRequested();return now; }
                         last=string.Format("sample=true complete={0} runTitle={1} oneDocument={2} documentName={3} "+
                             "expectedUrl={4} alternateUrl={5} sameFixture={6} hasEventsText={7} uniqueEvents={8} "+
                             "emptyEvents={9} form={10} bounds={11} ready={12} stable={13} hasEventsName={14} documents={15}",

@@ -41,6 +41,126 @@ namespace AirPilot
 
     public static partial class Desktop
     {
+        // Speech diagnostics are confined to private BrowserLab workers.
+        // Compare local digests only. Never log the input, UIA keys, geometry,
+        // process/window identifiers, page addresses, captions or hashes.
+        internal sealed partial class SpeechView
+        {
+            sealed class SurfaceFacts
+            {
+                internal readonly bool Empty,Complete,Sensitive,Selected,MissingPage;
+                internal readonly int X,Y,Width,Height;
+                internal readonly string Root,Caption,Tab,Document,Address;
+
+                static string Part(Frame frame,string prefix)
+                {
+                    if(frame==null)return null;
+                    string parts=string.Join("|",frame.Pages.Where(x=>x.StartsWith(prefix,StringComparison.Ordinal)));
+                    return parts.Length==0?null:Hash(parts);
+                }
+
+                internal SurfaceFacts(Shot scene)
+                {
+                    Frame frame;
+                    Frames.TryGetValue(scene,out frame);
+                    Empty=string.IsNullOrEmpty(scene.Surface);
+                    Complete=frame!=null && !frame.Incomplete;
+                    Sensitive=scene.Sensitive;
+                    X=scene.Left;Y=scene.Top;Width=scene.Width;Height=scene.Height;
+                    Selected=frame!=null && frame.SelectedBrowserTab>0;
+                    Tab=Part(frame,"tab:");
+                    Document=Part(frame,"doc:");
+                    Address=Part(frame,"address:");
+                    MissingPage=scene.Target!=null && (scene.Target.Name=="msedge" || scene.Target.Name=="chrome") &&
+                        (!Selected || Tab==null || Document==null || Address==null);
+                    if(frame!=null) {
+                        Caption=Hash(frame.Caption);
+                        if(frame.Root!=null)Root=Hash(string.Join(",",frame.Root));
+                    }
+                }
+            }
+
+            SurfaceFacts facts;
+            internal static bool TraceEnabled;
+            internal volatile bool DeliveredToCommand;
+            [ThreadStatic] static Action<string> surfaceProbe;
+
+            partial void TraceSurfaceStart(Shot shot)
+            {
+                if(TraceEnabled)facts=new SurfaceFacts(shot);
+            }
+
+            partial void TraceSurfaceCheck(SpeechView sample,Shot current,bool same)
+            {
+                if(facts==null)return;
+                var b=sample==null?new SurfaceFacts(current):sample.facts;
+                if(b==null || (same && !facts.Empty && !b.Empty && !facts.MissingPage && !b.MissingPage &&
+                    facts.Complete && b.Complete &&
+                    facts.Selected==b.Selected && facts.Tab==b.Tab && facts.Document==b.Document &&
+                    facts.Address==b.Address))return;
+                string stage=sample!=null?"observe":DeliveredToCommand?"final":"check";
+                string line="Speech surface stage="+stage+" accepted="+same+" interrupted="+leftSurface+
+                    " initial_empty="+facts.Empty+" empty="+b.Empty+" initial_complete="+facts.Complete+
+                    " complete="+b.Complete+" initial_page_missing="+facts.MissingPage+" page_missing="+b.MissingPage+
+                    " sensitive_changed="+(facts.Sensitive!=b.Sensitive)+
+                    " moved="+(facts.X!=b.X || facts.Y!=b.Y)+" resized="+(facts.Width!=b.Width || facts.Height!=b.Height)+
+                    " root_changed="+(facts.Root!=b.Root)+" caption_changed="+(facts.Caption!=b.Caption)+
+                    " selected="+b.Selected+" tab_changed="+(facts.Selected!=b.Selected || facts.Tab!=b.Tab)+
+                    " document_present="+(b.Document!=null)+" document_changed="+(facts.Document!=b.Document)+
+                    " address_present="+(b.Address!=null)+" address_changed="+(facts.Address!=b.Address);
+                if(surfaceProbe!=null)surfaceProbe(line);
+                else Console.WriteLine(line);
+            }
+
+            // Independent, local snapshots. An observed departure followed by
+            // a return must remain distinguishable from a final-only change.
+            internal static void VerifySurfaceTrace()
+            {
+                const string canary="PrivateCanary";
+                Func<Shot> scene=()=>{
+                    var shot=new Shot { Surface=canary,Width=800,Height=600,Target=new Target { Name="msedge" } };
+                    var f=Frames.GetOrCreateValue(shot);
+                    f.SelectedBrowserTab=1;f.Caption=canary;f.Root=new[]{1};
+                    f.Pages.AddRange(new[]{"tab:"+canary,"doc:"+canary,"address:"+canary});
+                    return shot;
+                };
+                var lines=new List<string>();
+                surfaceProbe=lines.Add;
+                try {
+                    var original=scene();
+                    var observed=new SpeechView(original);
+                    var changed=scene();
+                    changed.Surface="";
+                    var frame=Frames.GetOrCreateValue(changed);
+                    frame.Pages.Clear();frame.SelectedBrowserTab=0;frame.Incomplete=true;
+                    observed.Observe(new SpeechView(changed));
+                    observed.Observe(new SpeechView(original));
+                    observed.DeliveredToCommand=true;
+                    bool restored=observed.SameWindow(original);
+                    var final=new SpeechView(original) { DeliveredToCommand=true };
+                    var moved=scene();
+                    moved.Left--;moved.Height++;moved.Sensitive=true;
+                    bool accepted=final.SameWindow(moved);
+                    var incomplete=scene();
+                    Frames.GetOrCreateValue(incomplete).Incomplete=true;
+                    bool same=final.SameWindow(incomplete);
+                    if(restored || accepted || !same || lines.Count!=4 || lines.Any(x=>x.Contains(canary)) ||
+                        !lines[0].Contains("stage=observe accepted=False interrupted=False") ||
+                        !lines[0].Contains(" empty=True") || !lines[0].Contains(" complete=False") ||
+                        !lines[0].Contains(" initial_page_missing=False page_missing=True") ||
+                        !lines[0].Contains("tab_changed=True") || !lines[0].Contains("document_changed=True") ||
+                        !lines[0].Contains("address_changed=True") ||
+                        !lines[1].Contains("stage=final accepted=False interrupted=True") ||
+                        !lines[1].Contains("document_changed=False") ||
+                        !lines[2].Contains("stage=final accepted=False interrupted=False") ||
+                        !lines[2].Contains("sensitive_changed=True moved=True resized=True") ||
+                        !lines[3].Contains("accepted=True") || !lines[3].Contains(" complete=False"))
+                        throw new InvalidOperationException("Unexpected speech surface diagnosis.");
+                } finally { surfaceProbe=null; }
+                Console.WriteLine("Speech surface stage=selfcheck passed=True");
+            }
+        }
+
         // A temporary startup window may be the process's MainWindowHandle.
         // Only inspect windows of the pinned child on this run's desktop.
         internal static IntPtr PrivateEdgeWindow(int pid,string run,out string title,out bool visible)
@@ -305,6 +425,26 @@ namespace AirPilot
 
     internal sealed partial class Cockpit
     {
+        partial void TraceSpeechRead(bool fresh,bool canceled,bool timeout,bool interrupted,bool empty)
+        {
+            if(!Desktop.SpeechView.TraceEnabled || !empty)return;
+            Console.WriteLine("Speech surface stage={0} missing=True canceled={1} timeout={2} interrupted={3}",
+                fresh?"onset":"observe",canceled,timeout,interrupted);
+        }
+
+        partial void TraceSpeechFinal(Task<Desktop.SpeechView> view)
+        {
+            if(!Desktop.SpeechView.TraceEnabled)return;
+            // A final can arrive while its first UIA read is still in flight.
+            // Tag the same baseline without waiting or starting another read.
+            Action tag=()=>{
+                if(view.Status==TaskStatus.RanToCompletion && view.Result!=null)view.Result.DeliveredToCommand=true;
+                else Console.WriteLine("Speech surface stage=final missing=True");
+            };
+            if(view.IsCompleted)tag();
+            else view.GetAwaiter().OnCompleted(tag);
+        }
+
         readonly Stopwatch labTimer=new Stopwatch();
         int watchReads,watchEvents;
         bool watchRegistered;
@@ -406,7 +546,12 @@ namespace AirPilot
 
         async Task Review(string op,string name,string text="",bool cancel=false)
         {
-            Require(decision!=null && proposal!=null && SameFixture(reviewing),"No review for the expected page.");
+            bool matches=target!=null && reviewing!=null && reviewing.Target!=null &&
+                reviewing.Target.Title!=null && SameFixture(reviewing);
+            if(FixtureDesktop.PrivateWorker && (decision==null || proposal==null || !matches))
+                Console.WriteLine("Fixture review decision={0} proposal={1} snapshot={2} matches={3} busy={4}",
+                    decision!=null,proposal!=null,reviewing!=null,matches,job!=null);
+            Require(decision!=null && proposal!=null && matches,"No review for the expected page.");
             if (firstReview<0) firstReview=labTimer.ElapsedMilliseconds;
             Require(proposal.Op==op && proposal.Text==text,"Unexpected action in review.");
             if(op=="reveal") {
@@ -568,19 +713,27 @@ namespace AirPilot
         bool initialPin;
         internal async Task LabCase(Target fixture,string url,string run,int id)
         {
+            Desktop.SpeechView.TraceEnabled=FixtureDesktop.PrivateWorker;
+            if(id==1541 && Desktop.SpeechView.TraceEnabled)Desktop.SpeechView.VerifySurfaceTrace();
             labUrl=url; labRun=run;
             initialPin=FixtureDesktop.InitiallyChecked(id);
             ReadingFixture=FixtureDesktop.IsReadingPage(id) || FixtureDesktop.IsDocumentCase(id);
             Select(fixture);
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
-            await WaitForFixture(fixture);
+            var initial=await WaitForFixture(fixture);
             visionRun=id==117 || id==217 || (id>=601 && id<=613);
-            if(!FixtureDesktop.IsPreviewReviewCase(id) && !FixtureDesktop.IsCaptionCase(id))
-                SelectMode(id==1 || id==11 || visionRun?"guide":"background");
+            bool defaultPreview=FixtureDesktop.IsPreviewReviewCase(id) || FixtureDesktop.IsCaptionCase(id);
+            if(!defaultPreview)SelectMode(id==1 || id==11 || visionRun?"guide":"background");
             string title=L("标题","Title"),notes=L("备注","Notes");
             string expectedTitle="",expectedNotes="",log="";
-            var initial=await InspectLab("","","");
+            // Read-only setup already has two consecutive matching snapshots.
+            // Keep the separate capture if the case can use this shot to seed
+            // or externally change a field, or if the mode or monitor changed.
+            bool editsFixture=id==1519 || id==1524 || id==1535 || id==1536 || id==1538;
+            bool inspectReady=defaultPreview && mode=="preview" && labMonitor=="auto" &&
+                target==fixture && FixtureDesktop.PrivateWorker && !editsFixture;
+            initial=inspectReady?InspectSnapshot(initial,"","",""):await InspectLab("","","");
             if(id>=1001 && id<=1006) {
                 try { await DisplayLab(initial,id); }
                 finally { ReportDisplayLayer(); }
