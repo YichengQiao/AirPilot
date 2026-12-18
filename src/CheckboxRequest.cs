@@ -35,6 +35,21 @@ namespace AirPilot
             return Regex.IsMatch(text,pattern,Options,Limit);
         }
 
+        // A preview can collapse "Check Pin" to "Checkpin" while the
+        // original name is being verified. This is only for deduplicating
+        // an in-flight pointer. A joined form alone never identifies a box.
+        internal static bool JoinedPreview(string prior,string next)
+        {
+            if(string.IsNullOrEmpty(prior) || string.IsNullOrEmpty(next) || prior.Length!=next.Length+1)return false;
+            int space=prior.IndexOf(' ');
+            if((space!=5 && space!=7) || !string.Equals(prior.Substring(0,space),space==5?"check":"uncheck",
+                StringComparison.OrdinalIgnoreCase) || !string.Equals(prior.Remove(space,1),next,
+                StringComparison.OrdinalIgnoreCase))return false;
+            string label;
+            bool desired;
+            return Parse(prior,out label,out desired) && label!=null;
+        }
+
         internal static bool UncheckAfterCancel(string text)
         {
             string name;

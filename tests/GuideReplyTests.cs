@@ -217,6 +217,44 @@ static class GuideReplyTests
             GuideReply.Bind(new Step { Op = "set", Text = "x\0y" }, Field()) == null, "Invalid input accepted");
     }
 
+    static void EarlyField()
+    {
+        var scene=new Shot();
+        var n=Field();
+        scene.Nodes.Add(n);
+        foreach(string value in new[]{"Fill Notes","Please fill NOTES with.","Set Notes to","Append Notes.",
+            "在备注","请在备注填入。","把备注改成","向备注追加"}) {
+            n.Name=value[0]<128?"Notes":"备注";
+            Check(SpokenField.EditPrefix(scene,value)==n && !SpokenField.Names(value,SpokenField.Stamp(n.Name)),
+                "Missing or actionable prefix: "+value);
+        }
+        n.Name="Notes";
+        foreach(string value in new[]{"Fhil notes with.","Fhill Notes with Green.","Fillll Notes with green."})
+            Check(SpokenField.EditPrefix(scene,value)==n && Local.Parse(scene,value,null)==null &&
+                !SpokenField.Names(value,SpokenField.Stamp("Notes")),"Recovered verb escaped a preview");
+        foreach(string value in new[]{"Fhil Notes","Fhil Note with","File Notes with","Fhill Notes with green then click Save"})
+            Check(SpokenField.EditPrefix(scene,value)==null,"Unclear preview: "+value);
+        foreach(string value in new[]{null,"","Fill Note","Fill Notes with text","Don't fill Notes","Click Notes",
+            "Fill Notes then Save","Fill Notes\n","Fill Notes\u202e","Fill #3","请在备注","Fill Notes?"})
+            Check(SpokenField.EditPrefix(scene,value)==null,"Unclear prefix: "+value);
+        var other=Field();other.Id=4;other.RuntimeKey="42,4";scene.Nodes.Add(other);
+        Check(SpokenField.EditPrefix(scene,"Fill Notes")==null,"Duplicate name");
+        foreach(var pair in new[]{new[]{"Notes","Notes with Green","Fill Notes with Green"},
+            new[]{"备注","备注填入 Green","在备注填入 Green"}}) {
+            n.Name=pair[0];other.Name=pair[1];
+            var step=Local.Parse(scene,pair[2],null);
+            Check(SpokenField.EditPrefix(scene,pair[2])==null && step!=null && step.Id==n.Id,
+                "A field name swallowed a value: "+pair[2]);
+        }
+        scene.Nodes.Remove(other);
+        foreach(string name in new[]{"Password","API key","it","here","这个","这里"}) {
+            n.Name=name;
+            Check(SpokenField.EditPrefix(scene,(name[0]<128?"Fill ":"在")+name)==null,"Unsafe prefix "+name);
+        }
+        n.Name="Notes";n.ValueClipped=true;
+        Check(SpokenField.EditPrefix(scene,"Fill Notes")==null,"Clipped baseline");
+    }
+
     static void NamedSpeech()
     {
         string notes=SpokenField.Stamp("Notes"),zh=SpokenField.Stamp("备注");
@@ -244,6 +282,7 @@ static class GuideReplyTests
             Location(true);
             NamedLiterals();
             Binding();
+            EarlyField();
             NamedSpeech();
             Console.WriteLine("PASS bilingual guide replies, help questions, role disambiguation and safe binding");
             return 0;

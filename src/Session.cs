@@ -93,75 +93,119 @@ namespace AirPilot
             };
         }
 
-        // Hypotheses can change. Only paint a local hint, never authorize a
-        // model request or an input event from an unfinished utterance.
+        // At most one accessibility check at a time. While it runs, retain
+        // only the newest hypothesis, never a queue of screen snapshots.
+        sealed class SpeechHypothesis
+        {
+            internal string Words;
+            internal int Generation,Sound;
+            internal SpokenTurn Turn;
+            internal Target Window;
+        }
+        SpeechHypothesis latestHint;
         bool readingHint;
-        string partialText;
+        partial void BeforeHintVisibility(int phrase,string words,CancellationToken stop);
+
+        bool HintCurrent(SpeechHypothesis hint)
+        {
+            return hint!=null && hint.Generation==hintGeneration && hint.Sound==voice.OnsetVersion &&
+                PendingSpeech && hint.Turn==spokenTurn && target==hint.Window && listeningViews!=null &&
+                !listeningViews.IsCancellationRequested && recording && live && !quitting && !LiveInputActive &&
+                job==null && input.Text.Length==0 && tracking==null && trail==null && watchingPicture==null &&
+                (commandRoute==null || voice.CommandSession(hint.Turn.Phrase));
+        }
+
         async void HearPartial(string text)
         {
-            if (input.Text.Length!=0 || !live || string.IsNullOrWhiteSpace(text)) return;
-            if (Local.StopWord(text)) { Stop(); return; }
+            if(input.Text.Length!=0 || !live || string.IsNullOrWhiteSpace(text))return;
+            if(Local.StopWord(text)) { Stop();return; }
             takeover.Interrupt();
             status.Text=L("聆听中 · ","Hearing · ")+Short(text,32);
-            if (job!=null || tracking!=null || trail!=null || watchingPicture!=null || target==null || (calc!=null && calc.Owns(target))) return;
-            partialText=text;
+            if(!PendingSpeech || job!=null || tracking!=null || trail!=null || watchingPicture!=null ||
+                target==null || (calc!=null && calc.Owns(target)))return;
+            if(latestHint!=null && HintCurrent(latestHint) &&
+                (latestHint.Words==text || CheckboxRequest.JoinedPreview(latestHint.Words,text)))return;
+            latestHint=new SpeechHypothesis { Words=text,Generation=hintGeneration,Sound=voice.OnsetVersion,
+                Turn=spokenTurn,Window=target };
             if(readingHint)return;
-            int generation=hintGeneration;
             readingHint=true;
             try {
-                // Loopback previews already arrive in spaced audio batches.
-                // Debounce the faster Windows recognizer updates only.
-                if(string.IsNullOrEmpty(voice.Endpoint) || !voice.WhisperPartials)await Task.Delay(100);
-                if (generation!=hintGeneration || !live || job!=null) return;
-                var shot=await ReadSpeechHint(target);
-                if (shot==null || generation!=hintGeneration || !live || job!=null || input.Text.Length!=0 ||
-                    string.IsNullOrWhiteSpace(partialText)) return;
-                string boxName;
-                bool desired;
-                if(CheckboxRequest.Parse(partialText,out boxName,out desired)) {
-                    // This outline is not a selection, approval or reusable
-                    // field anchor. The final request starts from a fresh read.
-                    ClearSpeechHint();
-                    if(boxName==null || !PendingSpeech || listeningViews==null)return;
-                    var box=NamedCheckbox(shot,boxName);
-                    if(!CanHint(shot,box))return;
-                    var token=listeningViews.Token;
-                    string words=partialText;
-                    int phrase=spokenTurn.Phrase;
-                    bool visible=await Task.Run(()=>Desktop.GuideVisible(shot,box.Id,token),token);
-                    if(visible && !token.IsCancellationRequested && generation==hintGeneration && PendingSpeech &&
-                        spokenTurn.Phrase==phrase && job==null && live && input.Text.Length==0 &&
-                        words==partialText && CanHint(shot,box) && voice.CommandSession(phrase))
-                        Mark(shot,new Step { Op="point",Id=box.Id },L("聆听中 · ","Hearing · ")+
-                            CheckboxAction(box,desired),2600,true);
-                    return;
-                }
-                var step=Local.Parse(shot,Local.Commands(partialText)[0],previous);
-                var n=step==null?null:Rules.Bound(shot,step);
-                if(CanHint(shot,n) && !Rules.Restricted(step,n)) {
-                    var item=PrepareFieldHint(shot,n,step,partialText);
-                    if(item==null)
-                        Mark(shot,new Step { Op="point", Id=n.Id },L("聆听中 · ","Hearing · ")+n.Name,2600,true);
-                    else if(item!=fieldHint) {
-                        // A topmost outline can paint over a different application.
-                        // Verify the underlying control before making it referable.
-                        ClearSpeechHint();
-                        var token=listeningViews.Token;
-                        bool visible=await Task.Run(()=>Desktop.GuideVisible(shot,n.Id,token),token);
-                        if(!visible || token.IsCancellationRequested || generation!=hintGeneration ||
-                            !PendingSpeech || spokenTurn.Phrase!=item.Phrase || item.Sequence!=dispatchSequence ||
-                            job!=null || input.Text.Length!=0 || !live || !item.Matches(shot,n) ||
-                            !SpokenField.Names(partialText,item.NameStamp))return;
-                        // Start the 2.6 s lifetime with the outline, after
-                        // the potentially slow accessibility provider returns.
-                        item.Created=System.Diagnostics.Stopwatch.GetTimestamp();
-                        ShowLayer(Overlay.FieldHint(shot,n,L("聆听中 · ","Hearing · ")+Short(n.Name,60),item.Serial));
-                        fieldHint=item;
+                while(latestHint!=null) {
+                    var hint=latestHint;
+                    try {
+                        // Only the Windows recognizer needs debouncing. Changes
+                        // during a shared read can use its result for this turn.
+                        if(string.IsNullOrEmpty(voice.Endpoint) || !voice.WhisperPartials)await Task.Delay(100);
+                        if(!HintCurrent(hint))continue;
+                        var shot=await ReadSpeechHint(hint.Window);
+                        if(shot==null || !HintCurrent(hint) || !HintCurrent(latestHint))continue;
+                        hint=latestHint;
+                        await PaintSpeechHint(shot,hint);
+                    } catch(Exception) {
+                        if(latestHint==hint && HintCurrent(hint))ClearSpeechHint();
+                    }
+                    finally {
+                        // A change during visibility checking needs a new read.
+                        // Never let an old completion discard a newer phrase.
+                        if(latestHint==hint)latestHint=null;
                     }
                 }
-                else ClearSpeechHint();
-            } catch (Exception) { /* Final commands always take a fresh snapshot. */ }
-            finally { readingHint=false; }
+            } finally { readingHint=false; }
+        }
+
+        bool HintVisible(Shot shot,Node node,SpeechHypothesis hint,CancellationToken stop)
+        {
+            BeforeHintVisibility(hint.Turn.Phrase,hint.Words,stop);
+            return Desktop.GuideVisible(shot,node.Id,stop);
+        }
+
+        // Keep one outline as the transcript grows, but verify the control
+        // is still visible before extending its lifetime.
+        async Task PointWhileListening(Shot shot,Node node,string name,SpeechHypothesis hint,CancellationToken token)
+        {
+            string caption=L("聆听中 · ","Hearing · ")+name;
+            if(overlay!=null && !overlay.SameSpeechPointer(shot,node.Id,Short(caption,65)))ClearSpeechHint();
+            bool visible=await Task.Run(()=>HintVisible(shot,node,hint,token),token);
+            if(latestHint!=hint || !HintCurrent(hint))return;
+            if(visible && CanHint(shot,node) && (node.Role!="checkbox" || voice.CommandSession(hint.Turn.Phrase)))
+                Mark(shot,new Step { Op="point",Id=node.Id },caption,2600,true);
+            else ClearSpeechHint();
+        }
+
+        // A partial may draw a temporary outline, never authorize an input.
+        async Task PaintSpeechHint(Shot shot,SpeechHypothesis hint)
+        {
+            string text=hint.Words,boxName;
+            bool desired;
+            var token=listeningViews.Token;
+            if(CheckboxRequest.Parse(text,out boxName,out desired)) {
+                var box=boxName==null?null:NamedCheckbox(shot,boxName);
+                if(!CanHint(shot,box)) { ClearSpeechHint();return; }
+                await PointWhileListening(shot,box,CheckboxAction(box,desired),hint,token);
+                return;
+            }
+            var n=SpokenField.EditPrefix(shot,text);
+            var step=n==null?Local.Parse(shot,Local.Commands(text)[0],previous):null;
+            if(step!=null)n=Rules.Bound(shot,step);
+            if(!CanHint(shot,n) || (step!=null && Rules.Restricted(step,n))) { ClearSpeechHint();return; }
+            if(step==null || step.Op=="set" || step.Op=="append") {
+                if(!Desktop.TrailCandidate(shot,n.Id) ||
+                    GuideReply.Bind(new Step { Op="highlight" },n)==null) { ClearSpeechHint();return; }
+                await PointWhileListening(shot,n,n.Name,hint,token);
+                return;
+            }
+            var item=PrepareFieldHint(shot,n,step,text);
+            if(item==null) {
+                Mark(shot,new Step { Op="point",Id=n.Id },L("聆听中 · ","Hearing · ")+n.Name,2600,true);
+                return;
+            }
+            if(item==fieldHint)return;
+            ClearSpeechHint();
+            if(!await Task.Run(()=>HintVisible(shot,n,hint,token),token) || latestHint!=hint ||
+                !HintCurrent(hint) || !item.Matches(shot,n))return;
+            item.Created=System.Diagnostics.Stopwatch.GetTimestamp();
+            ShowLayer(Overlay.FieldHint(shot,n,L("聆听中 · ","Hearing · ")+Short(n.Name,60),item.Serial));
+            fieldHint=item;
         }
         void VoiceOptions()
         {
@@ -353,7 +397,12 @@ namespace AirPilot
         }
         void Mark(Shot shot,Step step,string text,int ms,bool speechHint=false)
         {
-            ShowLayer(new Overlay(shot,step,Short(text,65),ms) { SpeechHint=speechHint });
+            string caption=Short(text,65);
+            if(speechHint && step.Op=="point" && overlay!=null && overlay.SameSpeechPointer(shot,step.Id,caption)) {
+                overlay.RefreshPointer(ms);
+                return;
+            }
+            ShowLayer(new Overlay(shot,step,caption,ms) { SpeechHint=speechHint });
         }
         void ShowLayer(Overlay layer)
         {

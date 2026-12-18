@@ -107,6 +107,12 @@ namespace AirPilot
         {
             return now!=null && Rules.StillBound(shot,now,step);
         }
+        internal bool SameSpeechPointer(Shot now,int id,string caption)
+        {
+            return SpeechHint && !Following && HintSerial==0 && step.Op=="point" && step.Id==id &&
+                label==caption && Painted && InPlace && StillPointsTo(now);
+        }
+        internal void RefreshPointer(int milliseconds) { end=DateTime.UtcNow.AddMilliseconds(milliseconds); }
         public Overlay(Shot s, Step a, string caption, int ms)
         {
             shot = s; step = a; label = caption; end = DateTime.UtcNow.AddMilliseconds(ms);

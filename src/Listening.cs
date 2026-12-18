@@ -153,7 +153,7 @@ namespace AirPilot
         void EndListeningViews()
         {
             ClearRevisions();
-            partialText=null;
+            latestHint=null;
             spokenTurn=null;
             StopSampling();
             ClearSpeechHint();
@@ -200,7 +200,7 @@ namespace AirPilot
             if(job!=null)CancelTask();
             if(turn.Interrupted)previous=null;
             spokenTurn=null;
-            partialText=null;
+            latestHint=null;
             hintGeneration++;
             ClearSpeechHint();
             if(target==null || input.Text.Length>0)return;
@@ -238,7 +238,7 @@ namespace AirPilot
             if(!current)return;
             if(spokenTurn.CancelPrefix && !CheckboxRequest.UncheckAfterCancel(text)) {
                 ClearSpeechHint();
-                partialText=null;
+                latestHint=null;
                 return;
             }
             HearPartial(text);
@@ -441,7 +441,7 @@ namespace AirPilot
             if(!heardViews.Remove(phrase))return false;
             if(spokenTurn!=null && spokenTurn.Phrase==phrase) {
                 if(!delivered && PendingSpeech)previous=null;
-                partialText=null;
+                latestHint=null;
                 spokenTurn=null;
             }
             if(heardViews.Count==0) {

@@ -22,6 +22,16 @@ namespace AirPilot
         static void Main()
         {
             Thread.CurrentThread.CurrentCulture=new CultureInfo("tr-TR");
+            string label;
+            bool on;
+            if(!CheckboxRequest.JoinedPreview("Check Pin.","Checkpin.") ||
+                !CheckboxRequest.JoinedPreview("Uncheck Auto-sync","uncheckauto-sync") ||
+                CheckboxRequest.JoinedPreview("Check Pin.","Checkpan.") ||
+                CheckboxRequest.JoinedPreview("Check Pin.","Uncheckpin.") ||
+                CheckboxRequest.JoinedPreview("Check all","Checkall") ||
+                CheckboxRequest.JoinedPreview("Checkpin.","Check pin.") ||
+                (CheckboxRequest.Parse("Checkpin.",out label,out on) && label!=null))
+                throw new Exception("Joined checkbox preview was executable or matched a different target.");
             foreach(var text in new[]{"取消勾选置顶。","请取消选中「置顶」","取 消 勾 选 置 顶","取消勾选Pin"})
                 if(!CheckboxRequest.UncheckAfterCancel(text))throw new Exception("Missing continuation: "+text);
             foreach(var text in new[]{null,"取消","勾选置顶","取消并保存","取消勾选置顶并保存","Uncheck Pin","取消勾选这个选项"})
