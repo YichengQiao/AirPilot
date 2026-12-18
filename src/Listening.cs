@@ -241,6 +241,7 @@ namespace AirPilot
             if(dictation!=null) { DictationFinal(phrase,text);return; }
             if(Local.StopWord(text)) { Stop();return; }
             bool changeWindow=live && SwitchRequest(text);
+            string original=text;
             text=SpokenCommand.Review(text);
             if(!live) {
                 input.Text=text;
@@ -269,6 +270,7 @@ namespace AirPilot
                 status.Text=L("正在键入 · 已忽略语音","Typing · speech ignored");
                 return;
             }
+            if(HandleWindowReturn(original,false,phrase))return;
             if(changeWindow) {
                 if(voice.CommandSession(phrase))ChooseListeningWindow(false,phrase);
                 return;

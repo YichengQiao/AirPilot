@@ -19,6 +19,8 @@ namespace AirPilot
             internal Target From;
             internal int Selection,Sequence,Generation;
             internal bool Pending;
+            internal CheckBox ReturnOption;
+            internal Target Origin;
         }
 
         static bool SwitchRequest(string text)
@@ -89,14 +91,21 @@ namespace AirPilot
                 var windows=await Task.Run(availableWindows);
                 if(!CurrentSwitch(item) || !picker)return;
                 pop.Children.Remove(waiting);
-                int count=0;
-                foreach(var candidate in windows) {
-                    var copy=WindowChoice(candidate);
-                    if(copy==null)continue;
-                    AddWindowChoice(item,copy);
-                    count++;
+                var eligible=windows.Select(WindowChoice).Where(w=>w!=null).ToList();
+                var origin=eligible.FirstOrDefault(w=>SameWindowChoice(w,item.From));
+                if(origin!=null && eligible.Any(w=>w.Handle!=origin.Handle)) {
+                    item.Origin=origin;
+                    string permission=L("配对两个窗口，聆听时可说「切回上一个窗口」",
+                        "Pair for this session. Say “Switch back to the previous window”.");
+                    item.ReturnOption=new CheckBox { Name="AllowWindowReturn", IsChecked=false,
+                        Content=Ui.Wrap(permission,13,Ui.Ink),Foreground=Ui.B(Ui.Ink),
+                        HorizontalContentAlignment=HorizontalAlignment.Stretch };
+                    AutomationProperties.SetName(item.ReturnOption,permission);
+                    pop.Children.Add(item.ReturnOption.Margin(3,0,3,5));
+                    pop.Children.Add(Ui.Wrap(L("原窗口 · ","From · ")+WindowScope(origin),12,Ui.Muted).Margin(22,0,3,10));
                 }
-                if(count==0)pop.Children.Add(Ui.Wrap(L("没有可核实的窗口，请返回后重试。",
+                foreach(var copy in eligible)AddWindowChoice(item,copy);
+                if(eligible.Count==0)pop.Children.Add(Ui.Wrap(L("没有可核实的窗口，请返回后重试。",
                     "No eligible windows. Go back and try again."),13,Ui.Muted));
             } catch(Exception) {
                 if(!CurrentSwitch(item))return;
@@ -176,11 +185,21 @@ namespace AirPilot
                 // Native identity and caption only. Do not inspect either
                 // window's controls or start audio while listing candidates.
                 Desktop.CheckCopySource(choice);
+                Target other=item.ReturnOption!=null && item.ReturnOption.IsChecked==true &&
+                    item.Origin.Handle!=choice.Handle?item.Origin:null;
+                if(other!=null) {
+                    if(!SameWindowChoice(other,item.From))throw new InvalidOperationException();
+                    Desktop.CheckCopySource(other);
+                }
                 if(!CurrentSwitch(item) || !picker)return;
                 var route=item.Route;
                 Select(choice);
                 if(quitting || target!=choice || job!=null || input.Text.Length!=0 || recording)return;
                 BeginVoice(true,null,route);
+                if(other!=null && recording && live && target==choice && voice.CommandSession()) {
+                    windowPair=new ListeningPair { Here=WindowChoice(choice),There=other,Generation=voiceGeneration };
+                    ShowWindowPair();
+                }
             } catch(Exception) {
                 Stop();
                 Notice(L("窗口已变化或无法恢复聆听，请重新选择。",

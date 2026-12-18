@@ -980,6 +980,123 @@ internal static class VoiceTests
         } finally { listener.Stop(); }
     }
 
+    // Keep real PCM detection and HTTP callbacks running while the dispatcher
+    // holds messages from the previously selected window.
+    static void RetireCommandsCheck()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try {
+            int captures=0;
+            using(var frames=new BlockingCollection<int>())
+            using(var queue=new BlockingCollection<Action>())
+            using(var input=new VoiceInput((send,stop,live)=>{
+                var speech=Enumerable.Repeat((byte)60,1600).ToArray();
+                var silence=new byte[1600];
+                Interlocked.Increment(ref captures);
+                while(!stop()) {
+                    int count;
+                    if(frames.TryTake(out count,10))
+                        for(int i=0;i<Math.Abs(count);i++)send(count>0?speech:silence);
+                }
+            }) { Language="en-US",Endpoint="http://"+listener.LocalEndpoint,Post=queue.Add,WhisperPartials=true }) {
+                var seen=new List<string>();
+                int starts=0,drafts=0;
+                input.SpeechStarted+=()=>starts++;
+                input.Partial+=text=>drafts++;
+                input.PhraseStarted+=id=>seen.Add("start "+id);
+                input.PhrasePartial+=(id,text)=>seen.Add("draft "+id+" "+text);
+                input.PhraseMissed+=id=>seen.Add("miss "+id);
+                input.PhraseReady+=(id,text)=>{
+                    if(text=="Switch back")
+                        seen.Add((input.RetireCommands(input.OnsetVersion,id)?"accepted ":"denied ")+id);
+                    else seen.Add("ready "+id+" "+text);
+                };
+                input.Final+=text=>seen.Add("final "+text);
+                input.Error+=text=>seen.Add("error "+text);
+                input.Stopped+=()=>seen.Add("stop");
+                Func<Action> begin=()=>{ frames.Add(14);return Next(queue); };
+                Func<string,Action> answer=text=>{ Reply(listener,false,"en-US",text);return Next(queue); };
+                Func<string,Action> finish=text=>{ frames.Add(-13);return answer(text); };
+
+                Check(!input.RetireCommands(0),"Idle input accepted a window change");
+                input.Start(true);
+                Check(input.RetireCommands(input.OnsetVersion) && !input.RetireCommands(input.OnsetVersion,1),
+                    "A typed switch before speech required a phrase or retired a future ID");
+                var start=begin();
+                var draft=answer("Old");
+                int sound=input.OnsetVersion;
+                Check(input.CommandSession(1) && input.RetireCommands(sound) && input.CommandSession() &&
+                    !input.CommandSession(1) && !input.RetireCommands(sound,1),"Typed switch left phrase 1 eligible");
+                start();draft();
+                Check(seen.Count==0 && starts==0 && drafts==0,"An open retired segment still delivered its onset or partial");
+                // The old final only reaches the decoder after the switch.
+                frames.Add(-13); Reply(listener,false,"en-US","Old final");
+                frames.Add(14); Reply(listener,false,"en-US","Fresh");
+                while(!seen.Contains("draft 2 Fresh"))Next(queue)();
+                Check(seen.SequenceEqual(new[]{"start 2","draft 2 Fresh"}) && input.CommandSession(2),
+                    "A retired final escaped or the next phrase lost its original ID");
+
+                // The switch request is already in the UI queue when phrase 3 starts.
+                sound=input.OnsetVersion;
+                var late=finish("Switch back");
+                start=begin();
+                Check(!input.RetireCommands(sound) && !input.RetireCommands(sound,2) && input.CommandSession(3),
+                    "A stale sound version retired a newer onset");
+                late();
+                Check(seen.Skip(2).SequenceEqual(new[]{"denied 2","final Switch back"}) && input.CommandSession(3),
+                    "An old final overtook the current phrase");
+                seen.Clear();
+
+                // A typed switch retires the whole detected prefix, including
+                // an undelivered rejection and a successful queued transcript.
+                draft=answer("Pending");
+                var missed=finish("");
+                var start4=begin();
+                var draft4=answer("Other");
+                var ready4=finish("Other final");
+                Check(input.CommandSession(4) && input.RetireCommands(input.OnsetVersion) &&
+                    !input.CommandSession(4),"Typed switch did not retire the latest phrase");
+                start();draft();missed();start4();draft4();ready4();
+                Check(seen.Count==0 && starts==1 && drafts==1,"Queued onset, draft, miss or final crossed the switch");
+
+                begin()();answer("Switch")();finish("Switch back")();
+                Check(seen.SequenceEqual(new[]{"start 5","draft 5 Switch","accepted 5"}) &&
+                    !input.CommandSession(5) && !input.RetireCommands(input.OnsetVersion,5),
+                    "Retirement inside PhraseReady allowed a second Final or repeated approval");
+                seen.Clear();
+                begin()();answer("Next")();finish("Next window")();
+                Check(seen.SequenceEqual(new[]{"start 6","draft 6 Next","ready 6 Next window","final Next window"}) &&
+                    captures==1 && !input.CaptureReleased,"A successful switch interrupted capture or blocked later commands");
+                seen.Clear();
+
+                start=begin();draft=answer("Canceled");
+                sound=input.OnsetVersion;
+                input.Cancel();
+                var stopped=Next(queue);
+                Check(!input.RetireCommands(sound) && SpinWait.SpinUntil(()=>input.CaptureReleased,5000),
+                    "Canceled capture remained eligible");
+                input.Start(true);
+                begin()();answer("Again")();
+                start();draft();stopped();
+                Check(input.CommandSession(1) && !input.RetireCommands(sound,1) && input.OnsetVersion>sound &&
+                    seen.SequenceEqual(new[]{"start 1","draft 1 Again"}),"Restart inherited a retired ID or old callbacks");
+                finish("Again")();
+                input.Finish();
+                Check(!input.RetireCommands(input.OnsetVersion),"Finishing capture accepted a switch");
+                Next(queue)();
+                Check(seen.Last()=="stop" && captures==2 && !listener.Pending(),"Unexpected capture after restart");
+                foreach(Action other in new Action[]{()=>input.Start(false),()=>input.StartDictation(CancellationToken.None),
+                    ()=>input.StartScrolling(CancellationToken.None,_=>{})}) {
+                    other();
+                    Check(!input.RetireCommands(input.OnsetVersion),"Non-command recording accepted a switch");
+                    input.Cancel();Next(queue)();
+                }
+            }
+        } finally { listener.Stop(); }
+        Console.WriteLine("PASS live command retirement, held callbacks, stale onsets and restart");
+    }
+
     // Both recordings use phrase 1. The previous draft is still queued when
     // the replacement acquires the device and starts its own phrase.
     static void TaggedRestartCheck()
@@ -1262,11 +1379,37 @@ internal static class VoiceTests
         }
     }
 
+    static void WindowReturnCheck()
+    {
+        bool allowed;
+        foreach(var request in new[]{"切回上一个窗口。","请切回上个窗口","返回上一个窗口","换回上个窗口",
+            "切回原窗口","切回刚才的窗口","回到之前的窗口","切回上一窗口","Switch back to the previous window.",
+            "Go back to the previous window","Please return to the last window!","Switch to the previous window",
+            "Switch back to the other window, please.","Switch back","SWITCH BACK TO THE PREVIOUS WINDOW"})
+            Check(WindowReturn.Parse(request,out allowed) && allowed,"Missing standalone return: "+request);
+        foreach(var request in new[]{"不要切回上一个窗口","别切回原窗口","不要返回上一个窗口","切回上一个窗口吗？",
+            "切回上一个窗口并保存","切回上一个窗口，在标题填入 Red","“切回上一个窗口”","切回上一个窗口\u200b",
+            "Do not switch back to the previous window","Don't switch back","Switch back and save",
+            "Go back to the previous window and click Send","Switch back?","Switchback","Switch back to Edge",
+            "Never return to the previous window","Switch back\nthen submit","Switch back to the previous window\0"})
+            Check(WindowReturn.Parse(request,out allowed) && !allowed,"Unsafe navigation: "+request);
+        foreach(var request in new[]{null,"","切换窗口","切换到下一个窗口","返回上一个页面","上一个窗口在哪里",
+            "在备注填入切回上一个窗口","Switch windows","Switch tabs","Go back to the previous page",
+            "Type 'Switch back' in Notes","Fill Notes with Switch back","Switch black","Return to work"})
+            Check(!WindowReturn.Parse(request,out allowed) && !allowed,"Reserved unrelated text: "+request);
+        Console.WriteLine("PASS bilingual paired-window grammar, corrections and literal field values");
+    }
+
     static int Main(string[] args)
     {
         string path = Path.Combine(Path.GetTempPath(), "airpilot-" + Guid.NewGuid().ToString("N") + ".wav");
         try
         {
+            if(args.Length==1 && args[0]=="--retire-only") {
+                WindowReturnCheck();
+                RetireCommandsCheck();
+                return 0;
+            }
             if(args.Length==1 && args[0]=="--segments-only") {
                 WhisperQueueCheck();
                 ScrollCadenceCheck();
@@ -1299,6 +1442,8 @@ internal static class VoiceTests
             DictationPrefixCheck();
             TaggedPreviewCheck();
             TaggedRestartCheck();
+            WindowReturnCheck();
+            RetireCommandsCheck();
             WhisperPreviewCheck(false, false);
             WhisperPreviewCheck(true, false);
             WhisperPreviewCheck(true, false, true);

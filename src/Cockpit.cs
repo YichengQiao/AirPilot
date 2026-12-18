@@ -247,6 +247,7 @@ namespace AirPilot
                     L("仅作指引 · 不操作窗口","Guidance only · no input")):
                 watchingPicture!=null?(recording?L("跟踪图片中 · 正在聆听","Tracking picture · Listening"):
                 L("正在本机跟踪图片","Tracking picture locally")):
+                recording && windowPair!=null?L("正在聆听 · 已配对两个窗口","Listening · Two windows paired"):
                 recording?L("正在聆听","Listening"):busy?L("按停止可随时中断","Stop at any time"):
                 target==null?L("尚未共享窗口","No window shared"):L("仅限所选窗口","Selected window only");
             send.Content=Ui.Icon(busy || recording ? "\uE71A":"\uE74A",16,Ui.Ground);

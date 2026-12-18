@@ -16,6 +16,7 @@ namespace AirPilot
         }
         void CloseLiveAudio()
         {
+            ForgetWindowPair();
             recording=heldMic=live=false;
             voiceGeneration++;
             voice.Cancel();

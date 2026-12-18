@@ -50,11 +50,26 @@ namespace AirPilot
         internal int OnsetVersion { get { return Volatile.Read(ref onsetVersion); } }
         // The dispatcher may be delivering the preceding phrase after the
         // audio thread has already observed the user's next interruption.
+        bool CommandCurrent(int phrase)
+        {
+            return !disposed && active!=null && active.Continuous && active.DictationLimit==0 &&
+                active.Freeze==null && !active.Canceled && !active.Finishing &&
+                (phrase==0 || (active.LatestPhrase==phrase && !active.Retired(phrase)));
+        }
         internal bool CommandSession(int phrase=0)
         {
-            lock(gate)return active!=null && active.Continuous && active.DictationLimit==0 &&
-                active.Freeze==null && !active.Canceled && !active.Finishing &&
-                (phrase==0 || active.LatestPhrase==phrase);
+            lock(gate)return CommandCurrent(phrase);
+        }
+        // The dispatcher may still be waiting for an onset or a slow final
+        // from the old window. Retire the entire detected prefix atomically
+        // with respect to Onset. Keep the device and phrase numbering.
+        internal bool RetireCommands(int sound,int phrase=0)
+        {
+            lock(gate) {
+                if(sound!=onsetVersion || !CommandCurrent(phrase))return false;
+                active.RetiredThrough=active.LatestPhrase;
+                return true;
+            }
         }
         internal bool CaptureReleased { get { return captureSlot.CurrentCount==1; } }
         internal bool DictationOpen
@@ -216,10 +231,10 @@ namespace AirPilot
             if(cancel!=null)cancel();
             if(began==null && started==null)return;
             Publish(at,delegate {
-                if(source.Canceled)return;
+                if(source.Canceled || source.Retired(phrase))return;
                 DetectedAt=detected;
                 if(began!=null)began(phrase);
-                if(started!=null)started();
+                if(started!=null && !source.Retired(phrase))started();
             });
         }
 
@@ -268,10 +283,10 @@ namespace AirPilot
             var tagged=text.Length==0 && source.Freeze==null?null:PhrasePartial;
             if(phrase<=0 || (partial==null && tagged==null))return;
             Notify(source,value=>{
-                if(source.Finishing || source.HintsClosed || !current() || (source.Paired && !DictationAccepting(phrase)))return;
+                if(source.Retired(phrase) || source.Finishing || source.HintsClosed || !current() || (source.Paired && !DictationAccepting(phrase)))return;
                 if(partial!=null)partial(value);
                 // An existing Partial handler can stop or replace the session.
-                if(tagged==null || source.Finishing || source.HintsClosed || !current() || (source.Paired && !DictationAccepting(phrase)))return;
+                if(tagged==null || source.Retired(phrase) || source.Finishing || source.HintsClosed || !current() || (source.Paired && !DictationAccepting(phrase)))return;
                 lock(gate)if(disposed || active!=source)return;
                 int previous=ScrollVoiced;
                 ScrollVoiced=voiced;
@@ -288,8 +303,9 @@ namespace AirPilot
             var final=Final;
             if(ready==null && final==null)return;
             Notify(source,value=>{
+                if(source.Retired(phrase))return;
                 if(ready!=null)ready(phrase,value);
-                if(final!=null)final(value);
+                if(final!=null && !source.Retired(phrase))final(value);
             },text);
         }
 
@@ -297,7 +313,7 @@ namespace AirPilot
         {
             ToggleResult(source,phrase,"",true,0);
             var missed=PhraseMissed;
-            if(missed!=null && phrase>0)Notify(source,_=>missed(phrase),"");
+            if(missed!=null && phrase>0)Notify(source,_=>{if(!source.Retired(phrase))missed(phrase);},"");
         }
 
         void Completed(Session session)
@@ -386,6 +402,8 @@ namespace AirPilot
             readonly bool continuous, whisperPartials, localDictationPreviews;
             internal bool Continuous { get { return continuous; } }
             internal int LatestPhrase;
+            internal volatile int RetiredThrough;
+            internal bool Retired(int phrase) { return phrase>0 && phrase<=RetiredThrough; }
             internal readonly int DictationLimit;
             internal volatile int FinalPhrase;
             internal bool Halted;
@@ -638,12 +656,13 @@ namespace AirPilot
                 string[] phrases = chinese ? new[] {
                     "高亮标题","点击保存","高亮备注","高亮保存","聚焦标题","聚焦备注",
                     "停止","取消","停下","暂停","停止操作","别动","向下滚动","向上滚动","再来一次",
-                    "撤销","重做","放大","缩小","刷新","切换窗口","切换应用",
+                    "撤销","重做","放大","缩小","刷新","切换窗口","切换应用","切回上一个窗口","切回上个窗口",
                     "上一个标签页","下一个标签页","全选","上一页","下一页","上页","下页","回到顶部","到底部"
                 } : new[] {
                     "Highlight Title","Click Save","Highlight Notes","Highlight Save","Focus Title","Focus Notes",
                     "Stop","Cancel","Scroll down","Scroll up","Again","Undo","Redo","Zoom in","Zoom out",
-                    "Refresh","Previous tab","Next tab","Select all","Page up","Page down","Switch windows","Switch apps"
+                    "Refresh","Previous tab","Next tab","Select all","Page up","Page down","Switch windows","Switch apps",
+                    "Switch back to the previous window","Return to the previous window"
                 };
                 if (chinese || engine.RecognizerInfo.Culture.TwoLetterISOLanguageName == "en")
                 {

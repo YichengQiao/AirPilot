@@ -89,6 +89,7 @@ namespace AirPilot
             };
             voice.PhraseReady += SpeechReady;
             voice.Stopped += delegate {
+                ForgetWindowPair();
                 commandRoute=null;
                 if(recording && live && takeover.Armed)takeover.Interrupt();
                 EndListeningViews();
@@ -267,6 +268,7 @@ namespace AirPilot
         }
         void BeginVoice(bool continuous,string path,VoiceRoute route)
         {
+            ForgetWindowPair();
             selectionGeneration++;
             hintGeneration++;
             HidePicker();
@@ -305,6 +307,7 @@ namespace AirPilot
         }
         void Stop()
         {
+            ForgetWindowPair();
             if(windowSwitch!=null)HidePicker();
             commandRoute=null;
             selectionGeneration++; hintGeneration++; dispatchSequence++;
@@ -510,6 +513,7 @@ namespace AirPilot
         {
             if((job!=null||recording) && (!typed || (recording&&!live) || string.IsNullOrWhiteSpace(input.Text))) {Stop();return;}
             if(string.IsNullOrWhiteSpace(input.Text)) { input.Focus();return; }
+            if(typed && !LiveInputActive && HandleWindowReturn(input.Text,true,0))return;
             if(typed && recording && live && !LiveInputActive && SwitchRequest(input.Text)) {
                 ChooseListeningWindow(true);
                 return;
