@@ -67,6 +67,12 @@ namespace AirPilot
                 SameReference(Reference(from, field.Id), Reference(fresh, field.Id));
         }
 
+        internal static bool SameTransferDestination(Shot to,Step step,Shot fresh)
+        {
+            return SameSurface(to,fresh) && Rules.StillBound(to,fresh,step) &&
+                SameReference(Reference(to,step.Id),Reference(fresh,step.Id));
+        }
+
         internal static bool CompleteControlTree(Shot shot)
         {
             Frame frame;
@@ -284,10 +290,12 @@ namespace AirPilot
                 Action checkRead=paired==null?null:(Action)(()=>paired.Check(stop,offer));
                 var fresh=await Snapshot(from.Target,false,stop,true,checkRead);
                 if(paired!=null)paired.Check(stop,offer);
-                if((paired!=null && (!Desktop.PairedPageReady(fresh) || Desktop.ChoiceStamp(fresh)!=offer.SourceStamp)) ||
-                    (revision!=null && Desktop.ChoiceStamp(fresh)!=revision.SourceStamp) ||
-                    !Desktop.SameTransferSource(from,field,fresh) || (direction!=null &&
-                    NamedTransferField(fresh,direction.Source,true)!=Rules.Bound(fresh,new Step {Id=field.Id}))) {
+                Func<Shot,bool> sourceMatches=now=>
+                    (paired==null || (Desktop.PairedPageReady(now) && Desktop.ChoiceStamp(now)==offer.SourceStamp)) &&
+                    (revision==null || Desktop.ChoiceStamp(now)==revision.SourceStamp) &&
+                    Desktop.SameTransferSource(from,field,now) && (direction==null ||
+                    NamedTransferField(now,direction.Source,true)==Rules.Bound(now,new Step {Id=field.Id}));
+                if(!sourceMatches(fresh)) {
                     Notice(L("来源已变化，未复制。","Source changed. Nothing copied."),true);return;
                 }
                 Func<Shot,bool> guard=null;
@@ -309,10 +317,37 @@ namespace AirPilot
                 // An onset reaches the capture thread before the dispatcher
                 // can cancel this job. Recheck at the native send boundary.
                 Func<bool> editAllowed=null;
-                if(outbound)editAllowed=()=>voice.OnsetVersion==reviewSound && offer.Current;
+                bool sourceChanged=false;
                 if(paired!=null)editAllowed=()=>PairedCopyAtSend(paired,offer,from,field,stop);
-                var receipt=await Task.Run(()=>Desktop.Execute(to,step,false,stop,guard,editAllowed:editAllowed,
-                    pinCaption:paired!=null),stop);
+                else if(outbound) {
+                    // Binding the destination may block after the first source
+                    // check. Inspect both approved windows again, never a picker
+                    // or a replacement. This predicate can run more than once.
+                    Func<bool> current=()=>!stop.IsCancellationRequested && voice.OnsetVersion==reviewSound && offer.Current;
+                    editAllowed=()=>{
+                        if(!current())return false;
+                        Desktop.CheckCopySource(offer.To);
+                        if(!current())return false;
+                        var origin=Desktop.CaptureCopySource(offer.From,stop);
+                        if(!current())return false;
+                        if(!sourceMatches(origin)) { sourceChanged=true;return false; }
+                        var destination=Desktop.CaptureCopySource(offer.To,stop);
+                        if(!current())return false;
+                        if(!Desktop.SameTransferDestination(to,step,destination) || !guard(destination))
+                            throw new InvalidOperationException(L("目标已变化，未复制。","Destination changed. Nothing copied."));
+                        Desktop.CheckCopySource(offer.From);
+                        Desktop.CheckCopySource(offer.To);
+                        return current();
+                    };
+                }
+                Receipt receipt;
+                try {
+                    receipt=await Task.Run(()=>Desktop.Execute(to,step,false,stop,guard,editAllowed:editAllowed,
+                        pinCaption:outbound),stop);
+                } catch(OperationCanceledException) {
+                    if(!sourceChanged || stop.IsCancellationRequested)throw;
+                    Notice(L("来源已变化，未复制。","Source changed. Nothing copied."),true);return;
+                }
                 stop.ThrowIfCancellationRequested();
                 if(changedField)previous=Desktop.FollowUp(to,step,receipt);
                 Notice(receipt.Verified?L("已写入并读回核对。","Copied and verified."):

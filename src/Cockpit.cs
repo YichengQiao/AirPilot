@@ -71,7 +71,7 @@ namespace AirPilot
             PreviewKeyDown += (s,e) => {
                 if (e.Key == Key.Escape) {
                     if (picker) HidePicker();
-                    else if(job!=null || recording || decision!=null || choicesPending!=null) Stop();
+                    else if(job!=null || recording || liveSubmit!=null || decision!=null || choicesPending!=null) Stop();
                     else if (tracking!=null || trail!=null || watchingPicture!=null || (overlay!=null && overlay.IsVisible)) Unmark();
                     else if (input.Text.Length>0) input.Clear();
                     else Minimize();
@@ -94,10 +94,11 @@ namespace AirPilot
             int sequence=dispatchSequence, generation=voiceGeneration;
             takeover.Interrupt();
             Dispatcher.BeginInvoke(DispatcherPriority.Send,new Action(delegate {
-                if(sequence==dispatchSequence && generation==voiceGeneration && !quitting) Stop();
+                if(sequence==dispatchSequence && (generation==voiceGeneration || liveSubmit!=null) && !quitting) Stop();
             }));
         }
 
+        Action<bool> scrollComposer;
         void Build()
         {
             Ui.Chinese = prefs.Chinese;
@@ -133,6 +134,7 @@ namespace AirPilot
                 if(e.Key==Key.Enter && Keyboard.Modifiers!=ModifierKeys.Shift) { e.Handled=true; Submit(true); }
             };
             input.TextChanged += delegate {
+                EditDuringLiveInput();
                 if(ListeningForCommands)System.Threading.Interlocked.Exchange(ref draftChangedAt,Stopwatch.GetTimestamp());
                 if(input.Text.Length!=0) {
                     RetireTranscriptEdit();
@@ -174,7 +176,29 @@ namespace AirPilot
                 "#482D39",Ui.Ink,34,9,L("停止当前任务，继续聆听","Stop the current task and keep listening"));
             send=Ui.Btn(null,()=>Submit(CanSendDraft),Ui.Violet,Ui.Ground,34,0); send.Width=37;
             var actions=Ui.Row(pin,audio,mic.Margin(4,0,0,0),handsFree.Margin(6,0,0,0),stopTask.Margin(6,0,0,0),send.Margin(6,0,0,0));
-            composer.Children.Add(Ui.LineUp(provider,actions,new Border()).Margin(5,0,8,8));
+            var toolbar=Ui.LineUp(provider,actions,new Border()).Margin(5,0,8,8);
+            composer.Children.Add(toolbar);
+            // During scrolling the panel may fit only above or below the
+            // target. Keep the real input and send control in a single row.
+            edit.ColumnDefinitions.Add(new ColumnDefinition());
+            edit.ColumnDefinitions.Add(new ColumnDefinition { Width=GridLength.Auto });
+            scrollComposer=on=>{
+                if(on) {
+                    actions.Children.Remove(send);
+                    Grid.SetColumn(send,1);
+                    edit.Children.Add(send);
+                    toolbar.Visibility=Visibility.Collapsed;
+                    edit.Margin=new Thickness(12,5,6,5);
+                    input.MaxHeight=32;
+                    prompt.Visibility=Visibility.Visible;
+                } else {
+                    edit.Children.Remove(send);
+                    actions.Children.Add(send);
+                    toolbar.Visibility=Visibility.Visible;
+                    edit.Margin=new Thickness(12,8,12,6);
+                    input.MaxHeight=compact?26:70;
+                }
+            };
             prompt=Ui.Box(composer,"#1D2131",14,"#484F6C"); bottom.Children.Add(prompt);
             input.GotKeyboardFocus+=delegate{prompt.BorderBrush=Ui.B("#8989CE");};
             input.LostKeyboardFocus+=delegate{prompt.BorderBrush=Ui.B("#484F6C");};
@@ -246,7 +270,7 @@ namespace AirPilot
         void Refresh()
         {
             bool busy=job!=null;
-            placeholder.Text=dictation!=null ? L("按停止结束听写，保留已写内容","Stop dictation to keep the current text") :
+            placeholder.Text=LiveInputActive ? L("键入会停止语音操作，按 Enter 发送","Type to end the voice action · Enter to send") :
                 busy ? L("输入新指令，按 Enter 改口","Type a correction and press Enter") :
                 live ? L("也可键入指令，按 Enter 发送","Or type a command and press Enter") : L("想让我做什么？","What would you like to do?");
             ShowTargetName(target);

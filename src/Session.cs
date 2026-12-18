@@ -408,6 +408,8 @@ namespace AirPilot
         }
         void Stop()
         {
+            CancelLiveSubmit();
+            liveDraft=null;
             if(offlineSetup!=null)HidePicker();
             ForgetWindowPair();
             if(windowSwitch!=null)HidePicker();
@@ -642,6 +644,8 @@ namespace AirPilot
         }
         void Submit(bool typed=false)
         {
+            if(liveSubmit!=null) { if(!typed)Stop();return; }
+            if(typed && liveDraft!=null && !string.IsNullOrWhiteSpace(input.Text)) { SubmitAfterLiveInput();return; }
             if((job!=null||recording) && (!typed || (recording&&!live) || string.IsNullOrWhiteSpace(input.Text))) {Stop();return;}
             if(string.IsNullOrWhiteSpace(input.Text)) { input.Focus();return; }
             if(typed && !LiveInputActive && HandleTaskStop(input.Text,true,0))return;

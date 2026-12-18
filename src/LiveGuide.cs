@@ -30,6 +30,7 @@ namespace AirPilot
             internal Border Card;
             internal TextBlock Title,Hint;
             internal Button Review;
+            internal Action RevokeReview;
             internal int Remaining { get { return GuideDuration-(int)Age.ElapsedMilliseconds; } }
         }
         internal sealed class GuidedRequest
@@ -98,6 +99,7 @@ namespace AirPilot
             var guide=tracking;
             if(guide==null)return;
             tracking=null;
+            if(guide.RevokeReview!=null)guide.RevokeReview();
             guide.Expiry.Stop();
             guide.PaintCheck.Stop();
             guide.Layer=null;
@@ -247,12 +249,43 @@ namespace AirPilot
 
         void OfferGuidedReview(GuideSession guide,GuidedRequest follow,string request)
         {
+            var composer=input;
+            int sequence=dispatchSequence,generation=voiceGeneration,sound=voice.OnsetVersion;
+            var route=commandRoute;
+            Func<bool> freshTurn=()=>tracking==guide && !quitting && !picker && composer==input &&
+                composer.Text.Length==0 && !PendingSpeech && dispatchSequence==sequence &&
+                voiceGeneration==generation && commandRoute==route && voice.OnsetVersion==sound;
             var next=guide.Review=Ui.Btn(L("切换到后台并核对","Review in Background"),()=>{
-                if(job!=null || quitting || CurrentGuide()!=guide || !guide.Review.IsEnabled || PendingSpeech)return;
+                if(tracking!=guide || guide.Review==null)return;
+                // The audio thread can already have detected an onset while
+                // the dispatcher is still showing the old review button.
+                if(!freshTurn()) { guide.RevokeReview();return; }
+                if(job!=null || CurrentGuide()!=guide || !guide.Review.IsEnabled)return;
                 var fresh=new GuidedRequest { Anchor=guide.Anchor,Intent=follow.Intent };
                 SelectMode("background");
                 Dispatch(request,null,0,null,null,fresh);
             },"#48467C",Ui.Ink,34,13);
+            // Retire just this proposed action. The visible read-only guide
+            // can still answer a new, explicit question about its control.
+            TextChangedEventHandler edited=delegate {
+                if(composer.Text.Length!=0 && guide.RevokeReview!=null)guide.RevokeReview();
+            };
+            Action<int> heard=delegate { if(guide.RevokeReview!=null)guide.RevokeReview(); };
+            guide.RevokeReview=()=>{
+                composer.TextChanged-=edited;
+                voice.PhraseStarted-=heard;
+                guide.RevokeReview=null;
+                guide.Review=null;
+                next.IsEnabled=false;
+                next.Visibility=Visibility.Collapsed;
+                if(tracking!=guide)return;
+                guide.Instructions=L("原操作已取消。请重新指定要做的操作。",
+                    "Previous action canceled. Say or type a new request.");
+                ShowGuideStatus(guide);
+            };
+            composer.TextChanged+=edited;
+            voice.PhraseStarted+=heard;
+            if(!freshTurn()) { guide.RevokeReview();return; }
             next.IsEnabled=!guide.PaintCheck.IsEnabled && !guide.Stale;
             ((StackPanel)guide.Card.Child).Children.Add(next.Margin(0,8,0,0));
             Bottom();

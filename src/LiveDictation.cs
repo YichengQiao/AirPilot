@@ -21,7 +21,7 @@ namespace AirPilot
             internal int Phrase;
             internal string Pending;
             internal volatile bool Captured,Final;
-            internal bool Attempted,Verified,Released;
+            internal bool Attempted,Verified,Released,Writing;
             internal readonly System.Diagnostics.Stopwatch DraftClock=new System.Diagnostics.Stopwatch();
             internal TextBlock State,Transcript,Progress;
             internal TaskCompletionSource<bool> Signal=new TaskCompletionSource<bool>(
@@ -207,6 +207,7 @@ namespace AirPilot
             feed.Children.Add(card.Margin(0,5,0,2));
             if(d.Continuous)d.Next=new DictationSession { Number=2,Total=count,Continuous=true,
                 State=d.State,Transcript=d.Transcript,Progress=d.Progress };
+            dictationSurface=scene.Surface;
             dictation=d;
             try {
                 source.CancelAfter(35000);
@@ -254,7 +255,9 @@ namespace AirPilot
                     bool attempted=d.Attempted;
                     d.Attempted=true;
                     if(d.Continuous && !final)d.DraftClock.Restart();
+                    d.Writing=true;
                     var receipt=await LiveInputWork(token=>write(text,token,final?null:draftCurrent,authorized),stop);
+                    d.Writing=receipt!=null && !receipt.Verified;
                     if(!final && receipt==null) {
                         d.Attempted=attempted;
                         continue;
@@ -301,6 +304,7 @@ namespace AirPilot
             } finally {
                 CloseLiveAudio();
                 dictation=null;
+                dictationSurface=null;
                 feed.Children.Remove(card);
                 if(!quitting && (d.Attempted || d.Number>1) && !d.Verified)
                     Notice(L("听写未完成。请检查已写内容，不会自动覆盖或重试。",

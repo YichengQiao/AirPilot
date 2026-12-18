@@ -14,14 +14,15 @@ namespace AirPilot
         }
         bool CanSendDraft
         {
-            get { return !LiveInputActive && (!recording || ListeningForCommands) && !string.IsNullOrWhiteSpace(input.Text); }
+            get { return liveSubmit==null && (LiveInputActive || !recording || ListeningForCommands) && !string.IsNullOrWhiteSpace(input.Text); }
         }
 
         void RefreshSend()
         {
-            bool stop=(job!=null || recording) && !CanSendDraft;
+            bool stop=liveSubmit!=null || ((job!=null || recording) && !CanSendDraft);
             send.Visibility=ListeningForCommands && stop ? Visibility.Collapsed : Visibility.Visible;
-            string tip=stop?L("停止并结束语音","Stop and end voice input"):L("发送指令","Send command");
+            string tip=liveSubmit!=null?L("取消发送并保留草稿","Cancel sending and keep the draft"):
+                stop?L("停止并结束语音","Stop and end voice input"):L("发送指令","Send command");
             if(tip==send.ToolTip as string)return;
             send.ToolTip=tip;
             AutomationProperties.SetName(send,tip);

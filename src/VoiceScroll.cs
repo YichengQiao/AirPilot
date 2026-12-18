@@ -211,6 +211,7 @@ namespace AirPilot
             timer.Tick+=delegate { s.Remaining.Text=Math.Max(0,30-(int)s.Clock.Elapsed.TotalSeconds)+" s"; };
             scrolling=s;
             try {
+                scrollComposer(true);
                 source.CancelAfter(30000);
                 StartVoice(true,null,route);
                 timer.Start();Bottom();
@@ -290,6 +291,7 @@ namespace AirPilot
             } finally {
                 timer.Stop();s.Motion.End();
                 CloseLiveAudio();scrolling=null;
+                scrollComposer(false);
                 feed.Children.Remove(card);
                 if(!quitting)Notice(L("语音滚动已结束，已核对 "+s.Count+" 次移动。",
                     "Voice scrolling ended. Verified movements · "+s.Count));
