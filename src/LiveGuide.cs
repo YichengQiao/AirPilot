@@ -166,7 +166,13 @@ namespace AirPilot
                     }
                     if(tracking!=guide || token.IsCancellationRequested || target!=window)return;
                     var n=guide.Anchor.Resolve(sample);
-                    if(n==null || !await Task.Run(()=>Desktop.GuideVisible(sample,n.Id,token),token)) {
+                    if(guide.Anchor.ListStamp!=null) {
+                        if(n==null || !guide.Anchor.SamePlacement(sample,n) ||
+                            !await Task.Run(()=>Desktop.ListFieldBound(sample,n,guide.Anchor.ListStamp,token),token)) {
+                            if(tracking==guide && !token.IsCancellationRequested)InvalidateListReply(guide.Anchor);
+                            return;
+                        }
+                    } else if(n==null || !await Task.Run(()=>Desktop.GuideVisible(sample,n.Id,token),token)) {
                         if(tracking!=guide || token.IsCancellationRequested)return;
                         GuideObservation(sample,n==null?"Identity":"Visibility");
                         // The compositor and the control tree can resize on
@@ -244,7 +250,15 @@ namespace AirPilot
                 !follow.Anchor.Unchanged(scene,n))return false;
             var bound=GuideReply.Bind(follow.Intent,n);
             return bound!=null && bound.Op==step.Op && bound.Text==step.Text &&
-                Desktop.GuideVisible(scene,n.Id,token);
+                GuideFieldVisible(scene,n,follow.Anchor,token);
+        }
+
+        static bool GuideFieldVisible(Shot scene,Node field,GuideAnchor anchor,CancellationToken stop)
+        {
+            if(anchor.ListStamp==null)return Desktop.GuideVisible(scene,field.Id,stop);
+            if(Desktop.ListFieldBound(scene,field,anchor.ListStamp,stop))return anchor.Unchanged(scene,field);
+            anchor.InvalidateReplies();
+            return false;
         }
 
         void OfferGuidedReview(GuideSession guide,GuidedRequest follow,string request)

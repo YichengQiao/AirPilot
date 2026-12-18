@@ -56,6 +56,13 @@ namespace AirPilot
                     if(spoken!=null && onset==null)return RefuseFieldChange();
                     scene=await Snapshot(chosen,false,owner.Token,before.Pair!=null);
                     if(!current() || owner.IsCancellationRequested || !voice.CommandSession(phrase))return null;
+                    if(before.Anchor!=null && before.Anchor.ListStamp!=null) {
+                        // Validate the source of the proposed text even when
+                        // the next request explicitly names a different field.
+                        bool bound=await CheckListReply(before.Anchor,scene,owner.Token);
+                        if(!current() || owner.IsCancellationRequested || !voice.CommandSession(phrase))return null;
+                        if(!bound)return RefuseFieldChange();
+                    }
                 } catch(OperationCanceledException) {
                     return null;
                 } catch(Exception) {
@@ -97,7 +104,10 @@ namespace AirPilot
             var field=keep?from:PairedCommand.FindField(scene,name);
             if(field==null || (!keep && field==from) || !Desktop.TransferField(scene,field,false))
                 return RefuseFieldChange();
-            var anchor=GuideAnchor.Create(scene,field.Id);
+            // Keeping the field must keep its original scope and invalidation
+            // state. A newly named target cannot inherit the list grant.
+            var anchor=keep && before.Anchor!=null && before.Anchor.ListStamp!=null?
+                before.Anchor:GuideAnchor.Create(scene,field.Id);
             var step=new Step { Op="set",Id=field.Id,Text=old.Text };
             if(anchor==null || !before.Baseline.Unchanged(scene,step) ||
                 (onset!=null && !onset.Unchanged(scene,step)) ||

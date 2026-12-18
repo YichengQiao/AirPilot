@@ -82,6 +82,7 @@ namespace AirPilot
             if(item.Visible==null) {
                 string detail=L("仅将列表滚动到「"+item.Name+"」并标出输入框。不会填写或点击。",
                     "Scroll to “"+item.Name+"” and highlight the field. No typing or clicking.");
+                if(!string.IsNullOrEmpty(item.Context))detail=item.Context+"\n"+detail;
                 if(actionMode!="background") {
                     Notice(detail);
                     Notice(L("未滚动或填写。请切换到后台后重新发出指令。",
@@ -103,8 +104,8 @@ namespace AirPilot
                 item=await Task.Run(()=>Desktop.RevealField(approved,stop,authorize),stop);
                 authorize();
             }
-            var anchor=item==null || item.Visible==null?null:GuideAnchor.Create(item.Scene,item.Visible.Id);
-            if(anchor==null || !await Task.Run(()=>Desktop.GuideVisible(item.Scene,item.Visible.Id,stop),stop)) {
+            var anchor=item==null || item.Stamp==null?null:GuideAnchor.Create(item.Scene,item.Visible.Id,item.Stamp);
+            if(anchor==null || !await Task.Run(()=>Desktop.ListFieldBound(item.Scene,item.Visible,anchor.ListStamp,stop),stop)) {
                 authorize();
                 Notice(L("无法核实滚动位置或输入框，请检查列表后重新指定。",
                     "Cannot verify the list position or field. Check the list and ask again."),true);

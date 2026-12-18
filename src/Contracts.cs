@@ -37,6 +37,7 @@ namespace AirPilot
 
     public sealed class Step
     {
+        internal string ListStamp { get; set; }
         internal string Surface { get; set; }
         internal string RuntimeKey { get; set; }
         public string Op = "", Text = "", Why = "";

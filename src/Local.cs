@@ -85,7 +85,7 @@ namespace AirPilot
                 alternatives.AddRange(matches.Select(n=>new Step {Op=op,Id=n.Id,Text=value}));
             return null;
         }
-        static Node LastField(Shot shot, Step previous)
+        internal static Node LastField(Shot shot, Step previous)
         {
             if (previous == null || previous.Op != "set" || previous.Surface != shot.Surface) return null;
             var last = string.IsNullOrEmpty(previous.Why) ? Find(shot, "", true) : Find(shot, previous.Why, true);

@@ -268,14 +268,15 @@ namespace AirPilot
         // The preview grants no input lease. Carry only the parsed edit and
         // field digests, never an old UIA tree or a replayable prompt.
         void OfferSpokenPreview(Shot scene,Node field,int phrase,Step step=null,SpokenValueChoice values=null,
-            bool? desired=null,PairedWork paired=null,int typedOrdinal=0)
+            bool? desired=null,PairedWork paired=null,int typedOrdinal=0,GuideAnchor priorAnchor=null)
         {
             int ordinal=typedOrdinal>0?typedOrdinal:paired!=null && paired.ArrivalPhrase>0?paired.ArrivalPhrase:phrase;
             if(!ListeningForCommands || ordinal<=0 || !voice.CommandSession(phrase) || input.Text.Length!=0 ||
                 (paired!=null && (!paired.Current() || !AtPairedField(paired.Field))) ||
                 overlay==null || !Desktop.TrailCandidate(scene,field.Id))return;
-            var anchor=GuideAnchor.Create(scene,field.Id);
-            if(anchor==null)return;
+            bool inList=priorAnchor!=null && priorAnchor.ListStamp!=null;
+            var anchor=inList?priorAnchor:GuideAnchor.Create(scene,field.Id);
+            if(anchor==null || (inList && (!anchor.SamePlacement(scene,field) || !anchor.Unchanged(scene,field))))return;
             var preview=new SpokenPreview {
                 Id=field.Id,Anchor=anchor,Sound=paired==null?voice.OnsetVersion:paired.Sound,Phrase=ordinal,Desired=desired,
                 Sequence=dispatchSequence,Generation=voiceGeneration
@@ -288,7 +289,9 @@ namespace AirPilot
                     Baseline=new Desktop.SpeechView(scene),
                     Sound=preview.Sound,Phrase=phrase,Pair=paired==null?null:paired.Field
                 };
-                if(step.Op=="set" && resolvingFill!=null && resolvingFill.Owner==job &&
+                // QuickFill remembers a label only. It cannot stand in for
+                // the parent and viewport binding of a located field.
+                if(!inList && step.Op=="set" && resolvingFill!=null && resolvingFill.Owner==job &&
                     resolvingFill.Phrase==phrase && string.Equals(resolvingFill.Field,field.Name,StringComparison.OrdinalIgnoreCase))
                     preview.Opening=resolvingFill;
             }

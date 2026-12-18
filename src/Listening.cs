@@ -119,6 +119,16 @@ namespace AirPilot
             internal TrailSession Trail;
             internal int TrailRevision;
             internal int PictureId;
+
+            internal Step LastList;
+            internal GuideAnchor ListAnchor
+            {
+                get {
+                    var anchor=DraftAnchor ?? (Value==null?null:Value.Anchor) ??
+                        (Change==null?null:Change.Anchor) ?? (Guide==null?null:Guide.Anchor);
+                    return anchor!=null && anchor.ListStamp!=null?anchor:null;
+                }
+            }
         }
         SpokenTurn spokenTurn;
         long draftChangedAt;
@@ -209,6 +219,8 @@ namespace AirPilot
             takeover.Interrupt();
             if(job!=null)CancelTask();
             if(turn.Interrupted)previous=null;
+            else if(previous!=null && previous.ListStamp!=null && turn.ListAnchor==null)
+                turn.LastList=previous;
             spokenTurn=null;
             latestHint=null;
             hintGeneration++;
@@ -392,10 +404,38 @@ namespace AirPilot
             var shot=await ReadSpeechScene(window,stop,true,early);
             return shot==null?null:new Desktop.SpeechView(shot);
         }
+
+        void InvalidateListReply(GuideAnchor anchor)
+        {
+            anchor.InvalidateReplies();
+            if(tracking!=null && tracking.Anchor==anchor) {
+                InvalidateGuide(tracking);
+                RetireGuide(tracking,true);
+            }
+        }
+
+        // A provider can reparent an edit without changing its name, value,
+        // runtime ID or box. Retire only the dependent reply, not an unrelated
+        // command the user might be speaking in the same window.
+        async Task<bool> CheckListReply(GuideAnchor anchor,Shot scene,CancellationToken stop)
+        {
+            var field=anchor.Resolve(scene);
+            if(field!=null && anchor.SamePlacement(scene,field) &&
+                await Task.Run(()=>Desktop.ListFieldBound(scene,field,anchor.ListStamp,stop),stop)) {
+                if(anchor.Unchanged(scene,field))return true;
+                // An external text edit keeps the same verified control.
+                // Retain the warning, never the old authority to replace it.
+                if(tracking!=null && tracking.Anchor==anchor)InvalidateGuide(tracking);
+                return false;
+            }
+            InvalidateListReply(anchor);
+            return false;
+        }
+
         // All access is on the dispatcher. Only the native read runs off-thread.
         // Hold the flight until the provider actually exits, even if the caller
         // has timed out. A slow provider cannot pile up background UIA walks.
-        async Task<Shot> CaptureSpeech(Target window,CancellationToken stop,FieldHint hint)
+        async Task<Shot> CaptureSpeech(Target window,CancellationToken stop,FieldHint hint,GuideAnchor list,Step last)
         {
             await Task.Yield(); // publish speechRead before even a synchronous failure
             try {
@@ -405,6 +445,18 @@ namespace AirPilot
                 var shot=link!=null && link.Owns(window) ? await link.View(stop) :
                     await Task.Run(()=>Desktop.Capture(window,false,stop),stop);
                 if(stop.IsCancellationRequested || target!=window)return null;
+                if(list!=null) {
+                    await CheckListReply(list,shot,stop);
+                    if(stop.IsCancellationRequested || target!=window)return null;
+                }
+                // A post-write "change to" can arrive after its guide is
+                // gone. A later sample must never resurrect a lost parent.
+                if(last!=null && previous==last) {
+                    var field=Local.LastField(shot,last);
+                    bool bound=field!=null && await Task.Run(()=>Desktop.ListFieldBound(shot,field,last.ListStamp,stop),stop);
+                    if(!bound && previous==last)previous=null;
+                    if(stop.IsCancellationRequested || target!=window)return null;
+                }
                 // Remember an observed obstruction through a delayed final,
                 // even if the covering window subsequently moves away.
                 if(numbered!=null && !numbered.CopyQuestion && !numbered.Obscured &&
@@ -439,6 +491,8 @@ namespace AirPilot
                 }
                 return shot;
             } catch(Exception) {
+                if(list!=null && !stop.IsCancellationRequested)InvalidateListReply(list);
+                if(last!=null && previous==last && !stop.IsCancellationRequested)previous=null;
                 if(hint!=null && !stop.IsCancellationRequested)hint.Invalid=true;
                 if(!stop.IsCancellationRequested && target==window)ClearSpeechHint();
                 return null;
@@ -449,6 +503,10 @@ namespace AirPilot
         // come from a read that started no earlier than that phrase.
         async Task<Shot> ReadSpeechScene(Target window,CancellationToken stop,bool fresh,FieldHint early=null)
         {
+            // A final can consume spokenTurn while the previous read drains.
+            // Pin this phrase's compact identity before the first await.
+            var list=PendingSpeech?spokenTurn.ListAnchor:null;
+            var last=PendingSpeech?spokenTurn.LastList:null;
             using(var bounded=CancellationTokenSource.CreateLinkedTokenSource(stop)) {
                 bounded.CancelAfter(2500);
                 var timeout=Task.Delay(Timeout.Infinite,bounded.Token);
@@ -466,7 +524,7 @@ namespace AirPilot
                     if(speechRead==null) {
                         readStop=bounded.Token;
                         var hint=fresh?early:fieldHint??(PendingSpeech?spokenTurn.Early:null);
-                        speechRead=CaptureSpeech(window,readStop,hint);
+                        speechRead=CaptureSpeech(window,readStop,hint,list,last);
                     }
                     var work=speechRead;
                     if(await Task.WhenAny(work,timeout)==timeout || bounded.IsCancellationRequested) {

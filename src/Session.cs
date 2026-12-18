@@ -859,7 +859,10 @@ namespace AirPilot
             if(pair)available.Direction=direction;
             if(guided!=null && (guided.Anchor==null || (guided.Intent==null && correction==null))) {
                 Unmark(); input.Clear(); BeginFeed(request); lastTyped="";
-                Notice(L("请先高亮一个明确的控件，再说要做的单个操作。",
+                if(spoken!=null && spoken.Guide!=null && spoken.Guide.Stale && spoken.Guide.Anchor.ListStamp!=null)
+                    Notice(L("说话期间目标字段已变化或无法核实，请重新高亮。",
+                        "A target field changed during speech or could not be verified. Highlight it again."),true);
+                else Notice(L("请先高亮一个明确的控件，再说要做的单个操作。",
                     "Highlight one control first, then request a single action."),true);
                 return;
             }
@@ -871,7 +874,8 @@ namespace AirPilot
             // request (including preview-only suffixes) for history and pins.
             // A late final can arrive after an interrupted run has retired.
             // A context-dependent correction is never a replayable command.
-            bool ephemeral=valueReply!=null || guided!=null || liveRequest || (spoken!=null && Local.IsFollowUp(request));
+            bool ephemeral=valueReply!=null || guided!=null || liveRequest ||
+                ((spoken!=null || (previous!=null && previous.ListStamp!=null)) && Local.IsFollowUp(request));
             if(ephemeral)lastTyped="";
             else if(!answer && !pair) {
                 lastTyped=request; recent.Remove(request); recent.Insert(0,request);
@@ -1124,7 +1128,7 @@ namespace AirPilot
                     }
                     step=GuideReply.Bind(guided.Intent,match);
                     if(step==null || !guided.Anchor.SamePlacement(scene,match) || !guided.Anchor.Unchanged(scene,match) ||
-                        !await Task.Run(()=>Desktop.GuideVisible(scene,match.Id,stop),stop)) {
+                        !await Task.Run(()=>GuideFieldVisible(scene,match,guided.Anchor,stop),stop)) {
                         Notice(correction!=null
                             ? L("无法核实这次修改。请重新指定字段。","Cannot verify this change. Name the field again.")
                             : L("标注目标不再匹配，或不支持此操作。请重新指定。",
@@ -1223,6 +1227,19 @@ namespace AirPilot
                                     Why=L("可能是这个字段 · ","Possible field · ")+suggestion.Name};
                             }
                         }
+                    }
+                    // "Change to ..." inherits the field's verified list,
+                    // even after the original highlight has been retired.
+                    if(context!=null && context.ListStamp!=null && Local.IsFollowUp(request)) {
+                        // Consume even an unresolvable reply. Restoring the
+                        // old value later must not revive a failed match.
+                        previous=null;
+                        var retained=step==null?null:GuideAnchor.Create(scene,step.Id,context.ListStamp);
+                        if(retained==null || !await CheckListReply(retained,scene,stop)) {
+                            Notice(L("列表或分组已变化，请重新指定输入框。","The list or group changed. Name the field again."),true);
+                            return;
+                        }
+                        guided=new GuidedRequest { Anchor=retained,Intent=step };
                     }
                     if(step==null && Local.IsFollowUp(request)) {
                         Notice(L("找不到仍然有效的上一步，请明确指定目标。","No matching previous step. Name the target again."),true);return;
@@ -1348,7 +1365,7 @@ namespace AirPilot
                         if(guided!=null && Rules.Writes(step))OfferGuidedReview(tracked,guided,request);
                     } else if(preview && !restricted && valueChoice!=null) {
                         OfferSpokenPreview(scene,node,spokenPhrase,step,valueChoice,paired:paired,
-                            typedOrdinal:valueReply==null?0:valueReply.TypedOrdinal);
+                            typedOrdinal:valueReply==null?0:valueReply.TypedOrdinal,priorAnchor:guided==null?null:guided.Anchor);
                     } else if (preview && !restricted && Rules.Writes(step) && !live)
                     {
                         var run=Ui.Btn(L("切换到后台并重新预览","Review in Background"),()=>{
@@ -1507,6 +1524,7 @@ namespace AirPilot
                                     editAllowed=()=>{ authority();return allowed==null || allowed(); };
                                 }
                             }
+                            if(guided!=null)step.ListStamp=guided.Anchor.ListStamp;
                             receipt=await Task.Run(()=>Desktop.Execute(scene,step,drive,stop,guard,listItem,signal,
                                 editAllowed,mouseSpeed,authority,paired!=null),stop);
                         }

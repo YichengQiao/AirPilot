@@ -172,6 +172,7 @@ namespace AirPilot
                 if(!Echo(shot,anchor.Element,pattern,edit,value,stop))throw new InvalidOperationException();
                 OnFieldEditStage("echo");
                 binding.Verify(value,stop);
+                if(!ListFieldBound(shot,field,step.ListStamp,stop,value))throw new InvalidOperationException();
                 OnFieldEditStage("verified");
                 stop.ThrowIfCancellationRequested();
                 return Result(true,"Text verified");
@@ -197,6 +198,19 @@ namespace AirPilot
             if (before == null || !Digest(before).SequenceEqual(anchor.ValueDigest))
                 throw new InvalidOperationException("Field changed. Preview again.");
             string value = (step.Op == "append" ? before : "") + step.Text;
+            if(step.ListStamp!=null) {
+                var field=Rules.Bound(shot,step);
+                var approvedEdit=editAllowed;
+                // Provider binding can block. Repeat the read-only scope
+                // check at ApplyEdit, bracketed by the audio/stop guard.
+                editAllowed=()=>{
+                    CheckEditAllowed(stop,approvedEdit);
+                    if(!ListFieldBound(shot,field,step.ListStamp,stop))
+                        throw new InvalidOperationException("列表或分组已变化。 List or group changed.");
+                    CheckEditAllowed(stop,approvedEdit);
+                    return true;
+                };
+            }
             if (value == before) {
                 CheckEditAllowed(stop,editAllowed);
                 return Result(true, "Already matches");
@@ -219,7 +233,8 @@ namespace AirPilot
                 else pattern.SetValue(value);
             });
             if (requireValuePattern) OnDictationProvider(direct!=null);
-            if (Echo(shot,e,pattern,edit,value,stop))return Result(true,"Text verified");
+            if (Echo(shot,e,pattern,edit,value,stop) &&
+                ListFieldBound(shot,Rules.Bound(shot,step),step.ListStamp,stop,value))return Result(true,"Text verified");
             return Result(false, "Write dispatched. Text did not match during read-back.");
         }
 

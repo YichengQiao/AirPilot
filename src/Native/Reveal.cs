@@ -19,11 +19,20 @@ namespace AirPilot
             internal double ViewSize, Horizontal;
             internal ControlType Container;
             internal int ScrollClaimed;
+            internal string Path,Context;
+            internal string Stamp {
+                get {
+                    if(Path==null || Visible==null)return null;
+                    return Convert.ToBase64String(Digest(string.Join("|",Path,
+                        Position.ToString("R",System.Globalization.CultureInfo.InvariantCulture),
+                        Visible.X,Visible.Y,Visible.W,Visible.H)));
+                }
+            }
 
             internal bool SameList(ListItem other)
             {
                 return other!=null && Key==other.Key && ParentKey==other.ParentKey && ParentName==other.ParentName &&
-                    Container==other.Container && (Container==null || (Name==other.Name && Viewport==other.Viewport &&
+                    Container==other.Container && (Container==null || (Path!=null && Path==other.Path && Name==other.Name && Viewport==other.Viewport &&
                     ViewSize==other.ViewSize && Horizontal==other.Horizontal));
             }
         }
@@ -133,6 +142,125 @@ namespace AirPilot
             return string.Join(",",id);
         }
 
+        // Follow only structural containers. The cached walk selects the
+        // nearest list, and the live control-view walk must reproduce that
+        // path. Never jump over a hidden or clipped scrolling ancestor.
+        static ScrollIndex.Item FieldArea(FieldSearch search)
+        {
+            var e=search.Match;
+            for(int depth=0;depth<=6;depth++) {
+                e=e.CachedParent;
+                if(e==null)return null;
+                if(object.Equals(e.GetCachedPropertyValue(AutomationElement.IsScrollPatternAvailableProperty,true),true))
+                    return search.Index.Areas.SingleOrDefault(a=>object.ReferenceEquals(a.Element,e));
+                if(!FieldGroup(e.Cached.ControlType))return null;
+            }
+            return null;
+        }
+
+        static bool FieldGroup(ControlType type)
+        {
+            return type==ControlType.Group || type==ControlType.Pane || type==ControlType.Custom;
+        }
+
+        // Only a digest survives the highlight. The list's own vertical
+        // position and the field bounds are expected to change on reveal.
+        // Any enclosing scroller must stay at exactly the same position.
+        static bool FieldPath(ListItem item,CancellationToken stop)
+        {
+            var scene=item.Scene;
+            var request=ToggleBoxRequest();
+            request.TreeFilter=Automation.ControlViewCondition;
+            request.Add(AutomationElement.IsScrollPatternAvailableProperty);
+            var cached=item.Element;
+            var live=cached;
+            var labels=new System.Collections.Generic.List<string>();
+            bool found=false;
+            using(var bytes=new System.IO.MemoryStream())
+            using(var writer=new System.IO.BinaryWriter(bytes))
+            using(var hash=System.Security.Cryptography.SHA256.Create()) {
+                writer.Write(item.Key);
+                writer.Write(item.Name);
+                for(int depth=0;depth<16;depth++) {
+                    stop.ThrowIfCancellationRequested();
+                    cached=cached.CachedParent;
+                    live=TreeWalker.ControlViewWalker.GetParent(live,request);
+                    if(cached==null || live==null)return false;
+                    var c=live.Cached;
+                    string key=FieldListKey(live);
+                    var type=c.ControlType;
+                    if(key!=FieldListKey(cached) || c.ProcessId!=scene.Target.Pid || c.IsPassword || !c.IsEnabled ||
+                        type!=cached.Cached.ControlType || c.IsOffscreen!=cached.Cached.IsOffscreen ||
+                        c.BoundingRectangle!=cached.Cached.BoundingRectangle)return false;
+                    writer.Write(key);
+                    writer.Write(type.Id);
+                    if(type==ControlType.Document || type==ControlType.Window) {
+                        if(!found || c.IsOffscreen || (scene.Target.Name=="msedge" && type!=ControlType.Document))return false;
+                        bytes.Position=0;
+                        var path=Convert.ToBase64String(hash.ComputeHash(bytes));
+                        if(item.Path!=null)return item.Path==path;
+                        item.Path=path;
+                        item.Context=string.Join(" › ",labels);
+                        return true;
+                    }
+                    // Edge reports NotSupported for a non-scrolling group.
+                    // Confirm the actual pattern instead of inferring support
+                    // (or its absence) from a default property value.
+                    var scroll=Pattern<ScrollPattern>(live,ScrollPattern.Pattern);
+                    bool scrollable=scroll!=null;
+                    var property=AutomationElement.IsScrollPatternAvailableProperty;
+                    if(scrollable!=object.Equals(live.GetCachedPropertyValue(property,true),true) ||
+                        scrollable!=object.Equals(cached.GetCachedPropertyValue(property,true),true) ||
+                        (!scrollable && !FieldGroup(type)))return false;
+                    string label=live.Current.Name??"";
+                    if(label!="" && !FieldListName(label))return false;
+                    writer.Write(label);
+                    writer.Write(scrollable);
+                    if(!found && key!=item.ParentKey && label!="")labels.Insert(0,label);
+                    if(!scrollable) {
+                        if(c.IsOffscreen && (found || item.Visible!=null))return false;
+                        continue;
+                    }
+                    if(c.IsOffscreen || !c.BoundingRectangle.Contains(item.Viewport))return false;
+                    if(!scroll.Current.VerticallyScrollable)return false;
+                    var view=scroll.Current;
+                    var rect=c.BoundingRectangle;
+                    writer.Write(rect.Left);writer.Write(rect.Top);writer.Write(rect.Width);writer.Write(rect.Height);
+                    writer.Write(view.HorizontalViewSize);writer.Write(view.HorizontalScrollPercent);
+                    writer.Write(view.VerticalViewSize);
+                    if(!found) {
+                        if(key!=item.ParentKey || label!=item.ParentName || type!=item.Container ||
+                            rect!=item.Viewport || view.VerticalScrollPercent!=item.Position ||
+                            view.VerticalViewSize!=item.ViewSize || view.HorizontalScrollPercent!=item.Horizontal)return false;
+                        found=true;
+                    } else {
+                        if(!(view.VerticalScrollPercent>=0 && view.VerticalScrollPercent<=100 &&
+                            view.VerticalViewSize>0 && view.VerticalViewSize<100))return false;
+                        writer.Write(view.VerticalScrollPercent);
+                    }
+                }
+                return false;
+            }
+        }
+
+        // Full, local name search also catches a duplicate that just
+        // appeared outside the viewport. No hidden value is inspected.
+        internal static bool ListFieldBound(Shot scene,Node field,string stamp,CancellationToken stop,string written=null)
+        {
+            if(stamp==null)return true;
+            stop.ThrowIfCancellationRequested();
+            try {
+                using(new PhysicalPixels()) {
+                    if(field==null || !ExactField(scene,field,field.Value))return false;
+                    var item=ReadListField(scene,field.Name,stop,written!=null);
+                    return item!=null && item.Visible!=null && item.Stamp==stamp &&
+                        Rules.SameControl(field,item.Visible) && item.Visible.Value==(written??field.Value) &&
+                        GuideVisible(item.Scene,item.Visible.Id,stop);
+                }
+            } catch(OperationCanceledException) { throw; }
+            catch(Exception) { stop.ThrowIfCancellationRequested();return false; }
+        }
+
         // The first lookup lets the panel move clear. The scroll itself
         // requires a new tree plus live checks of the entire viewport.
         static bool FieldListReady(ListItem item,Frame frame,bool clear,CancellationToken stop)
@@ -157,8 +285,7 @@ namespace AirPilot
             // honest way to compare a hidden value without first reading it.
             if(item.Visible!=null && (edit.Current.IsOffscreen ||
                 EditableValue(edit,scene.Target,value,handle)!=item.Visible.Value))return false;
-            var owner=TreeWalker.ControlViewWalker.GetParent(edit);
-            if(owner==null || FieldListKey(owner)!=item.ParentKey || FieldListKey(parent)!=item.ParentKey ||
+            if(FieldListKey(parent)!=item.ParentKey ||
                 parent.Current.ControlType!=item.Container || parent.Current.IsPassword ||
                 (parent.Current.Name??"").Trim()!=item.ParentName || parent.Current.BoundingRectangle!=item.Viewport)
                 return false;
@@ -173,7 +300,7 @@ namespace AirPilot
             }
             CheckCopySource(scene.Target);
             GuardElement(scene,parent,stop);
-            return scroll.Current.VerticalScrollPercent==item.Position && !edit.Current.IsPassword &&
+            return FieldPath(item,stop) && scroll.Current.VerticalScrollPercent==item.Position && !edit.Current.IsPassword &&
                 edit.Current.IsEnabled && edit.Current.IsOffscreen==(item.Visible==null) &&
                 edit.Current.BoundingRectangle==item.EditBounds;
         }
@@ -202,13 +329,12 @@ namespace AirPilot
             if(!SafeElement(edit,scene.Target))return null;
             string actual=(edit.Current.Name??"").Trim();
             if(!FieldListName(actual) || !string.Equals(actual,name,StringComparison.OrdinalIgnoreCase))return null;
-            var parent=TreeWalker.ControlViewWalker.GetParent(edit);
-            if(parent==null || !SafeElement(parent,scene.Target))return null;
-            string owner=FieldListKey(parent);
-            var area=search.Index.Areas.SingleOrDefault(a=>FieldListKey(a.Element)==owner);
-            if(area==null || !object.ReferenceEquals(edit.CachedParent,area.Element) ||
-                (scene.Target.Name=="msedge" && !area.InDocument) ||
+            var area=FieldArea(search);
+            if(area==null || (scene.Target.Name=="msedge" && !area.InDocument) ||
                 !search.Index.Uncovered(area))return null;
+            var parent=area.Element;
+            if(!SafeElement(parent,scene.Target))return null;
+            string owner=FieldListKey(parent);
             var c=area.Element.Cached;
             if(!c.IsEnabled || c.IsOffscreen || c.ControlType==ControlType.Document ||
                 c.ControlType==ControlType.Window || parent.Current.IsPassword)return null;

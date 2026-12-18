@@ -455,7 +455,7 @@ namespace AirPilot
             var field = Rules.Bound(shot, step);
             if (step.Op != "set" || field == null || string.IsNullOrEmpty(field.RuntimeKey)) return null;
             return new Step { Op="set", Id=field.Id, Why=field.Name, Text=step.Text,
-                Surface=shot.Surface, RuntimeKey=field.RuntimeKey };
+                Surface=shot.Surface, RuntimeKey=field.RuntimeKey, ListStamp=step.ListStamp };
         }
 
         static byte[] ImageOf(Shot shot, CancellationToken token)

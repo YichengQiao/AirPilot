@@ -13,7 +13,8 @@ namespace AirPilot
         readonly int pid;
         readonly bool sensitive,editable;
         readonly string runtime,identity,originalValue;
-        bool valueChanged;
+        internal readonly string ListStamp;
+        volatile bool valueChanged;
         int left,top,width,height,x,y,w,h;
 
         // Length-prefixed UTF-16 distinguishes null from empty, preserves
@@ -81,18 +82,19 @@ namespace AirPilot
             return found;
         }
 
-        GuideAnchor(Shot scene,Node n,string expected=null)
+        GuideAnchor(Shot scene,Node n,string expected=null,string listStamp=null)
         {
+            ListStamp=listStamp;
             handle=scene.Target.Handle; born=scene.Target.Born; pid=scene.Target.Pid;
             sensitive=scene.Sensitive; editable=n.Editable; runtime=n.RuntimeKey;
             identity=Identity(scene,n); originalValue=expected??Value(n);
             Remember(scene,n);
         }
-        internal static GuideAnchor Create(Shot scene,int id)
+        internal static GuideAnchor Create(Shot scene,int id,string listStamp=null)
         {
             if(id<=0 || !Valid(scene))return null;
             var n=Unique(scene,id,null);
-            return n==null?null:new GuideAnchor(scene,n);
+            return n==null?null:new GuideAnchor(scene,n,listStamp:listStamp);
         }
 
         // Build the expected post-write identity without modifying the approved
