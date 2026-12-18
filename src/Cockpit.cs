@@ -25,7 +25,7 @@ namespace AirPilot
         readonly Takeover takeover = new Takeover();
         Forms.NotifyIcon tray;
         Border frame, prompt, targetPanel, footer;
-        Button targetButton, send, mic, pin, mini, audio;
+        Button targetButton, send, mic, pin, mini, audio, handsFree, stopTask;
         TextBlock status, targetName, modelName, placeholder, stopLabel;
         TextBox input;
         Grid page;
@@ -133,6 +133,7 @@ namespace AirPilot
             };
             input.TextChanged += delegate {
                 if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+                if(send!=null)RefreshSend();
                 if(windowSwitch!=null && input.Text.Length!=0)HidePicker();
             };
             placeholder=Ui.Txt(L("想让我做什么？","What would you like to do?"),14,Ui.Muted).Margin(2,0,0,0);
@@ -142,7 +143,7 @@ namespace AirPilot
             modelName=Ui.Txt("",12,Ui.Soft);
             var provider=Ui.Btn(Ui.Row(Ui.Icon("\uEA86",14,Ui.Violet).Margin(0,0,7,0),modelName,Ui.Icon("\uE70D",10,Ui.Soft).Margin(8,0,0,0)),
                 Configure,Ui.Clear,Ui.Soft,32,6,L("模型与设置","Model settings"));
-            modelName.MaxWidth=128;
+            modelName.MaxWidth=101;
             pin=Ui.Tool("\uE734",L("收藏当前指令","Favorite this command"),Favorite);
             audio=Ui.Tool("\uE994",L("语音菜单","Voice menu"),VoiceOptions);
             mic=Ui.Btn(Ui.Icon("\uE720"),null,"#33394F",Ui.Ink,34,0,L("按住说话  Ctrl + Alt + V","Hold to talk  Ctrl + Alt + V"));
@@ -151,8 +152,13 @@ namespace AirPilot
             mic.PreviewMouseLeftButtonUp+=(s,e)=>{e.Handled=true; mic.ReleaseMouseCapture(); HoldEnd(); };
             mic.LostMouseCapture+=delegate { if(heldMic) HoldEnd(); };
             mic.Click+=delegate { if(recording) HoldEnd(); else HoldBegin(); };
-            send=Ui.Btn(null,()=>Submit(),Ui.Violet,Ui.Ground,34,0,L("发送或停止","Send or stop")); send.Width=37;
-            composer.Children.Add(Ui.LineUp(provider,Ui.Row(pin,audio,mic.Margin(4,0,7,0),send),new Border()).Margin(5,0,8,8));
+            handsFree=Ui.Btn(null,ToggleListening,Ui.Panel,Ui.Mint,34,9);
+            stopTask=Ui.Btn(Ui.Row(Ui.Icon("\uE71A",12,"#FFB6AD").Margin(0,0,6,0),
+                Ui.Txt(L("停止任务","Stop task"),12,"#FFB6AD",true)),()=>StopCurrentTask(0),
+                "#482D39",Ui.Ink,34,9,L("停止当前任务，继续聆听","Stop the current task and keep listening"));
+            send=Ui.Btn(null,()=>Submit(CanSendDraft),Ui.Violet,Ui.Ground,34,0); send.Width=37;
+            var actions=Ui.Row(pin,audio,mic.Margin(4,0,0,0),handsFree.Margin(6,0,0,0),stopTask.Margin(6,0,0,0),send.Margin(6,0,0,0));
+            composer.Children.Add(Ui.LineUp(provider,actions,new Border()).Margin(5,0,8,8));
             prompt=Ui.Box(composer,"#1D2131",14,"#484F6C"); bottom.Children.Add(prompt);
             input.GotKeyboardFocus+=delegate{prompt.BorderBrush=Ui.B("#8989CE");};
             input.LostKeyboardFocus+=delegate{prompt.BorderBrush=Ui.B("#484F6C");};
@@ -250,8 +256,7 @@ namespace AirPilot
                 recording && windowPair!=null?L("正在聆听 · 已配对两个窗口","Listening · Two windows paired"):
                 recording?L("正在聆听","Listening"):busy?L("按停止可随时中断","Stop at any time"):
                 target==null?L("尚未共享窗口","No window shared"):L("仅限所选窗口","Selected window only");
-            send.Content=Ui.Icon(busy || recording ? "\uE71A":"\uE74A",16,Ui.Ground);
-            send.Background=Ui.B(busy||recording?"#FF9C9C":Ui.Violet);
+            RefreshListeningControls();
             mic.Background=Ui.B(listening?"#227C6F":"#33394F");
             if(shortcuts!=null) {
                 bool watching=shortcuts.Watch(busy||recording||overlay!=null||tracking!=null||trail!=null||watchingPicture!=null||prefs.Speak);

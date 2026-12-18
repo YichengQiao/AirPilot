@@ -179,9 +179,9 @@ namespace AirPilot
                 if(useChinese)pop.Children.Add(Ui.Wrap(L("英文持续聆听在本机用 SenseVoice 提示位置，Whisper 核对整句。按住说话只使用 Whisper。",
                     "For hands-free English, local SenseVoice previews the target and Whisper transcribes the full phrase. Hold to speak uses Whisper alone."),12,Ui.Soft).Margin(3,4,3,6));
             }
-            ExampleMenu("\uE720",L("持续聆听","Hands-free listening"),()=>StartVoice(true,null),L("直到停止","Until stopped"));
-            pop.Children.Add(Ui.Wrap(L("聆听时说「切换窗口」或点顶部窗口名。选择新窗口后会重新聆听。",
-                "Say “Switch windows” or select the window name above. Choosing a window resumes listening."),12,Ui.Soft).Margin(3,3,3,6));
+            ExampleMenu("\uE720",L("持续聆听","Hands-free listening"),()=>{HidePicker();ToggleListening();},L("直到停止","Until stopped"));
+            pop.Children.Add(Ui.Wrap(L("说「放弃当前任务」可继续聆听。说「切换窗口」或点顶部窗口名可更换目标。",
+                "Say “Drop this task” to keep listening. Say “Switch windows” or select the window name to change targets."),12,Ui.Soft).Margin(3,3,3,6));
             ExampleMenu("\uE8CB",L("语音滚动","Voice scrolling"),delegate {
                 if(job!=null || recording)return;
                 HidePicker();
@@ -379,13 +379,15 @@ namespace AirPilot
         {
             scroller.ScrollToEnd(); Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(scroller.ScrollToEnd));
         }
-        void Notice(string message, bool warn=false)
+        FrameworkElement Notice(string message, bool warn=false)
         {
-            if(string.IsNullOrWhiteSpace(message))return;
+            if(string.IsNullOrWhiteSpace(message))return null;
             var icon=Ui.Icon(warn?"\uE7BA":"\uE73E",13,warn?"#FFBE89":Ui.Mint).Margin(0,3,9,0);
             icon.VerticalAlignment=VerticalAlignment.Top;
-            feed.Children.Add(Ui.LineUp(icon,null,Ui.Wrap(message,13,warn?"#FFCA9A":Ui.Soft)).Margin(4,6,2,4));
+            var line=Ui.LineUp(icon,null,Ui.Wrap(message,13,warn?"#FFCA9A":Ui.Soft)).Margin(4,6,2,4);
+            feed.Children.Add(line);
             Bottom();
+            return line;
         }
         void Reply(string message)
         {
@@ -527,9 +529,16 @@ namespace AirPilot
         {
             if((job!=null||recording) && (!typed || (recording&&!live) || string.IsNullOrWhiteSpace(input.Text))) {Stop();return;}
             if(string.IsNullOrWhiteSpace(input.Text)) { input.Focus();return; }
+            if(typed && !LiveInputActive && HandleTaskStop(input.Text,true,0))return;
             if(typed && !LiveInputActive && HandleWindowReturn(input.Text,true,0))return;
             if(typed && recording && live && !LiveInputActive && SwitchRequest(input.Text)) {
                 ChooseListeningWindow(true);
+                return;
+            }
+            // An onset can already be in the audio queue while the UI still
+            // shows the previous turn. It must not cancel the new typed edit.
+            if(typed && ListeningForCommands && ((PendingSpeech && spokenTurn.CancelPrefix) || !voice.RetireCommands())) {
+                Stop();
                 return;
             }
             Dispatch(input.Text.Trim());
@@ -544,6 +553,11 @@ namespace AirPilot
             // A spoken correction belongs to the approval visible when that
             // phrase started. Never attach a late final to a newer review.
             var copy=!fresh?null:spoken!=null?spoken.Copy:PendingSpeech?null:PendingCopy();
+            bool superseding=spoken==null && PendingSpeech;
+            if(superseding) {
+                previous=null;
+                EndListeningViews();
+            }
             string destination=null;
             bool redirect=fresh && TransferRequest.Redirect(request,out destination,copy!=null);
             var activeTrail=CurrentTrail();
@@ -604,8 +618,6 @@ namespace AirPilot
                 }
             }
             if(guided!=null || picture || liveRequest)previous=null;
-            bool superseding=spoken==null && PendingSpeech;
-            if(superseding)previous=null;
             int sequence=++dispatchSequence, generation=voiceGeneration;
             var promoting=guided!=null && guided.Hint!=null && guided.Hint==fieldHint?fieldHint:null;
             if(promoting!=null)promoting.Sequence=sequence;
@@ -728,7 +740,7 @@ namespace AirPilot
                 }
                 await ProcessTask(target,request,actual,source.Token,previewed,original,correction,selectedId,onset,
                     spoken==null?null:spoken.Original,answer || pair?available:null,guided,visual);
-            } catch(OperationCanceledException) { previous=null; Notice(L("已停止。","Stopped."),true); }
+            } catch(OperationCanceledException) { previous=null; ReportInterruption(false); }
             catch(Exception e){ previous=null; Notice(Short(e.Message,380),true); }
             finally {
                 takeover.Disarm();

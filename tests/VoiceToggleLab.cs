@@ -13,6 +13,30 @@ using System.Windows.Controls;
 
 namespace AirPilot
 {
+    public sealed partial class VoiceInput
+    {
+        volatile Action<Session,string,int,int> toggleTransport;
+        // Bind to this specific recording. A late decoder from another case
+        // must not contribute even when its byte offsets happen to match.
+        internal bool WatchQuickToggle(Action<string,int,int> observe)
+        {
+            lock(gate) {
+                if(observe==null) { toggleTransport=null;return true; }
+                var watched=active;
+                if(watched==null || !watched.QuickToggle)return false;
+                toggleTransport=(source,stage,voiced,bytes)=>{
+                    if(source==watched && voiced>0)observe(stage,voiced,bytes);
+                };
+                return true;
+            }
+        }
+        partial void OnToggleTransport(Session source,string stage,int voiced,int bytes)
+        {
+            var observe=toggleTransport;
+            if(observe!=null)observe(source,stage,voiced,bytes);
+        }
+    }
+
     public static partial class Desktop
     {
         internal static volatile Action<string> ToggleTiming;
@@ -49,11 +73,26 @@ namespace AirPilot
             internal string Text;
         }
 
+        sealed class PrefixMark
+        {
+            internal string Stage;
+            internal int Voiced,Bytes;
+            internal long Tick;
+        }
+        sealed class PrefixTimes
+        {
+            internal PrefixMark Queued;
+            internal long Begin=-1,Returned=-1,Host=-1;
+            internal bool Failed;
+        }
+
         sealed class ToggleTrace
         {
             internal readonly List<ToggleObservation> Heard=new List<ToggleObservation>();
             internal readonly List<string> Stages=new List<string>();
             internal readonly ConcurrentQueue<Tuple<string,long>> Timing=new ConcurrentQueue<Tuple<string,long>>();
+            internal readonly ConcurrentQueue<PrefixMark> Audio=new ConcurrentQueue<PrefixMark>();
+            internal bool Quick;
             internal int HeardAtBound=-1;
             internal long BoundAt=-1;
             internal long Claim=-1,Provider=-1,Readback=-1,Verified=-1;
@@ -411,6 +450,62 @@ namespace AirPilot
             return at<0?"NA":(at-end).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        static string PrefixMs(long at,long from)
+        {
+            return at<0 || from<0?"NA":((at-from)*1000.0/Stopwatch.Frequency)
+                .ToString("F2",System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        // Join after capture. The single preview worker returns and dispatches
+        // synchronously before taking another item. Distinguish quiet previews
+        // with equal voiced offsets by their actual padded request lengths.
+        void ReportToggleTransport(int id,ToggleTrace trace,long start)
+        {
+            if(!trace.Quick)return;
+            var samples=new List<PrefixTimes>();
+            PrefixTimes current=null;
+            int last=-1;
+            foreach(var mark in trace.Audio) {
+                if(mark.Stage=="queue") {
+                    if(samples.Count>0 && (mark.Tick<samples.Last().Queued.Tick ||
+                        mark.Voiced<samples.Last().Queued.Voiced))trace.Errors++;
+                    samples.Add(new PrefixTimes { Queued=mark });
+                } else if(mark.Stage=="begin") {
+                    int at=samples.FindLastIndex(p=>p.Queued.Voiced==mark.Voiced && p.Queued.Bytes==mark.Bytes);
+                    if(at<=last || (current!=null && (current.Returned<0 || mark.Tick<current.Returned))) {
+                        trace.Errors++;continue;
+                    }
+                    current=samples[at];last=at;
+                    if(mark.Tick<current.Queued.Tick)trace.Errors++;
+                    current.Begin=mark.Tick;
+                } else if(current==null || current.Queued.Voiced!=mark.Voiced)trace.Errors++;
+                else if(mark.Stage=="host") {
+                    if(current.Host>=0 || current.Returned<0 || mark.Tick<current.Returned)trace.Errors++;
+                    current.Host=mark.Tick;
+                } else {
+                    if(mark.Bytes!=current.Queued.Bytes || current.Returned>=0 || mark.Tick<current.Begin)trace.Errors++;
+                    current.Returned=mark.Tick;
+                    current.Failed=mark.Stage=="error";
+                }
+            }
+            var delivered=samples.Where(p=>p.Host>=0).ToArray();
+            var heard=trace.Heard.Where(h=>!h.Final).ToArray();
+            if(!delivered.Select(p=>p.Queued.Voiced).SequenceEqual(heard.Select(h=>h.Voiced)))trace.Errors++;
+            for(int i=0;i<Math.Min(delivered.Length,heard.Length);i++)
+                if(delivered[i].Host*1000/Stopwatch.Frequency>heard[i].At)trace.Errors++;
+            long origin=start*Stopwatch.Frequency/1000;
+            for(int i=0;i<samples.Count;i++) {
+                var s=samples[i];
+                string status=s.Begin<0?(i<last?"superseded":"unstarted"):s.Failed?"error":
+                    s.Returned<0?"inflight":s.Host<0?"undelivered":"delivered";
+                Console.WriteLine("Toggle transport case={0} lang={1} seq={2} voiced_ms={3} pcm_ms={4} "+
+                    "queued_ms={5} begin_ms={6} returned_ms={7} host_ms={8} wait_ms={9} decode_ms={10} handoff_ms={11} status={12}",
+                    id,L("zh","en"),i+1,s.Queued.Voiced/32,s.Queued.Bytes/32,PrefixMs(s.Queued.Tick,origin),
+                    PrefixMs(s.Begin,origin),PrefixMs(s.Returned,origin),PrefixMs(s.Host,origin),
+                    PrefixMs(s.Begin,s.Queued.Tick),PrefixMs(s.Returned,s.Begin),PrefixMs(s.Host,s.Returned),status);
+            }
+        }
+
         static void CheckFinalToggle(int id,ToggleTrace trace,VoiceToggleSession session,bool success)
         {
             var last=trace.Heard.LastOrDefault();
@@ -434,6 +529,7 @@ namespace AirPilot
 
         string ToggleAudioError(int id,ToggleTrace trace,long start,long onset,int starts,int version)
         {
+            ReportToggleTransport(id,trace,start);
             // These are actual decoder results in arrival order, including
             // empty recognition. The synthesis prompt never casts a vote.
             var label=L("置顶","Pin");
@@ -672,6 +768,9 @@ namespace AirPilot
                         Require(toggling==session && takeover.Owns(job) && !voice.CaptureReleased && trace.Calls==0,
                             "Recording was not active before the first sound.");
                         Desktop.ToggleTiming=stage=>trace.Timing.Enqueue(Tuple.Create(stage,labTimer.ElapsedMilliseconds));
+                        trace.Quick=voice.WatchQuickToggle((stage,voiced,bytes)=>trace.Audio.Enqueue(new PrefixMark {
+                            Tick=labTimer.ElapsedTicks,Stage=stage,Voiced=voiced,Bytes=bytes
+                        }));
                         start=labTimer.ElapsedMilliseconds;
                         labSpeech.Say(pcm,true);
                     } else await ControlledToggle(id,session,trace);
@@ -723,6 +822,7 @@ namespace AirPilot
                     "Unexpected checkbox action, retry, receipt or surviving permission.");
                 Require(audioError==null,audioError);
             } finally {
+                if(trace.Quick)voice.WatchQuickToggle(null);
                 Desktop.ToggleTiming=null;
                 voice.PhraseStarted-=began;
                 voice.PhraseMissed-=missed;

@@ -13,8 +13,11 @@ namespace AirPilot
 {
     // Each Start/LoadWave snapshots settings for the entire session. UI hosts
     // supply a FIFO dispatcher that runs callbacks on the Start/Cancel thread.
-    public sealed class VoiceInput : IDisposable
+    public sealed partial class VoiceInput : IDisposable
     {
+        // Implemented only in the isolated browser lab. No audio or text
+        // crosses this probe. Other builds omit the calls and their arguments.
+        partial void OnToggleTransport(Session source,string stage,int voiced,int bytes);
         public string Language { get; set; }
         public string Endpoint { get; set; }
         public string Key { get; set; }
@@ -62,11 +65,12 @@ namespace AirPilot
         }
         // The dispatcher may still be waiting for an onset or a slow final
         // from the old window. Retire the entire detected prefix atomically
-        // with respect to Onset. Keep the device and phrase numbering.
-        internal bool RetireCommands(int sound,int phrase=0)
+        // with respect to Onset. Keep the device and phrase numbering. An
+        // explicit button press retires everything detected up to this lock.
+        internal bool RetireCommands(int? sound=null,int phrase=0)
         {
             lock(gate) {
-                if(sound!=onsetVersion || !CommandCurrent(phrase))return false;
+                if((sound.HasValue && sound.Value!=onsetVersion) || !CommandCurrent(phrase))return false;
                 active.RetiredThrough=active.LatestPhrase;
                 return true;
             }
@@ -268,6 +272,7 @@ namespace AirPilot
                 if(disposed || active!=source || source.Canceled || source.FinalPhrase!=0 ||
                     (!final && (source.Finishing || source.HintsClosed)))return;
                 if(final)source.FinalPhrase=phrase;
+                OnToggleTransport(source,"host",voiced,0);
                 source.ToggleEvidence(phrase,text,final,voiced);
             }
         }
@@ -520,7 +525,7 @@ namespace AirPilot
 
             // Capture on a separate worker so SAPI startup and local HTTP inference
             // do not drop the beginning of the next phrase.
-            bool QuickToggle { get { return ToggleEvidence!=null && localDictationPreviews && host.shortFrames!=null; } }
+            internal bool QuickToggle { get { return ToggleEvidence!=null && localDictationPreviews && host.shortFrames!=null; } }
             bool ShortCapture { get { return QuickToggle || (Freeze!=null && hintEndpoint!=null && host.shortFrames!=null); } }
             Task Produce(Action<byte[]> send, Action end)
             {
@@ -656,12 +661,14 @@ namespace AirPilot
                 string[] phrases = chinese ? new[] {
                     "高亮标题","点击保存","高亮备注","高亮保存","聚焦标题","聚焦备注",
                     "勾选置顶","取消勾选置顶","勾选自动换行","取消勾选自动换行",
+                    "放弃当前任务","放弃这个任务","放弃这一步",
                     "停止","取消","停下","暂停","停止操作","别动","向下滚动","向上滚动","再来一次",
                     "撤销","重做","放大","缩小","刷新","切换窗口","切换应用","切回上一个窗口","切回上个窗口",
                     "上一个标签页","下一个标签页","全选","上一页","下一页","上页","下页","回到顶部","到底部"
                 } : new[] {
                     "Highlight Title","Click Save","Highlight Notes","Highlight Save","Focus Title","Focus Notes",
                     "Check Pin","Uncheck Pin","Check Word Wrap","Uncheck Word Wrap",
+                    "Drop the current task","Drop this task",
                     "Stop","Cancel","Scroll down","Scroll up","Again","Undo","Redo","Zoom in","Zoom out",
                     "Refresh","Previous tab","Next tab","Select all","Page up","Page down","Switch windows","Switch apps",
                     "Switch back to the previous window","Return to the previous window"
@@ -777,8 +784,14 @@ namespace AirPilot
             {
                 if (Finishing || HintsClosed || id==failedHintSegment || !segments.Current(id)) return true;
                 string hint;
-                try { hint = Normalize(recognizer.Transcribe(chunk, cancel.Token, true)); }
+                try {
+                    host.OnToggleTransport(this,"begin",voiced,chunk.Length);
+                    hint = recognizer.Transcribe(chunk, cancel.Token, true);
+                    host.OnToggleTransport(this,"return",voiced,chunk.Length);
+                    hint = Normalize(hint);
+                }
                 catch (VoiceProblem) {
+                    host.OnToggleTransport(this,"error",voiced,chunk.Length);
                     // Skip all remaining snapshots of this phrase. Only new
                     // speech in the next approved phrase can resume previews.
                     if(Paired) { failedHintSegment=id;return true; }
@@ -812,7 +825,10 @@ namespace AirPilot
                 SpeechSegments detector=null;
                 Action<byte[]> preview = whisperPartials ? (Action<byte[]>)segments.Preview : null;
                 if(whisperPartials && Freeze!=null)
-                    preview=data=>segments.Preview(data,detector.LastVoiced);
+                    preview=data=>{
+                        host.OnToggleTransport(this,"queue",detector.LastVoiced,data.Length);
+                        segments.Preview(data,detector.LastVoiced);
+                    };
                 // Retire drafts on the capture thread. Post the acoustic
                 // boundary before the corresponding final can leave the queue.
                 Action<byte[]> closed=data=>{

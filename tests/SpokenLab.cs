@@ -164,7 +164,7 @@ namespace AirPilot
                     else {
                         Require(live && recording && voiceGeneration==generation,"Listening stopped before typed correction.");
                         input.Text=L("改成 Green","Change to Green");
-                        Submit(true); // Same route as Enter while the send button means Stop.
+                        Submit(true); // Same route as pressing Enter or sending the draft.
                         await WaitLab();
                     }
                     expectedTitle=id==12?"Gold":"Green";

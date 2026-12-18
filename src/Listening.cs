@@ -312,6 +312,7 @@ namespace AirPilot
                 status.Text=L("正在键入 · 已忽略语音","Typing · speech ignored");
                 return;
             }
+            if(HandleTaskStop(original,false,phrase))return;
             if(HandleWindowReturn(original,false,phrase))return;
             if(changeWindow) {
                 if(voice.CommandSession(phrase))ChooseListeningWindow(false,phrase);

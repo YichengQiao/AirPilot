@@ -1379,6 +1379,25 @@ internal static class VoiceTests
         }
     }
 
+    static void TaskStopCheck()
+    {
+        bool allowed;
+        foreach(var request in new[]{"放弃当前任务。","请放弃这个任务","放弃这一步！","请帮我放弃当前任务",
+            "Drop this task","Drop the current task.","  PLEASE DROP THIS TASK! ","Drop current task, please."}) {
+            Check(TaskStop.Parse(request,out allowed) && allowed,"Missing task stop: "+request);
+            Check(!Local.StopWord(request),"Task stop also ends listening: "+request);
+        }
+        foreach(var request in new[]{"不要放弃当前任务","放弃这一步吗？","放弃这个任务，点击保存","「放弃当前任务」",
+            "放弃当前任务\u200b","放弃当前任务\n","Do not drop the current task","Drop this task and click Save",
+            "Drop this task?","Drop this task\nthen submit","Drop this task\0","Drop this task \u200B"})
+            Check(TaskStop.Parse(request,out allowed) && !allowed,"Unsafe task stop: "+request);
+        foreach(var request in new[]{null,"","取消","停止","在备注填入放弃当前任务","输入放弃这一步",
+            "Fill Notes with Drop the current task","Type 'Drop this task' in Notes","Stop","Drop this test",
+            "Drop the current tab","Drop this","Switch back"})
+            Check(!TaskStop.Parse(request,out allowed) && !allowed,"Unexpected task stop: "+request);
+        Console.WriteLine("PASS bilingual task-only interruption, emergency stop separation and literal values");
+    }
+
     static void WindowReturnCheck()
     {
         bool allowed;
@@ -1406,6 +1425,7 @@ internal static class VoiceTests
         try
         {
             if(args.Length==1 && args[0]=="--retire-only") {
+                TaskStopCheck();
                 WindowReturnCheck();
                 RetireCommandsCheck();
                 return 0;
@@ -1442,6 +1462,7 @@ internal static class VoiceTests
             DictationPrefixCheck();
             TaggedPreviewCheck();
             TaggedRestartCheck();
+            TaskStopCheck();
             WindowReturnCheck();
             RetireCommandsCheck();
             WhisperPreviewCheck(false, false);
@@ -1474,6 +1495,7 @@ internal static class VoiceTests
             }
             SpeechCheck(path, "zh-CN", new[] { "高亮标题", "点击保存", "高亮备注", "在标题填入周五例会", "向下滚动", "切换窗口" }, true);
             SpeechCheck(path, "zh-CN", new[] { "勾选置顶", "取消勾选置顶", "勾选自动换行", "取消勾选自动换行" });
+            SpeechCheck(path, "zh-CN", new[] { "放弃当前任务", "放弃这个任务", "放弃这一步" });
             SpeechCheck(path, "zh-CN", new[] {
                 "把纯文本文档的正文填入浏览器的备注",
                 "把浏览器中的代号追加到纯文本文档另起一行",
@@ -1491,6 +1513,7 @@ internal static class VoiceTests
             });
             SpeechCheck(path, "en-US", new[] { "Highlight Title", "Click Save", "Highlight Notes", "Scroll down", "Switch windows",
                 "Copy Code to Notes in another window", "Check Pin", "Uncheck Pin", "Check Word Wrap", "Uncheck Word Wrap" });
+            SpeechCheck(path, "en-US", new[] { "Drop the current task", "Drop this task" });
             Console.WriteLine("PASS VoiceTests");
             return 0;
         }

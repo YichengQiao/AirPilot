@@ -173,6 +173,8 @@ namespace AirPilot
             Step(en,"Meet Friday at noon in Paris",null);
             Step(en,"Meet Friday at noon in Paris today",null);
             Check(DictationText.Final(" Meet Monday at noon. ")=="Meet Monday at noon.","final revision lost");
+            foreach(var text in new[]{"放弃当前任务。","放弃这个任务","放弃这一步！","Drop this task","Drop the current task."})
+                Check(DictationText.Final(text)==text,"Task interruption changed dictation text: "+text);
             var zh=new DictationText();
             Step(zh,"明天写",null);
             Step(zh,"明天开会","明天");
