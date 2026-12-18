@@ -195,6 +195,14 @@ namespace AirPilot
                 Math.Ceiling(r.Right)==box.Right && Math.Ceiling(r.Bottom)==box.Bottom;
         }
 
+        static CacheRequest ToggleBoxRequest()
+        {
+            var fields=AncestorRequest(true);
+            fields.Add(AutomationElement.IsEnabledProperty);
+            fields.Add(AutomationElement.BoundingRectangleProperty);
+            return fields;
+        }
+
         static bool FreshToggleBox(Shot scene,Anchor anchor,NativeRect box,CacheRequest fields)
         {
             var fresh=anchor.Element.GetUpdatedCache(fields);
@@ -243,9 +251,7 @@ namespace AirPilot
                 Guard(scene,stop);
                 // Refresh geometry and guards together on the one identified
                 // checkbox, then query its name only after the guards pass.
-                fields=AncestorRequest(true);
-                fields.Add(AutomationElement.IsEnabledProperty);
-                fields.Add(AutomationElement.BoundingRectangleProperty);
+                fields=ToggleBoxRequest();
                 if(!FreshToggleBox(scene,anchor,box,fields))return false;
                 OnToggleGuideTiming(true,"front-box");
             } else {

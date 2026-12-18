@@ -34,6 +34,7 @@ namespace AirPilot
         partial void BeforeToggleClaim();
         partial void OnToggleSent();
         partial void OnToggleVerified();
+        partial void OnToggleVisual(UIElement visual,bool checking);
         partial void OnCheckboxOutcome(bool desired,bool changed);
 
         void ToggleHearing(int phrase)
@@ -261,6 +262,14 @@ namespace AirPilot
             }
         }
 
+        void ShowToggleDispatch(VoiceToggleSession s,CancellationTokenSource source)
+        {
+            if(quitting || job!=source || source.IsCancellationRequested || toggling!=s ||
+                s.Verified || !s.Intent.Claimed || !takeover.Owns(source))return;
+            s.State.Text=L("点击已发出 · 正在核实","Click sent · Verifying");
+            OnToggleVisual(s.State,true);
+        }
+
         async Task ListenForToggle(Target chosen,VoiceToggleSession s,VoiceRoute route,CancellationTokenSource source,
             string label,Desktop.ToggleBinding binding)
         {
@@ -310,7 +319,7 @@ namespace AirPilot
                             if(!takeover.Owns(source) || token.IsCancellationRequested || !s.Intent.Claim())return false;
                             OnToggleSent();
                             return true;
-                        }),stop);
+                        },()=>Dispatcher.BeginInvoke(new Action(()=>ShowToggleDispatch(s,source)))),stop);
                         CheckLiveTarget(chosen,stop);
                         // Only an unclaimed, superseded vote can return null.
                         // Keep this phrase open for fresh evidence. An unknown
@@ -325,6 +334,7 @@ namespace AirPilot
                         s.Verified=true;
                         OnToggleVerified();
                         s.State.Text=L("已核实 · 正在听完这句","Verified · Finishing this phrase");
+                        OnToggleVisual(s.State,false);
                     }
                     if(s.Final || (s.Intent.Ended && !s.Intent.Claimed))break;
                 }
@@ -336,6 +346,7 @@ namespace AirPilot
                 if(!quitting) {
                     if(s.Verified) {
                         Notice(L("已核实"+label+"。","Verified · "+label+"."));
+                        OnToggleVisual(feed.Children[feed.Children.Count-1],false);
                         if(!s.Final || !s.Confirmed)Notice(L("整句未确认这次操作，请检查结果。不会再次点击。",
                             "The full phrase did not confirm the action. Check the result. No further click will be sent."),true);
                     } else if(s.Intent.Claimed)Notice(L("未能核实结果，请检查复选框。不会重试。",

@@ -70,7 +70,7 @@ namespace AirPilot
             return (test>=1301 && test<=1345) || IsCheckboxStateCase(test) || IsListeningControlCase(test) ||
                 IsFieldEditCase(test) || IsValueCase(test) || IsHintRefreshCase(test) || IsPreviewReviewCase(test) || IsCaptionCase(test);
         }
-        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1437; }
+        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1438; }
         internal static bool IsSpokenToggle(int test)
         {
             return test==1402 || test==1410 || test==1411 || test==1417 || test==1418 ||

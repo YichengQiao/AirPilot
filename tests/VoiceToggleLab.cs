@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace AirPilot
 {
@@ -105,6 +106,10 @@ namespace AirPilot
             internal int HeardAtBound=-1;
             internal long BoundAt=-1;
             internal long Claim=-1,Provider=-1,Readback=-1,Verified=-1;
+            internal long Wpf=-1,CheckingWpf=-1;
+            internal TextBlock ReceiptLabel;
+            internal bool NoticeReceipt,Checking;
+            internal int DispatchNotices;
             internal int HeardAtClaim=-1,Checks,Claims,Calls,Readbacks,Receipts,Errors,Lost;
             internal Action Block,Bound;
         }
@@ -244,6 +249,68 @@ namespace AirPilot
             if(Interlocked.Increment(ref trace.Receipts)==1) {
                 trace.Verified=labTimer.ElapsedMilliseconds;
                 firstVerifiedMark=trace.Verified;
+            }
+        }
+
+        // A final can remove the listening card before WPF renders it. In
+        // that case observe the replacement notice, never the detached card.
+        partial void OnToggleVisual(UIElement visual,bool checking)
+        {
+            var trace=toggleTrace;
+            if(trace==null)return;
+            if(checking) {
+                if(++trace.DispatchNotices!=1 || trace.Verified>=0 || trace.Calls!=1 ||
+                    !Dispatcher.CheckAccess())Interlocked.Increment(ref trace.Errors);
+            } else if(trace.Verified<0 || trace.Wpf>=0)return;
+            var line=visual as DockPanel;
+            var label=line==null?visual as TextBlock:line.Children.OfType<TextBlock>().LastOrDefault();
+            if(label==null)return;
+            if(trace.ReceiptLabel==null) {
+                CompositionTarget.Rendering+=ToggleReceiptFrame;
+                Closed+=EndToggleReceiptFrames;
+            }
+            trace.ReceiptLabel=label;
+            trace.Checking=checking;
+            trace.NoticeReceipt=line!=null;
+        }
+
+        void EndToggleReceiptFrames(object sender,EventArgs args)
+        {
+            CompositionTarget.Rendering-=ToggleReceiptFrame;
+            Closed-=EndToggleReceiptFrames;
+            var trace=toggleTrace;
+            if(trace!=null)trace.ReceiptLabel=null;
+        }
+
+        void ToggleReceiptFrame(object sender,EventArgs args)
+        {
+            var trace=toggleTrace;
+            if(trace==null || trace.ReceiptLabel==null) { EndToggleReceiptFrames(sender,args);return; }
+            long frameAt=labTimer.ElapsedMilliseconds;
+            var label=trace.ReceiptLabel;
+            // Rendering can precede a visual update. Require the actual new
+            // glyphs in the viewport, not just a changed Text property. This
+            // measures WPF drawing, not compositor or display presentation.
+            if(!CaptionInFrame(label) || !scroller.IsAncestorOf(label))return;
+            var p=label.TranslatePoint(new Point(),scroller);
+            if(p.X< -1 || p.Y< -1 || p.X+label.ActualWidth>scroller.ActualWidth+1 ||
+                p.Y+label.ActualHeight>scroller.ActualHeight+1)return;
+            var drawing=VisualTreeHelper.GetDrawing(label);
+            if(drawing==null)return;
+            string prefix=trace.Checking?L("点击已发出","Click"):L("已核实","Ver");
+            int offset=0;
+            foreach(var run in ChoiceGlyphs(drawing)) {
+                foreach(var glyph in run.GlyphIndices) {
+                    ushort expected;
+                    if(!run.GlyphTypeface.CharacterToGlyphMap.TryGetValue(prefix[offset],out expected) ||
+                        expected==0 || glyph!=expected)return;
+                    if(++offset==prefix.Length) {
+                        if(trace.Checking)trace.CheckingWpf=frameAt;
+                        else trace.Wpf=frameAt;
+                        EndToggleReceiptFrames(sender,args);
+                        return;
+                    }
+                }
             }
         }
 
@@ -518,7 +585,41 @@ namespace AirPilot
                 ToggleWords(1,L("查看备注","Read Notes"),true,0);
                 return;
             }
-            ToggleWords(1,word,false,19200);
+            if(id==1401 || id==1412 || id==1438) {
+                // Pause only the controlled fixture before readback. A sent
+                // click is visible, but cannot produce a verified receipt.
+                var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                Desktop.ToggleTiming=stage=>{
+                    if(id==1438)trace.Timing.Enqueue(Tuple.Create(stage,labTimer.ElapsedTicks));
+                    if(stage=="dispatched" && !release.Task.Wait(3000))
+                        throw new TimeoutException("Timed out holding the first provider echo.");
+                };
+                try {
+                    ToggleWords(1,word,false,19200);
+                    await GuideWait(()=>trace.CheckingWpf>=0 || job==null,"No visible pending checkbox status.");
+                    Require(toggling==session && trace.Calls==1 && trace.DispatchNotices==1 &&
+                        trace.CheckingWpf>=trace.Provider && trace.Receipts==0 && trace.Readbacks==0 &&
+                        trace.Wpf<0 && !session.Verified && session.Intent.Claimed &&
+                        session.State.Text==L("点击已发出 · 正在核实","Click sent · Verifying"),
+                        "A pending provider update was missing or presented as verified.");
+                    if(id==1438) {
+                        var after=await CheckPin(session.Field.RuntimeKey,true,true);
+                        var moved=One(after,"checkbox",session.Field.Name);
+                        Require(moved.X>session.Field.X && trace.Calls==1 && trace.Readbacks==0 && !session.Verified,
+                            "The real checkbox did not move between dispatch and readback.");
+                    }
+                } finally { release.TrySetResult(true);if(id!=1438)Desktop.ToggleTiming=null; }
+                if(id==1438) {
+                    await GuideWait(()=>job==null && liveInputFlight==null,"The moved checkbox kept its worker.");
+                    var marks=trace.Timing.Select(t=>t.Item1).ToArray();
+                    Require(marks.Contains("echo-query") && !marks.Contains("echo-guards") &&
+                        !marks.Contains("echo-state") && trace.Stages.SequenceEqual(new[]{"bound","sent"}) &&
+                        !session.Verified && trace.Wpf<0 && trace.Receipts==0 &&
+                        LabNotices().Contains(L("未能核实结果","Unable to verify the result")),
+                        "A moved checkbox passed the echo guard or the unverified status was missing.");
+                    return;
+                }
+            } else ToggleWords(1,word,false,19200);
             if(id==1409) {
                 await GuideWait(()=>trace.Lost!=0 || job==null,"No real toggle before losing the response.");
                 Require(trace.Lost==1 && session.Intent.Claimed,"A failure before dispatch masked the missing response.");
@@ -526,6 +627,14 @@ namespace AirPilot
                 return;
             }
             await GuideWait(()=>trace.Receipts!=0 || job==null,"No provisional checkbox result.",7500);
+            if(id==1401 || id==1412) {
+                await GuideWait(()=>trace.Wpf>=0 || job==null,"No verified checkbox frame.");
+                string verified=session.State.Text;
+                ShowToggleDispatch(session,job);
+                Require(trace.Wpf>=trace.Verified && trace.Wpf>trace.CheckingWpf && trace.DispatchNotices==1 &&
+                    session.Verified && session.State.Text==verified && verified.StartsWith(L("已核实","Verified")),
+                    "A late progress callback replaced a verified checkbox status.");
+            }
             Require(toggling==session && session.Intent.Claimed && trace.Receipts==1 && trace.Calls==1 &&
                 trace.Claims==1 && trace.Readbacks==1 && decision==null && job!=null,
                 "A verified change did not wait for the utterance to finish.");
@@ -967,12 +1076,19 @@ namespace AirPilot
                 await Task.Delay(650);
                 bool success=id==1401 || id==1402 || id==1410 || id==1412 || id==1413 || (id>=1415 && id<=1418) ||
                     id==1421 || id==1428 || id==1431 || id==1433;
-                int sent=success || id==1409?1:0;
+                int sent=success || id==1409 || id==1438?1:0;
                 bool changed=sent==1 || id==1404 || id==1419;
                 Console.WriteLine("Toggle result case={0} lang={1} controls={2} checks={3} claims={4} provider_calls={5} "+
                     "readbacks={6} receipts={7} lost={8} approvals={9} stages=[{10}]",id,L("zh","en"),
                     spoken?"synthetic":"controlled",trace.Checks,trace.Claims,trace.Calls,trace.Readbacks,
                     trace.Receipts,trace.Lost,approvals,string.Join(" ",trace.Stages));
+                Console.WriteLine("Toggle render case={0} lang={1} receipt_ms={2} wpf_ms={3} receipt_to_wpf_ms={4} "+
+                    "wpf_vs_end_ms={5} source={6}",id,L("zh","en"),ToggleDelta(trace.Verified,0),ToggleDelta(trace.Wpf,0),
+                    ToggleDelta(trace.Wpf,trace.Verified),spoken?ToggleDelta(trace.Wpf,start+labSpeech.SpeechEnd):"NA",
+                    trace.Wpf<0?"none":trace.NoticeReceipt?"notice":"card");
+                Console.WriteLine("Toggle progress case={0} lang={1} notices={2} wpf_ms={3} sent_to_wpf_ms={4} "+
+                    "wpf_vs_end_ms={5}",id,L("zh","en"),trace.DispatchNotices,ToggleDelta(trace.CheckingWpf,0),
+                    ToggleDelta(trace.CheckingWpf,trace.Provider),spoken?ToggleDelta(trace.CheckingWpf,start+labSpeech.SpeechEnd):"NA");
                 // Emit timing and both recognizer results even if the actual
                 // page failed to change. Check the independent fixture before
                 // rejecting a run solely for missing its acoustic deadline.
@@ -994,7 +1110,7 @@ namespace AirPilot
                 Require(job==null && liveInputFlight==null && toggling==null && !recording && !live &&
                     !takeover.Armed && voice.CaptureReleased && overlay==null && decision==null && input.Text=="" &&
                     heardViews.Count==0 && approvals==(id==1414?0:1) && cancellations==(id==1414?1:0) &&
-                    trace.Errors==0 && trace.Claims==sent && trace.Calls==sent &&
+                    trace.Errors==0 && trace.Claims==sent && trace.Calls==sent && trace.DispatchNotices<=sent &&
                     trace.Readbacks==(success?1:0) && trace.Receipts==(success?1:0) && trace.Lost==(id==1409?1:0) &&
                     (sent==0 || trace.Checks==(id==1421?2:1)) && (session==null || session.Verified==success) &&
                     (!success || id==1413 || (session.Final && session.Confirmed)) &&
@@ -1002,6 +1118,7 @@ namespace AirPilot
                     "Unexpected checkbox action, retry, receipt or surviving permission.");
                 Require(audioError==null,audioError);
             } finally {
+                EndToggleReceiptFrames(null,EventArgs.Empty);
                 if(trace.Quick)voice.WatchQuickToggle(null);
                 Desktop.ToggleTiming=null;
                 voice.PhraseStarted-=began;

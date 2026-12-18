@@ -65,6 +65,13 @@ namespace AirPilot
         static bool TrailCandidate(Shot s,int id) { return s!=null && id==1 && complete; }
         static bool GuideVisible(Shot s,int id,CancellationToken stop) { return visible && (!s.Sensitive || compositor); }
         static NativeRect GuideRect(Shot s,Node n) { return new NativeRect { Left=n.X,Top=n.Y,Right=n.X+n.W,Bottom=n.Y+n.H }; }
+        static object ToggleBoxRequest() { return new object(); }
+        static bool FreshToggleBox(Shot s,Anchor anchor,NativeRect box,object fields)
+        {
+            var e=anchor.Element;
+            return fields!=null && e.ProcessId==s.Target.Pid && !e.IsPassword && e.IsEnabled && !e.IsOffscreen &&
+                e.ControlType==ControlType.CheckBox && box.Left==20 && box.Top==140 && box.Right==40 && box.Bottom==160;
+        }
         static IntPtr MonitorFromPoint(PointPx p,int flags) { return new IntPtr(monitor); }
         static bool SameSurface(Shot a,Shot b) { return a.Surface==b.Surface && a.Target.Title==b.Target.Title; }
         static bool SameReference(Anchor a,Anchor b) { return a.Element.GetRuntimeId().SequenceEqual(b.Element.GetRuntimeId()); }
@@ -163,10 +170,10 @@ namespace AirPilot
             } };
             approved=Snapshot();field=approved.Nodes[0];
         }
-        static Receipt Run(Func<bool> allow=null)
+        static Receipt Run(Func<bool> allow=null,Action dispatched=null)
         {
             if(binding==null)binding=CheckToggle(approved,field,lease.Token);
-            return LiveToggle(binding,lease.Token,()=>{ claims++;return allow==null || allow(); });
+            return LiveToggle(binding,lease.Token,()=>{ claims++;return allow==null || allow(); },dispatched);
         }
         static void Check(bool ok,string why)
         {
@@ -321,13 +328,40 @@ namespace AirPilot
             } };
             Check(Run().Verified && reads==3 && atRead>=3 && writes==1,"Independent capture preceded the bound echo");
             Closed();
+            foreach(Action<AutomationElement> mutate in new Action<AutomationElement>[] {
+                e=>e.IsPassword=true,e=>e.IsEnabled=false,e=>e.IsOffscreen=true,
+                e=>e.ProcessId++,e=>e.ControlType=ControlType.TreeItem
+            }) {
+                Reset(true);
+                AutomationElement selected=null;
+                change=s=>{ if(reads==1)selected=Reference(s,1).Element; };
+                int queries=0;
+                hook=stage=>{ if(stage=="sent")provider.Echo=()=>{
+                    if(++queries==1) { mutate(selected);return ToggleState.Off; }
+                    return ToggleState.On;
+                }; };
+                Check(!Run().Verified && writes==1 && claims==1 && reads==2 && queries==1,
+                    "Echo reused guard data or read a changed element");
+                Closed();
+            }
             foreach(var stale in new[]{ToggleState.Off,ToggleState.Indeterminate}) {
                 Reset();hook=stage=>{ if(stage=="sent")provider.Echo=()=>stale; };
                 Check(!Run().Verified && writes==1 && claims==1 && reads==2,"Stale or indeterminate echo accepted");
                 Closed();
             }
+            int notices=0;
+            Reset();
+            Check(Run(()=>false,()=>notices++)==null && notices==0,"A withdrawn proposal reported a click");
+            var sent=Run(dispatched:()=>{
+                notices++;
+                Check(writes==1 && reads==3 && stages.Last()=="sent","Progress arrived outside the write/read interval");
+                throw new InvalidOperationException("Dispatcher closed");
+            });
+            Check(sent.Verified && notices==1 && writes==1 && reads==4,"UI shutdown skipped readback or repeated a write");
+            Closed();
             Reset();provider.Toggle=()=>{ writes++;throw new InvalidOperationException(); };
-            Check(!Run().Verified && claims==1 && writes==1,"Provider failure retried");
+            Check(!Run(dispatched:()=>notices++).Verified && claims==1 && writes==1 && notices==1,
+                "Provider failure retried or reported a successful dispatch");
             Closed();
             Console.WriteLine("Toggle guard: {0} in-memory assertions passed.",assertions);
         }

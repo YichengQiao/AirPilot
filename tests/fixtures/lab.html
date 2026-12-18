@@ -152,6 +152,12 @@
   // control IDs only. Never log field values, persist data or make requests.
   if (/^[a-f0-9]{32}$/.test(q.get('run'))) {
     if (['1412','1418','1426'].includes(q.get('toggleVoice'))) el('pin').checked = true
+    if (q.get('toggleVoice') === '1438') {
+      el('pin').addEventListener('change', () => {
+        el('pin').parentElement.style.transform = 'translateX(32px)'
+        el('pin').parentElement.style.display = 'inline-block'
+      }, { once: true })
+    }
     const log = document.createElement('output')
     log.style.cssText = 'position:fixed;bottom:0;right:0;font-size:12px'
     log.value = 'Events'

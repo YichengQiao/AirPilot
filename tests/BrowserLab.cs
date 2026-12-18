@@ -294,7 +294,8 @@ namespace AirPilot
             if(id==710 || id==1378 || id==1382)url+="&pictureSafety=1";
             if(id==1385)url+="&renamePage=1";
             if(FixtureDesktop.IsScrollCase(id))url+="&scrollVoice="+id;
-            if(FixtureDesktop.InitiallyChecked(id) || id==1420 || (id>=1432 && id<=1434))url+="&toggleVoice="+id;
+            if(FixtureDesktop.InitiallyChecked(id) || id==1420 || (id>=1432 && id<=1434) || id==1438)
+                url+="&toggleVoice="+id;
             if(id==914)url+="&trailFocus=1";
             if(id>=118 && id<=120) url+="&mutation="+new[]{"rename","duplicate","truncate"}[id-118];
             var failures=new List<Exception>();

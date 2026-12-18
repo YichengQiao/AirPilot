@@ -12,7 +12,7 @@ param(
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
     [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1556)})][int[]]$SwitchCase,
-    [ValidateRange(1401,1437)][int[]]$VoiceToggleCase,
+    [ValidateRange(1401,1438)][int[]]$VoiceToggleCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
     [ValidateSet('auto','primary','secondary')][string]$LabMonitor='auto',

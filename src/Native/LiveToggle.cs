@@ -181,10 +181,11 @@ namespace AirPilot
             catch(Exception) { stop.ThrowIfCancellationRequested();throw ToggleChanged(); }
         }
 
-        internal static Receipt LiveToggle(ToggleBinding binding,CancellationToken stop,Func<bool> claim)
+        internal static Receipt LiveToggle(ToggleBinding binding,CancellationToken stop,Func<bool> claim,
+            Action dispatched=null)
         {
             if(binding==null)throw ToggleChanged();
-            return binding.Apply(stop,claim);
+            return binding.Apply(stop,claim,dispatched);
         }
 
         // LiveInputWork runs both calls in the process MTA. Retain the
@@ -230,12 +231,17 @@ namespace AirPilot
             void AwaitEcho(CancellationToken stop)
             {
                 var elapsed=System.Diagnostics.Stopwatch.StartNew();
+                var anchor=Reference(scene,field.Id);
+                var box=GuideRect(scene,field);
+                var fields=ToggleBoxRequest();
                 for(int i=0;i<7 && elapsed.ElapsedMilliseconds<80;i++) {
                     stop.ThrowIfCancellationRequested();
                     OnToggleTiming("echo-query");
-                    if(element.Current.IsPassword || !element.Current.IsEnabled || element.Current.IsOffscreen)
-                        throw ToggleChanged();
+                    // Reuse only the request definition. Refresh this exact
+                    // checkbox before every independent live state read.
+                    if(!FreshToggleBox(scene,anchor,box,fields))throw ToggleChanged();
                     OnToggleTiming("echo-guards");
+                    stop.ThrowIfCancellationRequested();
                     var value=pattern.Current.ToggleState;
                     OnToggleTiming("echo-state");
                     if(value==after)return;
@@ -250,7 +256,7 @@ namespace AirPilot
                 throw ToggleChanged();
             }
 
-            internal Receipt Apply(CancellationToken stop,Func<bool> claim)
+            internal Receipt Apply(CancellationToken stop,Func<bool> claim,Action dispatched)
             {
                 if(Interlocked.CompareExchange(ref state,1,0)!=0) {
                     Interlocked.Exchange(ref state,2);
@@ -282,6 +288,13 @@ namespace AirPilot
                         send();
                         OnToggleTiming("sent");
                         OnToggleStage("sent");
+                        // The provider returned. A progress notification is not
+                        // evidence of the result and must never block readback.
+                        if(dispatched!=null) {
+                            try { dispatched(); }
+                            catch(InvalidOperationException) { } // Dispatcher is shutting down.
+                            OnToggleTiming("dispatched");
+                        }
                         AwaitEcho(stop);
                         OnToggleTiming("echo");
                         ReadToggle(scene,field,after.ToString(),stop);
