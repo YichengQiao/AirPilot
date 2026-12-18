@@ -85,6 +85,7 @@ namespace AirPilot
             voice.Stopped += delegate {
                 ForgetWindowPair();
                 commandRoute=null;
+                if(job!=null && job==spokenReviewJob)CancelTask();
                 if(recording && live && takeover.Armed)takeover.Interrupt();
                 EndListeningViews();
                 hintGeneration++;
@@ -608,11 +609,17 @@ namespace AirPilot
         }
         async void Dispatch(string request, Shot previewed=null, int selectedId=0, Task<Desktop.SpeechView> heard=null,
             SpokenTurn spoken=null,GuidedRequest guided=null,int dictationId=0,Desktop.ScrollRegion scrollTarget=null,
-            int dictationCount=1,int toggleId=0)
+            int dictationCount=1,int toggleId=0,SpokenPreview review=null)
         {
             hintGeneration++;
             if(Local.StopWord(request)){Stop();return;}
-            bool fresh=guided==null && previewed==null && selectedId==0 && dictationId==0 && scrollTarget==null;
+            if(review!=null) {
+                if(!ListeningForCommands || mode!="background" || review.Sound!=voice.OnsetVersion ||
+                    !voice.CommandSession(review.Phrase))return;
+                if(review.Edit!=null)guided=new GuidedRequest { Anchor=review.Anchor,Intent=review.Edit.Field };
+                else toggleId=review.Id;
+            }
+            bool fresh=review==null && guided==null && previewed==null && selectedId==0 && dictationId==0 && scrollTarget==null;
             // A spoken correction belongs to the approval visible when that
             // phrase started. Never attach a late final to a newer review.
             var copy=!fresh?null:spoken!=null?spoken.Copy:PendingSpeech?null:PendingCopy();
@@ -621,7 +628,7 @@ namespace AirPilot
                 previous=null;
                 EndListeningViews();
             }
-            ValueReply valueReply=null;
+            ValueReply valueReply=review==null?null:review.Edit;
             bool? originalValue;
             if(fresh && SpokenCommand.ValueReply(request,out originalValue)) {
                 valueReply=spoken!=null?spoken.Value:superseding?null:PendingValue(false);
@@ -716,7 +723,7 @@ namespace AirPilot
             // An interrupted guided proposal still needs its original visibility
             // and binding checks. Capture the anchor before cancelling the card.
             var retained=correction==null?null:spoken==null?proposalAnchor:spoken.DraftAnchor;
-            if(retained!=null)guided=new GuidedRequest { Anchor=retained };
+            if(retained!=null)guided=new GuidedRequest { Anchor=retained,RevisingPreview=spoken!=null && spoken.RevisingPreview };
             if (job!=null) {
                 string draft=input.Text;
                 var running=job; CancelTask();
@@ -784,6 +791,7 @@ namespace AirPilot
             if(answer)Notice(L("已选第 "+rank+" 个，重新核对中。","Option "+rank+" selected. Checking the window again."));
             var source=new CancellationTokenSource();
             source.CancelAfter(TimeSpan.FromMinutes(4));
+            if(review!=null || valueReply!=null)spokenReviewJob=source;
             job=source; Refresh();
             try {
                 if(prefs.KeepHistory && !ephemeral && !answer && !pair){
@@ -814,7 +822,8 @@ namespace AirPilot
                 }
                 if(toggle || checkbox) {
                     await VoiceToggle(chosen,checkbox?boxName:toggleName,toggleId,actual,previewed,onset,source,
-                        checkbox?(bool?)desiredOn:null,spoken==null?0:spoken.Phrase);
+                        checkbox?(bool?)desiredOn:review==null?null:review.Desired,
+                        review!=null?review.Phrase:spoken==null?0:spoken.Phrase,review);
                     return;
                 }
                 if(scroll) {
@@ -826,7 +835,8 @@ namespace AirPilot
                     return;
                 }
                 await ProcessTask(target,request,actual,source.Token,previewed,original,correction,selectedId,onset,
-                    spoken==null?null:spoken.Original,answer || pair?available:null,guided,visual,valueReply);
+                    spoken==null?null:spoken.Original,answer || pair?available:null,guided,visual,valueReply,
+                    spoken==null?0:spoken.Phrase);
             } catch(OperationCanceledException) { previous=null; ReportInterruption(false); }
             catch(Exception e){ previous=null; Notice(Short(e.Message,380),true); }
             finally {
@@ -841,6 +851,7 @@ namespace AirPilot
                     sequenceProgress=null;
                     sequenceLength=0;
                 }
+                if(spokenReviewJob==source)spokenReviewJob=null;
                 job=null; source.Dispose(); Refresh();
                 if (IsActive) input.Focus();
             }
@@ -865,11 +876,12 @@ namespace AirPilot
         internal async Task ProcessTask(Target chosen,string request,string actionMode,CancellationToken stop,Shot previewed=null,
             Shot original=null, Step correction=null,int selectedId=0,Desktop.SpeechView onset=null,
             Desktop.SpeechView pending=null,ControlChoices choices=null,GuidedRequest guided=null,VisualRequest visual=null,
-            ValueReply valueReply=null)
+            ValueReply valueReply=null,int spokenPhrase=0)
         {
             if (valueReply==null && visual==null && guided==null && choices==null && await TrySheetRequest(chosen,request,actionMode,stop,onset)) return;
             bool driving=actionMode=="drive";
             bool preview=actionMode=="preview", guide=actionMode=="guide";
+            bool revisingPreview=preview && guided!=null && guided.RevisingPreview;
             bool requireReview=previewed!=null || choices!=null || guided!=null;
             var config=Planner.Snapshot(prefs.Profile());
             var log=new StringBuilder();
@@ -1104,7 +1116,8 @@ namespace AirPilot
                         step.Text=suggested;
                         if(guided!=null)guided.Intent=step;
                     }
-                    if(!preview && !guide && canChoose) {
+                    if(!guide && canChoose && (!preview || (mode=="preview" && spokenPhrase>0 &&
+                        choices==null && ((guided==null && correction==null) || revisingPreview) && commands.Length==1))) {
                         valueChoice=new SpokenValueChoice(heard,suggested);
                         requireReview=true;
                     }
@@ -1132,7 +1145,7 @@ namespace AirPilot
                         }
                         stop.ThrowIfCancellationRequested();
                     }
-                    bool followable=mark && node!=null && !restricted && choices==null && listItem==null &&
+                    bool followable=mark && node!=null && !restricted && !revisingPreview && choices==null && listItem==null &&
                         (guided!=null || ((step.Op=="highlight" || step.Op=="point") &&
                             (model || string.IsNullOrEmpty(step.Why)))) &&
                         GuideReply.Bind(new Step { Op="highlight" },node)!=null;
@@ -1144,6 +1157,7 @@ namespace AirPilot
                         return;
                     }
                     stop.ThrowIfCancellationRequested();
+                    if(preview && spokenPhrase>0 && Rules.Writes(step))previous=null;
                     if(mark && anchor==null)Mark(scene,step,caption,8500);
                     if(restricted)Notice(L("敏感操作需要你亲自完成。","This action needs your direct input."),true);
                     else if(guide || preview)Notice(guide?L("指引模式 · 不会操作","Guide only · no input"):L("仅预览 · 未写入","Preview only · no input"));
@@ -1153,6 +1167,8 @@ namespace AirPilot
                         previous=null;
                         var tracked=BeginGuide(scene,node,anchor,guided==null?null:guided.Hint);
                         if(guided!=null && Rules.Writes(step))OfferGuidedReview(tracked,guided,request);
+                    } else if(preview && !restricted && valueChoice!=null) {
+                        OfferSpokenPreview(scene,node,spokenPhrase,step,valueChoice);
                     } else if (preview && !restricted && Rules.Writes(step) && !live)
                     {
                         var run=Ui.Btn(L("切换到后台并重新预览","Review in Background"),()=>{
@@ -1257,7 +1273,9 @@ namespace AirPilot
                             // the dispatcher. Check again at the actual write.
                             Func<bool> editAllowed=null;
                             Action signal=null;
-                            if(onset!=null || live) {
+                            if(valueReply!=null)
+                                editAllowed=()=>voice.OnsetVersion==valueReply.Sound && voice.CommandSession(valueReply.Phrase);
+                            else if(onset!=null || live) {
                                 if(step.Op=="set" || step.Op=="append")
                                     editAllowed=()=>voice.OnsetVersion==reviewSound;
                                 else if(guided!=null)

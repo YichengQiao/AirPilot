@@ -21,6 +21,7 @@ namespace AirPilot
         internal bool SpeechHint { get; set; }
         internal int HintSerial { get; private set; }
         internal long HintPaintedAt { get; private set; }
+        internal long EditPaintedAt { get; private set; }
         internal long FollowingPaintedAt { get; private set; }
         internal bool Numbered { get; private set; }
         internal bool Following { get; private set; }
@@ -234,6 +235,7 @@ namespace AirPilot
                 dc.DrawRoundedRectangle(Brushes.White,null,new Rect(box.Left+12,box.Bottom-5,width*clickSeconds/3,2),1,1);
                 PaintedSeconds=clickSeconds;
             }
+            if(step.Op=="set" && EditPaintedAt==0)EditPaintedAt=System.Diagnostics.Stopwatch.GetTimestamp();
             if(HintSerial!=0 || Following) {
                 long now=System.Diagnostics.Stopwatch.GetTimestamp();
                 if(HintPaintedAt==0)HintPaintedAt=now;

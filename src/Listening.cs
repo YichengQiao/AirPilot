@@ -125,7 +125,7 @@ namespace AirPilot
         sealed class SpokenTurn
         {
             internal int Phrase,Sequence;
-            internal bool Interrupted,RevisingWrite,CancelPrefix;
+            internal bool Interrupted,RevisingWrite,RevisingPreview,CancelPrefix;
             internal Step Draft;
             internal ValueReply Value;
             internal GuideAnchor DraftAnchor;
@@ -152,6 +152,7 @@ namespace AirPilot
 
         void EndListeningViews()
         {
+            RetireSpokenPreview();
             ClearRevisions();
             latestHint=null;
             spokenTurn=null;
@@ -171,6 +172,7 @@ namespace AirPilot
             if(PendingSpeech && spokenTurn.CancelPrefix) { Stop();return; }
             bool overlap=PendingSpeech;
             if(detected==0)detected=System.Diagnostics.Stopwatch.GetTimestamp();
+            var preview=RetireSpokenPreview(phrase,detected);
             var early=AdjacentHint(phrase,detected);
             var revision=TakeRevision(phrase);
             var copy=overlap?null:PendingCopy(detected);
@@ -194,6 +196,11 @@ namespace AirPilot
                 turn.Draft=new Step { Op="set", Id=proposal.Id, Text=proposal.Text };
                 turn.DraftAnchor=proposalAnchor;
                 turn.Original=new Desktop.SpeechView(reviewing);
+            } else if(!overlap && job==null && preview!=null) {
+                turn.Interrupted=turn.RevisingPreview=true;
+                turn.Draft=preview.Field;
+                turn.DraftAnchor=preview.Anchor;
+                turn.Original=preview.Baseline;
             }
             if(!overlap && revision==null)turn.Value=PendingValue(true,turn.Original);
             takeover.Interrupt();

@@ -38,6 +38,7 @@ namespace AirPilot
             internal Step Intent;
             internal string OriginalValue;
             internal FieldHint Hint;
+            internal bool RevisingPreview;
         }
         GuideSession tracking;
         partial void GuideObservation(Shot sample,string reason);

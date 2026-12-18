@@ -93,7 +93,7 @@ namespace AirPilot
         }
 
         async Task VoiceToggle(Target chosen,string name,int id,string actionMode,Shot prior,
-            Desktop.SpeechView onset,CancellationTokenSource source,bool? desired,int phrase)
+            Desktop.SpeechView onset,CancellationTokenSource source,bool? desired,int phrase,SpokenPreview reviewBox)
         {
             var stop=source.Token;
             int sound=voice.OnsetVersion;
@@ -112,7 +112,14 @@ namespace AirPilot
             var fields=scene.Nodes.Where(n=>n.Role=="checkbox" && Desktop.ToggleCandidate(scene,n) &&
                 ToggleSpeech.Label(n.Name));
             Node field=null;
-            if(id>0) {
+            if(reviewBox!=null) {
+                // A state-specific preview can never turn into an open-ended
+                // voice-toggle session, or invert a state changed elsewhere.
+                var match=reviewBox.Anchor.Resolve(scene);
+                if(desired.HasValue && match!=null && match.Id==id && reviewBox.Anchor.SamePlacement(scene,match) &&
+                    reviewBox.Anchor.Unchanged(scene,match) && sound==reviewBox.Sound && voice.CommandSession(phrase))
+                    field=fields.SingleOrDefault(n=>n==match);
+            } else if(id>0) {
                 if(prior!=null && Rules.StillBound(prior,scene,new Step {Op="toggle",Id=id}))
                     field=fields.SingleOrDefault(n=>n.Id==id);
             } else if(name.Length==0 && fields.Any()) {
@@ -202,6 +209,8 @@ namespace AirPilot
             ShowLayer(Overlay.Follow(scene,field,label,actionMode=="background"?90000:60000));
             if(actionMode!="background") {
                 Notice(label+" · "+change+L("。只标注，未点击。"," · Outlined only. No click sent."));
+                if(actionMode=="preview" && mode=="preview" && phrase>0)
+                    OfferSpokenPreview(scene,field,phrase,desired:desired);
                 return;
             }
             bool claimed=false,verified=false;

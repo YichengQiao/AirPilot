@@ -36,6 +36,75 @@ namespace AirPilot
         }
         SpokenValueChoice offeredValue;
 
+        sealed class SpokenPreview
+        {
+            internal int Id,Sound,Phrase,Generation,Sequence;
+            internal GuideAnchor Anchor;
+            internal ValueReply Edit;
+            internal bool? Desired;
+            internal Button Entry;
+        }
+        SpokenPreview spokenPreview;
+        CancellationTokenSource spokenReviewJob;
+        ValueReply RetireSpokenPreview(int nextPhrase=0,long detected=0)
+        {
+            var old=spokenPreview;
+            if(old==null)return null;
+            spokenPreview=null;
+            old.Entry.IsEnabled=false;
+            feed.Children.Remove(old.Entry);
+            // Only the very next utterance may revise a painted replacement.
+            // "Change to" must never overwrite a field that was being appended to.
+            if(old.Edit==null || old.Edit.Field.Op!="set" || nextPhrase!=old.Phrase+1 ||
+                old.Sequence!=dispatchSequence || old.Generation!=voiceGeneration || mode!="preview" ||
+                old.Sound+1!=voice.OnsetVersion || !voice.CommandSession(nextPhrase) || input.Text.Length!=0 ||
+                overlay==null || !overlay.Painted || !overlay.InPlace || overlay.EditPaintedAt==0 ||
+                overlay.EditPaintedAt>detected)return null;
+            return old.Edit;
+        }
+
+        // The preview grants no input lease. Carry only the parsed edit and
+        // digests for this field, never an old UIA tree or a replayable prompt.
+        void OfferSpokenPreview(Shot scene,Node field,int phrase,Step step=null,SpokenValueChoice values=null,
+            bool? desired=null)
+        {
+            if(!ListeningForCommands || phrase<=0 || !voice.CommandSession(phrase) || input.Text.Length!=0 ||
+                overlay==null || !Desktop.TrailCandidate(scene,field.Id))return;
+            var anchor=GuideAnchor.Create(scene,field.Id);
+            if(anchor==null)return;
+            var preview=new SpokenPreview {
+                Id=field.Id,Anchor=anchor,Sound=voice.OnsetVersion,Phrase=phrase,Desired=desired,
+                Sequence=dispatchSequence,Generation=voiceGeneration
+            };
+            if(!desired.HasValue) {
+                if(step==null || values==null || !CanReviewValue(field,step,step.Text))return;
+                preview.Edit=new ValueReply {
+                    Heard=values.Heard,Suggested=values.Suggested,Mode="background",
+                    Field=new Step { Op=step.Op,Id=field.Id,Text=step.Text },Anchor=anchor,
+                    Baseline=new Desktop.SpeechView(scene,field,field.ValueHash),
+                    Sound=preview.Sound,Phrase=phrase
+                };
+            }
+            var chosen=target;
+            var button=preview.Entry=Ui.Btn(L("切换到后台并核对","Review in Background"),()=>{
+                if(spokenPreview!=preview || !preview.Entry.IsEnabled || job!=null || quitting || PendingSpeech ||
+                    !ListeningForCommands || mode!="preview" || target!=chosen || dispatchSequence!=preview.Sequence ||
+                    voiceGeneration!=preview.Generation || input.Text.Length!=0 || overlay==null ||
+                    !overlay.InPlace || !overlay.Painted || preview.Sound!=voice.OnsetVersion ||
+                    !voice.CommandSession(phrase))return;
+                RetireSpokenPreview();
+                SelectMode("background");
+                Dispatch(L("核对语音预览","Review voice preview"),review:preview);
+            },"#48467C",Ui.Ink,35,13);
+            button.Name="ReviewSpokenPreview";
+            button.HorizontalAlignment=HorizontalAlignment.Left;
+            RetireSpokenPreview();
+            spokenPreview=preview;
+            overlay.Closed+=delegate { if(spokenPreview==preview)RetireSpokenPreview(); };
+            feed.Children.Add(button.Margin(0,10,0,0));
+            Bottom();
+        }
+
         ValueReply PendingValue(bool atOnset,Desktop.SpeechView baseline=null)
         {
             var pair=offeredValue;

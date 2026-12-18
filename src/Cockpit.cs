@@ -132,6 +132,7 @@ namespace AirPilot
                 if(e.Key==Key.Enter && Keyboard.Modifiers!=ModifierKeys.Shift) { e.Handled=true; Submit(true); }
             };
             input.TextChanged += delegate {
+                if(input.Text.Length!=0)RetireSpokenPreview();
                 if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
                 if(send!=null)RefreshSend();
                 if(windowSwitch!=null && input.Text.Length!=0)HidePicker();
