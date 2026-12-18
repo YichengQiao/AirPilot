@@ -8,6 +8,8 @@ Framework 4.8. No administrator access or API key is needed for practice.
 3. Try Background in the practice window and approve the proposed change.
 4. Hold Ctrl + Alt + V, speak, then review the transcript. Press Enter to run.
    Ctrl + Alt + Space shows AirPilot. Press Esc twice to stop.
+   For continuous commands, select a window and choose Listen. Stop task
+   keeps listening and preserves your draft. End voice stops both.
 5. Try “Fill Title with Friday, then fill Notes with 10am”. Review each step
    or approve this specific plan with Run all 2. Move the mouse or type to
    interrupt. Completed changes stay in the target window.
@@ -67,6 +69,8 @@ Framework 4.8。练习模式无需管理员权限或 API 密钥。
 3. 在练习窗口尝试后台模式，核对内容再确认执行。
 4. 按住 Ctrl + Alt + V 说话，松开后核对文字，按 Enter 提交。
    Ctrl + Alt + Space 唤起窗口，连按两次 Esc 停止。
+   选好窗口后，点「持续聆听」即可连续说指令。「停止任务」会保留草稿并
+   继续聆听。点「结束聆听」可同时停止任务和收音。
 5. 试试「在标题填入周五，然后在备注填入十点」。可逐步确认，也可核对计划后
    选择「执行全部 2 步」。移动鼠标或按键会中断后续操作，已完成的修改会保留。
 6. 选定目标窗口后说「把另一个窗口的标题复制到备注」。选择来源窗口，

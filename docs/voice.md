@@ -7,13 +7,21 @@ Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”
 | Workflow | What happens |
 | --- | --- |
 | Hold to talk | Records while held, up to 60 seconds. Check or edit the transcript in the prompt field before submitting it. |
-| Voice menu → Hands-free listening | With a window selected, submits each recognized phrase until stopped. Keep Preview enabled while trying it out. Say “stop” or “停止” to cancel. Use the stop button if recognition fails. |
+| Listen or Voice menu → Hands-free listening | With a window selected, submits each recognized phrase until stopped. Start in Preview. **Stop task** keeps listening. **End voice** turns off listening and cancels the task. |
 | Voice menu → Dictate into an empty field | Choose a field and approve one phrase in Background. The destination sees drafts before the final transcript. |
 | Voice menu → Dictate two phrases | Approve both phrases for one empty field. The review tells you whether the microphone stays on between phrases. |
 | Voice menu → Voice scrolling | Approve one visible scroll area for up to 30 seconds. Pause keeps the microphone open. Stop ends the session. |
 | Voice menu → Voice toggle | Review one checkbox and one direction. Listen for one phrase for up to 20 seconds. A click may happen before the phrase ends. |
 | Voice menu → Transcribe a WAV file | Transcribes one file for review. Use 16-bit PCM, mono or stereo, 8–96 kHz, up to 60 seconds. |
 | Settings → Speak replies | Uses an installed Windows voice. Beginning a new recording interrupts playback. Listening suppresses playback so the assistant does not hear its own answer. |
+
+### Stop a task and keep listening
+
+Select a window, send or clear any draft, then click **Listen**. During a review, click **Stop task** or say “Drop this task” or “Drop the current task” on its own. You can also type the phrase and click Send. The review expires and the microphone stays on. Your selected window and any window pair stay in place. To end the task and close the microphone, click **End voice**, say “Stop” or press **Esc twice**.
+
+Try “Fill Notes with Red” in Background. Before confirming, say “Drop this task”. Then say “Fill Notes with Green”. Check the new review and approve just Green. You can also type a replacement directly and click Send or press Enter. Clicking **Stop task** leaves an unsent draft in the prompt. Clear or submit it before giving another spoken command.
+
+Speech onset can interrupt work before recognition finishes. Only a complete, standalone phrase counts as a task control. A phrase entered as a field value or spoken during dedicated dictation stays text. Completed edits stay in place, and an action already sent may finish. Check the target before retrying.
 
 ### Switch windows while listening
 
@@ -124,7 +132,7 @@ Replies referring to the mark use local rules. They do not go to the planner or 
 
 ### Ask about movement
 
-Select an Edge window with a visible, named picture in Preview or Guide. With the [local vision model](models.md#following-an-object-in-edge) enabled, ask “Track the green triangle”. Review both permissions and wait for the countdown. Ask “Did it move?” or “Where is it now?” The panel reports the current position and the direction from the start. In hands-free mode it waits for the final transcript and then a fresh picture sample. “Stop tracking” ends the picture session. Use the main Stop control to end listening too.
+Select an Edge window with a visible, named picture in Preview or Guide. With the [local vision model](models.md#following-an-object-in-edge) enabled, ask “Track the green triangle”. Review both permissions and wait for the countdown. Ask “Did it move?” or “Where is it now?” The panel reports the current position and the direction from the start. In hands-free mode it waits for the final transcript and then a fresh picture sample. “Stop tracking” ends the picture session. Choose **End voice** to end listening too.
 
 ### Correct a field while speaking
 
@@ -195,11 +203,17 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 在设置里选择中文识别，确认本机识别器中有 `zh-CN`。选中练习窗口后，按住 **Ctrl + Alt + V** 说「高亮标题」或「在备注填入明天上午十点」。松开后核对文字，按 **Enter** 提交。语音菜单也能导入 WAV。
 
-「持续聆听」会自动提交每句转写，建议先使用预览模式。说「停止」、点击停止按钮或连按两次 **Esc** 即可中止。没有系统识别包时可指定本机 Whisper 服务。转写在本机完成，提交的文字是否发送给外部模型取决于所选规划服务。
+「持续聆听」会自动提交每句转写，建议先使用预览模式。说「停止」、点「结束聆听」或连按两次 **Esc** 可同时结束任务和收音。没有系统识别包时可指定本机 Whisper 服务。转写在本机完成，提交的文字是否发送给外部模型取决于所选规划服务。
 
 持续聆听从开口到识别结束，间隔抽查所选窗口的控件。双语配置下，英文临时音频片段交给本机 SenseVoice，整句交给本机 Whisper Base.en。听不清时会提示重说或键入，识别过程中改动的目标字段不会自动覆盖。简单英文显示值的格式建议会显示在审批前，键入和引号内的原文不做这种转换。中文识别器对混合英文和字母编号的表现较弱，建议用键入接续。了解[本机识别与合成语音测试](local-speech.md)。
 
 在练习便笺里试说「在标题填入周五例会，改成周一早会」。同一条最终转写中有明确的分隔符和一次改口时，AirPilot 会保留原字段，只提议填入「周一早会」。引号内的原文、否定、疑似停止词和多条命令不会触发这项改写。停顿过长可能被听成两条独立指令，请先核对预览。
+
+## 停止任务后继续说
+
+选好窗口，先发送或清空草稿，再点输入框下方的「持续聆听」。在「后台」试说「在备注填入 Red」。先别批准，点「停止任务」或单独说「放弃当前任务」。旧确认会失效，原窗口和已建立的窗口配对会保留。接着说「在备注填入 Green」，核对后只批准 Green。也可以直接键入新指令，点发送或按 Enter 改口。
+
+点「停止任务」不会清空未发送的草稿。草稿还在时，先发送或清空再说下一条。程序在检测到开口时就能中断上一条指令，等整句转写完成后才判断是否为放弃口令。「在备注填入放弃当前任务」中的口令会作为字段值处理，专门听写时也会保留原文。已经发出的操作可能完成，请核对目标窗口再重试。
 
 ## 持续聆听时切换窗口
 
@@ -311,7 +325,7 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 
 ## 追问图中目标的位置
 
-以本机视觉配置启动，选择 Edge 窗口，切到预览或指引。在[练习页](../tests/fixtures/lab.html)说「跟随绿色三角形」。分别核准临时截取与本机模型访问，等倒计时出现后点「连续交换」。问「它移动了吗？」或「它现在在哪里？」。持续聆听时，面板会等整句转写完成，再取一帧核实。说「停止跟踪」可结束图片采样。要同时结束聆听，使用主面板的停止按钮。
+以本机视觉配置启动，选择 Edge 窗口，切到预览或指引。在[练习页](../tests/fixtures/lab.html)说「跟随绿色三角形」。分别核准临时截取与本机模型访问，等倒计时出现后点「连续交换」。问「它移动了吗？」或「它现在在哪里？」。持续聆听时，面板会等整句转写完成，再取一帧核实。说「停止跟踪」可结束图片采样。要同时结束聆听，点「结束聆听」。
 
 ## 在确认前改口
 

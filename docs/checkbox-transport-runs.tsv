@@ -1,0 +1,11 @@
+lang	case	outcome	provider_calls	readbacks	receipts	audio_ms	first_voiced_ms	second_voiced_ms	vote2_wait_ms	vote2_decode_ms	vote2_handoff_ms	vote1_vs_end_ms	vote2_vs_end_ms	ready_vs_end_ms	withdrawn_vs_end_ms	sent_vs_end_ms	echo_vs_end_ms	readback_vs_end_ms	verified_vs_end_ms	final_vs_end_ms	verified_vs_final_ms
+zh	1410	FAIL	1	1	1	1400	1225	1275	19.60	60.33	0.01	-153	-92	-76	NA	-73	-54	30	32	744	NA
+zh	1425	PASS	0	0	0	1450	0	0	NA	NA	NA	NA	NA	-154	-154	NA	NA	NA	NA	739	NA
+zh	1430	PASS	0	0	0	2250	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	755	NA
+zh	1431	PASS	1	1	1	1400	1225	1275	49.53	64.11	0.01	-124	-60	829	NA	831	845	926	927	736	191
+zh	1417	PASS	1	1	1	2450	1225	1275	35.62	67.37	0.01	-1186	-1119	-1163	-1162	-1047	-1043	-980	-978	744	NA
+en	1410	PASS	1	1	1	1100	825	975	10.88	62.59	0.00	-325	-150	-116	NA	-115	-106	-24	-23	1208	NA
+en	1425	PASS	0	0	0	1000	0	0	NA	NA	NA	NA	NA	-40	-39	NA	NA	NA	NA	1133	NA
+en	1430	PASS	0	0	0	1550	0	0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1210	NA
+en	1431	PASS	1	1	1	1100	825	975	1.84	53.71	0.01	-322	-168	1320	NA	1322	1333	1409	1410	1196	214
+en	1417	PASS	1	1	1	2300	850	1000	13.46	59.05	0.00	-1497	-1324	-1314	NA	-1312	-1290	-1210	-1209	1214	NA

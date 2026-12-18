@@ -1,0 +1,23 @@
+lang	case	outcome	first_review_ms	revoke_from_onset_ms	drop_from_end_ms	replacement_review_from_end_ms	approve_to_verified_ms	stops	spoken_stops	capture_closes	approvals	replayed_or_cancelled	events
+zh	1362	PASS	1095	100	737	908	2178	1	1	1	1	1	Events notes
+en	1362	PASS	1534	101	1199	1365	2275	1	1	1	1	1	Events notes
+zh	1363	PASS	723	NA	NA	NA	NA	1	0	1	0	1	Events
+zh	1364	PASS	316	NA	NA	NA	2192	1	0	1	1	1	Events notes
+zh	1365	PASS	NA	NA	NA	NA	NA	1	0	1	0	0	Events
+zh	1366	PASS	433	NA	NA	NA	2211	0	0	1	1	0	Events notes
+zh	1367	PASS	336	NA	NA	NA	NA	1	0	1	1	0	Events subject
+zh	1368	PASS	248	NA	NA	NA	NA	0	0	2	0	2	Events
+zh	1369	PASS	845	NA	NA	NA	NA	1	0	2	0	1	Events
+zh	1370	PASS	441	NA	NA	NA	2272	1	0	1	1	0	Events notes
+zh	1371	PASS	420	NA	NA	NA	2175	0	0	1	1	0	Events notes
+zh	1372	PASS	251	NA	NA	NA	2219	0	0	1	1	1	Events notes
+en	1363	PASS	690	NA	NA	NA	NA	1	0	1	0	1	Events
+en	1364	PASS	265	NA	NA	NA	2177	1	0	1	1	1	Events notes
+en	1365	PASS	NA	NA	NA	NA	NA	1	0	1	0	0	Events
+en	1366	PASS	418	NA	NA	NA	2129	0	0	1	1	0	Events notes
+en	1367	PASS	338	NA	NA	NA	NA	1	0	1	1	0	Events subject
+en	1368	PASS	295	NA	NA	NA	NA	0	0	2	0	2	Events
+en	1369	PASS	884	NA	NA	NA	NA	1	0	2	0	1	Events
+en	1370	PASS	396	NA	NA	NA	2120	1	0	1	1	0	Events notes
+en	1371	PASS	402	NA	NA	NA	2156	0	0	1	1	0	Events notes
+en	1372	PASS	271	NA	NA	NA	2189	0	0	1	1	1	Events notes
