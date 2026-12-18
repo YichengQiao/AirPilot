@@ -12,6 +12,7 @@ Run Qwen3-VL locally using the Vulkan build of llama.cpp. See docs/models.md.
 param(
     [Parameter(ParameterSetName='Test')][switch]$Test,
     [Parameter(ParameterSetName='Callback', Mandatory=$true)][scriptblock]$OnReady,
+    [Parameter(ParameterSetName='Callback')][switch]$TextTrial,
     [Parameter(ParameterSetName='Serve', Mandatory=$true)][switch]$Serve,
     [ValidateRange(1024,65535)][int]$Port = 18332,
     [ValidateRange(1,64)][int]$Threads = [Math]::Max(1, [Math]::Min(4, [Environment]::ProcessorCount - 1)),
@@ -81,5 +82,7 @@ if (!$Serve -and !$OnReady) {
         Test-VisionImage $Port 'Red'
     }
 }
+# The text-only comparison must not opt in to the image locator's contract.
+$modelAlias = if ($TextTrial) { 'airpilot-text-4b' } else { 'airpilot-vision' }
 & "$PSScriptRoot\LocalServer.ps1" -Lab $lab -Archive $zip -Hashes $hashes -Port $Port `
-    -Alias 'airpilot-vision' -Model $model -Projector $projector -Device $Device -Threads $Threads -OnReady $OnReady
+    -Alias $modelAlias -Model $model -Projector $projector -Device $Device -Threads $Threads -OnReady $OnReady
