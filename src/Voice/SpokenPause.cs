@@ -9,10 +9,27 @@ namespace AirPilot
         {
             CheckPause=LocalPause=SpokenCommand.CheckPause;
         }
+
+        partial void ReadAlternative(string text,byte[] pcm,Func<byte[],string> read,ref string alternative)
+        {
+            alternative=SpokenCommand.ReadDraft(text,pcm,read);
+        }
     }
 
     internal static partial class SpokenCommand
     {
+        internal static string ReadDraft(string text,byte[] pcm,Func<byte[],string> read)
+        {
+            if(pcm==null || pcm.Length==0 || pcm.Length>6*SpeechAudio.BytesPerSecond || !CanRehear(text))return null;
+            // Change the acoustic context without removing or substituting
+            // any samples. The stored recording and onset clock are unchanged.
+            const int lead=60*SpeechAudio.BytesPerSecond/1000;
+            var copy=new byte[pcm.Length+lead];
+            Buffer.BlockCopy(pcm,0,copy,lead,pcm.Length);
+            string second=read(copy);
+            return AlternateMatches(text,second)?second:null;
+        }
+
         // A punctuation boundary is enough for an explicit destination
         // change. An unpunctuated string alone never provides this evidence.
         internal static VoiceInput.Parts InlineField(string text)

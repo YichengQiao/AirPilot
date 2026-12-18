@@ -76,6 +76,10 @@ namespace AirPilot
         internal Func<string,byte[],Func<byte[],string>,Parts> CheckPause { get; set; }
         internal Parts PausedWords { get; private set; }
         internal bool UnconfirmedPause { get; private set; }
+        // Only the local command parser supplies this optional second reading.
+        // Never publish it as a partial, a second final or an executable turn.
+        internal string AlternateDraft { get; private set; }
+        partial void ReadAlternative(string text,byte[] pcm,Func<byte[],string> read,ref string alternative);
         internal event Action<int> CommandSegmentClosed;
         internal event Action<int> DictationSegmentClosed;
         internal event Action DictationCaptured;
@@ -344,7 +348,7 @@ namespace AirPilot
             },text);
         }
 
-        void Transcript(Session source,int phrase,string text,Parts parts=null,bool unconfirmedPause=false)
+        void Transcript(Session source,int phrase,string text,Parts parts=null,bool unconfirmedPause=false,string alternative=null)
         {
             ToggleResult(source,phrase,text,true,0);
             CheckDictationHalt(source,phrase,text,true);
@@ -356,8 +360,9 @@ namespace AirPilot
                 OnCommandDecode(phrase,"delivered");
                 PausedWords=parts;
                 UnconfirmedPause=unconfirmedPause;
+                AlternateDraft=alternative;
                 try { if(ready!=null)ready(phrase,value); }
-                finally { PausedWords=null;UnconfirmedPause=false; }
+                finally { PausedWords=null;UnconfirmedPause=false;AlternateDraft=null; }
                 if(final!=null && !source.Retired(phrase))final(value);
             },text);
         }
@@ -975,6 +980,30 @@ namespace AirPilot
                 }
             }
 
+            // Only after a real boundary, on the same serial local worker.
+            // Avoid retaining audio on the UI thread or extending the budget
+            // of the first recognition. Failure leaves that final untouched.
+            string RehearDraft(int number,string text,byte[] pcm)
+            {
+                if(portable==null || !screenBackground || !whisperPartials || language!="en-US" ||
+                    host.LocalPause==null || host.CheckPause!=host.LocalPause ||
+                    Finishing || Canceled || !host.CommandSession(number))return null;
+                string other=null;
+                try {
+                    host.ReadAlternative(text,pcm,clip=>{
+                        if(Finishing || Canceled || !host.CommandSession(number))return "";
+                        using(var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token)) {
+                            limit.CancelAfter(450);
+                            string value=Normalize(Decode(null,clip,limit.Token));
+                            limit.Token.ThrowIfCancellationRequested();
+                            return value;
+                        }
+                    },ref other);
+                } catch(OperationCanceledException) { cancel.Token.ThrowIfCancellationRequested();return null; }
+                catch(VoiceProblem) { return null; }
+                return other!=null && !Finishing && !Canceled && host.CommandSession(number)?other:null;
+            }
+
             Parts RecheckPause(LoopbackWhisper stt,int number,string text,byte[] audio,bool early=false,
                 Action checking=null)
             {
@@ -1118,8 +1147,9 @@ namespace AirPilot
                             bool checkedSplit=false;
                             if(parts==null)parts=RecheckPause(stt,completed,phrase,chunk,
                                 checking:()=>checkedSplit=true);
+                            string alternate=parts==null && !checkedSplit?RehearDraft(completed,phrase,inputPcm):null;
                             host.Transcript(this,completed,phrase,parts,
-                                inputPcm!=chunk && checkedSplit && parts==null);
+                                inputPcm!=chunk && checkedSplit && parts==null,alternate);
                         }
                         input.GetAwaiter().GetResult();
                         // A source failure or manual finish is not a second

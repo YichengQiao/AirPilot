@@ -1832,6 +1832,128 @@ internal static partial class VoiceTests
         }
     }
 
+    enum DraftCase
+    {
+        Match, ChangedTail, OtherField, OtherValue, Capitalization, Punctuation, Negative,
+        Unavailable, Timeout, Cancel, Retire, Valid, Denial, Compound, NoParser, Custom,
+        NoGrant, NoPartials, Chinese, Single, Dictation
+    }
+
+    static void PortableDraft(DraftCase kind)
+    {
+        const int frame=1600;
+        const string good="Fill title with red.";
+        string original=kind==DraftCase.Valid?good:kind==DraftCase.Denial?"Do not fill title with red.":
+            kind==DraftCase.Compound?"Fhll title with red and click Save.":"Fhll title with red.";
+        string second=kind==DraftCase.OtherField?"Fill notes with red.":
+            kind==DraftCase.OtherValue?"Fill title with blue.":kind==DraftCase.Capitalization?"Fill title with Red.":
+            kind==DraftCase.Punctuation?"Fill title with red":kind==DraftCase.Negative?"Don't fill title with red.":good;
+        bool single=kind==DraftCase.Single,dictate=kind==DraftCase.Dictation,command=!single && !dictate;
+        bool granted=kind!=DraftCase.NoGrant,partials=kind!=DraftCase.NoPartials;
+        bool predict=command && granted && partials,changed=kind==DraftCase.ChangedTail;
+        bool reread=predict && kind!=DraftCase.NoParser && kind!=DraftCase.Custom && kind!=DraftCase.Chinese &&
+            kind!=DraftCase.Valid && kind!=DraftCase.Denial && kind!=DraftCase.Compound;
+        bool cancel=kind==DraftCase.Cancel,retire=kind==DraftCase.Retire;
+        string language=kind==DraftCase.Chinese?"zh-CN":"en-US";
+        string expected=kind==DraftCase.Match || changed?good:null;
+        // One nonzero quiet frame and six voiced frames avoid ordinary hint
+        // requests. Include the exact short-start context and full 650 ms tail.
+        var source=PauseFrames(-1,6).Concat(new byte[13*frame]).ToArray();
+        var lead=new byte[command && granted && language=="en-US"?3*frame:0];
+        var guess=lead.Concat(source).ToArray();
+        if(changed)source[source.Length-1]=1;
+        var actual=lead.Concat(source).ToArray();
+        var padded=new byte[60*32].Concat(actual).ToArray();
+        var reads=new ConcurrentQueue<byte[]>();
+        var seen=new List<string>();
+        int bad=0,lateCanceled=0;
+        using(var ui=new BlockingCollection<Action>())
+        using(var sources=new BlockingCollection<Action<byte[]>>())
+        using(var predicted=new ManualResetEvent(false))
+        using(var entered=new ManualResetEvent(false))
+        using(var left=new ManualResetEvent(false))
+        using(var finish=new ManualResetEvent(false))
+        using(var input=new VoiceInput((send,stop,live)=>{
+            sources.Add(send);
+            Check(finish.WaitOne(20000),"Stalled alternate draft source");
+        }) {Language=language,Model="sensevoice",Post=ui.Add,
+            LocalDictationPreviews=granted,WhisperPartials=partials}) {
+            if(kind!=DraftCase.NoParser)input.UseLocalPauseCheck();
+            if(kind==DraftCase.Custom)input.CheckPause=(text,pcm,decode)=>{Interlocked.Increment(ref bad);return null;};
+            input.PredecodeCompletedProbe=()=>predicted.Set();
+            input.PortableTranscribe=(pcm,locale,token)=>{
+                if(locale!=language || !token.CanBeCanceled || token.IsCancellationRequested)Interlocked.Increment(ref bad);
+                reads.Enqueue((byte[])pcm.Clone());
+                if(!pcm.SequenceEqual(padded))return original;
+                entered.Set();
+                try {
+                    if(kind==DraftCase.Unavailable)throw new VoiceProblem("Unavailable second read");
+                    if(cancel || kind==DraftCase.Timeout) {
+                        if(token.WaitHandle.WaitOne(3000))Interlocked.Increment(ref lateCanceled);
+                        // Even a plausible answer returned after cancellation is stale.
+                    }
+                    return second;
+                } finally {left.Set();}
+            };
+            input.CommandSegmentClosed+=id=>seen.Add("closed "+id);
+            input.PhrasePartial+=(id,text)=>seen.Add("partial");
+            input.PhraseMissed+=id=>seen.Add("miss");
+            input.PhraseReady+=(id,text)=>{
+                Check(input.AlternateDraft==expected && input.PausedWords==null && !input.UnconfirmedPause,
+                    "Incorrect or cross-routed alternate draft "+kind);
+                seen.Add("ready "+id+" "+text);
+            };
+            input.Final+=text=>{
+                Check(input.AlternateDraft==null,"Alternate escaped PhraseReady "+kind);
+                seen.Add("final "+text);
+            };
+            input.Error+=text=>seen.Add("error");
+            input.Stopped+=()=>seen.Add("stopped");
+            try {
+                if(dictate)input.StartDictation(CancellationToken.None);else input.Start(!single);
+                Action<byte[]> send;
+                Check(sources.TryTake(out send,5000),"Missing alternate draft source "+kind);
+                for(int pos=0;pos<source.Length;pos+=frame) {
+                    if(pos==source.Length-frame) {
+                        if(predict)Check(predicted.WaitOne(5000) && reads.Count==1 && reads.First().SequenceEqual(guess),
+                            "Missing prediction or premature second read "+kind);
+                        Check(reads.Count==(predict?1:0) && !entered.WaitOne(0) && ui.Count==0 && input.AlternateDraft==null,
+                            "Unclosed speech triggered an alternate or publication "+kind);
+                    }
+                    var block=new byte[frame];
+                    Buffer.BlockCopy(source,pos,block,0,frame);
+                    send(block);
+                }
+                if(command) {
+                    Next(ui)();
+                    Check(seen.SequenceEqual(new[]{"closed 1"}) && input.AlternateDraft==null,
+                        "Draft preceded the real boundary "+kind);
+                    seen.Clear();
+                } else finish.Set();
+                if(cancel) {
+                    Check(entered.WaitOne(5000) && ui.Count==0,"No pending second read to cancel");
+                    input.Cancel();
+                } else {
+                    var deliver=Next(ui);
+                    Check(input.AlternateDraft==null,"Queued alternate visible outside callback "+kind);
+                    if(retire)Check(input.RetireCommands(input.OnsetVersion,1),"Could not retire queued draft");
+                    deliver();
+                }
+                finish.Set();
+                Next(ui)();
+                var events=cancel || retire?new[]{"stopped"}:
+                    new[]{"ready "+(single?0:1)+" "+original,"final "+original,"stopped"};
+                Check(seen.SequenceEqual(events) && input.AlternateDraft==null && ui.Count==0 &&
+                    SpinWait.SpinUntil(()=>input.CaptureReleased,5000),"Wrong original delivery "+kind+" / "+string.Join(", ",seen));
+                if(reread)Check(left.WaitOne(5000),"Missing second read "+kind);
+                var calls=reads.ToArray();
+                Check(bad==0 && lateCanceled==(cancel || kind==DraftCase.Timeout?1:0) &&
+                    calls.Length==1+(changed?1:0)+(reread?1:0) && calls[changed?1:0].SequenceEqual(actual) &&
+                    (!reread || calls.Last().SequenceEqual(padded)),"Incorrect PCM, route or cancellation "+kind);
+            } finally { finish.Set(); }
+        }
+    }
+
     static void SharedPredictions()
     {
         var work=new WhisperQueue(predictOnShared:true);
@@ -1856,6 +1978,8 @@ internal static partial class VoiceTests
     static void PortableChecks()
     {
         PortableLead();
+        foreach(DraftCase kind in Enum.GetValues(typeof(DraftCase)))PortableDraft(kind);
+        Console.WriteLine("PASS offline alternate draft PCM, boundary, callback scope, cancellation and fallback");
         PortableCorrection(false,false);
         PortableCorrection(true,false);
         PortableCorrection(false,true);

@@ -10,6 +10,7 @@ namespace AirPilot
     internal sealed partial class Cockpit
     {
         Button transcriptEdit;
+        FrameworkElement transcriptCard;
         Func<int,long,ValueReply> recoverField;
         long recoveryUntil;
 
@@ -26,12 +27,62 @@ namespace AirPilot
             if(old==null)return;
             transcriptEdit=null;
             old.IsEnabled=false;
-            feed.Children.Remove(old);
+            transcriptCard.IsEnabled=false;
+            feed.Children.Remove(transcriptCard);
+            transcriptCard=null;
+        }
+
+        // Neither reading is a command. In particular, do not carry a value
+        // to the next utterance or let either version enter command history.
+        void OfferAlternateDraft(SpokenTurn turn,string original,string other)
+        {
+            if(!ListeningForCommands || !voice.CommandSession(turn.Phrase) || picker)return;
+            // Opening is only created for an independent preview/background
+            // utterance, without a guide, choice, overlap or earlier fill.
+            bool show=turn.Opening!=null && turn.Opening.Pair==null && turn.Opening.Window==target &&
+                turn.Opening.Route==commandRoute && turn.Early==null && turn.Value==null && turn.Change==null &&
+                turn.Copy==null && turn.Draft==null && previous==null && windowPair==null &&
+                job==null && decision==null && prefs.Provider=="local" && offlineVoice!=null &&
+                offlineVoice.Available && !offlineChinese && voice.Language=="en-US" &&
+                voice.PortableTranscribe!=null && voice.PortableTranscribe.Target==offlineVoice &&
+                SpokenCommand.AlternateMatches(original,other);
+            previous=null;
+            lastTyped="";
+            EndListeningViews();
+            if(compact)Compact(false);
+            status.Text=L("请核对转写","Review the transcript");
+            if(show)feed.Children.Clear();
+            else Notice(L("没听清整句。请重说或编辑转写。","Please repeat the command or edit the transcript."),true);
+            OfferTranscriptEdit(original,turn.Phrase,alternate:show?other:null);
+        }
+
+        static TextBlock DraftLine(string words)
+        {
+            var line=Ui.Wrap("",14,Ui.Ink);
+            int end=words.IndexOf(' ');
+            line.Inlines.Add(new System.Windows.Documents.Run(words.Substring(0,end)) {
+                FontWeight=FontWeights.SemiBold,Foreground=Ui.B(Ui.Violet)
+            });
+            line.Inlines.Add(new System.Windows.Documents.Run(words.Substring(end)));
+            System.Windows.Automation.AutomationProperties.SetName(line,words);
+            return line.Margin(0,0,10,0);
+        }
+
+        FrameworkElement TranscriptChoices(string original,Button first,string other,Button second)
+        {
+            var rows=new StackPanel();
+            rows.Children.Add(Ui.Wrap(L("两版都可能听错。请核对动作、字段和内容。可以用 Please 开头重说整句，或选一版编辑后按 Enter 发送。",
+                "Both drafts may be wrong. Check the action, field and value. Repeat the full request starting with “Please”, or edit a draft and press Enter to send."),13,Ui.Soft));
+            rows.Children.Add(Ui.LineUp(null,first,DraftLine(original)).Margin(0,8,0,0));
+            rows.Children.Add(Ui.LineUp(null,second,DraftLine(other)).Margin(0,6,0,0));
+            var card=Ui.Box(rows,"#191D2E",12,Ui.Line);
+            card.Padding=new Thickness(11,9,11,10);
+            return card;
         }
 
         // The composer gets text only. A single explicit set may also supply
         // its literal value to the next utterance, never a guessed target.
-        void OfferTranscriptEdit(string text,int phrase,Shot scene=null,Desktop.SpeechView origin=null)
+        void OfferTranscriptEdit(string text,int phrase,Shot scene=null,Desktop.SpeechView origin=null,string alternate=null)
         {
             if(phrase<=0 || !ListeningForCommands || !voice.CommandSession(phrase) ||
                 input.Text.Length!=0 || draftChangedAt>=voice.DetectedAt || !SpokenCommand.CanEdit(text))return;
@@ -41,20 +92,30 @@ namespace AirPilot
             var chosen=target;
             var pair=windowPair;
             Button entry=null;
-            entry=Ui.Btn(L("编辑转写","Edit transcript"),()=>{
-                if(transcriptEdit!=entry || !entry.IsEnabled || !feed.Children.Contains(entry) ||
+            Action<string> edit=valueToEdit=>{
+                if(transcriptEdit!=entry || !entry.IsEnabled || !feed.Children.Contains(transcriptCard) ||
                     job!=null || decision!=null || PendingSpeech || quitting || picker || !ListeningForCommands ||
                     target!=chosen || windowPair!=pair || generation!=voiceGeneration || serial!=dispatchSequence ||
                     draftChangedAt!=draft || input.Text.Length!=0 || !voice.RetireCommands(audio,phrase))return;
                 previous=null;
                 EndListeningViews();
-                input.Text=text;
+                input.Text=valueToEdit;
                 input.CaretIndex=input.Text.Length;
                 input.Focus();
                 status.Text=L("请修改转写后按 Enter 发送","Edit the transcript, then press Enter to send");
-            },Ui.Panel,Ui.Violet,34,13);
+            };
+            entry=Ui.Btn(L("编辑转写","Edit transcript"),()=>edit(text),Ui.Panel,Ui.Violet,34,13);
             transcriptEdit=entry;
             entry.Name="EditTranscript";
+            if(alternate!=null) {
+                var second=Ui.Btn(L("编辑另一版","Edit alternative"),()=>edit(alternate),Ui.Panel,Ui.Violet,34,13);
+                second.Name="EditAlternative";
+                transcriptCard=TranscriptChoices(text,entry,alternate,second);
+                feed.Children.Add(transcriptCard.Margin(0,8,0,4));
+                Bottom();
+                return;
+            }
+            transcriptCard=entry;
             string label=null;
             string value=scene!=null && origin!=null && Desktop.CompleteControlTree(scene) &&
                 (mode=="preview" || mode=="background")?SpokenCommand.UnmatchedValue(text,out label):null;

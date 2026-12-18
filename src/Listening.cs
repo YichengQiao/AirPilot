@@ -333,6 +333,14 @@ namespace AirPilot
                     Stop();return;
                 }
             }
+            // A second reading is only available during this final callback.
+            // A disputed older phrase cannot verify a hint or seed a change
+            // in the next one, even if the new onset is already queued.
+            string alternate=voice.AlternateDraft;
+            if(alternate!=null && (!PendingSpeech || turn.Phrase!=phrase || !voice.CommandSession(phrase))) {
+                TakeSpeechView(phrase);
+                return;
+            }
             // A delayed final can supply a literal to the adjacent turn or
             // attest to a hint. It can never dispatch its own request.
             Task<Desktop.SpeechView> earlier;
@@ -348,7 +356,7 @@ namespace AirPilot
                 return;
             }
             var label=fieldHint;
-            bool promote=PendingSpeech && !turn.Typed && turn.Phrase==phrase && input.Text.Length==0 && job==null &&
+            bool promote=alternate==null && PendingSpeech && !turn.Typed && turn.Phrase==phrase && input.Text.Length==0 && job==null &&
                 VisibleHint(label,System.Diagnostics.Stopwatch.GetTimestamp()) && label.Phrase==phrase &&
                 SpokenField.Names(text,label.NameStamp);
             var heard=TakeSpeechView(phrase,promote);
@@ -362,6 +370,10 @@ namespace AirPilot
                 return;
             }
             if(HandleTaskStop(original,false,phrase))return;
+            if(alternate!=null) {
+                OfferAlternateDraft(turn,original,alternate);
+                return;
+            }
             if(HandleWindowReturn(original,false,phrase))return;
             turn.Transcript=original;
             if(!voice.UnconfirmedPause && turn.Opening!=null && heard.Status==TaskStatus.RanToCompletion && heard.Result!=null) {

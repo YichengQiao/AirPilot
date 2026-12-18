@@ -97,6 +97,35 @@ namespace AirPilot
             } catch(RegexMatchTimeoutException) { return false; }
         }
 
+        // Qualify only one simple English clause with an unrecognized
+        // opening. Do not turn a partial, a stop or a correction into a draft.
+        internal static bool CanRehear(string text)
+        {
+            if(!CanEdit(text) || text.Length>128)return false;
+            try {
+                var match=Regex.Match(text,@"\A(?<first>[a-z]{2,16}) (?<field>[a-z][a-z0-9 ]{0,47}?) "+
+                    @"(?:with|to) (?<literal>[a-z0-9][a-z0-9 ]{0,47}[.]?)\z",Options,TimeSpan.FromMilliseconds(60));
+                if(!match.Success || Ambiguous.IsMatch(text) || ExtraAction.IsMatch(text))return false;
+                if(Regex.IsMatch(text,@"\b(?:dont|doesnt|wont|cant|do|avoid|skip|please|except|without|refuse|reject|"+
+                    @"prevent|deny|end|dismiss|ignore|finish|only|leave|remove|clear|erase|replace|put|write|enter|"+
+                    @"run|execute|select|turn|disable|enable|start|scroll|close|read|show|find|go|move|edit)\b",
+                    Options,TimeSpan.FromMilliseconds(60)))return false;
+                return QuickLiteral(match.Groups["first"].Value) && ExplicitField(match.Groups["field"].Value) &&
+                    QuickLiteral(match.Groups["literal"].Value);
+            } catch(RegexMatchTimeoutException) { return false; }
+        }
+
+        internal static bool AlternateMatches(string text,string second)
+        {
+            string name,value;
+            if(!CanRehear(text) || !QuickFill(second,out name,out value))return false;
+            int first=text.IndexOf(' '),next=second.IndexOf(' ');
+            // Compare the actual strings, including capitalization, numbers
+            // and punctuation. Never splice the two readings together.
+            return first>0 && next>0 &&
+                string.Equals(text.Substring(first),second.Substring(next),StringComparison.Ordinal);
+        }
+
         internal static string QuickValue(string text)
         {
             if(!CanEdit(text) || text.Length>96)return null;
