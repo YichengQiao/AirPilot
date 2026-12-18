@@ -66,6 +66,12 @@ The button disappears when you start typing, speak again, change mode, unpair th
 
 If you see the one-minute prompt, you can keep a short value and name the correct field in your very next phrase. For example, after “Fill Color with Red” on a form with no Color field, say **“Use Notes instead”**. Wait for the new preview or review. This works for an explicit local fill or set command in Preview or Background. If the verb was misheard, the field was protected or the minute has elapsed, edit the transcript or repeat the full instruction.
 
+### Review two English drafts
+
+In Preview or Background, an independent English fill command can produce two drafts while continuous listening is on. The offline recognizer reads the same complete utterance a second time with extra leading silence. AirPilot highlights the different first words only when the remaining text matches exactly. **Both versions can be wrong.** Check the field and value, including case, numbers and punctuation.
+
+Say the entire request again, for example “Please fill Title with Red”, to replace both drafts. Or select **Edit transcript** or **Edit alternative**. Check the exact text in the prompt and press **Enter** to submit it. Choosing a draft does not submit, approve or save it to history. Neither version supplies the value for a follow-up. [Windows measurements and counterexamples](parity.md#英文填写口令的复听与重说)
+
 ### Correct a request before the preview appears
 
 Say “Fill Notes with Green”, pause briefly, then say **“Use Title instead”**. The intended result is Green in Title. To change only the text, try **“Change to Gold”** as the second phrase. Wait for the revised preview before saying **“Review this step”**. Confirm the highlighted field and exact spelling before approving.

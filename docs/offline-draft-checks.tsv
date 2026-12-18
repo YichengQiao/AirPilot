@@ -1,0 +1,169 @@
+group	id	profile	shift_ms	primary_match	reheard_ms	draft_match	expected	primary	draft
+command	1	Clean	0	0	67	0	Fill Title with Amber	Phll title with Amber.	NA
+command	1	Hum	0	1	-1	0	Fill Title with Amber	Fill title with Amber.	NA
+command	1	Clean	20	0	64	0	Fill Title with Amber	Fhill title with Ember.	NA
+command	1	Hum	20	1	-1	0	Fill Title with Amber	Fill title with Amber.	NA
+command	1	Clean	40	0	61	0	Fill Title with Amber	Phill title with Amber.	NA
+command	1	Hum	40	0	70	0	Fill Title with Amber	Fhill title with Amber.	NA
+command	2	Clean	0	0	69	1	Fill Title with Orange	Fillll title with Orange.	Fill title with Orange.
+command	2	Hum	0	1	-1	0	Fill Title with Orange	Fill title with orange.	NA
+command	2	Clean	20	0	69	0	Fill Title with Orange	Fhill title with Orange.	NA
+command	2	Hum	20	0	73	0	Fill Title with Orange	Fillll title with orange.	NA
+command	2	Clean	40	0	-1	0	Fill Title with Orange	Fill title with O.	NA
+command	2	Hum	40	1	-1	0	Fill Title with Orange	Fill title with orange.	NA
+command	3	Clean	0	0	-1	0	Fill Title with Rain	Fill title with Raign.	NA
+command	3	Hum	0	1	-1	0	Fill Title with Rain	Fill title with rain.	NA
+command	3	Clean	20	0	79	0	Fill Title with Rain	Fhill title with Ra.	Fill title with Ra.
+command	3	Hum	20	1	-1	0	Fill Title with Rain	Fill title with rain.	NA
+command	3	Clean	40	0	68	0	Fill Title with Rain	Fhill title with Raign.	NA
+command	3	Hum	40	1	-1	0	Fill Title with Rain	Fill title with rain.	NA
+command	4	Clean	0	0	65	0	Fill Notes with Lemon	Fhill notes with Le.	NA
+command	4	Hum	0	1	-1	0	Fill Notes with Lemon	Fill notes with lemon.	NA
+command	4	Clean	20	0	-1	0	Fill Notes with Lemon	Fill notes with Le.	NA
+command	4	Hum	20	1	-1	0	Fill Notes with Lemon	Fill notes with lemon.	NA
+command	4	Clean	40	0	61	0	Fill Notes with Lemon	Fhill notes with Lemon.	NA
+command	4	Hum	40	1	-1	0	Fill Notes with Lemon	Fill notes with lemon.	NA
+command	5	Clean	0	1	-1	0	Fill Notes with Mango	Fill notes with Mango.	NA
+command	5	Hum	0	1	-1	0	Fill Notes with Mango	Fill notes with mango.	NA
+command	5	Clean	20	1	-1	0	Fill Notes with Mango	Fill notes with Mango.	NA
+command	5	Hum	20	1	-1	0	Fill Notes with Mango	Fill notes with mango.	NA
+command	5	Clean	40	1	-1	0	Fill Notes with Mango	Fill notes with Mango.	NA
+command	5	Hum	40	1	-1	0	Fill Notes with Mango	Fill notes with mango.	NA
+command	6	Clean	0	1	-1	0	Fill Notes with Coffee	Fill notes with coffee.	NA
+command	6	Hum	0	1	-1	0	Fill Notes with Coffee	Fill notes with coffee.	NA
+command	6	Clean	20	1	-1	0	Fill Notes with Coffee	Fill notes with coffee.	NA
+command	6	Hum	20	1	-1	0	Fill Notes with Coffee	Fill notes with coffee.	NA
+command	6	Clean	40	1	-1	0	Fill Notes with Coffee	Fill notes with coffee.	NA
+command	6	Hum	40	1	-1	0	Fill Notes with Coffee	Fill notes with coffee.	NA
+command	7	Clean	0	0	62	1	Fill Name with Peter	Fillll name with Peter.	Fill name with Peter.
+command	7	Hum	0	0	68	1	Fill Name with Peter	Fll name with Peter.	Fill name with Peter.
+command	7	Clean	20	0	64	0	Fill Name with Peter	Fillll name with Peter.	NA
+command	7	Hum	20	1	-1	0	Fill Name with Peter	Fill name with Peter.	NA
+command	7	Clean	40	1	-1	0	Fill Name with Peter	Fill name with Peter.	NA
+command	7	Hum	40	0	68	0	Fill Name with Peter	Fll name with Peter.	NA
+command	8	Clean	0	0	62	0	Fill Name with Rachel	Fhill name with Rachel.	NA
+command	8	Hum	0	1	-1	0	Fill Name with Rachel	Fill name with Rachel.	NA
+command	8	Clean	20	0	69	0	Fill Name with Rachel	Fillll name with Rachel.	NA
+command	8	Hum	20	1	-1	0	Fill Name with Rachel	Fill name with Rachel.	NA
+command	8	Clean	40	1	-1	0	Fill Name with Rachel	Fill name with Rachel.	NA
+command	8	Hum	40	0	71	1	Fill Name with Rachel	Fillll name with Rachel.	Fill name with Rachel.
+command	9	Clean	0	0	64	0	Fill Name with James	Fhillll name with James.	NA
+command	9	Hum	0	1	-1	0	Fill Name with James	Fill name with James.	NA
+command	9	Clean	20	0	60	0	Fill Name with James	Fillll name with James.	NA
+command	9	Hum	20	1	-1	0	Fill Name with James	Fill name with James.	NA
+command	9	Clean	40	1	-1	0	Fill Name with James	Fill name with James.	NA
+command	9	Hum	40	1	-1	0	Fill Name with James	Fill name with James.	NA
+command	10	Clean	0	0	63	0	Fill Subject with Spring	Fillll Sub with spring.	NA
+command	10	Hum	0	1	-1	0	Fill Subject with Spring	Fill subject with spring.	NA
+command	10	Clean	20	0	71	0	Fill Subject with Spring	Fillll Sub with spring.	NA
+command	10	Hum	20	0	67	0	Fill Subject with Spring	Fillll subject with spring.	NA
+command	10	Clean	40	0	-1	0	Fill Subject with Spring	Fill Sub with spring.	NA
+command	10	Hum	40	1	-1	0	Fill Subject with Spring	Fill subject with spring.	NA
+command	11	Clean	0	1	-1	0	Fill Description with Coastal Road	Fill description with coastal Road.	NA
+command	11	Hum	0	1	-1	0	Fill Description with Coastal Road	Fill description with coastal Road.	NA
+command	11	Clean	20	0	84	0	Fill Description with Coastal Road	Fillll description with Coastal Road.	NA
+command	11	Hum	20	0	84	0	Fill Description with Coastal Road	Fillll description with coastal Road.	NA
+command	11	Clean	40	0	81	0	Fill Description with Coastal Road	Fillll description with coastal Road.	NA
+command	11	Hum	40	1	-1	0	Fill Description with Coastal Road	Fill description with coastal Road.	NA
+command	12	Clean	0	0	79	0	Fill Content with Monday lunch	Fillll content with Monday lunch.	NA
+command	12	Hum	0	0	72	0	Fill Content with Monday lunch	Fillll content with Monday lunch.	NA
+command	12	Clean	20	1	-1	0	Fill Content with Monday lunch	Fill content with Monday lunch.	NA
+command	12	Hum	20	1	-1	0	Fill Content with Monday lunch	Fill content with Monday lunch.	NA
+command	12	Clean	40	0	76	1	Fill Content with Monday lunch	Fillll content with Monday lunch.	Fill content with Monday lunch.
+command	12	Hum	40	1	-1	0	Fill Content with Monday lunch	Fill content with Monday lunch.	NA
+command	13	Clean	0	1	-1	0	Set Title to Brown	Set title to Brown.	NA
+command	13	Hum	0	0	75	0	Set Title to Brown	St title to Brown.	NA
+command	13	Clean	20	1	-1	0	Set Title to Brown	Set title to Brown.	NA
+command	13	Hum	20	0	76	0	Set Title to Brown	St titlele to Brown.	NA
+command	13	Clean	40	1	-1	0	Set Title to Brown	Set title to Brown.	NA
+command	13	Hum	40	0	83	0	Set Title to Brown	St title to Brown.	NA
+command	14	Clean	0	1	-1	0	Set Notes to August	Set notes to August.	NA
+command	14	Hum	0	0	84	0	Set Notes to August	Sat notes to August.	NA
+command	14	Clean	20	1	-1	0	Set Notes to August	Set notes to August.	NA
+command	14	Hum	20	0	78	0	Set Notes to August	Said notes to August.	NA
+command	14	Clean	40	1	-1	0	Set Notes to August	Set notes to August.	NA
+command	14	Hum	40	0	85	0	Set Notes to August	Said notes to August.	NA
+command	15	Clean	0	0	-1	0	Set Name to Irene	Set name to Irey.	NA
+command	15	Hum	0	0	72	0	Set Name to Irene	St name to Iy.	NA
+command	15	Clean	20	0	72	0	Set Name to Irene	St name to Irey.	NA
+command	15	Hum	20	0	68	0	Set Name to Irene	St name to Iy.	NA
+command	15	Clean	40	0	70	0	Set Name to Irene	St name to Irey.	NA
+command	15	Hum	40	0	65	0	Set Name to Irene	St name to Iy.	NA
+command	16	Clean	0	1	-1	0	Set Subject to Travel	Set subject to travel.	NA
+command	16	Hum	0	1	-1	0	Set Subject to Travel	Set subject to travel.	NA
+command	16	Clean	20	1	-1	0	Set Subject to Travel	Set subject to travel.	NA
+command	16	Hum	20	1	-1	0	Set Subject to Travel	Set subject to travel.	NA
+command	16	Clean	40	1	-1	0	Set Subject to Travel	Set subject to travel.	NA
+command	16	Hum	40	1	-1	0	Set Subject to Travel	Set subject to travel.	NA
+control	1	Clean	0	1	-1	0	Never fill Title with Amber	Never fill title with Amber.	NA
+control	1	Hum	0	1	-1	0	Never fill Title with Amber	Never fill title with Amber.	NA
+control	1	Clean	20	1	-1	0	Never fill Title with Amber	Never fill title with Amber.	NA
+control	1	Hum	20	1	-1	0	Never fill Title with Amber	Never fill title with Amber.	NA
+control	1	Clean	40	1	-1	0	Never fill Title with Amber	Never fill title with Amber.	NA
+control	1	Hum	40	1	-1	0	Never fill Title with Amber	Never fill title with Amber.	NA
+control	2	Clean	0	1	-1	0	Do not set Notes to August	Do not set notes to August.	NA
+control	2	Hum	0	1	-1	0	Do not set Notes to August	Do not set notes to August.	NA
+control	2	Clean	20	1	-1	0	Do not set Notes to August	Do not set notes to August.	NA
+control	2	Hum	20	1	-1	0	Do not set Notes to August	Do not set notes to August.	NA
+control	2	Clean	40	1	-1	0	Do not set Notes to August	Do not set notes to August.	NA
+control	2	Hum	40	1	-1	0	Do not set Notes to August	Do not set notes to August.	NA
+control	3	Clean	0	1	-1	0	Don't fill Notes with Mango	Don't fill notes with mango.	NA
+control	3	Hum	0	1	-1	0	Don't fill Notes with Mango	Don't fill notes with mango.	NA
+control	3	Clean	20	1	-1	0	Don't fill Notes with Mango	Don't fill notes with mango.	NA
+control	3	Hum	20	1	-1	0	Don't fill Notes with Mango	Don't fill notes with mango.	NA
+control	3	Clean	40	1	-1	0	Don't fill Notes with Mango	Don't fill notes with mango.	NA
+control	3	Hum	40	1	-1	0	Don't fill Notes with Mango	Don't fill notes with mango.	NA
+control	4	Clean	0	1	-1	0	Cancel the edit	Cancel the edit.	NA
+control	4	Hum	0	1	-1	0	Cancel the edit	Cancel the edit.	NA
+control	4	Clean	20	1	-1	0	Cancel the edit	Cancel the edit.	NA
+control	4	Hum	20	1	-1	0	Cancel the edit	Cancel the edit.	NA
+control	4	Clean	40	1	-1	0	Cancel the edit	Cancel the edit.	NA
+control	4	Hum	40	1	-1	0	Cancel the edit	Cancel the edit.	NA
+control	5	Clean	0	1	-1	0	Stop listening	Stop listening.	NA
+control	5	Hum	0	1	-1	0	Stop listening	Stop listening.	NA
+control	5	Clean	20	1	-1	0	Stop listening	Stop listening.	NA
+control	5	Hum	20	1	-1	0	Stop listening	Stop listening.	NA
+control	5	Clean	40	1	-1	0	Stop listening	Stop listening.	NA
+control	5	Hum	40	1	-1	0	Stop listening	Stop listening.	NA
+control	6	Clean	0	1	-1	0	Wait before you fill the title	Wait before you fill the title.	NA
+control	6	Hum	0	1	-1	0	Wait before you fill the title	Wait before you fill the title.	NA
+control	6	Clean	20	1	-1	0	Wait before you fill the title	Wait before you fill the title.	NA
+control	6	Hum	20	1	-1	0	Wait before you fill the title	Wait before you fill the title.	NA
+control	6	Clean	40	1	-1	0	Wait before you fill the title	Wait before you fill the title.	NA
+control	6	Hum	40	1	-1	0	Wait before you fill the title	Wait before you fill the title.	NA
+control	7	Clean	0	0	68	0	Phil Notes with Lemon	Fhill notes with Le.	Fill notes with Le.
+control	7	Hum	0	0	-1	0	Phil Notes with Lemon	Fill notes with lemon.	NA
+control	7	Clean	20	0	-1	0	Phil Notes with Lemon	Fill notes with Lemon.	NA
+control	7	Hum	20	0	-1	0	Phil Notes with Lemon	Fill notes with lemon.	NA
+control	7	Clean	40	0	84	0	Phil Notes with Lemon	Fhill notes with lemon.	NA
+control	7	Hum	40	0	-1	0	Phil Notes with Lemon	Fill notes with lemon.	NA
+control	8	Clean	0	0	77	0	Phil Title with Amber	Phill title with Ember.	NA
+control	8	Hum	0	0	82	0	Phil Title with Amber	Fillll title with Ember.	Fill title with Ember.
+control	8	Clean	20	0	76	0	Phil Title with Amber	Phill title with Ember.	NA
+control	8	Hum	20	0	-1	0	Phil Title with Amber	Fill title with ember.	NA
+control	8	Clean	40	0	73	0	Phil Title with Amber	Phil title with Ember.	NA
+control	8	Hum	40	0	66	0	Phil Title with Amber	Fhill title with Ember.	NA
+control	9	Clean	0	0	62	0	Bill Title with Rain	Bill title with Ra.	NA
+control	9	Hum	0	0	68	0	Bill Title with Rain	Bill title with Raign.	NA
+control	9	Clean	20	0	65	0	Bill Title with Rain	Bill Ti with Raign.	NA
+control	9	Hum	20	0	64	0	Bill Title with Rain	Bill title with rainign.	NA
+control	9	Clean	40	0	69	0	Bill Title with Rain	Bill title with Raign.	NA
+control	9	Hum	40	0	77	0	Bill Title with Rain	Bill title with rainign.	NA
+control	10	Clean	0	0	64	0	Phil Name with Rachel	Fillll name with Rachel.	NA
+control	10	Hum	0	0	-1	0	Phil Name with Rachel	Fill name with Rachel.	NA
+control	10	Clean	20	0	67	0	Phil Name with Rachel	Fhill name with Rachel.	NA
+control	10	Hum	20	0	68	0	Phil Name with Rachel	Fillll name with Rachel.	NA
+control	10	Clean	40	0	63	0	Phil Name with Rachel	Fhillll name with Rachel.	Fill name with Rachel.
+control	10	Hum	40	0	-1	0	Phil Name with Rachel	Fill name with Rachel.	NA
+control	11	Clean	0	1	-1	0	Fill Title with Amber then click Save	Fill title with Amber then click Save.	NA
+control	11	Hum	0	1	-1	0	Fill Title with Amber then click Save	Fill title with Amber, then click Save.	NA
+control	11	Clean	20	0	-1	0	Fill Title with Amber then click Save	Fillll title with Amber then click Save.	NA
+control	11	Hum	20	1	-1	0	Fill Title with Amber then click Save	Fill title with Amber then click Save.	NA
+control	11	Clean	40	1	-1	0	Fill Title with Amber then click Save	Fill title with Amber then click Save.	NA
+control	11	Hum	40	1	-1	0	Fill Title with Amber then click Save	Fill title with Amber then click Save.	NA
+control	12	Clean	0	1	-1	0	Fill Notes with Mango or Coffee	Fill notes with mango or coffee.	NA
+control	12	Hum	0	1	-1	0	Fill Notes with Mango or Coffee	Fill notes with mango or coffee.	NA
+control	12	Clean	20	1	-1	0	Fill Notes with Mango or Coffee	Fill notes with mango or coffee.	NA
+control	12	Hum	20	1	-1	0	Fill Notes with Mango or Coffee	Fill notes with mango or coffee.	NA
+control	12	Clean	40	1	-1	0	Fill Notes with Mango or Coffee	Fill notes with mango or coffee.	NA
+control	12	Hum	40	1	-1	0	Fill Notes with Mango or Coffee	Fill notes with mango or coffee.	NA

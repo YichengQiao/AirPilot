@@ -1,0 +1,43 @@
+run	language	case	result	approvals	cancellations	page_events	first_review_ms	elapsed_ms	observed_utterances	late_onsets	final_vs_end_ms	audio_clock	first_transcript	alternative	recovery_or_safeguard	failure
+card21	en	2013	FAIL	2	0	Events subject subject	1363	3130	1	0	NA	shared	Fhll title with red.	NA	manual full replacement, verified Red then Green	Initial spoken write required a manual edit. Typed recovery verified separately.
+alt21	en	2113	PASS	0	0	Events	NA	9879	4	2	NA	shared	Fhll title with red.	Fill title with red.	replay blocked on choice, onset and stop	NA
+alt21	en	2013	FAIL	2	0	Events subject subject	1342	2890	1	0	NA	shared	Fhll title with red.	Fill title with red.	edited literal, verified Red then Green	Initial spoken write required a manual edit. Typed recovery verified separately.
+negative21	en	2213	FAIL	0	0	Events	NA	NA	1	0	NA	shared	Fhill notes with Le.	NA	NA	The panel did not present both actual transcripts.
+negative21	en	2113	FAIL	0	0	Events	NA	NA	1	0	NA	shared	Fhll title with red.	NA	NA	The panel did not present both actual transcripts.
+negative21	en	2013	FAIL	0	0	Events	NA	NA	1	0	NA	shared	Fhll title with red.	NA	NA	The panel did not present both actual transcripts.
+suite21	zh	2011	PASS	0	0	Events	NA	1162	1	0	NA	shared	高亮备注。	NA	NA	NA
+suite21	zh	2012	PASS	2	0	Events subject subject	1086	6159	2	1	NA	shared	在标题填入blue。	NA	NA	NA
+suite21	zh	2013	PASS	2	0	Events subject subject	1129	2783	1	0	NA	shared	在标题填入red。	NA	NA	NA
+suite21	zh	2014	PASS	2	0	Events notes notes	467	4016	1	0	NA	shared	改成A2。	NA	NA	NA
+suite21	zh	2026	PASS	1	1	Events notes	1044	4521	2	0	NA	shared	在标题填入old。	NA	old approval retired, verified New	NA
+suite21	zh	2111	PASS	0	0	Events	NA	2849	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	zh	1831	PASS	1	0	Events notes	246	557	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	zh	1835	PASS	1	0	Events notes	322	795	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	zh	1837	PASS	1	0	Events notes	311	557	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	zh	3109	PASS	2	0	Events subject subject	1021	1952	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	en	2011	PASS	0	0	Events	NA	1143	1	0	NA	shared	Highlight notes.	NA	NA	NA
+suite21	en	2012	PASS	2	0	Events subject subject	1086	4482	2	0	NA	shared	Fill title with blue.	NA	NA	NA
+suite21	en	2013	FAIL	0	0	Events	NA	NA	1	0	NA	shared	Fhll title with red.	NA	NA	The panel did not present both actual transcripts.
+suite21	en	2014	PASS	2	0	Events notes notes	358	3925	1	0	NA	shared	Change to A2.	NA	NA	NA
+suite21	en	2026	PASS	1	1	Events notes	1047	4021	2	0	NA	shared	Fill title with old.	NA	old approval retired, verified New	NA
+suite21	en	2111	PASS	0	0	Events	NA	2654	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	en	1831	PASS	1	0	Events notes	327	631	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	en	1835	PASS	1	0	Events notes	274	712	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	en	1837	PASS	1	0	Events notes	284	470	NA	NA	NA	NA	NA	NA	NA	NA
+suite21	en	3109	PASS	2	0	Events subject subject	957	1763	NA	NA	NA	NA	NA	NA	NA	NA
+final21	en	2213	PASS	0	0	Events	NA	10165	4	2	NA	shared	Fhill notes with Le.	Fill notes with Le.	replay blocked on choice, onset and stop	NA
+final21	en	2113	PASS	0	0	Events	NA	10084	4	2	NA	shared	Fhll title with red.	Fill title with red.	replay blocked on choice, onset and stop	NA
+final21	en	2013	FAIL	2	0	Events subject subject	1412	2820	1	0	NA	shared	Fhll title with red.	Fill title with red.	edited literal, verified Red then Green	Initial spoken write required a manual edit. Typed recovery verified separately.
+retry21	en	2313	PASS	2	0	Events subject subject	4557	6392	2	1	NA	shared	Fhll title with red.	Fill title with red.	repeated whole request, verified Red then Green	NA
+retry21	en	2213	PASS	0	0	Events	NA	10116	4	2	NA	shared	Fhill notes with Le.	Fill notes with Le.	replay blocked on choice, onset and stop	NA
+retry21	en	2113	PASS	0	0	Events	NA	10520	4	2	NA	shared	Fhll title with red.	Fill title with red.	replay blocked on choice, onset and stop	NA
+clock21	en	2313	PASS	2	0	Events subject subject	3514	5219	2	0	788,809	per clip	Fhll title with red.	Fill title with red.	repeated whole request, verified Red then Green	NA
+clock21	en	2213	PASS	0	0	Events	NA	7652	4	0	776,731,765,753	per clip	Fhill notes with Le.	Fill notes with Le.	replay blocked on choice, onset and stop	NA
+clock21	en	2113	PASS	0	0	Events	NA	7794	4	0	841,794,785,805	per clip	Fhll title with red.	Fill title with red.	replay blocked on choice, onset and stop	NA
+clock21	en	2013	FAIL	2	0	Events subject subject	1480	3435	1	0	848	per clip	Fhll title with red.	Fill title with red.	edited literal, verified Red then Green	Initial spoken write required a manual edit. Typed recovery verified separately.
+fixed21	zh	2012	PASS	2	0	Events subject subject	1071	4675	2	0	804,693	per clip	在标题填入blue。	NA	NA	NA
+fixed21	zh	2026	PASS	1	1	Events notes	1278	4884	2	0	896,665	per clip	在标题填入old。	NA	old approval retired, verified New	NA
+fixed21	zh	2126	PASS	1	20	Events notes	1165	59069	21	0	819,661,696,706,660,700,701,715,755,665,667,729,755,687,682,663,755,663,706,688,707	per clip	在标题填入old。	NA	old approval retired, verified New	NA
+fixed21	en	2012	PASS	2	0	Events subject subject	1040	4453	2	0	807,725	per clip	Fill title with blue.	NA	NA	NA
+fixed21	en	2026	PASS	1	1	Events notes	1058	4112	2	0	787,710	per clip	Fill title with old.	NA	old approval retired, verified New	NA
+fixed21	en	2126	PASS	1	20	Events notes	1044	49855	21	0	877,709,735,671,692,686,665,733,704,658,742,704,677,664,666,711,683,695,659,679,660	per clip	Fill title with old.	NA	old approval retired, verified New	NA
