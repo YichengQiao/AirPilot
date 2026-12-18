@@ -31,6 +31,22 @@ namespace AirPilot
                 return true;
             }
         }
+        // Share the transport hook, never the toggle evidence or its timing.
+        // Both native languages use a single serial preview/final decoder.
+        internal bool WatchScrollTransport(Action<string,int,int> observe)
+        {
+            lock(gate) {
+                if(observe==null) { toggleTransport=null;return true; }
+                var watched=active;
+                if(watched==null || watched.Freeze==null || watched.ToggleEvidence!=null ||
+                    PortableTranscribe==null || watched.LatestPhrase!=0)return false;
+                toggleTransport=(source,stage,voiced,bytes)=>{
+                    if(source==watched && Volatile.Read(ref source.LatestPhrase)==1 && voiced>0)
+                        observe(stage,voiced,bytes);
+                };
+                return true;
+            }
+        }
         partial void OnToggleTransport(Session source,string stage,int voiced,int bytes)
         {
             var observe=toggleTransport;

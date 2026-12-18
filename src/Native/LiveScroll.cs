@@ -167,12 +167,10 @@ namespace AirPilot
             static string Branch(Shot scene,Frame frame,AutomationElement source,string documentKey,
                 CancellationToken stop,out AutomationElement document)
             {
-                var fields=new CacheRequest { TreeScope=TreeScope.Element };
-                fields.Add(AutomationElement.ProcessIdProperty);
+                // Match the RawViewWalker used below, including ancestors
+                // that are absent from Control View. Read each element anew.
+                var fields=AncestorRequest(true);
                 fields.Add(AutomationElement.NativeWindowHandleProperty);
-                fields.Add(AutomationElement.IsPasswordProperty);
-                fields.Add(AutomationElement.IsOffscreenProperty);
-                fields.Add(AutomationElement.ControlTypeProperty);
                 string parentKey=null;
                 document=null;
                 var item=source.GetUpdatedCache(fields);

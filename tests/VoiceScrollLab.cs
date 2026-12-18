@@ -50,6 +50,15 @@ namespace AirPilot
         int firstVoiceEnd,secondVoiceEnd,lastVoiceEnd;
         bool heardResume,extraBeforeResume,extraBeforeFinal;
 
+        sealed class ScrollTransportTrace
+        {
+            internal bool Fine;
+            internal PrefixMark First,Second;
+            internal readonly System.Collections.Concurrent.ConcurrentQueue<PrefixMark> Marks=
+                new System.Collections.Concurrent.ConcurrentQueue<PrefixMark>();
+        }
+        ScrollTransportTrace scrollTransport;
+
         partial void OnScrollHeard(int phrase,string word,bool final)
         {
             lock(scrollVoteGate) {
@@ -60,20 +69,76 @@ namespace AirPilot
                     if(word==firstScrollWord && directionFinal<0)directionFinal=at;
                     return;
                 }
+                var trace=scrollTransport;
+                PrefixMark delivered=null;
+                if(trace!=null) {
+                    delivered=new PrefixMark { Tick=labTimer.ElapsedTicks,Stage="delivery",Voiced=voice.ScrollVoiced };
+                    trace.Marks.Enqueue(delivered);
+                }
                 if(firstScrollDispatch!=null || directionFinal>=0)return;
                 int voiced=voice.ScrollVoiced;
                 if(word!=firstScrollWord) {
                     firstVote=secondVote=-1;
                     firstVoiceEnd=secondVoiceEnd=0;
+                    if(trace!=null)trace.First=trace.Second=null;
                 } else if(voiced>lastVoiceEnd && firstVote<0) {
                     firstVote=at;firstVoiceEnd=voiced;
+                    if(trace!=null)trace.First=delivered;
                 }
                 // Long commands can yield several identical updates. Retain
                 // the first adjacent pair until an unrecognized tail or change.
                 else if(voiced>lastVoiceEnd && secondVote<0) {
                     secondVote=at;secondVoiceEnd=voiced;
+                    if(trace!=null)trace.Second=delivered;
                 }
                 lastVoiceEnd=Math.Max(lastVoiceEnd,voiced);
+            }
+        }
+
+        // Resolve only after the run. A queue entry can be superseded before
+        // decoding, but a returned result cannot be replaced in the dispatcher
+        // FIFO. Closing the first segment invalidates its entire undelivered
+        // suffix. Never search forwards for a later same-voiced result.
+        void ReportScrollTransport(int id,ScrollTransportTrace trace)
+        {
+            var samples=new List<PrefixTimes>();
+            var returned=new Queue<PrefixTimes>();
+            PrefixTimes current=null,first=null,second=null;
+            int last=-1;
+            string problem=null;
+            foreach(var mark in trace.Marks) {
+                if(mark.Stage=="queue") {
+                    samples.Add(new PrefixTimes { Queued=mark });
+                } else if(mark.Stage=="begin") {
+                    Predicate<PrefixTimes> key=p=>p.Queued.Voiced==mark.Voiced && p.Queued.Bytes==mark.Bytes;
+                    int at=samples.FindLastIndex(key);
+                    if(current!=null || at<=last || samples.FindIndex(last+1,key)!=at ||
+                        samples[at].Queued.Tick>mark.Tick) { problem="ambiguous_begin";break; }
+                    current=samples[at];last=at;current.Begin=mark.Tick;
+                } else if(mark.Stage=="return" || mark.Stage=="error") {
+                    if(current==null || current.Queued.Voiced!=mark.Voiced || current.Queued.Bytes!=mark.Bytes ||
+                        current.Begin>mark.Tick) { problem="unmatched_return";break; }
+                    current.Returned=mark.Tick;current.Failed=mark.Stage=="error";
+                    returned.Enqueue(current);current=null;
+                } else if(mark.Stage=="delivery") {
+                    if(returned.Count==0 || returned.Peek().Queued.Voiced!=mark.Voiced ||
+                        returned.Peek().Returned>mark.Tick) { problem="unmatched_delivery";break; }
+                    var sample=returned.Dequeue();
+                    sample.Host=mark.Tick;
+                    if(trace.First==mark)first=sample;
+                    if(trace.Second==mark)second=sample;
+                }
+            }
+            if(problem!=null)Console.WriteLine("Scroll transport incomplete case={0} reason={1}",id,problem);
+            for(int i=0;i<samples.Count;i++) {
+                var p=samples[i];
+                string status=p.Begin<0?(i<last?"superseded":"unstarted"):p.Failed?"error":
+                    p.Returned<0?"inflight":p.Host<0?"undelivered":"delivered";
+                Console.WriteLine("Scroll transport case={0} lang={1} fine={2} phrase=1 seq={3} vote={4} voiced_ms={5} pcm_ms={6} "+
+                    "queue_ms={7} begin_ms={8} return_ms={9} delivery_ms={10} wait_ms={11} decode_ms={12} handoff_ms={13} status={14}",
+                    id,L("zh","en"),trace.Fine,i+1,p==first?1:p==second?2:0,p.Queued.Voiced/32,p.Queued.Bytes/32,
+                    PrefixMs(p.Queued.Tick,0),PrefixMs(p.Begin,0),PrefixMs(p.Returned,0),PrefixMs(p.Host,0),
+                    PrefixMs(p.Begin,p.Queued.Tick),PrefixMs(p.Returned,p.Begin),PrefixMs(p.Host,p.Returned),status);
             }
         }
 
@@ -559,6 +624,12 @@ namespace AirPilot
                     job==null && decision==null && !recording && !live && !LiveInputActive && !takeover.Armed,
                     "Unexpected offline scroll route, speech evidence, approval or stop.");
             } finally {
+                if(scrollTransport!=null) {
+                    voice.WatchScrollTransport(null);
+                    var trace=scrollTransport;
+                    scrollTransport=null;
+                    if(job==null && !recording && scrolling==null)ReportScrollTransport(offlineCase,trace);
+                }
                 voice.PhraseStarted-=began;voice.PhrasePartial-=hint;voice.PhraseReady-=ready;voice.Error-=failed;
                 Console.WriteLine("Offline scroll case={0} lang={1} source={2} starts={3} partials={4} finals={5} "+
                     "errors={6} stop={7} released={8} provider_calls={9} verified={10} events=[{11}]",id,L("zh","en"),
@@ -660,6 +731,12 @@ namespace AirPilot
                 Require(job!=null && scrolling==session && OfflineRouteMatches(offlineVoice) && offlineVoice.Available &&
                     scrollSends==0 && Volatile.Read(ref Desktop.ScrollProviderCalls)==0,
                     "The approved offline route was not selected before the first phrase.");
+                if(synthesized) {
+                    var trace=new ScrollTransportTrace { Fine=voice.FineScroll };
+                    if(voice.WatchScrollTransport((stage,voiced,bytes)=>trace.Marks.Enqueue(new PrefixMark {
+                        Tick=labTimer.ElapsedTicks,Stage=stage,Voiced=voiced,Bytes=bytes
+                    })))scrollTransport=trace;
+                }
             }
             if(id==834 || id==840 || id==841) { await StationaryScrollAudio(session,id);return; }
             if(synthesized) {
