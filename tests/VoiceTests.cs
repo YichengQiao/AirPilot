@@ -14,6 +14,19 @@ using System.Threading;
 using System.Threading.Tasks;
 using AirPilot;
 
+namespace AirPilot
+{
+    public sealed partial class VoiceInput
+    {
+        internal Action PredecodeCompletedProbe;
+        partial void OnPredecodeCompleted()
+        {
+            var completed=PredecodeCompletedProbe;
+            if(completed!=null)completed();
+        }
+    }
+}
+
 internal static class VoiceTests
 {
     static void Check(bool value, string message)
@@ -187,7 +200,7 @@ internal static class VoiceTests
     }
 
     static void Reply(TcpListener listener, bool redirect, string locale = "zh-CN", string transcript = "确认测试",
-        string model="whisper-1", Action beforeReply=null)
+        string model="whisper-1", Action beforeReply=null,byte[] expectedPcm=null)
     {
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
         var pending = listener.AcceptTcpClientAsync();
@@ -202,8 +215,8 @@ internal static class VoiceTests
             string line;
             while (!String.IsNullOrEmpty(line = reader.ReadLine()))
             {
-                if(model=="sensevoice") Check(!line.StartsWith("Authorization:",StringComparison.OrdinalIgnoreCase),
-                    "A key reached the hint service.");
+                if(model=="sensevoice" || expectedPcm!=null) Check(!line.StartsWith("Authorization:",StringComparison.OrdinalIgnoreCase),
+                    "A key reached an unkeyed local recognizer.");
                 if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
                     length = Int32.Parse(line.Split(':')[1]);
                 if (line.StartsWith("Expect:", StringComparison.OrdinalIgnoreCase))
@@ -219,6 +232,11 @@ internal static class VoiceTests
             Check(payload.Contains("RIFF") && payload.Contains("voice.wav") && payload.Contains(model)
                 && payload.Contains("\r\n" + locale.Split('-')[0] + "\r\n"), "Multipart payload");
             Check(payload.Contains("name=prompt") == (locale == "zh-CN"), "Wrong Whisper script hint");
+            if(expectedPcm!=null) {
+                // The fixture reads ISO-8859-1, mapping each request byte to one character.
+                string wave=Encoding.GetEncoding(28591).GetString(SpeechAudio.Wave(expectedPcm));
+                Check(payload.Contains(wave+"\r\n--"),"The English final client received the wrong WAV.");
+            }
             string response = "{\"text\":\"" + transcript + "\"}";
             if(beforeReply!=null)beforeReply();
             string status = redirect ? "302 Found\r\nLocation: http://127.0.0.1:" + port + "/other" : "200 OK";
@@ -1277,6 +1295,137 @@ internal static class VoiceTests
         } finally {hints.Stop();finals.Stop();}
     }
 
+    enum EarlyCase { Exact, BrokenQuiet, NoZeroPair, LastByte, Continued, Canceled, NoGrant, Failed }
+
+    static void PredecodeBoundaries()
+    {
+        var loud=Enumerable.Repeat((byte)30,1600).ToArray();
+        foreach(int speech in new[]{10,107,108}) // 107 frames plus the 13-frame tail is exactly six seconds.
+        foreach(int lastNoise in new[]{0,5,6}) {
+            int offer=0,boundary=0,quiet=0;
+            using(var detector=new SpeechSegments(true,a=>{
+                Check(boundary==0 && a.Length==(speech+13)*1600,"Unexpected final length or duplicate boundary.");
+                boundary=quiet;
+            })) {
+                detector.QuietTail+=a=>{
+                    Check(offer==0 && boundary==0 && a.Length==(speech+13)*1600,"Repeated or unbounded prediction.");
+                    offer=quiet;
+                };
+                for(int i=0;i<speech;i++)detector.Add(loud);
+                for(quiet=1;quiet<=13;quiet++) {
+                    var frame=new byte[1600];
+                    if(quiet<=lastNoise)frame[1599]=1;
+                    detector.Add(frame);
+                }
+                int expected=speech>107 || lastNoise==6?0:Math.Max(4,lastNoise+2);
+                Check(offer==expected && boundary==13,"A prediction changed the 200–350 ms window or the real boundary.");
+            }
+        }
+    }
+
+    // Keep the 50 ms source open after the speculative request. No predicted
+    // transcript may escape as a draft, command or missed utterance.
+    static void EnglishPredecode(EarlyCase kind)
+    {
+        bool more=kind==EarlyCase.Continued, cancel=kind==EarlyCase.Canceled, grant=kind!=EarlyCase.NoGrant;
+        const int frame=1600, speech=10, tail=13;
+        bool attempt=grant && kind!=EarlyCase.NoZeroPair, failed=kind==EarlyCase.Failed;
+        int cut=speech+(kind==EarlyCase.BrokenQuiet?7:4);
+        var frames=new List<byte[]>();
+        // Two frames of pre-roll, then different loud frames. The first
+        // ordinary hint is due at 500 ms, before the controlled pause.
+        for(int i=0;i<speech;i++)frames.Add(Enumerable.Repeat(i<2?(byte)0:(byte)(30+i),frame).ToArray());
+        for(int i=0;i<tail;i++)frames.Add(new byte[frame]);
+        if(kind==EarlyCase.BrokenQuiet) {
+            // A pair before 200 ms is too early. At 200 ms only the last
+            // frame is all zero. Both quiet clicks must survive in the WAV.
+            frames[speech+2][41]=1;
+            frames[speech+4][173]=1;
+        }
+        if(kind==EarlyCase.NoZeroPair)
+            for(int i=speech;i<frames.Count;i++)frames[i][17*i]=1;
+        byte[] projected=frames.SelectMany(f=>f).ToArray();
+        if(kind==EarlyCase.LastByte || !grant)frames.Last()[frame-1]=1;
+        if(more) {
+            frames.RemoveRange(cut,frames.Count-cut);
+            for(int i=0;i<2;i++)frames.Add(Enumerable.Repeat((byte)50,frame).ToArray());
+            for(int i=0;i<tail;i++)frames.Add(new byte[frame]);
+        }
+        byte[] actual=frames.SelectMany(f=>f).ToArray();
+        var hints=new TcpListener(IPAddress.Loopback,0);
+        var finals=new TcpListener(IPAddress.Loopback,0);
+        hints.Start();finals.Start();
+        try {
+            using(var decoded=new ManualResetEvent(false))
+            using(var resume=new ManualResetEvent(false))
+            using(var finish=new ManualResetEvent(false))
+            using(var events=new BlockingCollection<Action>())
+            using(var input=new VoiceInput((send,stop,live)=>{
+                Check(live,"Expected a continuous source.");
+                for(int i=0;i<cut;i++)send(frames[i]);
+                Check(resume.WaitOne(10000),"English predecode did not release capture.");
+                if(stop())return;
+                int next=cut;
+                if(more) {
+                    send(frames[next++]);send(frames[next++]);
+                    Check(finish.WaitOne(5000),"Resumed speech hint blocked capture.");
+                }
+                for(;next<frames.Count;next++)send(frames[next]);
+            }) { Language="en-US", Model="whisper-1", Key="", Endpoint="http://"+finals.LocalEndpoint,
+                HintEndpoint="http://"+hints.LocalEndpoint, WhisperPartials=true, LocalDictationPreviews=grant,
+                Post=events.Add }) {
+                var seen=new List<string>();
+                int predictions=0;
+                input.PredecodeCompletedProbe=()=>{ Interlocked.Increment(ref predictions);decoded.Set(); };
+                input.PhraseStarted+=id=>seen.Add("start "+id);
+                input.PhrasePartial+=(id,text)=>seen.Add("hint "+id+" "+text);
+                input.PhraseMissed+=id=>seen.Add("miss "+id);
+                input.PhraseReady+=(id,text)=>seen.Add("ready "+id+" "+text);
+                input.Final+=text=>seen.Add("final "+text);
+                input.Error+=text=>seen.Add("error "+text);
+                input.Stopped+=()=>seen.Add("stopped");
+                try {
+                    input.Start(true);
+                    Reply(hints,false,"en-US","First.","sensevoice");
+                    Next(events)();Next(events)();
+                    Check(seen.SequenceEqual(new[]{"start 1","hint 1 First."}),"Wrong initial provisional events.");
+                    seen.Clear();
+                    if(attempt) {
+                        Reply(finals,failed,"en-US","Predicted.",expectedPcm:projected);
+                        Check((failed || decoded.WaitOne(5000)) && events.Count==0 && input.CommandSession(1) &&
+                            !input.CaptureReleased,"A prediction was not buffered until the acoustic boundary.");
+                    }
+                    if(cancel)input.Cancel();
+                    resume.Set();
+                    if(more) {
+                        Reply(hints,false,"en-US","Continued.","sensevoice");
+                        Next(events)();
+                        Check(seen.SequenceEqual(new[]{"hint 1 Continued."}),"Resumption escaped the first phrase.");
+                        seen.Clear();finish.Set();
+                    }
+                    bool decode=!attempt || failed || !projected.SequenceEqual(actual);
+                    if(decode)Reply(finals,false,"en-US","Actual.",expectedPcm:actual);
+                    if(!cancel)Next(events)();
+                    Next(events)();
+                    string final=decode?"Actual.":"Predicted.";
+                    var expected=cancel?new[]{"stopped"}:new[]{"ready 1 "+final,"final "+final,"stopped"};
+                    Check(SpinWait.SpinUntil(()=>input.CaptureReleased,5000) && seen.SequenceEqual(expected) &&
+                        predictions==(attempt && !failed?1:0) && frames.SelectMany(f=>f).SequenceEqual(actual) &&
+                        !hints.Pending() && !finals.Pending() && events.Count==0,
+                        "Unexpected predecode, changed PCM, stale or duplicate result: "+kind+" predictions="+
+                        predictions+" "+String.Join(", ",seen));
+                } finally { resume.Set();finish.Set(); }
+            }
+        } finally { hints.Stop();finals.Stop(); }
+    }
+
+    static void EnglishPredecodeChecks()
+    {
+        PredecodeBoundaries();
+        foreach(EarlyCase kind in Enum.GetValues(typeof(EarlyCase)))EnglishPredecode(kind);
+        Console.WriteLine("PASS bounded English predecode, exact PCM reuse, changed tails, cancellation and route isolation");
+    }
+
     static void SpokenCorrections()
     {
         var shot = new Shot();
@@ -1435,6 +1584,10 @@ internal static class VoiceTests
         string path = Path.Combine(Path.GetTempPath(), "airpilot-" + Guid.NewGuid().ToString("N") + ".wav");
         try
         {
+            if(args.Length==1 && args[0]=="--predecode-only") {
+                EnglishPredecodeChecks();
+                return 0;
+            }
             if(args.Length==1 && args[0]=="--retire-only") {
                 TaskStopCheck();
                 WindowReturnCheck();
@@ -1482,6 +1635,7 @@ internal static class VoiceTests
             WhisperPreviewCheck(false, true);
             SeparateHints(false);
             SeparateHints(true);
+            EnglishPredecodeChecks();
             PrivateVoiceRoute(false);
             PrivateVoiceRoute(true);
             PrivateVoiceRoute(true, false);

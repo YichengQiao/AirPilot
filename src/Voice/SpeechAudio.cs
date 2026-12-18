@@ -155,6 +155,9 @@ namespace AirPilot
         readonly bool live;
         readonly Action<byte[]> emit, preview;
         internal event Action<long> Started;
+        // A noise gate can supply digital silence after speech. This copy
+        // never closes the phrase. Only the real 650 ms boundary can do so.
+        internal event Action<byte[]> QuietTail;
         // A checkbox command must retain its beginning, including a possible
         // negation. Stop offering hypotheses once they would omit that prefix.
         internal event Action PrefixLimitReached;
@@ -165,7 +168,8 @@ namespace AirPilot
         readonly MemoryStream speech = new MemoryStream();
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
-        bool speaking, openingScroll;
+        bool speaking, openingScroll, tailOffered;
+        const int EndSilence=650*32;
         const int RollingBytes=6*SpeechAudio.BytesPerSecond, DictationBytes=12*SpeechAudio.BytesPerSecond;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst, fullPreviewInterval;
         readonly bool fastPreview,shortFrames,quickToggle;
@@ -266,11 +270,12 @@ namespace AirPilot
             else speech.Write(pcm, 0, pcm.Length);
             if(loud)LastVoiced=(int)speech.Length;
             silence = loud ? 0 : silence + pcm.Length;
-            if (silence >= 20800 || speech.Length >= SpeechAudio.BytesPerSecond * 25)
+            if (silence >= EndSilence || speech.Length >= SpeechAudio.BytesPerSecond * 25)
             {
                 emit(speech.ToArray());
                 speech.SetLength(0);
                 LastVoiced=0;
+                tailOffered=false;
                 speaking = false;
                 openingScroll=false;
                 voiced = silence = 0;
@@ -329,6 +334,18 @@ namespace AirPilot
                 var snapshot = new byte[count + SpeechAudio.BytesPerSecond * (quick?2:shortFrames && opening?7:6) / 20];
                 Buffer.BlockCopy(speech.GetBuffer(), length - count, snapshot, 0, count);
                 preview(snapshot);
+            }
+            if(QuietTail!=null && !tailOffered && silence>=200*32 && silence<=350*32 &&
+                LastVoiced+EndSilence<=RollingBytes) {
+                // Avoid spending a second inference on normal background
+                // noise. Require the last 100 ms to be exactly zero.
+                var samples=speech.GetBuffer();
+                int length=(int)speech.Length;
+                for(int i=length-100*32;i<length;i++)if(samples[i]!=0)return;
+                var predicted=new byte[length+EndSilence-silence];
+                Buffer.BlockCopy(samples,0,predicted,0,length);
+                tailOffered=true;
+                QuietTail(predicted);
             }
         }
         internal byte[] Remaining() { return speaking && speech.Length > 0 ? speech.ToArray() : null; }

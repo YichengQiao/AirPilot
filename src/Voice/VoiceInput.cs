@@ -18,6 +18,8 @@ namespace AirPilot
         // Implemented only in the isolated browser lab. No audio or text
         // crosses this probe. Other builds omit the calls and their arguments.
         partial void OnToggleTransport(Session source,string stage,int voiced,int bytes);
+        partial void OnPredecodeCompleted();
+        partial void OnPredecodeCompared(int phrase,bool attempted,bool identical);
         public string Language { get; set; }
         public string Endpoint { get; set; }
         public string Key { get; set; }
@@ -404,7 +406,7 @@ namespace AirPilot
         sealed class Session
         {
             readonly VoiceInput host;
-            readonly bool continuous, whisperPartials, localDictationPreviews;
+            readonly bool continuous, whisperPartials, localDictationPreviews, anticipateSilence;
             internal bool Continuous { get { return continuous; } }
             internal int LatestPhrase;
             internal volatile int RetiredThrough;
@@ -454,6 +456,11 @@ namespace AirPilot
                 if (whisperPartials && language=="en-US" && model=="whisper-1" &&
                     String.IsNullOrEmpty(key) && !String.IsNullOrWhiteSpace(host.HintEndpoint) &&
                     host.HintEndpoint!=endpoint) hintEndpoint = host.HintEndpoint;
+                // Ordinary hands-free commands on the built-in bilingual
+                // route only. Keep live input and custom services unchanged.
+                anticipateSilence=continuous && file==null && dictationLimit==0 && freeze==null &&
+                    host.LocalDictationPreviews && hintEndpoint!=null && LocalAudio(hintEndpoint) && LocalAudio(endpoint) &&
+                    new Uri(hintEndpoint).Port!=new Uri(endpoint).Port;
                 if(Paired && !(host.LocalDictationPreviews && host.WhisperPartials && String.IsNullOrEmpty(key) &&
                     LocalAudio(endpoint) && (model=="sensevoice" || (language=="en-US" && model=="whisper-1" &&
                     host.HintEndpoint!=endpoint && LocalAudio(host.HintEndpoint)))))
@@ -847,6 +854,7 @@ namespace AirPilot
                     toggleControl:QuickToggle))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
+                    if(anticipateSilence)detector.QuietTail+=segments.Anticipate;
                     if(ToggleEvidence!=null)detector.PrefixLimitReached+=CloseHints;
                     Task input = Produce(detector.Add, segments.End);
                     Task hints = hintEndpoint==null ? null : Task.Run(()=>PreviewLoop(segments));
@@ -855,9 +863,21 @@ namespace AirPilot
                         bool previewFailed = false;
                         int? previewId;
                         int voiced;
-                        byte[] chunk;
-                        while ((chunk = segments.Take(cancel.Token, out previewId,out voiced)) != null)
+                        byte[] chunk,predicted=null;
+                        string prepared=null;
+                        bool speculative;
+                        while ((chunk = segments.Take(cancel.Token,out previewId,out voiced,out speculative)) != null)
                         {
+                            if(speculative) {
+                                // Same serial final worker. Never publish or
+                                // count a guess, even when it finishes early.
+                                try {
+                                    prepared=stt.Transcribe(chunk,cancel.Token,true);
+                                    predicted=chunk;
+                                    host.OnPredecodeCompleted();
+                                } catch(VoiceProblem) { predicted=null;prepared=null; }
+                                continue;
+                            }
                             if (previewId.HasValue)
                             {
                                 if (!previewFailed) previewFailed = !Hint(segments,stt,chunk,previewId.Value,voiced);
@@ -866,7 +886,14 @@ namespace AirPilot
                             // The final recording notification must precede
                             // delivery of result 2, even with a fast recognizer.
                             if(Paired && completed==1)input.GetAwaiter().GetResult();
-                            string phrase = Normalize(stt.Transcribe(chunk, cancel.Token));
+                            // Compare the entire captured phrase, including
+                            // every low-energy sample. Any difference, even a
+                            // single byte, requires a new complete decode.
+                            bool identical=predicted!=null && predicted.Length==chunk.Length && predicted.SequenceEqual(chunk);
+                            if(anticipateSilence)host.OnPredecodeCompared(completed+1,predicted!=null,identical);
+                            string phrase=Normalize(identical?prepared:stt.Transcribe(chunk,cancel.Token));
+                            predicted=null;
+                            prepared=null;
                             ++completed; // Empty responses also consume their onset.
                             if (phrase.Length > 0) host.Transcript(this,completed,phrase);
                             else host.Unclear(this,completed);

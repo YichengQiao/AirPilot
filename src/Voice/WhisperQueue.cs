@@ -9,7 +9,7 @@ namespace AirPilot
     internal sealed class WhisperQueue
     {
         readonly Queue<byte[]> finals = new Queue<byte[]>();
-        byte[] latest;
+        byte[] latest,anticipated;
         int latestVoiced;
         int phrase;
         bool done;
@@ -32,10 +32,22 @@ namespace AirPilot
             }
         }
 
+        // Only an independent final decoder can get ahead of a possible
+        // boundary. A real final always wins over unstarted work.
+        internal void Anticipate(byte[] data)
+        {
+            lock(finals) {
+                if(done || !separate || finals.Count!=0)return;
+                anticipated=data;
+                Monitor.PulseAll(finals);
+            }
+        }
+
         internal void Final(byte[] data)
         {
             lock (finals)
             {
+                anticipated=null;
                 latest = null;
                 ++phrase;
                 if (finals.Count >= 3)
@@ -50,6 +62,7 @@ namespace AirPilot
             lock (finals)
             {
                 done = true;
+                anticipated=null;
                 latest = null;
                 ++phrase;
                 Monitor.PulseAll(finals);
@@ -87,15 +100,31 @@ namespace AirPilot
 
         internal byte[] Take(CancellationToken stop, out int? previewId,out int voiced)
         {
+            // A reader unaware of predictions can never treat one as final.
+            bool speculative;
+            byte[] data;
+            do { data=Take(stop,out previewId,out voiced,out speculative); } while(speculative);
+            return data;
+        }
+
+        internal byte[] Take(CancellationToken stop,out int? previewId,out int voiced,out bool speculative)
+        {
             lock (finals)
             {
                 // Produce always signals End, including on cancellation and errors.
-                while (!done && finals.Count == 0 && (separate || latest == null)) Monitor.Wait(finals);
+                while (!done && finals.Count == 0 && anticipated==null && (separate || latest == null)) Monitor.Wait(finals);
                 stop.ThrowIfCancellationRequested();
+                speculative=false;
                 previewId = null;
                 voiced = 0;
                 if (finals.Count > 0) return finals.Dequeue();
                 if (done) return null;
+                if(anticipated!=null) {
+                    var data=anticipated;
+                    anticipated=null;
+                    speculative=true;
+                    return data;
+                }
                 previewId = phrase;
                 voiced = latestVoiced;
                 var snapshot = latest;
