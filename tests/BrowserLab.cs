@@ -157,13 +157,14 @@ namespace AirPilot
             string url=new Uri(page).AbsoluteUri+"?lang="+language+"&id=A&run="+RunId;
             if(id==0) url+="&watchScroll=1";
             if(id==332 || id==333 || id==336)url+="&driveMutation="+id;
-            if(id==722)url+="&driveMutation=333";
+            if(id==722 || id==1377)url+="&driveMutation=333";
             if(id==501 || id==509 || id==510 || id==906)url+="&guide=1";
             if(id==318) url+="&typing=1";
             if(id==217) url+="&pictureSafety=1";
             if(id>=601 && id<=612)url+="&motion=1&pictureSafety=1";
             if(id==613)url+="&motion=1&practice=1";
-            if(id==710)url+="&pictureSafety=1";
+            if(id==710 || id==1378 || id==1382)url+="&pictureSafety=1";
+            if(id==1385)url+="&renamePage=1";
             if(FixtureDesktop.IsScrollCase(id))url+="&scrollVoice="+id;
             if(FixtureDesktop.InitiallyChecked(id) || id==1420 || (id>=1432 && id<=1434))url+="&toggleVoice="+id;
             if(id==914)url+="&trailFocus=1";
@@ -328,11 +329,12 @@ namespace AirPilot
                 foreach(var item in Elements(VisualTreeHelper.GetChild(parent,i))) yield return item;
         }
 
+        string labTitleSuffix="";
         bool SameFixture(Shot s)
         {
             return s!=null && s.Target.Pid==target.Pid && s.Target.Born==target.Born &&
                 s.Target.Handle==target.Handle && s.Target.Title.Contains(labRun) &&
-                s.Nodes.Count(n=>n.Role=="document" && n.Name=="AirPilot Lab "+labRun && n.Value==labUrl)==1;
+                s.Nodes.Count(n=>n.Role=="document" && n.Name=="AirPilot Lab "+labRun+labTitleSuffix && n.Value==labUrl)==1;
         }
 
         static Node One(Shot s,string role,string name)
@@ -589,6 +591,7 @@ namespace AirPilot
                 await MoveFixture(initial,labMonitor=="primary");
             if(FixtureDesktop.IsCheckboxStateCase(id)) { await CheckboxStateLab(initial,id);return; }
             if(FixtureDesktop.IsListeningControlCase(id)) { await ListeningControlLab(initial,id);return; }
+            if(FixtureDesktop.IsFieldEditCase(id)) { await FieldEditLab(initial,id);return; }
             if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
             if(FixtureDesktop.IsToggleCase(id)) { await VoiceToggleLab(initial,id);return; }
             if(id==1211) { await SpokenHandoffLab(initial);return; }

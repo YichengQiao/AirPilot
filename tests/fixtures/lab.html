@@ -214,6 +214,13 @@
       }
       document.body.append(burst)
     }
+    if (q.get('renamePage') === '1') {
+      const rename = document.createElement('button')
+      rename.style.cssText = 'position:fixed;top:8px;right:8px'
+      rename.textContent = 'Change lab title'
+      rename.onclick = () => { document.title = 'AirPilot Lab ' + q.get('run') + ' renamed' }
+      document.body.append(rename)
+    }
     if (q.get('pictureSafety') === '1') {
       const change = document.createElement('button')
       change.style.cssText = 'position:fixed;top:5px;left:5px'

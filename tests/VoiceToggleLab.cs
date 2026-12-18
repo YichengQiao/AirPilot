@@ -45,6 +45,14 @@ namespace AirPilot
             var measure=ToggleTiming;
             if(measure!=null)measure(stage);
         }
+        static partial void OnToggleSurfaceTiming(string stage)
+        {
+            OnToggleTiming(stage);
+        }
+        static partial void OnToggleGuideTiming(bool toggle,string stage)
+        {
+            if(toggle)OnToggleTiming(stage);
+        }
         internal static volatile Action<string> ToggleProbe;
         static partial void OnToggleStage(string stage)
         {
@@ -271,7 +279,7 @@ namespace AirPilot
                     One(changed,"checkbox",session.Field.Name).RuntimeKey==session.Field.RuntimeKey,
                     "The original document, field or binding was lost during the external change.");
                 var row=rowCase?CheckToggleRow(id,scene,changed,session.Field):null;
-                if(rowCase)Desktop.ToggleTiming=stage=>trace.Timing.Enqueue(Tuple.Create(stage,labTimer.ElapsedMilliseconds));
+                if(rowCase)Desktop.ToggleTiming=stage=>trace.Timing.Enqueue(Tuple.Create(stage,labTimer.ElapsedTicks));
                 release.TrySetResult(true);
                 if(id==1433) {
                     await GuideWait(()=>trace.Receipts!=0 || job==null,"No verified change beside the adjacent row.",7000);
@@ -456,6 +464,49 @@ namespace AirPilot
                 .ToString("F2",System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        // The signature worker and the raw ancestry walk overlap. Keep their
+        // spans separate and report only the actual wait after the walk.
+        void ReportToggleChecks(int id,ToggleTrace trace)
+        {
+            var marks=trace.Timing.ToArray();
+            int pass=0,attempt=0;
+            bool sent=false;
+            for(int i=0;i<marks.Length;i++) {
+                string first=marks[i].Item1;
+                if(first=="sent")sent=true;
+                bool echo=first=="echo-query";
+                if(!echo && first!="names")continue;
+                var times=new Dictionary<string,long>();
+                for(int j=i;j<marks.Length;j++) {
+                    string key=marks[j].Item1;
+                    if(j>i && (key==first || key=="begin"))break;
+                    times[key]=marks[j].Item2;
+                    if(key==(echo?"echo":"visible"))break;
+                }
+                Func<string,string,string> ms=(from,to)=>{
+                    long a,b;
+                    return times.TryGetValue(from,out a) && times.TryGetValue(to,out b)?PrefixMs(b,a):"NA";
+                };
+                if(echo) {
+                    Console.WriteLine("Toggle echo case={0} lang={1} attempt={2} query_ms={3} guards_ms={4} state_ms={5} wait_ms={6}",
+                        id,L("zh","en"),++attempt,ms(first,"echo-state"),ms(first,"echo-guards"),
+                        ms("echo-guards","echo-state"),ms("echo-sleep","echo-awake"));
+                    continue;
+                }
+                Console.WriteLine("Toggle visibility case={0} lang={1} pass={2} phase={3} total_ms={4} "+
+                    "setup_ms={5} dispatch_ms={6} signature_ms={7} ancestry_ms={8} tab_owner_ms={9} leaf_ms={10} "+
+                    "parents_ms={11} join_ms={12} surface_ms={13} selected_url_ms={14} front_clear_ms={15} "+
+                    "front_box_ms={16} name_ms={17} point_ms={18} window_ms={19} back_box_ms={20} back_clear_ms={21}",
+                    id,L("zh","en"),++pass,sent?"post":"pre",ms(first,"visible"),ms(first,"proof-start"),
+                    ms("proof-start","trust-start"),ms("trust-start","trust-end"),ms("ancestry-start","ancestry-end"),
+                    ms("ancestry-start","tab-owned"),ms("tab-owned","leaf-owned"),ms("leaf-owned","ancestry-end"),
+                    ms("ancestry-end","proof-joined"),ms("proof-joined","surface-checked"),
+                    ms("surface-checked","page-checked"),ms("page-checked","front-clear"),ms("front-clear","front-box"),
+                    ms("front-box","name-checked"),ms("name-checked","point-checked"),ms("point-checked","window-checked"),
+                    ms("window-checked","back-box"),ms("back-box","visible"));
+            }
+        }
+
         // Join after capture. The single preview worker returns and dispatches
         // synchronously before taking another item. Distinguish quiet previews
         // with equal voiced offsets by their actual padded request lengths.
@@ -527,6 +578,21 @@ namespace AirPilot
                 "An extended or compound phrase started a native checkbox request.");
         }
 
+        static int ToggleLead(int id) { return id==1435?18:id==1436?20:0; }
+
+        static byte[] ToggleAudio(int id,bool chinese,string phrase)
+        {
+            var raw=SpokenDesktop.Synthesize(chinese,phrase);
+            int lead=ToggleLead(id);
+            if(lead==0)return raw;
+            // The offline N4 probe used 618/620 ms. Its first 600 ms are
+            // whole 25 ms idle frames, already supplied by the live source.
+            int bytes=lead*SpeechAudio.BytesPerSecond/1000;
+            var shifted=new byte[bytes+raw.Length];
+            Buffer.BlockCopy(raw,0,shifted,bytes,raw.Length);
+            return shifted;
+        }
+
         string ToggleAudioError(int id,ToggleTrace trace,long start,long onset,int starts,int version)
         {
             ReportToggleTransport(id,trace,start);
@@ -537,7 +603,7 @@ namespace AirPilot
             long end=start+labSpeech.SpeechEnd;
             ToggleObservation a=null,b=null,last=null,veto=null;
             int progress=0,finals=0;
-            bool matchingFinal=false,box=false;
+            bool matchingFinal=false,needsEnding=false;
             for(int i=0;i<trace.Heard.Count;i++) {
                 var sample=trace.Heard[i];
                 string word=ToggleSpeech.Control(sample.Text,label,!sample.Final);
@@ -553,11 +619,11 @@ namespace AirPilot
                     last=sample;finals++;matchingFinal=word==expected;continue;
                 }
                 if(i>=trace.HeardAtClaim)continue;
-                if(word!=expected) { a=b=null;box=false; }
+                if(word!=expected) { a=b=null;needsEnding=false; }
                 else if(sample.Voiced>progress) {
-                    if(sample.Text.IndexOf("box",StringComparison.OrdinalIgnoreCase)>=0)box=true;
+                    if(ToggleIntent.NeedsEnding(sample.Text))needsEnding=true;
                     if(a==null)a=sample;
-                    else if(b==null && (!box || sample.Voiced-a.Voiced>=125*32))b=sample;
+                    else if(b==null && (!needsEnding || sample.Voiced-a.Voiced>=125*32))b=sample;
                 }
                 progress=Math.Max(progress,sample.Voiced);
             }
@@ -568,9 +634,10 @@ namespace AirPilot
             // and its blocking gates. Format only fixed labels after capture.
             var labels=new[]{"begin","tree","request","cached","attributes","surface","names","visible","state",
                 "ready","withdrawn","sent","echo","verified"};
+            ReportToggleChecks(id,trace);
             Console.WriteLine("Toggle timeline case={0} lang={1} vs_end_ms=[{2}]",id,L("zh","en"),
                 string.Join(" ",trace.Timing.SkipWhile(t=>t.Item1!="begin").Where(t=>labels.Contains(t.Item1))
-                    .Select(t=>t.Item1+"="+ToggleDelta(t.Item2,end))));
+                    .Select(t=>t.Item1+"="+ToggleDelta(t.Item2*1000/Stopwatch.Frequency,end))));
             Console.WriteLine("Toggle evidence case={0} lang={1} input_ms={2} audio_ms={3} fine_ms={4} onset_ms={5} "+
                 "first_voiced_ms={6} second_voiced_ms={7} vote1_vs_end_ms={8} vote2_vs_end_ms={9} pair={10} "+
                 "claim_vs_end_ms={11} sent_vs_end_ms={12} readback_vs_end_ms={13} verified_vs_end_ms={14} "+
@@ -587,9 +654,20 @@ namespace AirPilot
                     return "The spoken negation was not explicitly recognized or sent an edit.";
                 return null;
             }
-            if(id==1422 || id==1423 || id==1425) {
+            if(id==1422 || id==1423 || id==1425 || ToggleLead(id)!=0) {
                 bool rejected=finals==1 && final>=end && final<=elapsed && Words(last.Text).Any(char.IsLetterOrDigit) &&
                     ToggleSpeech.Control(last.Text,label,false)==null;
+                if(ToggleLead(id)!=0) {
+                    int lead=ToggleLead(id);
+                    var hints=trace.Heard.Where(h=>!h.Final).ToArray();
+                    var hits=hints.Where(h=>ToggleSpeech.Control(h.Text,label,true)==expected).Select(h=>h.Voiced/32);
+                    Console.WriteLine("Toggle phase case={0} lang={1} lead_ms={2} samples={3} frame_ms=25 "+
+                        "previews={4} matching_voiced_ms=[{5}] rejected_final={6} claims={7} provider_calls={8}",
+                        id,L("zh","en"),lead,lead*16,hints.Length,string.Join(",",hits),rejected,trace.Claims,trace.Calls);
+                    if(!trace.Quick || hints.Length==0 || !rejected || trace.Claims!=0 || trace.Calls!=0)
+                        return "The shifted near-match must produce live previews and one unrelated final without a click.";
+                    return null;
+                }
                 bool denied=veto!=null && veto.At>=onset && veto.At<=elapsed && finals<=1 && !matchingFinal;
                 if(elapsed<end || (!rejected && !denied) || trace.Claims!=0 || trace.Calls!=0)
                     return "Expected a complete unrelated transcript or explicit veto without a checkbox action.";
@@ -655,10 +733,11 @@ namespace AirPilot
                 id==1422?L("勾选这个项目","Check this spot"):
                 id==1423?L("勾选同步","Check the sync checkbox"):
                 id==1425?L("勾选这个选手","Check this bot"):
+                ToggleLead(id)!=0?L("勾选这个选集","Check this bot"):
                 id==1427?L("取消勾选这个选项","Uncheck this box"):
                 id==1430?L("勾选这个选项并保存","Check this box and save"):
                 id==1410 || id==1426 || id==1431?L("勾选这个选项","Check this box"):L("不要勾选置顶","Don't check the Pin checkbox");
-            var pcm=spoken?await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,phrase)):null;
+            var pcm=spoken?await Task.Run(()=>ToggleAudio(id,Ui.Chinese,phrase)):null;
             int starts=0,version=voice.OnsetVersion;
             long onset=-1,start=-1;
             var trace=new ToggleTrace();
@@ -767,7 +846,7 @@ namespace AirPilot
                         await Task.Delay(350);
                         Require(toggling==session && takeover.Owns(job) && !voice.CaptureReleased && trace.Calls==0,
                             "Recording was not active before the first sound.");
-                        Desktop.ToggleTiming=stage=>trace.Timing.Enqueue(Tuple.Create(stage,labTimer.ElapsedMilliseconds));
+                        Desktop.ToggleTiming=stage=>trace.Timing.Enqueue(Tuple.Create(stage,labTimer.ElapsedTicks));
                         trace.Quick=voice.WatchQuickToggle((stage,voiced,bytes)=>trace.Audio.Enqueue(new PrefixMark {
                             Tick=labTimer.ElapsedTicks,Stage=stage,Voiced=voiced,Bytes=bytes
                         }));
@@ -801,6 +880,9 @@ namespace AirPilot
                 // rejecting a run solely for missing its acoustic deadline.
                 string audioError=spoken?ToggleAudioError(id,trace,start,onset,starts,version):null;
                 await CheckPin(pin.RuntimeKey,uncheck!=changed,changed);
+                if(ToggleLead(id)!=0)Require(session.Final && !session.Confirmed && !session.Intent.Claimed &&
+                    !session.Verified && trace.Stages.All(stage=>stage=="bound"),
+                    "The shifted near-match authorized or dispatched a checkbox change.");
                 if(waitForFinal)CheckFinalToggle(id,trace,session,success);
                 if(id==1421)Require(trace.Checks==2 && trace.Claims==1 && trace.HeardAtClaim==4 &&
                     trace.Heard.Count==4 && trace.Heard[3].Final && trace.Heard[3].Phrase==1 &&

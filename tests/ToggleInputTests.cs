@@ -332,7 +332,7 @@ namespace AirPilot
                 for(int i=0;i<150*32;i+=2)pcm[i]=(byte)(1+i%7);
                 for(int i=150*32;i<speech*32;i++)pcm[i]=60;
                 string target=english?"Check this box.":"勾选这个选项。";
-                string final=bot?"Check this bot.":target;
+                string final=bot?(english?"Check this bot.":"勾选这个选集。"):target;
                 var requested=new ConcurrentQueue<int>();
                 h.Inspect=(preview,data)=>{
                     if(!preview) {
@@ -346,7 +346,8 @@ namespace AirPilot
                     if(count<750*32)return english?"Check this":"勾选这个选";
                     // A misleading ending can persist for 100 ms. A contrary
                     // result must also reset the age of a later short streak.
-                    if(bot && count>850*32 && (count<975*32 || count>1025*32))return "Check this spot.";
+                    if(bot && count>850*32 && (count<975*32 || count>1025*32))
+                        return english?"Check this spot.":"勾选这个选集。";
                     return target;
                 };
                 var t=h.Begin();
@@ -365,9 +366,9 @@ namespace AirPilot
                 Check(matches.Count(v=>v<=850*32)>=2,"Too few fresh frames to exercise the ending guard");
                 if(bot) {
                     Check(t.ReadyAt.IsEmpty && !t.Intent.Ready && !t.Intent.Claim() && t.Intent.Proposal==0 &&
-                        !t.Intent.Ended,"A bot/spot correction left a live box proposal");
+                        !t.Intent.Ended,"A near-match correction left a live checkbox proposal");
                 } else {
-                    var expected=english?matches.Where(v=>v-matches[0]>=125*32):matches.Skip(1);
+                    var expected=matches.Where(v=>v-matches[0]>=125*32);
                     Check(expected.Any() && t.ReadyAt.Where(v=>v<=1100*32).SequenceEqual(expected) &&
                         t.Intent.Claim() && !t.Intent.Claim(),"Wrong fresh-audio threshold while UI was blocked");
                 }
@@ -427,8 +428,8 @@ namespace AirPilot
                     LateHint(separate);PrefixLimit(separate);ReplaceOpen(separate);Restart(separate);
                     Quick(separate);Restart(separate,true);
                 }
-                Quick(true,true);
-                Console.WriteLine("PASS 45 in-memory voice toggle cases, shared and independent recognizers");
+                Quick(true,true);Quick(false,true);
+                Console.WriteLine("PASS 46 in-memory voice toggle cases, shared and independent recognizers");
                 return 0;
             } catch(Exception e) { Console.Error.WriteLine(e.Message);return 1; }
         }

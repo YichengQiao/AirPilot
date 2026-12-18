@@ -129,10 +129,15 @@ namespace AirPilot
         readonly string expected;
         int lastVoiced,firstVoiced,revision;
         bool needsEnding,approaching;
-        // A short English /b/ ending can sound like "box" for several
-        // snapshots before the last consonant arrives. Count audio, never
-        // wall time, and invalidate the entire streak on a correction.
+        // "bot" can sound like "box" and 选集 like 选项 until the final
+        // syllable settles. Count only new voiced audio, never wall time
+        // or repeated decodes. A correction breaks the entire streak.
         internal const int EndingBytes=125*32;
+        internal static bool NeedsEnding(string text)
+        {
+            return text!=null && (text.IndexOf("box",StringComparison.OrdinalIgnoreCase)>=0 ||
+                text.Replace(" ","").Contains("选项"));
+        }
         bool opened,candidate,ready,settled,ended,claimed,finalOnly;
 
         internal ToggleIntent(bool desiredOn) { expected=desiredOn?"on":"off"; }
@@ -166,8 +171,7 @@ namespace AirPilot
         {
             string word=ToggleSpeech.Control(text,label,!final);
             bool near=word==null && !final && ToggleSpeech.Approaching(text,expected);
-            Listen(phrase,word,final,voiced,word==expected && !final &&
-                text.IndexOf("box",StringComparison.OrdinalIgnoreCase)>=0,near);
+            Listen(phrase,word,final,voiced,word==expected && !final && NeedsEnding(text),near);
         }
         internal void Listen(int phrase,string word,bool final,int voiced,bool ending=false,bool near=false)
         {

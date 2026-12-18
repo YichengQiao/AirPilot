@@ -59,15 +59,17 @@ namespace AirPilot
 
         internal static bool IsCheckboxStateCase(int test) { return test>=1346 && test<=1361; }
         internal static bool IsListeningControlCase(int test) { return test>=1362 && test<=1372; }
+        internal static bool IsFieldEditCase(int test) { return test>=1373 && test<=1385; }
         internal static bool IsSwitchCase(int test)
         {
-            return (test>=1301 && test<=1345) || IsCheckboxStateCase(test) || IsListeningControlCase(test);
+            return (test>=1301 && test<=1345) || IsCheckboxStateCase(test) || IsListeningControlCase(test) || IsFieldEditCase(test);
         }
-        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1434; }
+        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1436; }
         internal static bool IsSpokenToggle(int test)
         {
             return test==1402 || test==1410 || test==1411 || test==1417 || test==1418 ||
-                test==1422 || test==1423 || (test>=1425 && test<=1427) || test==1430 || test==1431;
+                test==1422 || test==1423 || (test>=1425 && test<=1427) || test==1430 || test==1431 ||
+                test==1435 || test==1436;
         }
         internal static bool InitiallyChecked(int test) { return test==1412 || test==1418 || test==1426; }
         internal static bool IsDictationCase(int test) { return test>=701 && test<=740; }

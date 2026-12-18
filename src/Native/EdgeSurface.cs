@@ -12,6 +12,7 @@ namespace AirPilot
 {
     public static partial class Desktop
     {
+        static partial void OnToggleSurfaceTiming(string stage);
         // Child windows may keep their old size after resizing the browser.
         // The OS clips the child to its parent. Only a local visual marker
         // entirely inside both visible bounds can use that intersection.
@@ -69,10 +70,21 @@ namespace AirPilot
                         // Only the path goes to a worker. Keep both live process
                         // handles pinned and all UIA access on the original MTA
                         // thread. Join the check even on cancellation or failure.
-                        var trust=System.Threading.Tasks.Task.Run(()=>EdgeSurface.Trusted(image));
+                        OnToggleSurfaceTiming("proof-start");
+                        var trust=System.Threading.Tasks.Task.Run(()=>{
+                            OnToggleSurfaceTiming("trust-start");
+                            bool valid=EdgeSurface.Trusted(image);
+                            OnToggleSurfaceTiming("trust-end");
+                            return valid;
+                        });
                         bool trusted,page;
-                        try { page=togglePage(); }
+                        try {
+                            OnToggleSurfaceTiming("ancestry-start");
+                            page=togglePage();
+                            OnToggleSurfaceTiming("ancestry-end");
+                        }
                         finally { trusted=trust.GetAwaiter().GetResult(); }
+                        OnToggleSurfaceTiming("proof-joined");
                         if(!trusted || !page)return RejectGuide("Checkbox signature or page");
                     }
                     if(!EdgeSurface.GpuThread(pane.Item1))return RejectGuide("Image or GPU");

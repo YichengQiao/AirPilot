@@ -232,14 +232,20 @@ namespace AirPilot
                 var elapsed=System.Diagnostics.Stopwatch.StartNew();
                 for(int i=0;i<7 && elapsed.ElapsedMilliseconds<80;i++) {
                     stop.ThrowIfCancellationRequested();
+                    OnToggleTiming("echo-query");
                     if(element.Current.IsPassword || !element.Current.IsEnabled || element.Current.IsOffscreen)
                         throw ToggleChanged();
+                    OnToggleTiming("echo-guards");
                     var value=pattern.Current.ToggleState;
+                    OnToggleTiming("echo-state");
                     if(value==after)return;
                     if(value!=before)throw ToggleChanged();
                     // Allow one immediate reread before a coarse Windows wait.
-                    if(i>0 && i<6 && elapsed.ElapsedMilliseconds<80 && stop.WaitHandle.WaitOne(5))
-                        stop.ThrowIfCancellationRequested();
+                    if(i>0 && i<6 && elapsed.ElapsedMilliseconds<80) {
+                        OnToggleTiming("echo-sleep");
+                        if(stop.WaitHandle.WaitOne(5))stop.ThrowIfCancellationRequested();
+                        OnToggleTiming("echo-awake");
+                    }
                 }
                 throw ToggleChanged();
             }

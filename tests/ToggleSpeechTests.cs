@@ -156,6 +156,32 @@ namespace AirPilot
             Check(s.Claim(),"No confirmation by an independent complete phrase");
         }
 
+        static void ChineseEnding(bool on)
+        {
+            string action=on?"勾选":"取消勾选";
+            string text=action+"这个选项。";
+            // Actual voiced offsets from two 25 ms alignments of 选集.
+            foreach(var samples in new[]{new[]{1325,1375},new[]{1250,1300,1350}}) {
+                var s=new ToggleIntent(on);
+                s.Freeze(1);
+                foreach(int ms in samples) {
+                    s.Hear(1,text,"置顶",false,ms*32);
+                    Check(!s.Ready && !s.Claim(),"An unfinished 选集 sounded like 选项");
+                }
+                s.Hear(1,action+"这个选集。","置顶",false,(samples[samples.Length-1]+50)*32);
+                s.Hear(1,action+"这个选集。","置顶",true,0);
+                Check(s.Ended && !s.Claim(),"The corrected ending authorized a toggle");
+            }
+            var fresh=new ToggleIntent(on);
+            fresh.Freeze(1);
+            fresh.Hear(1,action+"这 个 选 项","置顶",false,950*32);
+            fresh.Hear(1,action+"置顶","置顶",false,1000*32);
+            fresh.Hear(1,text,"置顶",false,1075*32-1);
+            Check(!fresh.Ready && !fresh.Claim(),"Spaced or mixed forms bypassed the ending check");
+            fresh.Hear(1,text,"置顶",false,1075*32);
+            Check(fresh.Ready && fresh.Claim() && !fresh.Claim(),"Fresh 选项 did not confirm exactly once");
+        }
+
         static void Prepare(bool on)
         {
             string cue=on?"勾选这个选。":"请取消勾选这个复选";
@@ -174,6 +200,10 @@ namespace AirPilot
             s.Hear(1,complete,"Pin",false,5600);
             Check(s.Proposal>1 && !s.Claim(),"Fragment was counted as a complete vote");
             s.Hear(1,complete,"Pin",false,6400);
+            if(on) {
+                Check(!s.Claim(),"A read-only cue shortened the 选项 ending");
+                s.Hear(1,complete,"Pin",false,9600);
+            }
             Check(s.PreparationDelay==0 && s.Claim(),"Two complete votes failed after the cue");
             s=new ToggleIntent(on);
             s.Freeze(1);
@@ -231,6 +261,7 @@ namespace AirPilot
         {
             try {
                 Grammar();Intent(true);Intent(false);Ending(true);Ending(false);Prepare(true);Prepare(false);
+                ChineseEnding(true);ChineseEnding(false);
                 WholePhrase(true);WholePhrase(false);Races();
                 Console.WriteLine("PASS voice toggle grammar and single-use intent ({0} checks)",checks);
                 return 0;
