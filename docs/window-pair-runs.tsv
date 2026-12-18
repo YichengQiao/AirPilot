@@ -1,0 +1,81 @@
+batch	lang	case	status	source	approvals	cancellations	events_last_seen	enumerations	stops_before_cleanup	phrase1_audio_ms	phrase1_onset_ms	phrase1_final_vs_end_ms	phrase1_review_vs_end_ms	phrase2_audio_ms	phrase2_onset_ms	phrase2_final_vs_end_ms	phrase2_return_vs_end_ms	phrase3_audio_ms	phrase3_onset_ms	phrase3_final_vs_end_ms	phrase3_review_vs_end_ms	phrase4_audio_ms	phrase4_onset_ms	phrase4_final_vs_end_ms	phrase4_return_vs_end_ms
+talk	zh	1333	PASS	synthetic	2	0	Events notes	1	1	1600	272	783	1014	1750	202	746	766	1500	252	724	924	1750	201	744	753
+talk	en	1333	PASS	synthetic	2	0	Events notes	1	1	1300	269	1228	1430	1950	203	1117	1129	1150	252	1169	1362	1950	202	1178	1188
+base	zh	1334	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	zh	1335	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	zh	1336	PASS	controlled	0	0	Events	1	2	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	zh	1337	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	zh	1338	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	zh	1339	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	zh	1340	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	zh	1341	PASS	controlled	1	1	Events notes	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	zh	1342	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1334	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1335	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1336	PASS	controlled	0	0	Events	1	2	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1337	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1338	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1339	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1340	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1341	PASS	controlled	1	1	Events notes	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+base	en	1342	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+cards	zh	1343	PASS	controlled	0	1	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+cards	zh	1344	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+cards	zh	1345	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+cards	zh	1302	PASS	controlled	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+cards	en	1343	PASS	controlled	0	1	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+cards	en	1344	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+cards	en	1345	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+cards	en	1302	PASS	controlled	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	zh	1333	PASS	synthetic	2	0	Events notes	1	1	1600	267	825	1023	1750	201	731	754	1500	251	726	906	1750	202	728	743
+final	zh	1301	PASS	synthetic	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	zh	1312	PASS	synthetic	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	zh	1321	PASS	synthetic	1	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	en	1333	PASS	synthetic	2	0	Events notes	1	1	1300	276	1275	1449	1950	202	1155	1175	1150	252	1257	1455	1950	202	1606	1616
+final	en	1301	PASS	synthetic	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	en	1312	PASS	synthetic	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+final	en	1321	PASS	synthetic	1	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1334	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1335	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1336	PASS	controlled	0	0	Events	1	2	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1337	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1338	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1339	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1340	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1341	PASS	controlled	1	1	Events notes	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1342	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1343	PASS	controlled	0	1	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1344	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1345	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1302	PASS	controlled	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1303	PASS	controlled	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1304	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1305	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1306	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1307	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1308	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1309	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1310	PASS	controlled	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	zh	1311	PASS	controlled	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1334	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1335	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1336	PASS	controlled	0	0	Events	1	2	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1337	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1338	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1339	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1340	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1341	PASS	controlled	1	1	Events notes	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1342	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1343	PASS	controlled	0	1	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1344	PASS	onset	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1345	PASS	controlled	0	0	Events	1	1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1302	PASS	controlled	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1303	PASS	controlled	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1304	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1305	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1306	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1307	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1308	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1309	PASS	controlled	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1310	PASS	controlled	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+checks	en	1311	PASS	controlled	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA

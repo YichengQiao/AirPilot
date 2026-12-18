@@ -1,0 +1,15 @@
+batch	lang	case	status	controls	approvals	checks	claims	provider_calls	readbacks	receipts	role	overlap_px	shared_height_px	audio_ms	vote1_vs_end_ms	vote2_vs_end_ms	sent_vs_end_ms	verified_vs_end_ms	final_vs_end_ms	verified_vs_final_ms
+toggle	zh	1410	FAIL	synthetic	1	1	1	1	1	1	NA	NA	NA	1400	-101	-39	70	151	745	NA
+toggle	zh	1425	PASS	synthetic	1	0	0	0	0	0	NA	NA	NA	1450	NA	NA	NA	NA	741	NA
+toggle	zh	1430	PASS	synthetic	1	0	0	0	0	0	NA	NA	NA	2250	NA	NA	NA	NA	744	NA
+toggle	zh	1431	PASS	synthetic	1	1	1	1	1	1	NA	NA	NA	1400	-119	-41	852	946	752	194
+toggle	en	1410	PASS	synthetic	1	1	1	1	1	1	NA	NA	NA	1100	-326	-151	-129	-18	1168	NA
+toggle	en	1425	PASS	synthetic	1	0	0	0	0	0	NA	NA	NA	1000	NA	NA	NA	NA	1145	NA
+toggle	en	1430	PASS	synthetic	1	0	0	0	0	0	NA	NA	NA	1550	NA	NA	NA	NA	1280	NA
+toggle	en	1431	PASS	synthetic	1	1	1	1	1	1	NA	NA	NA	1100	-323	-154	1282	1368	1180	188
+row	zh	1432	PASS	controlled	1	0	0	0	0	0	listitem	8	33	NA	NA	NA	NA	NA	NA	NA
+row	zh	1433	PASS	controlled	1	1	1	1	1	1	listitem	0	33	NA	NA	NA	NA	NA	NA	NA
+row	zh	1434	PASS	controlled	1	0	0	0	0	0	treeitem	8	33	NA	NA	NA	NA	NA	NA	NA
+row	en	1432	PASS	controlled	1	0	0	0	0	0	listitem	8	33	NA	NA	NA	NA	NA	NA	NA
+row	en	1433	PASS	controlled	1	1	1	1	1	1	listitem	0	33	NA	NA	NA	NA	NA	NA	NA
+row	en	1434	PASS	controlled	1	0	0	0	0	0	treeitem	8	33	NA	NA	NA	NA	NA	NA	NA

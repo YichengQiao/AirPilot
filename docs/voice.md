@@ -21,6 +21,14 @@ During hands-free listening, click the window name at the top of the panel. You 
 
 Choose a window yourself. **Switch & listen** starts a fresh session with the same speech settings once AirPilot verifies the window. **Resume here** starts over in the original window. **Back** leaves the microphone off. Earlier commands do not carry over. During dictation, “Switch windows” is part of the text.
 
+#### Go back and forth without reopening the list
+
+1. While listening, open the window list. Check **Pair for this session** and choose a different window with **Switch & listen**. The box starts unchecked. Pairing alone does not turn on the microphone.
+2. Verify both titles and process IDs. Say or type **“Switch back to the previous window”** on its own. Repeat the same command to return. You can keep listening throughout. This changes which window AirPilot works with, without bringing that application to the foreground.
+3. Give the next instruction separately. A return cancels pending approvals and discards the previous field reference. Name the field again. A write still needs its own review. For a [tested example](parity.md#持续聆听时在两个窗口间往返), fill Title in a practice note, switch back to the browser and fill Notes there.
+
+Use **Unpair windows** on the pairing card to keep listening here. **Stop**, reopening the window list, or starting another recording ends the pair. A changed title, a closed window or a different process will prevent a return. Pairing identifies the two windows. Browser tabs can still change, so check the current page before approving an action. Saying “Switch back” can be transcribed as the noun “switchback”. Use the full command above.
+
 ### Copy a field to another window
 
 Select a window with a short, readable **Code** field. In Background, say or type “Copy Code to Notes in another window”. Choose the destination yourself. The list shows window titles, process IDs and window handles. AirPilot reads the destination fields only after you choose a window. Check both identities and the full replacement before pressing **Run once**. Choosing a window grants no permission to write.
@@ -186,6 +194,14 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 在「持续聆听」中，点击面板顶部的窗口名，也可以单独说出或键入「切换窗口」。如果输入框里有草稿，请先处理。若有操作正在执行，请先停止。打开窗口列表时，麦克风会关闭，待确认的操作会取消。
 
 请手动选择目标窗口。点「切换并聆听」，核实窗口后会沿用原来的语音配置重新收音。点「原窗口 · 继续聆听」可在原窗口重新开始。点「返回」则保持麦克风关闭。旧指令不会继续执行。听写时说的「切换窗口」会作为正文处理。
+
+### 在两个窗口间往返
+
+1. 持续聆听时打开窗口列表，勾选「配对两个窗口」，再选另一个窗口的「切换并聆听」。配对默认关闭，仅勾选不会开启麦克风。
+2. 核对面板上的两个窗口标题和进程号。单独说出或键入 **「切回上一个窗口」**。再说一次即可切回来。往返时保持收音，改变的是 AirPilot 的操作目标，应用本身不会被拉到前台。
+3. 切回时旧审批和上一次编辑的字段引用会失效。另说下一条指令，明确指定字段，写入时重新核对并批准。例如，先在练习便笺填标题，再切回浏览器填备注。[查看实测](parity.md#持续聆听时在两个窗口间往返)。
+
+点配对卡上的「解除配对」，可留在当前窗口继续聆听。停止聆听、重新打开窗口列表或重新收音都会解除配对。窗口关闭、标题变化或同名进程替代时，程序会拒绝切回。配对只认窗口，浏览器标签页可能变化，批准操作前请核对当前页面。
 
 ## 复制字段到另一个窗口
 

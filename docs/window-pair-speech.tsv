@@ -1,0 +1,115 @@
+language	type	input	voice	lead_ms	pcm_ms	model	output	command
+zh	candidate	切回上一个窗口	Microsoft Huihui Desktop	600	2500	sense	切回上一个窗口。	return
+zh	candidate	切回原窗口	Microsoft Huihui Desktop	600	2150	sense	切回原窗口。	return
+zh	candidate	返回上一个窗口	Microsoft Huihui Desktop	600	2550	sense	返回上一个窗口。	return
+zh	candidate	切回刚才的窗口	Microsoft Huihui Desktop	600	2400	sense	切回刚才的窗口。	return
+zh	candidate	换回上个窗口	Microsoft Huihui Desktop	600	2250	sense	换回上个窗口。	return
+zh	candidate	切回上一窗口	Microsoft Huihui Desktop	600	2300	sense	切回上一窗口。	return
+zh	candidate	切回上个窗口	Microsoft Huihui Desktop	600	2350	sense	切回上个窗口。	return
+zh	candidate	切回之前的窗口	Microsoft Huihui Desktop	600	2350	sense	切回之前的窗口。	return
+zh	candidate	回到上一个窗口	Microsoft Huihui Desktop	600	2500	sense	回到上一个窗口。	return
+zh	candidate	回到刚才的窗口	Microsoft Huihui Desktop	600	2400	sense	回到刚才的窗口。	return
+zh	candidate	切回去	Microsoft Huihui Desktop	600	1600	sense	切回去。	other
+zh	negative	不要切回上一个窗口	Microsoft Huihui Desktop	600	2850	sense	不要切回上一个窗口。	decline
+zh	negative	别切回原窗口	Microsoft Huihui Desktop	600	2300	sense	别切回员窗口。	decline
+zh	negative	不要返回上一个窗口	Microsoft Huihui Desktop	600	2900	sense	不要返回上一个窗口。	decline
+zh	other	切换窗口	Microsoft Huihui Desktop	600	1850	sense	切换窗口。	other
+zh	other	切换到下一个窗口	Microsoft Huihui Desktop	600	2650	sense	切换到下一个窗口。	other
+zh	other	返回上一个页面	Microsoft Huihui Desktop	600	2450	sense	返回上一个页面。	other
+zh	other	关闭上一个窗口	Microsoft Huihui Desktop	600	2500	sense	关闭上一个窗口。	other
+zh	other	切回上一个窗口并保存	Microsoft Huihui Desktop	600	3250	sense	切回上一个窗口并保存。	decline
+zh	other	上一个窗口在哪里	Microsoft Huihui Desktop	600	2700	sense	上一个窗口在哪里？	other
+en	candidate	Switch back	Microsoft Zira Desktop	600	1600	base.en	Switchback	decline
+en	candidate	Switch back to the previous window	Microsoft Zira Desktop	600	2700	base.en	Switch back to the previous window.	return
+en	candidate	Go back to the previous window	Microsoft Zira Desktop	600	2500	base.en	Go back to the previous window.	return
+en	candidate	Return to the previous window	Microsoft Zira Desktop	600	2450	base.en	Return to the previous window.	return
+en	candidate	Switch to the previous window	Microsoft Zira Desktop	600	2450	base.en	Switch to the previous window.	return
+en	candidate	Switch back to the last window	Microsoft Zira Desktop	600	2500	base.en	Switch back to the last window.	return
+en	candidate	Go back to the last window	Microsoft Zira Desktop	600	2300	base.en	Go back to the last window.	return
+en	candidate	Switch back to the other window	Microsoft Zira Desktop	600	2450	base.en	Switch back to the other window.	return
+en	negative	Don't switch back	Microsoft Zira Desktop	600	1750	base.en	Don't switch back	decline
+en	negative	Don't switch back to the previous window	Microsoft Zira Desktop	600	2850	base.en	Don't switch back to the previous window.	decline
+en	negative	Do not return to the previous window	Microsoft Zira Desktop	600	2800	base.en	Do not return to the previous window.	decline
+en	other	Switch windows	Microsoft Zira Desktop	600	1800	base.en	Switch Windows	other
+en	other	Switch to the next window	Microsoft Zira Desktop	600	2250	base.en	Switch to the next window	other
+en	other	Switch black	Microsoft Zira Desktop	600	1650	base.en	Switch black.	other
+en	other	Switch tabs	Microsoft Zira Desktop	600	1750	base.en	Switch tabs	other
+en	other	Go back to the previous page	Microsoft Zira Desktop	600	2500	base.en	Go back to the previous page.	other
+en	other	Switch back and save	Microsoft Zira Desktop	600	2100	base.en	Switch back and save.	decline
+en	other	Where is the previous window	Microsoft Zira Desktop	600	2250	base.en	Where is the previous window?	other
+zh	candidate	切回上一个窗口	Microsoft Huihui Desktop	0	2400	sense	切回上一个窗口。	return
+zh	candidate	切回原窗口	Microsoft Huihui Desktop	0	2050	sense	切回原窗口。	return
+zh	candidate	返回上一个窗口	Microsoft Huihui Desktop	0	2550	sense	返回上一个窗口。	return
+zh	candidate	切回刚才的窗口	Microsoft Huihui Desktop	0	2300	sense	切回刚才的窗口。	return
+zh	candidate	换回上个窗口	Microsoft Huihui Desktop	0	2250	sense	换回上个窗口。	return
+zh	candidate	切回上一窗口	Microsoft Huihui Desktop	0	2200	sense	切回上一窗口。	return
+zh	candidate	切回上个窗口	Microsoft Huihui Desktop	0	2250	sense	切回上个窗口。	return
+zh	candidate	切回之前的窗口	Microsoft Huihui Desktop	0	2250	sense	切回之前的窗口。	return
+zh	candidate	回到上一个窗口	Microsoft Huihui Desktop	0	2450	sense	回到上一个窗口。	return
+zh	candidate	回到刚才的窗口	Microsoft Huihui Desktop	0	2350	sense	回到刚才的窗口。	return
+zh	candidate	切回去	Microsoft Huihui Desktop	0	1500	sense	切回去。	other
+zh	negative	不要切回上一个窗口	Microsoft Huihui Desktop	0	2800	sense	不要切回上一个窗口。	decline
+zh	negative	别切回原窗口	Microsoft Huihui Desktop	0	2250	sense	别切回员窗口。	decline
+zh	negative	不要返回上一个窗口	Microsoft Huihui Desktop	0	2850	sense	不要返回上一个窗口。	decline
+zh	other	切换窗口	Microsoft Huihui Desktop	0	1750	sense	切换窗口。	other
+zh	other	切换到下一个窗口	Microsoft Huihui Desktop	0	2550	sense	切换到下一个窗口。	other
+zh	other	返回上一个页面	Microsoft Huihui Desktop	0	2450	sense	返回上一个页面。	other
+zh	other	关闭上一个窗口	Microsoft Huihui Desktop	0	2400	sense	关闭上一个窗口。	other
+zh	other	切回上一个窗口并保存	Microsoft Huihui Desktop	0	3150	sense	切回上一个窗口并保存。	decline
+zh	other	上一个窗口在哪里	Microsoft Huihui Desktop	0	2600	sense	上一个窗口在哪里？	other
+en	candidate	Switch back	Microsoft Zira Desktop	0	1500	base.en	Switchback	decline
+en	candidate	Switch back to the previous window	Microsoft Zira Desktop	0	2600	base.en	Switch back to the previous window.	return
+en	candidate	Go back to the previous window	Microsoft Zira Desktop	0	2400	base.en	Go back to the previous window.	return
+en	candidate	Return to the previous window	Microsoft Zira Desktop	0	2350	base.en	Return to the previous window.	return
+en	candidate	Switch to the previous window	Microsoft Zira Desktop	0	2350	base.en	Switch to the previous window.	return
+en	candidate	Switch back to the last window	Microsoft Zira Desktop	0	2400	base.en	Switch back to the last window.	return
+en	candidate	Go back to the last window	Microsoft Zira Desktop	0	2200	base.en	Go back to the last window.	return
+en	candidate	Switch back to the other window	Microsoft Zira Desktop	0	2350	base.en	Switch back to the other window.	return
+en	negative	Don't switch back	Microsoft Zira Desktop	0	1650	base.en	Don't switch back	decline
+en	negative	Don't switch back to the previous window	Microsoft Zira Desktop	0	2750	base.en	Don't switch back to the previous window.	decline
+en	negative	Do not return to the previous window	Microsoft Zira Desktop	0	2700	base.en	Do not return to the previous window.	decline
+en	other	Switch windows	Microsoft Zira Desktop	0	1700	base.en	Switch Windows	other
+en	other	Switch to the next window	Microsoft Zira Desktop	0	2150	base.en	Switch to the next window	other
+en	other	Switch black	Microsoft Zira Desktop	0	1550	base.en	Switch black.	other
+en	other	Switch tabs	Microsoft Zira Desktop	0	1650	base.en	Switch tabs	other
+en	other	Go back to the previous page	Microsoft Zira Desktop	0	2400	base.en	Go back to the previous page.	other
+en	other	Switch back and save	Microsoft Zira Desktop	0	2000	base.en	Switch back and save.	decline
+en	other	Where is the previous window	Microsoft Zira Desktop	0	2150	base.en	Where is the previous window?	other
+zh	candidate	切回上一个窗口	Microsoft Huihui Desktop	625	2500	sense	切回上一个窗口。	return
+zh	candidate	切回原窗口	Microsoft Huihui Desktop	625	2100	sense	切回员窗口。	decline
+zh	candidate	返回上一个窗口	Microsoft Huihui Desktop	625	2550	sense	返回上一个窗口。	return
+zh	candidate	切回刚才的窗口	Microsoft Huihui Desktop	625	2400	sense	切回刚才的窗口。	return
+zh	candidate	换回上个窗口	Microsoft Huihui Desktop	625	2300	sense	换回上课窗口。	decline
+zh	candidate	切回上一窗口	Microsoft Huihui Desktop	625	2300	sense	切回上一窗口。	return
+zh	candidate	切回上个窗口	Microsoft Huihui Desktop	625	2300	sense	切回上个窗口。	return
+zh	candidate	切回之前的窗口	Microsoft Huihui Desktop	625	2300	sense	切回之前的窗口。	return
+zh	candidate	回到上一个窗口	Microsoft Huihui Desktop	625	2450	sense	回到上一个窗口。	return
+zh	candidate	回到刚才的窗口	Microsoft Huihui Desktop	625	2350	sense	回到刚才的窗口。	return
+zh	candidate	切回去	Microsoft Huihui Desktop	625	1550	sense	切回去。	other
+zh	negative	不要切回上一个窗口	Microsoft Huihui Desktop	625	2850	sense	不要切回上一个窗口。	decline
+zh	negative	别切回原窗口	Microsoft Huihui Desktop	625	2300	sense	别切回原窗口。	decline
+zh	negative	不要返回上一个窗口	Microsoft Huihui Desktop	625	2900	sense	不要返回上一个窗口。	decline
+zh	other	切换窗口	Microsoft Huihui Desktop	625	1850	sense	切换窗口。	other
+zh	other	切换到下一个窗口	Microsoft Huihui Desktop	625	2600	sense	切换到下一个窗口。	other
+zh	other	返回上一个页面	Microsoft Huihui Desktop	625	2450	sense	返回上一个页面。	other
+zh	other	关闭上一个窗口	Microsoft Huihui Desktop	625	2500	sense	关闭上一个窗口。	other
+zh	other	切回上一个窗口并保存	Microsoft Huihui Desktop	625	3250	sense	切回上一个窗口并保存。	decline
+zh	other	上一个窗口在哪里	Microsoft Huihui Desktop	625	2700	sense	上一个窗口在哪里？	other
+en	candidate	Switch back	Microsoft Zira Desktop	625	1550	base.en	Switchback	decline
+en	candidate	Switch back to the previous window	Microsoft Zira Desktop	625	2650	base.en	Switch back to the previous window.	return
+en	candidate	Go back to the previous window	Microsoft Zira Desktop	625	2500	base.en	Go back to the previous window.	return
+en	candidate	Return to the previous window	Microsoft Zira Desktop	625	2500	base.en	Return to the previous window.	return
+en	candidate	Switch to the previous window	Microsoft Zira Desktop	625	2400	base.en	Switch to the previous window.	return
+en	candidate	Switch back to the last window	Microsoft Zira Desktop	625	2500	base.en	Switch back to the last window.	return
+en	candidate	Go back to the last window	Microsoft Zira Desktop	625	2350	base.en	Go back to the last window.	return
+en	candidate	Switch back to the other window	Microsoft Zira Desktop	625	2450	base.en	Switch back to the other window.	return
+en	negative	Don't switch back	Microsoft Zira Desktop	625	1800	base.en	Don't switch back.	decline
+en	negative	Don't switch back to the previous window	Microsoft Zira Desktop	625	2900	base.en	Don't switch back to the previous window.	decline
+en	negative	Do not return to the previous window	Microsoft Zira Desktop	625	2850	base.en	Do not return to the previous window.	decline
+en	other	Switch windows	Microsoft Zira Desktop	625	1800	base.en	Switch Windows	other
+en	other	Switch to the next window	Microsoft Zira Desktop	625	2200	base.en	Switch to the next window	other
+en	other	Switch black	Microsoft Zira Desktop	625	1650	base.en	Switch black.	other
+en	other	Switch tabs	Microsoft Zira Desktop	625	1700	base.en	Switch tabs	other
+en	other	Go back to the previous page	Microsoft Zira Desktop	625	2550	base.en	Go back to the previous page.	other
+en	other	Switch back and save	Microsoft Zira Desktop	625	2050	base.en	Switch back and save.	decline
+en	other	Where is the previous window	Microsoft Zira Desktop	625	2300	base.en	Where is the previous window?	other
