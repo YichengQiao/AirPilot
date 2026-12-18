@@ -219,7 +219,16 @@ def _performance_mask(records, system, threads):
         return 0
     fastest = max(ranks)
     masks = [mask for rank, mask in cores.values() if rank == fastest]
-    return sum(masks) if len(masks) >= threads else 0
+    if len(masks) < threads:
+        return 0
+    # Avoid scheduling two inference threads on one physical core when
+    # spare performance cores are available. Keep all siblings when the
+    # pool could fill the cores or the fast group has a mixed topology.
+    if len(masks) > threads and all(m.bit_count() == 2 for m in masks):
+        # Choose a stable representative regardless of record order and
+        # transient parking at launch. Windows still schedules the worker.
+        return sum(m & -m for m in masks)
+    return sum(masks)
 
 
 def _cpu_api():

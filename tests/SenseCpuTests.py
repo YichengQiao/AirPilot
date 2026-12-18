@@ -28,11 +28,34 @@ FAST = 0b101110
 
 
 class Topology(unittest.TestCase):
-    def test_all_siblings_but_count_physical_cores(self):
+    def test_keep_siblings_at_capacity_and_count_physical_cores(self):
         self.assertEqual(server._performance_mask(RECORDS, FULL, 2), FAST)
         self.assertEqual(server._performance_mask(RECORDS, FULL, 3), 0)
         high = cpu(0, 0, 1) + cpu(63, 1, 9)
         self.assertEqual(server._performance_mask(high, (1 << 63) | 1, 1), 1 << 63)
+
+    def test_spare_performance_cores_use_one_stable_sibling_each(self):
+        self.assertEqual(server._performance_mask(RECORDS, FULL, 1), 0b110)
+        # Nonadjacent siblings, different record order, lower logical CPU
+        # parked in core 0, both parked in core 1. Never omit a whole core.
+        pair = (cpu(63, 0, 9) + cpu(5, 1, 9, flags=1) + cpu(2, 1, 9, flags=1)
+                + cpu(0, 0, 9, flags=1) + cpu(4, 2, 1))
+        allowed = (1 << 63) | 0b110101
+        self.assertEqual(server._performance_mask(pair, allowed, 1), 5)
+        reordered = cpu(2, 1, 9) + cpu(5, 1, 9) + cpu(4, 2, 1) + cpu(0, 0, 9) + cpu(63, 0, 9)
+        self.assertEqual(server._performance_mask(reordered, allowed, 1), 5)
+        self.assertEqual(server._performance_mask(pair, allowed, 2), allowed ^ 16)
+
+    def test_four_threads_on_six_dual_threaded_fast_cores(self):
+        records = b"".join(cpu(i, i//2, 7) for i in reversed(range(12)))
+        records += b"".join(cpu(i, i-6, 2) for i in range(12, 20))
+        full = (1 << 20) - 1
+        for n, expected in ((4, 0x555), (5, 0x555), (6, 0xfff), (7, 0)):
+            self.assertEqual(server._performance_mask(records, full, n), expected)
+
+    def test_use_all_fast_processors_with_asymmetric_smt(self):
+        records = cpu(2, 0, 7) + cpu(0, 0, 7) + cpu(1, 2, 3) + cpu(3, 1, 7)
+        self.assertEqual(server._performance_mask(records, 15, 1), 13)
 
     def test_ambiguous_or_incomplete_topology(self):
         for records in (b"", RECORDS[:-1], RECORDS[40:], RECORDS + b"\0", RECORDS + cpu(0, 0, 7)):
