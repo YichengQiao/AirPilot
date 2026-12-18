@@ -20,6 +20,7 @@ namespace AirPilot
         Shot reviewing;
         Step proposal;
         GuideAnchor proposalAnchor;
+        PairedField proposalPair;
         RunProgress sequenceProgress;
         int sequenceLength;
         int hintGeneration;
@@ -621,7 +622,7 @@ namespace AirPilot
             if(Local.StopWord(request)){Stop();return;}
             if(review!=null) {
                 if(!ListeningForCommands || mode!="background" || review.Sound!=voice.OnsetVersion ||
-                    !voice.CommandSession(review.Phrase))return;
+                    !voice.CommandSession(review.ActivePhrase))return;
                 if(review.Edit!=null)guided=new GuidedRequest { Anchor=review.Anchor,Intent=review.Edit.Field };
                 else toggleId=review.Id;
             }
@@ -730,6 +731,8 @@ namespace AirPilot
             // and binding checks. Capture the anchor before cancelling the card.
             var retained=correction==null?null:spoken==null?proposalAnchor:spoken.DraftAnchor;
             if(retained!=null)guided=new GuidedRequest { Anchor=retained,RevisingPreview=spoken!=null && spoken.RevisingPreview };
+            var pairedField=valueReply!=null?valueReply.Pair:correction==null?null:
+                spoken==null?proposalPair:spoken.DraftPair;
             if (job!=null) {
                 string draft=input.Text;
                 var running=job; CancelTask();
@@ -791,13 +794,22 @@ namespace AirPilot
                 lastTyped=request; recent.Remove(request); recent.Insert(0,request);
                 if(recent.Count>30)recent.RemoveRange(30,recent.Count-30);
             }
-            input.Clear(); BeginFeed(request);
+            input.Clear();
+            PairedWork followPair=null;
+            if(pairedField!=null) {
+                if(guided==null || !AtPairedField(pairedField) || (valueReply!=null && !ValueReplyCurrent(valueReply)))return;
+                followPair=BindPairedWork(pairedField,voice.OnsetVersion,valueReply!=null?valueReply.Phrase:
+                    spoken==null?0:spoken.Phrase);
+                if(followPair==null || !followPair.Current())return;
+                ShowWindowPair();
+                Notice(request);
+            } else BeginFeed(request);
             if(steering && spoken!=null && spoken.RevisingWrite)
                 Notice(L("已停止后续步骤。只核对刚写入的字段。","Remaining steps stopped. Reviewing only the last field written."));
             if(answer)Notice(L("已选第 "+rank+" 个，重新核对中。","Option "+rank+" selected. Checking the window again."));
             var source=new CancellationTokenSource();
             source.CancelAfter(TimeSpan.FromMinutes(4));
-            if(review!=null || valueReply!=null)spokenReviewJob=source;
+            if(review!=null || valueReply!=null || followPair!=null)spokenReviewJob=source;
             job=source; Refresh();
             try {
                 if(prefs.KeepHistory && !ephemeral && !answer && !pair){
@@ -842,7 +854,7 @@ namespace AirPilot
                 }
                 await ProcessTask(target,request,actual,source.Token,previewed,original,correction,selectedId,onset,
                     spoken==null?null:spoken.Original,answer || pair?available:null,guided,visual,valueReply,
-                    spoken==null?0:spoken.Phrase);
+                    spoken==null?0:spoken.Phrase,followPair,spoken==null?null:spoken.Transcript);
             } catch(OperationCanceledException) { previous=null; ReportInterruption(false); }
             catch(Exception e){ previous=null; Notice(Short(e.Message,380),true); }
             finally {
@@ -894,7 +906,7 @@ namespace AirPilot
         internal async Task ProcessTask(Target chosen,string request,string actionMode,CancellationToken stop,Shot previewed=null,
             Shot original=null, Step correction=null,int selectedId=0,Desktop.SpeechView onset=null,
             Desktop.SpeechView pending=null,ControlChoices choices=null,GuidedRequest guided=null,VisualRequest visual=null,
-            ValueReply valueReply=null,int spokenPhrase=0,PairedWork paired=null)
+            ValueReply valueReply=null,int spokenPhrase=0,PairedWork paired=null,string transcript=null)
         {
             if (paired==null && valueReply==null && visual==null && guided==null && choices==null && await TrySheetRequest(chosen,request,actionMode,stop,onset)) return;
             bool driving=actionMode=="drive";
@@ -959,9 +971,9 @@ namespace AirPilot
                 Step step=null;
                 SpokenValueChoice valueChoice=null;
                 Desktop.ListItem listItem=null;
-                if(paired!=null) {
-                    step=paired.Resolve(scene);
-                    if(step==null) {
+                if(paired!=null && paired.Command!=null) {
+                    step=paired.Command.Bind(scene);
+                    if(!paired.Matches(scene,step)) {
                         Notice(L("已切回，但没有找到唯一且可核实的输入框。请核对字段全名。",
                             "Switched back. No unique verified field. Check the full field name."),true);
                         return;
@@ -1108,6 +1120,8 @@ namespace AirPilot
                             "No unique local match. Try a control name or number, or configure a planner."),true);
                         foreach(var n in scene.Nodes.Where(n=>n.Enabled && (n.Editable || n.Role=="button" || n.Role=="checkbox")).Take(10))
                             feed.Children.Add(Ui.Txt("#"+n.Id+"    "+n.Name,12,Ui.Soft).Margin(19,3,3,0));
+                        if(onset!=null && choices==null && correction==null && paired==null)
+                            OfferTranscriptEdit(transcript,spokenPhrase);
                         Bottom(); return;
                     }
                     if (!model || approvedSurface!=scene.Surface) {
@@ -1137,6 +1151,11 @@ namespace AirPilot
                         msg=>UI(()=>{if (job!=null && !stop.IsCancellationRequested) status.Text=Short(msg,48);}),stop),stop);
                 }
                 stop.ThrowIfCancellationRequested();
+                if(paired!=null && paired.Command==null && !paired.Matches(scene,step)) {
+                    Notice(L("无法核实原窗口中的唯一字段。请重新指定。",
+                        "Could not verify the unique field in the paired window. Name the field again."),true);
+                    return;
+                }
                 if(valueReply==null && !model && plan==null &&
                     (paired!=null?paired.Spoken:choices==null?onset!=null:choices.Spoken) &&
                     (step.Op=="set" || step.Op=="append")) {
@@ -1150,7 +1169,7 @@ namespace AirPilot
                         step.Text=suggested;
                         if(guided!=null)guided.Intent=step;
                     }
-                    if(!guide && canChoose && (!preview || (mode=="preview" && spokenPhrase>0 &&
+                    if(!guide && canChoose && (!preview || (mode=="preview" && (spokenPhrase>0 || (paired!=null && paired.ArrivalPhrase>0)) &&
                         choices==null && ((guided==null && correction==null) || revisingPreview) && commands.Length==1))) {
                         valueChoice=new SpokenValueChoice(heard,suggested);
                         requireReview=true;
@@ -1206,7 +1225,7 @@ namespace AirPilot
                         var tracked=BeginGuide(scene,node,anchor,guided==null?null:guided.Hint);
                         if(guided!=null && Rules.Writes(step))OfferGuidedReview(tracked,guided,request);
                     } else if(preview && !restricted && valueChoice!=null) {
-                        OfferSpokenPreview(scene,node,spokenPhrase,step,valueChoice);
+                        OfferSpokenPreview(scene,node,spokenPhrase,step,valueChoice,paired:paired);
                     } else if (preview && !restricted && Rules.Writes(step) && !live)
                     {
                         var run=Ui.Btn(L("切换到后台并重新预览","Review in Background"),()=>{
@@ -1247,6 +1266,9 @@ namespace AirPilot
                         if(mark) Mark(scene,step,action,60000);
                         try {
                             reviewing=scene; proposal=step; proposalAnchor=guided==null?null:guided.Anchor;
+                            proposalPair=paired==null?null:paired.Field;
+                            if(proposalPair!=null && proposalAnchor==null)
+                                proposalAnchor=GuideAnchor.Create(scene,step.Id);
                             if(group!=null)progressPanel.Visibility=Visibility.Collapsed;
                             string details=group==null ? action+(model && step.Why.Length>0?"\n"+step.Why:"") :
                                 string.Join("\n",plan.Select((s,i)=>(i+1)+"    "+Description(scene,s)));
@@ -1262,7 +1284,7 @@ namespace AirPilot
                                 group,null,driving,valueChoice:valueChoice,paired:paired!=null);
                         } finally {
                             if(progressPanel!=null)progressPanel.Visibility=Visibility.Visible;
-                            reviewing=null; proposal=null; proposalAnchor=null; Unmark();
+                            reviewing=null; proposal=null; proposalAnchor=null; proposalPair=null; Unmark();
                         }
                         if(accept || valueChoice==null || (!valueChoice.Edit && valueChoice.Next==null))break;
                         step=await ReviseSpokenValue(chosen,scene,step,valueChoice,guided,reviewSound,stop,paired);
@@ -1285,11 +1307,8 @@ namespace AirPilot
                 try {
                     int index=turn;
                     Func<Shot,bool> guard=null;
-                    if(paired!=null)guard=s=>{
-                        var fresh=paired.Resolve(s);
-                        return fresh!=null && fresh.Id==step.Id && fresh.Op==step.Op;
-                    };
-                    if(guided!=null)guard=s=>GuideStillValid(s,guided,step,stop);
+                    if(paired!=null || guided!=null)guard=s=>
+                        (paired==null || paired.Matches(s,step)) && (guided==null || GuideStillValid(s,guided,step,stop));
                     var progress=sequenceProgress;
                     bool countdown=group!=null && CountFinalClick(group,index);
                     if(group!=null) {

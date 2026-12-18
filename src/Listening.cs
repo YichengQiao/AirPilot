@@ -134,10 +134,12 @@ namespace AirPilot
         sealed class SpokenTurn
         {
             internal int Phrase,Sequence;
+            internal string Transcript;
             internal bool Interrupted,RevisingWrite,RevisingPreview,CancelPrefix,Typed;
             internal Step Draft;
             internal ValueReply Value;
             internal GuideAnchor DraftAnchor;
+            internal PairedField DraftPair;
             internal Desktop.SpeechView Original;
             internal ControlChoices Choices;
             internal CopyOffer Copy;
@@ -164,6 +166,7 @@ namespace AirPilot
 
         void EndListeningViews()
         {
+            RetireTranscriptEdit();
             ClearCommandCaption();
             RetireSpokenPreview();
             ClearRevisions();
@@ -179,6 +182,7 @@ namespace AirPilot
         void SpeechBegan(int phrase,long detected=0)
         {
             if(!recording || !live || quitting)return;
+            RetireTranscriptEdit();
             if(toggling!=null) { ToggleHearing(phrase);return; }
             if(scrolling!=null) { ScrollHearing(phrase);return; }
             if(dictation!=null) { DictationBegan(phrase);return; }
@@ -209,11 +213,13 @@ namespace AirPilot
             } else if(!overlap && DraftAvailable) {
                 turn.Draft=new Step { Op="set", Id=proposal.Id, Text=proposal.Text };
                 turn.DraftAnchor=proposalAnchor;
+                turn.DraftPair=proposalPair;
                 turn.Original=new Desktop.SpeechView(reviewing);
             } else if(!overlap && job==null && preview!=null) {
                 turn.Interrupted=turn.RevisingPreview=true;
                 turn.Draft=preview.Field;
                 turn.DraftAnchor=preview.Anchor;
+                turn.DraftPair=preview.Pair;
                 turn.Original=preview.Baseline;
             }
             if(!overlap && revision==null)turn.Value=PendingValue(true,turn.Original);
@@ -335,6 +341,7 @@ namespace AirPilot
             }
             if(HandleTaskStop(original,false,phrase))return;
             if(HandleWindowReturn(original,false,phrase))return;
+            turn.Transcript=original;
             if(changeWindow) {
                 if(voice.CommandSession(phrase))ChooseListeningWindow(false,phrase);
                 return;

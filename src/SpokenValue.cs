@@ -9,6 +9,48 @@ namespace AirPilot
 {
     internal sealed partial class Cockpit
     {
+        Button transcriptEdit;
+
+        void RetireTranscriptEdit()
+        {
+            var old=transcriptEdit;
+            if(old==null)return;
+            transcriptEdit=null;
+            old.IsEnabled=false;
+            feed.Children.Remove(old);
+        }
+
+        // A failed command is text only. Never infer a control name, submit a
+        // correction or carry an earlier field reference into the composer.
+        void OfferTranscriptEdit(string text,int phrase)
+        {
+            if(phrase<=0 || !ListeningForCommands || !voice.CommandSession(phrase) ||
+                input.Text.Length!=0 || draftChangedAt>=voice.DetectedAt || !SpokenCommand.CanEdit(text))return;
+            RetireTranscriptEdit();
+            int audio=voice.OnsetVersion,generation=voiceGeneration,serial=dispatchSequence;
+            long draft=draftChangedAt;
+            var chosen=target;
+            var pair=windowPair;
+            Button entry=null;
+            entry=Ui.Btn(L("编辑转写","Edit transcript"),()=>{
+                if(transcriptEdit!=entry || !entry.IsEnabled || !feed.Children.Contains(entry) ||
+                    job!=null || decision!=null || PendingSpeech || quitting || picker || !ListeningForCommands ||
+                    target!=chosen || windowPair!=pair || generation!=voiceGeneration || serial!=dispatchSequence ||
+                    draftChangedAt!=draft || input.Text.Length!=0 || !voice.RetireCommands(audio,phrase))return;
+                previous=null;
+                EndListeningViews();
+                input.Text=text;
+                input.CaretIndex=input.Text.Length;
+                input.Focus();
+                status.Text=L("请修改转写后按 Enter 发送","Edit the transcript, then press Enter to send");
+            },Ui.Panel,Ui.Violet,34,13);
+            transcriptEdit=entry;
+            entry.Name="EditTranscript";
+            entry.HorizontalAlignment=HorizontalAlignment.Left;
+            feed.Children.Add(entry.Margin(0,8,0,4));
+            Bottom();
+        }
+
         // The spoken command has already selected a field and operation.
         // Replacement text never passes back through Dispatch or a planner.
         sealed class SpokenValueChoice
@@ -33,6 +75,7 @@ namespace AirPilot
             internal Desktop.SpeechView Baseline;
             internal GuideAnchor Anchor;
             internal int Sound,Phrase;
+            internal PairedField Pair;
         }
         SpokenValueChoice offeredValue;
 
@@ -43,6 +86,9 @@ namespace AirPilot
             internal ValueReply Edit;
             internal bool? Desired;
             internal Button Entry;
+            // A navigation phrase has already been retired. Its sequence
+            // number still identifies the immediately following correction.
+            internal int ActivePhrase { get { return Edit==null?Phrase:Edit.Phrase; } }
         }
         SpokenPreview spokenPreview;
         CancellationTokenSource spokenReviewJob;
@@ -56,6 +102,7 @@ namespace AirPilot
             // Only the very next utterance may revise a painted replacement.
             // "Change to" must never overwrite a field that was being appended to.
             if(old.Edit==null || old.Edit.Field.Op!="set" || nextPhrase!=old.Phrase+1 ||
+                (old.Edit.Pair!=null && !AtPairedField(old.Edit.Pair)) ||
                 old.Sequence!=dispatchSequence || old.Generation!=voiceGeneration || mode!="preview" ||
                 old.Sound+1!=voice.OnsetVersion || !voice.CommandSession(nextPhrase) || input.Text.Length!=0 ||
                 overlay==null || !overlay.Painted || !overlay.InPlace || overlay.EditPaintedAt==0 ||
@@ -66,14 +113,16 @@ namespace AirPilot
         // The preview grants no input lease. Carry only the parsed edit and
         // digests for this field, never an old UIA tree or a replayable prompt.
         void OfferSpokenPreview(Shot scene,Node field,int phrase,Step step=null,SpokenValueChoice values=null,
-            bool? desired=null)
+            bool? desired=null,PairedWork paired=null)
         {
-            if(!ListeningForCommands || phrase<=0 || !voice.CommandSession(phrase) || input.Text.Length!=0 ||
+            int ordinal=paired!=null && paired.ArrivalPhrase>0?paired.ArrivalPhrase:phrase;
+            if(!ListeningForCommands || ordinal<=0 || !voice.CommandSession(phrase) || input.Text.Length!=0 ||
+                (paired!=null && (!paired.Current() || !AtPairedField(paired.Field))) ||
                 overlay==null || !Desktop.TrailCandidate(scene,field.Id))return;
             var anchor=GuideAnchor.Create(scene,field.Id);
             if(anchor==null)return;
             var preview=new SpokenPreview {
-                Id=field.Id,Anchor=anchor,Sound=voice.OnsetVersion,Phrase=phrase,Desired=desired,
+                Id=field.Id,Anchor=anchor,Sound=paired==null?voice.OnsetVersion:paired.Sound,Phrase=ordinal,Desired=desired,
                 Sequence=dispatchSequence,Generation=voiceGeneration
             };
             if(!desired.HasValue) {
@@ -82,7 +131,7 @@ namespace AirPilot
                     Heard=values.Heard,Suggested=values.Suggested,Mode="background",
                     Field=new Step { Op=step.Op,Id=field.Id,Text=step.Text },Anchor=anchor,
                     Baseline=new Desktop.SpeechView(scene,field,field.ValueHash),
-                    Sound=preview.Sound,Phrase=phrase
+                    Sound=preview.Sound,Phrase=phrase,Pair=paired==null?null:paired.Field
                 };
             }
             var chosen=target;
@@ -91,7 +140,8 @@ namespace AirPilot
                     !ListeningForCommands || mode!="preview" || target!=chosen || dispatchSequence!=preview.Sequence ||
                     voiceGeneration!=preview.Generation || input.Text.Length!=0 || overlay==null ||
                     !overlay.InPlace || !overlay.Painted || preview.Sound!=voice.OnsetVersion ||
-                    !voice.CommandSession(phrase))return;
+                    !voice.CommandSession(preview.ActivePhrase) ||
+                    (preview.Edit!=null && preview.Edit.Pair!=null && !AtPairedField(preview.Edit.Pair)))return;
                 RetireSpokenPreview();
                 SelectMode("background");
                 Dispatch(L("核对语音预览","Review voice preview"),review:preview);
@@ -112,13 +162,13 @@ namespace AirPilot
                 job==null || job.IsCancellationRequested || (!atOnset && pair.Sound!=voice.OnsetVersion))return null;
             return new ValueReply { Heard=pair.Heard,Suggested=pair.Suggested,Mode=mode,
                 Field=new Step { Op=proposal.Op,Id=proposal.Id },Anchor=proposalAnchor,
-                Baseline=baseline??new Desktop.SpeechView(reviewing) };
+                Pair=proposalPair,Baseline=baseline??new Desktop.SpeechView(reviewing) };
         }
 
         bool ValueReplyCurrent(ValueReply reply)
         {
             return ListeningForCommands && mode==reply.Mode && reply.Sound==voice.OnsetVersion &&
-                voice.CommandSession(reply.Phrase);
+                voice.CommandSession(reply.Phrase) && (reply.Pair==null || AtPairedField(reply.Pair));
         }
 
         static bool CanReviewValue(Node field,Step step,string text)
@@ -220,7 +270,7 @@ namespace AirPilot
             var current=await Snapshot(chosen,false,stop,paired!=null);
             if(paired!=null)paired.Check(stop);
             var field=Rules.Bound(current,step);
-            if(chosen!=target || !Rules.StillBound(scene,current,step) || (paired!=null && paired.Resolve(current)==null) ||
+            if(chosen!=target || !Rules.StillBound(scene,current,step) || (paired!=null && !paired.Matches(current,step)) ||
                 !CanReviewValue(field,step,text) || Rules.Restricted(step,field) ||
                 (guided!=null && !await Task.Run(()=>GuideStillValid(current,guided,step,stop),stop))) {
                 Notice(L("编辑期间窗口或字段已变化，请重新指定。",

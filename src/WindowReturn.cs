@@ -13,18 +13,24 @@ namespace AirPilot
             Name=name; Value=value; Request=request;
         }
 
-        internal Step Bind(Shot scene)
+        internal static Node FindField(Shot scene,string name)
         {
             Node field=null;
             foreach(var node in scene.Nodes) {
-                if(node.Role!="field" || !string.Equals(Name,node.Name,StringComparison.OrdinalIgnoreCase))continue;
+                if(node.Role!="field" || !string.Equals(name,node.Name,StringComparison.OrdinalIgnoreCase))continue;
                 if(field!=null)return null;
                 field=node;
             }
             if(field==null || field.Id<=0 || !field.Enabled || !field.Editable ||
                 string.IsNullOrEmpty(field.RuntimeKey) || field.ValueClipped ||
                 Rules.Restricted(new Step { Op="set" },field))return null;
-            return new Step { Op=Value==null?"highlight":"set",Id=field.Id,Text=Value??"" };
+            return field;
+        }
+
+        internal Step Bind(Shot scene)
+        {
+            var field=FindField(scene,Name);
+            return field==null?null:new Step { Op=Value==null?"highlight":"set",Id=field.Id,Text=Value??"" };
         }
     }
 

@@ -15,13 +15,30 @@ namespace AirPilot
             internal Target Here,There;
             internal int Generation;
             internal FrameworkElement Card;
+            internal PairedField Field;
         }
         ListeningPair windowPair;
+        // A preview can keep a field name and the identity of this arrival.
+        // It cannot replay the switch or the old request after another return.
+        internal sealed class PairedField
+        {
+            internal readonly string Name;
+            internal PairedField(string name) { Name=name; }
+        }
+
+        bool AtPairedField(PairedField field)
+        {
+            return field!=null && windowPair!=null && windowPair.Field==field &&
+                voiceGeneration==windowPair.Generation && SameWindowChoice(target,windowPair.Here);
+        }
+
         // The navigation phrase has already been retired. Check the same
         // recording and onset, never re-enable its old approval or context.
         internal sealed class PairedWork
         {
             internal PairedCommand Command;
+            internal PairedField Field;
+            internal int ArrivalPhrase,Sound;
             internal Func<bool> Current;
             internal bool Spoken;
             internal Func<bool> CanWrite;
@@ -31,12 +48,36 @@ namespace AirPilot
                 if(stop.IsCancellationRequested || !Current())throw new OperationCanceledException(stop);
             }
 
-            internal Step Resolve(Shot scene)
+            internal bool Matches(Shot scene,Step step)
             {
-                if(!Desktop.CompleteControlTree(scene))return null;
-                var step=Command.Bind(scene);
-                return step!=null && Desktop.TransferField(scene,Rules.Bound(scene,step),false)?step:null;
+                if(step==null || step.Op!=(Command!=null && Command.Value==null?"highlight":"set") ||
+                    !Desktop.CompleteControlTree(scene))return false;
+                var node=PairedCommand.FindField(scene,Field.Name);
+                return node!=null && node.Id==step.Id && Desktop.TransferField(scene,node,false);
             }
+        }
+
+        // A spoken correction and a click on Review are new dispatches. Bind
+        // each to its own draft, audio generation and selection. A retired
+        // navigation phrase is only an ordinal for the next utterance.
+        PairedWork BindPairedWork(PairedField field,int sound,int phrase,PairedCommand command=null,int arrival=0)
+        {
+            if(!AtPairedField(field))return null;
+            var arrived=windowPair;
+            var destination=target;
+            var route=commandRoute;
+            long draft=draftChangedAt;
+            int selection=selectionGeneration,sequence=dispatchSequence;
+            return new PairedWork { Field=field,Command=command,Sound=sound,ArrivalPhrase=arrival,Spoken=arrival>0 || phrase>0,
+                CanWrite=()=>{
+                    // Runs on the native worker. Do not read UI controls here.
+                    Desktop.CheckCopySource(arrived.Here);
+                    return Interlocked.Read(ref draftChangedAt)==draft && voice.OnsetVersion==sound && voice.CommandSession(phrase);
+                },
+                Current=()=>windowPair==arrived && target==destination && selection==selectionGeneration &&
+                    sequence==dispatchSequence && voiceGeneration==arrived.Generation && recording && live &&
+                    !quitting && !picker && commandRoute==route && draftChangedAt==draft &&
+                    voice.OnsetVersion==sound && voice.CommandSession(phrase) };
         }
 
         static bool SameWindowChoice(Target a,Target b)
@@ -47,8 +88,10 @@ namespace AirPilot
 
         void ForgetWindowPair()
         {
+            RetireTranscriptEdit();
             var pair=windowPair;
             windowPair=null;
+            if(spokenPreview!=null && spokenPreview.Edit!=null && spokenPreview.Edit.Pair!=null)RetireSpokenPreview();
             if(pair!=null && pair.Card!=null && feed.Children.Contains(pair.Card)) {
                 feed.Children.Remove(pair.Card);
                 if(feed.Children.Count==0 && !quitting && job==null)Welcome();
@@ -101,6 +144,7 @@ namespace AirPilot
             if(!allow) {
                 Notice(L("未切换。请说「切回上一个窗口」，也可接「然后高亮备注」或「然后在备注填入蓝色」。",
                     "No switch. Say “Switch back to the previous window”, optionally followed by “and highlight Notes” or “and fill Notes with Blue”."),true);
+                if(!typed)OfferTranscriptEdit(text,phrase);
                 return true;
             }
             if(windowPair==null || !recording || !live || heldMic || commandRoute==null ||
@@ -167,23 +211,16 @@ namespace AirPilot
             var destination=target;
             ShowWindowPair();
             if(command==null)return;
-            var work=new PairedWork { Command=command,Spoken=phrase>0,
-                // Called on the native worker as close to the edit as possible.
-                // Never read controls or dispatcher-owned state on this path.
-                CanWrite=()=>{
-                    Desktop.CheckCopySource(arrived.Here);
-                    return Interlocked.Read(ref draftChangedAt)==draft && voice.OnsetVersion==sound && voice.CommandSession();
-                },
-                Current=()=>windowPair==arrived && target==destination && selection==selectionGeneration &&
-                    sequence==dispatchSequence && voiceGeneration==arrived.Generation && recording && live &&
-                    !quitting && !picker && commandRoute==route && draftChangedAt==draft &&
-                    voice.OnsetVersion==sound && voice.CommandSession() };
-            if(!work.Current() || job!=null)return;
+            if(selection!=selectionGeneration || sequence!=dispatchSequence || draftChangedAt!=draft ||
+                commandRoute!=route || windowPair!=arrived || target!=destination)return;
+            arrived.Field=new PairedField(command.Name);
+            var work=BindPairedWork(arrived.Field,sound,0,command,phrase);
+            if(work==null || !work.Current() || job!=null)return;
             // No replay or history. Keep the two identities and Unpair button
             // on screen while the user checks the destination and new value.
             Notice(text);
             using(var owner=new CancellationTokenSource(TimeSpan.FromMinutes(2))) {
-                job=owner;
+                job=spokenReviewJob=owner;
                 Refresh();
                 try {
                     await ProcessTask(destination,command.Request,mode,owner.Token,paired:work);
@@ -203,6 +240,7 @@ namespace AirPilot
                 }
                 finally {
                     takeover.Disarm();
+                    if(spokenReviewJob==owner)spokenReviewJob=null;
                     job=null;
                     Refresh();
                     if(IsActive)input.Focus();

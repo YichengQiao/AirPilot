@@ -134,6 +134,7 @@ namespace AirPilot
             input.TextChanged += delegate {
                 if(ListeningForCommands)System.Threading.Interlocked.Exchange(ref draftChangedAt,Stopwatch.GetTimestamp());
                 if(input.Text.Length!=0) {
+                    RetireTranscriptEdit();
                     RetireSpokenPreview();
                     if(PendingSpeech && !spokenTurn.Typed) {
                         spokenTurn.Typed=true;
@@ -357,6 +358,7 @@ namespace AirPilot
         {
             if(job!=null)return;
             if(id!=mode) {
+                RetireTranscriptEdit();
                 dispatchSequence++;
                 ClearCommandCaption();
                 TakeChoices();
