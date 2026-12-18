@@ -15,6 +15,8 @@ Choose the practice window, hold **Ctrl + Alt + V**, say **“Highlight Title”
 | Voice menu → Transcribe a WAV file | Transcribes one file for review. Use 16-bit PCM, mono or stereo, 8–96 kHz, up to 60 seconds. |
 | Settings → Speak replies | Uses an installed Windows voice. Beginning a new recording interrupts playback. Listening suppresses playback so the assistant does not hear its own answer. |
 
+If a spoken request needs a planner, you can review or exclude [custom instructions](models.md#custom-instructions) on the permission card. A typed correction replaces the pending request. Listening can continue after a reply.
+
 ### Stop a task and keep listening
 
 Select a window, send or clear any draft, then click **Listen**. During a review, click **Stop task** or say “Drop this task” or “Drop the current task” on its own. You can also type the phrase and click Send. The review expires and the microphone stays on. Your selected window and any window pair stay in place. To end the task and close the microphone, click **End voice**, say “Stop” or press **Esc twice**.
@@ -248,6 +250,8 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 持续聆听从开口到识别结束，间隔抽查所选窗口的控件。双语配置下，英文临时音频片段交给本机 SenseVoice，整句交给本机 Whisper Base.en。听不清时会提示重说或键入，识别过程中改动的目标字段不会自动覆盖。简单英文显示值的格式建议会显示在审批前，键入和引号内的原文不做这种转换。中文识别器对混合英文和字母编号的表现较弱，建议用键入接续。了解[本机识别与合成语音测试](local-speech.md)。
 
 在练习便笺里试说「在标题填入周五例会，改成周一早会」。同一条最终转写中有明确的分隔符和一次改口时，AirPilot 会保留原字段，只提议填入「周一早会」。引号内的原文、否定、疑似停止词和多条命令不会触发这项改写。停顿过长可能被听成两条独立指令，请先核对预览。
+
+语音请求需要调用模型时，可以在授权卡查看[自定义指令](models.md#自定义指令)，或取消勾选。等待授权时键入新指令会替换原请求。得到回复后可以继续说。
 
 ## 停止任务后继续说
 

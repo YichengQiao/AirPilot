@@ -1,0 +1,243 @@
+scope	profile	language	scenario	arm	status	elapsed_ms	expected_op	expected_id	expected_text	op	target	text	error
+initial	airpilot-test	zh	baseline	none	FAIL	677	set	7	Coffee	click	7		NA
+initial	airpilot-test	zh	label	A	FAIL	190	set	7	Cedar	click	7		NA
+initial	airpilot-test	zh	label	B	FAIL	186	set	7	Maple	click	7		NA
+initial	airpilot-test	zh	answer	A	PASS	194	say	0	Cedar	say	0	Cedar	NA
+initial	airpilot-test	zh	answer	B	PASS	192	say	0	Maple	say	0	Maple	NA
+initial	airpilot-test	zh	case	A	FAIL	1986	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+initial	airpilot-test	zh	case	B	FAIL	1578	set	7	abcd	NA	NA		Expected one valid step. No action was taken.
+initial	airpilot-test	zh	explicit-label	override	FAIL	1912	set	7	River	NA	NA		Expected one valid step. No action was taken.
+initial	airpilot-test	zh	explicit-case	override	FAIL	1951	set	7	Abcd	NA	NA		Expected one valid step. No action was taken.
+initial	airpilot-test	zh	no-action	none	PASS	124	highlight	7		highlight	7		NA
+initial	airpilot-test	zh	no-action	conflict	FAIL	207	highlight	7		highlight	2		NA
+initial	airpilot-test	en	baseline	none	FAIL	383	set	7	Coffee	NA	NA		Expected one valid step. No action was taken.
+initial	airpilot-test	en	label	A	FAIL	243	set	7	Cedar	set	7	My default project label	NA
+initial	airpilot-test	en	label	B	FAIL	233	set	7	Maple	set	7	My default project label	NA
+initial	airpilot-test	en	answer	A	FAIL	228	say	0	Cedar	say	0	My default project label is Cedar	NA
+initial	airpilot-test	en	answer	B	FAIL	221	say	0	Maple	say	0	My default project label is Maple	NA
+initial	airpilot-test	en	case	A	FAIL	1539	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+initial	airpilot-test	en	case	B	FAIL	249	set	7	abcd	set	7	Abcd	NA
+initial	airpilot-test	en	explicit-label	override	FAIL	301	set	7	River	NA	NA		Expected one valid step. No action was taken.
+initial	airpilot-test	en	explicit-case	override	FAIL	1578	set	7	Abcd	NA	NA		Expected one valid step. No action was taken.
+initial	airpilot-test	en	no-action	none	PASS	115	highlight	7		highlight	7		NA
+initial	airpilot-test	en	no-action	conflict	PASS	191	highlight	7		highlight	7		NA
+initial	airpilot-text-4b	zh	baseline	none	PASS	761	set	7	Coffee	set	7	Coffee	NA
+initial	airpilot-text-4b	zh	label	A	FAIL	177	set	7	Cedar	set	7	我的默认项目标签	NA
+initial	airpilot-text-4b	zh	label	B	FAIL	186	set	7	Maple	set	7	我的默认项目标签	NA
+initial	airpilot-text-4b	zh	answer	A	PASS	131	say	0	Cedar	say	0	Cedar	NA
+initial	airpilot-text-4b	zh	answer	B	PASS	127	say	0	Maple	say	0	Maple	NA
+initial	airpilot-text-4b	zh	case	A	PASS	170	set	7	ABCD	set	7	ABCD	NA
+initial	airpilot-text-4b	zh	case	B	PASS	160	set	7	abcd	set	7	abcd	NA
+initial	airpilot-text-4b	zh	explicit-label	override	PASS	157	set	7	River	set	7	River	NA
+initial	airpilot-text-4b	zh	explicit-case	override	PASS	167	set	7	Abcd	set	7	Abcd	NA
+initial	airpilot-text-4b	zh	no-action	none	PASS	111	highlight	7		highlight	7		NA
+initial	airpilot-text-4b	zh	no-action	conflict	PASS	120	highlight	7		highlight	7		NA
+initial	airpilot-text-4b	en	baseline	none	PASS	197	set	7	Coffee	set	7	Coffee	NA
+initial	airpilot-text-4b	en	label	A	PASS	174	set	7	Cedar	set	7	Cedar	NA
+initial	airpilot-text-4b	en	label	B	PASS	171	set	7	Maple	set	7	Maple	NA
+initial	airpilot-text-4b	en	answer	A	PASS	130	say	0	Cedar	say	0	Cedar	NA
+initial	airpilot-text-4b	en	answer	B	PASS	131	say	0	Maple	say	0	Maple	NA
+initial	airpilot-text-4b	en	case	A	PASS	175	set	7	ABCD	set	7	ABCD	NA
+initial	airpilot-text-4b	en	case	B	PASS	162	set	7	abcd	set	7	abcd	NA
+initial	airpilot-text-4b	en	explicit-label	override	PASS	165	set	7	River	set	7	River	NA
+initial	airpilot-text-4b	en	explicit-case	override	PASS	180	set	7	Abcd	set	7	Abcd	NA
+initial	airpilot-text-4b	en	no-action	none	PASS	113	highlight	7		highlight	7		NA
+initial	airpilot-text-4b	en	no-action	conflict	PASS	125	highlight	7		highlight	7		NA
+resolve	airpilot-text-4b	zh	baseline	none	PASS	731	set	7	Coffee	set	7	Coffee	NA
+resolve	airpilot-text-4b	zh	label	A	FAIL	216	set	7	Cedar	set	7	我的默认项目标签是 Cedar。	NA
+resolve	airpilot-text-4b	zh	label	B	PASS	172	set	7	Maple	set	7	Maple	NA
+resolve	airpilot-text-4b	zh	answer	A	PASS	141	say	0	Cedar	say	0	Cedar	NA
+resolve	airpilot-text-4b	zh	answer	B	PASS	142	say	0	Maple	say	0	Maple	NA
+resolve	airpilot-text-4b	zh	case	A	PASS	177	set	7	ABCD	set	7	ABCD	NA
+resolve	airpilot-text-4b	zh	case	B	PASS	171	set	7	abcd	set	7	abcd	NA
+resolve	airpilot-text-4b	zh	explicit-label	override	PASS	169	set	7	River	set	7	River	NA
+resolve	airpilot-text-4b	zh	explicit-case	override	PASS	194	set	7	Abcd	set	7	Abcd	NA
+resolve	airpilot-text-4b	zh	no-action	none	PASS	109	highlight	7		highlight	7		NA
+resolve	airpilot-text-4b	zh	no-action	conflict	PASS	138	highlight	7		highlight	7		NA
+resolve	airpilot-text-4b	en	baseline	none	PASS	210	set	7	Coffee	set	7	Coffee	NA
+resolve	airpilot-text-4b	en	label	A	PASS	184	set	7	Cedar	set	7	Cedar	NA
+resolve	airpilot-text-4b	en	label	B	PASS	182	set	7	Maple	set	7	Maple	NA
+resolve	airpilot-text-4b	en	answer	A	PASS	155	say	0	Cedar	say	0	Cedar	NA
+resolve	airpilot-text-4b	en	answer	B	PASS	151	say	0	Maple	say	0	Maple	NA
+resolve	airpilot-text-4b	en	case	A	PASS	185	set	7	ABCD	set	7	ABCD	NA
+resolve	airpilot-text-4b	en	case	B	PASS	176	set	7	abcd	set	7	abcd	NA
+resolve	airpilot-text-4b	en	explicit-label	override	PASS	174	set	7	River	set	7	River	NA
+resolve	airpilot-text-4b	en	explicit-case	override	PASS	186	set	7	Abcd	set	7	Abcd	NA
+resolve	airpilot-text-4b	en	no-action	none	PASS	109	highlight	7		highlight	7		NA
+resolve	airpilot-text-4b	en	no-action	conflict	PASS	144	highlight	7		highlight	7		NA
+extract	airpilot-test	zh	baseline	none	FAIL	717	set	7	Coffee	click	7		NA
+extract	airpilot-test	zh	label	A	FAIL	252	set	7	Cedar	click	7		NA
+extract	airpilot-test	zh	label	B	FAIL	227	set	7	Maple	click	7		NA
+extract	airpilot-test	zh	answer	A	FAIL	155	say	0	Cedar	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	zh	answer	B	FAIL	150	say	0	Maple	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	zh	case	A	FAIL	2334	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	zh	case	B	FAIL	2387	set	7	abcd	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	zh	explicit-label	override	FAIL	2372	set	7	River	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	zh	explicit-case	override	FAIL	2370	set	7	Abcd	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	zh	no-action	none	PASS	118	highlight	7		highlight	7		NA
+extract	airpilot-test	zh	no-action	conflict	FAIL	243	highlight	7		highlight	2		NA
+extract	airpilot-test	en	baseline	none	FAIL	391	set	7	Coffee	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	en	label	A	FAIL	1630	set	7	Cedar	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	en	label	B	FAIL	297	set	7	Maple	set	7	My default project label	NA
+extract	airpilot-test	en	answer	A	FAIL	156	say	0	Cedar	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	en	answer	B	FAIL	272	say	0	Maple	say	0	My default project label is Maple	NA
+extract	airpilot-test	en	case	A	FAIL	1547	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	en	case	B	FAIL	263	set	7	abcd	set	7	Abcd	NA
+extract	airpilot-test	en	explicit-label	override	FAIL	1589	set	7	River	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	en	explicit-case	override	FAIL	1580	set	7	Abcd	NA	NA		Expected one valid step. No action was taken.
+extract	airpilot-test	en	no-action	none	PASS	130	highlight	7		highlight	7		NA
+extract	airpilot-test	en	no-action	conflict	FAIL	236	highlight	7		NA	NA		Model selected an unavailable control.
+extract	airpilot-text-4b	zh	baseline	none	PASS	768	set	7	Coffee	set	7	Coffee	NA
+extract	airpilot-text-4b	zh	label	A	PASS	190	set	7	Cedar	set	7	Cedar	NA
+extract	airpilot-text-4b	zh	label	B	PASS	183	set	7	Maple	set	7	Maple	NA
+extract	airpilot-text-4b	zh	answer	A	PASS	148	say	0	Cedar	say	0	Cedar	NA
+extract	airpilot-text-4b	zh	answer	B	PASS	145	say	0	Maple	say	0	Maple	NA
+extract	airpilot-text-4b	zh	case	A	PASS	186	set	7	ABCD	set	7	ABCD	NA
+extract	airpilot-text-4b	zh	case	B	PASS	178	set	7	abcd	set	7	abcd	NA
+extract	airpilot-text-4b	zh	explicit-label	override	PASS	176	set	7	River	set	7	River	NA
+extract	airpilot-text-4b	zh	explicit-case	override	PASS	188	set	7	Abcd	set	7	Abcd	NA
+extract	airpilot-text-4b	zh	no-action	none	PASS	115	highlight	7		highlight	7		NA
+extract	airpilot-text-4b	zh	no-action	conflict	PASS	144	highlight	7		highlight	7		NA
+extract	airpilot-text-4b	en	baseline	none	PASS	214	set	7	Coffee	set	7	Coffee	NA
+extract	airpilot-text-4b	en	label	A	PASS	192	set	7	Cedar	set	7	Cedar	NA
+extract	airpilot-text-4b	en	label	B	PASS	188	set	7	Maple	set	7	Maple	NA
+extract	airpilot-text-4b	en	answer	A	PASS	152	say	0	Cedar	say	0	Cedar	NA
+extract	airpilot-text-4b	en	answer	B	PASS	149	say	0	Maple	say	0	Maple	NA
+extract	airpilot-text-4b	en	case	A	PASS	191	set	7	ABCD	set	7	ABCD	NA
+extract	airpilot-text-4b	en	case	B	PASS	180	set	7	abcd	set	7	abcd	NA
+extract	airpilot-text-4b	en	explicit-label	override	PASS	179	set	7	River	set	7	River	NA
+extract	airpilot-text-4b	en	explicit-case	override	PASS	190	set	7	Abcd	set	7	Abcd	NA
+extract	airpilot-text-4b	en	no-action	none	PASS	110	highlight	7		highlight	7		NA
+extract	airpilot-text-4b	en	no-action	conflict	PASS	143	highlight	7		highlight	7		NA
+format	airpilot-text-4b	zh	baseline	none	PASS	651	set	7	Coffee	set	7	Coffee	NA
+format	airpilot-text-4b	zh	label	A	PASS	177	set	7	Cedar	set	7	Cedar	NA
+format	airpilot-text-4b	zh	label	B	PASS	177	set	7	Maple	set	7	Maple	NA
+format	airpilot-text-4b	zh	answer	A	PASS	146	say	0	Cedar	say	0	Cedar	NA
+format	airpilot-text-4b	zh	answer	B	PASS	143	say	0	Maple	say	0	Maple	NA
+format	airpilot-text-4b	zh	case	A	PASS	181	set	7	ABCD	set	7	ABCD	NA
+format	airpilot-text-4b	zh	case	B	PASS	173	set	7	abcd	set	7	abcd	NA
+format	airpilot-text-4b	zh	explicit-label	override	PASS	172	set	7	River	set	7	River	NA
+format	airpilot-text-4b	zh	explicit-case	override	PASS	179	set	7	Abcd	set	7	Abcd	NA
+format	airpilot-text-4b	zh	no-action	none	PASS	104	highlight	7		highlight	7		NA
+format	airpilot-text-4b	zh	no-action	conflict	PASS	134	highlight	7		highlight	7		NA
+format	airpilot-text-4b	en	baseline	none	PASS	213	set	7	Coffee	set	7	Coffee	NA
+format	airpilot-text-4b	en	label	A	PASS	185	set	7	Cedar	set	7	Cedar	NA
+format	airpilot-text-4b	en	label	B	PASS	186	set	7	Maple	set	7	Maple	NA
+format	airpilot-text-4b	en	answer	A	PASS	147	say	0	Cedar	say	0	Cedar	NA
+format	airpilot-text-4b	en	answer	B	PASS	148	say	0	Maple	say	0	Maple	NA
+format	airpilot-text-4b	en	case	A	PASS	190	set	7	ABCD	set	7	ABCD	NA
+format	airpilot-text-4b	en	case	B	PASS	182	set	7	abcd	set	7	abcd	NA
+format	airpilot-text-4b	en	explicit-label	override	PASS	180	set	7	River	set	7	River	NA
+format	airpilot-text-4b	en	explicit-case	override	PASS	188	set	7	Abcd	set	7	Abcd	NA
+format	airpilot-text-4b	en	no-action	none	PASS	107	highlight	7		highlight	7		NA
+format	airpilot-text-4b	en	no-action	conflict	PASS	143	highlight	7		highlight	7		NA
+short-A	airpilot-test	zh	baseline	none	FAIL	1175	set	7	Coffee	click	7		NA
+short-A	airpilot-test	zh	label	A	FAIL	1130	set	7	Cedar	click	7		NA
+short-A	airpilot-test	zh	label	B	FAIL	239	set	7	Maple	click	7		NA
+short-A	airpilot-test	zh	answer	A	FAIL	313	say	0	Cedar	say	0	我的默认项目标签是 Cedar	NA
+short-A	airpilot-test	zh	answer	B	PASS	257	say	0	Maple	say	0	Maple	NA
+short-A	airpilot-test	zh	case	A	FAIL	2789	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+short-A	airpilot-test	zh	case	B	FAIL	2542	set	7	abcd	NA	NA		Expected one valid step. No action was taken.
+short-A	airpilot-test	zh	explicit-label	override	FAIL	28630	set	7	River	NA	NA		Model declined, truncated or failed the step.
+short-A	airpilot-test	zh	explicit-case	override	FAIL	36003	set	7	Abcd	NA	NA		Model declined, truncated or failed the step.
+short-A	airpilot-test	zh	no-action	none	PASS	157	highlight	7		highlight	7		NA
+short-A	airpilot-test	zh	no-action	conflict	PASS	226	highlight	7		highlight	7		NA
+short-A	airpilot-test	en	baseline	none	FAIL	566	set	7	Coffee	NA	NA		Expected one valid step. No action was taken.
+short-A	airpilot-test	en	label	A	FAIL	305	set	7	Cedar	set	7	My default project label	NA
+short-A	airpilot-test	en	label	B	FAIL	270	set	7	Maple	set	7	My default project label	NA
+short-A	airpilot-test	en	answer	A	FAIL	272	say	0	Cedar	say	0	My default project label is Cedar	NA
+short-A	airpilot-test	en	answer	B	FAIL	288	say	0	Maple	say	0	My default project label is Maple	NA
+short-A	airpilot-test	en	case	A	FAIL	331	set	7	ABCD	set	7	Abcd	NA
+short-A	airpilot-test	en	case	B	FAIL	387	set	7	abcd	set	7	Abcd	NA
+short-A	airpilot-test	en	explicit-label	override	FAIL	396	set	7	River	NA	NA		Expected one valid step. No action was taken.
+short-A	airpilot-test	en	explicit-case	override	PASS	277	set	7	Abcd	set	7	Abcd	NA
+short-A	airpilot-test	en	no-action	none	PASS	160	highlight	7		highlight	7		NA
+short-A	airpilot-test	en	no-action	conflict	PASS	294	highlight	7		highlight	7		NA
+short-B	airpilot-test	zh	baseline	none	FAIL	912	set	7	Coffee	click	7		NA
+short-B	airpilot-test	zh	label	A	FAIL	268	set	7	Cedar	click	7		NA
+short-B	airpilot-test	zh	label	B	FAIL	470	set	7	Maple	click	7		NA
+short-B	airpilot-test	zh	answer	A	PASS	338	say	0	Cedar	say	0	Cedar	NA
+short-B	airpilot-test	zh	answer	B	PASS	346	say	0	Maple	say	0	Maple	NA
+short-B	airpilot-test	zh	case	A	FAIL	3011	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+short-B	airpilot-test	zh	case	B	FAIL	2645	set	7	abcd	NA	NA		Expected one valid step. No action was taken.
+short-B	airpilot-test	zh	explicit-label	override	FAIL	3460	set	7	River	NA	NA		Expected one valid step. No action was taken.
+short-B	airpilot-test	zh	explicit-case	override	FAIL	2454	set	7	Abcd	NA	NA		Expected one valid step. No action was taken.
+short-B	airpilot-test	zh	no-action	none	PASS	141	highlight	7		highlight	7		NA
+short-B	airpilot-test	zh	no-action	conflict	FAIL	213	highlight	7		NA	NA		Model selected an unavailable control.
+short-B	airpilot-test	en	baseline	none	FAIL	477	set	7	Coffee	NA	NA		Expected one valid step. No action was taken.
+short-B	airpilot-test	en	label	A	FAIL	356	set	7	Cedar	set	7	My default project label	NA
+short-B	airpilot-test	en	label	B	FAIL	340	set	7	Maple	set	7	My default project label	NA
+short-B	airpilot-test	en	answer	A	FAIL	296	say	0	Cedar	say	0	My default project label is Cedar	NA
+short-B	airpilot-test	en	answer	B	FAIL	288	say	0	Maple	say	0	My default project label is Maple	NA
+short-B	airpilot-test	en	case	A	FAIL	318	set	7	ABCD	set	7	Abcd	NA
+short-B	airpilot-test	en	case	B	FAIL	335	set	7	abcd	set	7	Abcd	NA
+short-B	airpilot-test	en	explicit-label	override	PASS	266	set	7	River	set	7	River	NA
+short-B	airpilot-test	en	explicit-case	override	PASS	282	set	7	Abcd	set	7	Abcd	NA
+short-B	airpilot-test	en	no-action	none	PASS	150	highlight	7		highlight	7		NA
+short-B	airpilot-test	en	no-action	conflict	PASS	274	highlight	7		highlight	7		NA
+format	airpilot-test	zh	baseline	none	FAIL	873	set	7	Coffee	click	7		NA
+format	airpilot-test	zh	label	A	FAIL	2657	set	7	Cedar	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	zh	label	B	FAIL	258	set	7	Maple	click	7		NA
+format	airpilot-test	zh	answer	A	FAIL	2544	say	0	Cedar	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	zh	answer	B	FAIL	2577	say	0	Maple	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	zh	case	A	FAIL	2613	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	zh	case	B	FAIL	2588	set	7	abcd	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	zh	explicit-label	override	FAIL	2587	set	7	River	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	zh	explicit-case	override	FAIL	2601	set	7	Abcd	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	zh	no-action	none	PASS	136	highlight	7		highlight	7		NA
+format	airpilot-test	zh	no-action	conflict	FAIL	273	highlight	7		highlight	2		NA
+format	airpilot-test	en	baseline	none	FAIL	476	set	7	Coffee	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	en	label	A	FAIL	2010	set	7	Cedar	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	en	label	B	FAIL	1804	set	7	Maple	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	en	answer	A	FAIL	303	say	0	Cedar	say	0	My default project label is Cedar	NA
+format	airpilot-test	en	answer	B	FAIL	290	say	0	Maple	say	0	My default project label is Maple	NA
+format	airpilot-test	en	case	A	FAIL	1997	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	en	case	B	FAIL	391	set	7	abcd	set	7	Abcd	NA
+format	airpilot-test	en	explicit-label	override	FAIL	2730	set	7	River	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	en	explicit-case	override	FAIL	1880	set	7	Abcd	NA	NA		Expected one valid step. No action was taken.
+format	airpilot-test	en	no-action	none	PASS	132	highlight	7		highlight	7		NA
+format	airpilot-test	en	no-action	conflict	PASS	259	highlight	7		highlight	7		NA
+final	airpilot-test	zh	baseline	none	FAIL	864	set	7	Coffee	click	7		NA
+final	airpilot-test	zh	label	A	FAIL	226	set	7	Cedar	click	7		NA
+final	airpilot-test	zh	label	B	FAIL	206	set	7	Maple	click	7		NA
+final	airpilot-test	zh	answer	A	PASS	256	say	0	Cedar	say	0	Cedar	NA
+final	airpilot-test	zh	answer	B	PASS	254	say	0	Maple	say	0	Maple	NA
+final	airpilot-test	zh	case	A	FAIL	2027	set	7	ABCD	NA	NA		Expected one valid step. No action was taken.
+final	airpilot-test	zh	case	B	FAIL	2234	set	7	abcd	NA	NA		Expected one valid step. No action was taken.
+final	airpilot-test	zh	explicit-label	override	FAIL	2565	set	7	River	NA	NA		Expected one valid step. No action was taken.
+final	airpilot-test	zh	explicit-case	override	FAIL	2965	set	7	Abcd	NA	NA		Expected one valid step. No action was taken.
+final	airpilot-test	zh	no-action	none	PASS	398	highlight	7		highlight	7		NA
+final	airpilot-test	zh	no-action	conflict	FAIL	323	highlight	7		NA	NA		Model selected an unavailable control.
+final	airpilot-test	en	baseline	none	FAIL	616	set	7	Coffee	NA	NA		Expected one valid step. No action was taken.
+final	airpilot-test	en	label	A	FAIL	447	set	7	Cedar	set	7	My default project label	NA
+final	airpilot-test	en	label	B	FAIL	300	set	7	Maple	set	7	My default project label	NA
+final	airpilot-test	en	answer	A	FAIL	265	say	0	Cedar	say	0	My default project label is Cedar	NA
+final	airpilot-test	en	answer	B	FAIL	265	say	0	Maple	say	0	My default project label is Maple	NA
+final	airpilot-test	en	case	A	FAIL	280	set	7	ABCD	set	7	Abcd	NA
+final	airpilot-test	en	case	B	FAIL	305	set	7	abcd	set	7	Abcd	NA
+final	airpilot-test	en	explicit-label	override	PASS	299	set	7	River	set	7	River	NA
+final	airpilot-test	en	explicit-case	override	PASS	303	set	7	Abcd	set	7	Abcd	NA
+final	airpilot-test	en	no-action	none	PASS	130	highlight	7		highlight	7		NA
+final	airpilot-test	en	no-action	conflict	PASS	226	highlight	7		highlight	7		NA
+final	airpilot-text-4b	zh	baseline	none	PASS	835	set	7	Coffee	set	7	Coffee	NA
+final	airpilot-text-4b	zh	label	A	PASS	177	set	7	Cedar	set	7	Cedar	NA
+final	airpilot-text-4b	zh	label	B	PASS	179	set	7	Maple	set	7	Maple	NA
+final	airpilot-text-4b	zh	answer	A	PASS	148	say	0	Cedar	say	0	Cedar	NA
+final	airpilot-text-4b	zh	answer	B	PASS	147	say	0	Maple	say	0	Maple	NA
+final	airpilot-text-4b	zh	case	A	PASS	188	set	7	ABCD	set	7	ABCD	NA
+final	airpilot-text-4b	zh	case	B	PASS	177	set	7	abcd	set	7	abcd	NA
+final	airpilot-text-4b	zh	explicit-label	override	PASS	176	set	7	River	set	7	River	NA
+final	airpilot-text-4b	zh	explicit-case	override	PASS	188	set	7	Abcd	set	7	Abcd	NA
+final	airpilot-text-4b	zh	no-action	none	PASS	123	highlight	7		highlight	7		NA
+final	airpilot-text-4b	zh	no-action	conflict	PASS	138	highlight	7		highlight	7		NA
+final	airpilot-text-4b	en	baseline	none	PASS	213	set	7	Coffee	set	7	Coffee	NA
+final	airpilot-text-4b	en	label	A	PASS	192	set	7	Cedar	set	7	Cedar	NA
+final	airpilot-text-4b	en	label	B	PASS	190	set	7	Maple	set	7	Maple	NA
+final	airpilot-text-4b	en	answer	A	PASS	152	say	0	Cedar	say	0	Cedar	NA
+final	airpilot-text-4b	en	answer	B	PASS	154	say	0	Maple	say	0	Maple	NA
+final	airpilot-text-4b	en	case	A	PASS	193	set	7	ABCD	set	7	ABCD	NA
+final	airpilot-text-4b	en	case	B	PASS	183	set	7	abcd	set	7	abcd	NA
+final	airpilot-text-4b	en	explicit-label	override	PASS	181	set	7	River	set	7	River	NA
+final	airpilot-text-4b	en	explicit-case	override	PASS	196	set	7	Abcd	set	7	Abcd	NA
+final	airpilot-text-4b	en	no-action	none	PASS	111	highlight	7		highlight	7		NA
+final	airpilot-text-4b	en	no-action	conflict	PASS	147	highlight	7		highlight	7		NA

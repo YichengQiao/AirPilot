@@ -20,6 +20,18 @@ AirPilot starts in **Local commands only**. Try a direct command such as “High
 
 Cloud endpoints are fixed for their respective presets. The Ollama and LM Studio presets require loopback. For another host, choose OpenAI-compatible and use HTTPS. API URLs cannot contain credentials, queries or fragments. AirPilot's planner does not follow redirects, forward cookies, use a system proxy or read keys from your environment. Model availability and charges depend on the service you choose.
 
+## Custom instructions
+
+Choose a planner in **Settings → Model & privacy**. Set its endpoint and model ID first, then enter a preference such as “My default project label is Cedar. Answer with the label only.” Save and ask “What is my default project label?” in Preview.
+
+On the permission card, select **View** to check the exact text. Clear **Include my custom instructions** to omit it from every subsequent request in that task. Cancel to send nothing. When included, the preference travels as a field in the user message on each planning turn. The current request takes priority. The model can misunderstand a preference, so check the proposed value and target. Sharing instructions grants no permission to operate the window.
+
+AirPilot tries local commands first. For example, “Fill Notes with my default project label” can place the words *my default project label* in the local preview. To ask the model for the value, try “Put my default project label in Notes.” Check for the model permission card. Local commands and dedicated image targeting skip custom instructions.
+
+Each provider has its own field. Changing the endpoint or model ID clears the draft. Save stores the selected profile, plus any explicit removals listed in the dialog. **Clear** and **Save** remove a saved preference. Normal settings use Windows account encryption. Isolated local sessions discard changes on exit. The limit is 1,200 UTF-16 code units after line endings are normalized. Avoid passwords and private data.
+
+On the [bilingual Windows trial](parity.md#自定义指令与模型授权), the local 4B model matched 22 of 22 fixed examples. The 0.5B CPU model matched 7 and missed all eight edits that depended on preferences. Check the preview even when the answer looks plausible. The test did not run any proposed actions.
+
 ## What is shared
 
 Each model turn sends your request, recent steps from this task, the chosen window title and size, and up to 150 visible control descriptions. These can include labels, short values and positions. A local model may receive fewer fields when visible labels duplicate editable controls. Images are optional. If the capture marks a window sensitive, AirPilot omits the image and control values. Labels, titles and task text can still contain sensitive information. Avoid confidential windows, transcripts and instructions.
@@ -132,6 +144,18 @@ After the first match, tracking lasts up to 30 seconds. Ask “Where is it now?�
 打开「设置 → 模型与隐私 → 规划模型」。默认的「仅使用本地快捷指令」无需密钥。选择 Ollama 或 LM Studio 后，先启动本机服务并填写已加载的模型名称。使用其他兼容服务时，填写带版本号的基础地址，例如 `http://127.0.0.1:8000/v1`。建议先用「预览」和练习便笺测试。
 
 本地快捷指令匹配失败后，AirPilot 会在首次调用模型前询问授权。即使关闭截图，任务内容、步骤记录、窗口标题、控件名称和短值仍可能传给所选服务。请避开敏感窗口。
+
+### 自定义指令
+
+在「设置 → 模型与隐私」选择规划模型，先填服务地址和模型名称，再填写偏好。例如「我的默认项目标签是 Cedar。回答时只说标签名称。」保存后，在预览模式问「我的默认项目标签是什么」。
+
+授权卡上的「查看」会展开完整内容。取消勾选「本次附上自定义指令」后，这次任务的后续请求都不再附带它。点击「取消」不发送本次请求。勾选时，偏好随每轮普通规划请求放在用户消息的独立字段中。当前请求优先。模型可能理解有误，请核对目标和内容。授权分享不会自动批准窗口操作。
+
+本地快捷指令优先。「在备注填入我的默认项目标签」可能会把「我的默认项目标签」当作要填写的原文。要让模型查找默认值，可以试试「把我的默认项目标签写到备注里。」留意是否出现模型授权卡。本地快捷指令和专用图片定位均不使用这些偏好。
+
+每个服务单独设置。改动地址或模型名称会清空当前草稿。保存只更新所选服务的配置，并执行界面列出的其他服务清空操作。删除已存偏好时点「清空」再保存。普通启动使用当前 Windows 账户加密保存，隔离启动退出即丢弃。换行统一后上限为 1200 个 UTF-16 代码单元。请勿填写密码或隐私数据。
+
+[本机双语测试](parity.md#自定义指令与模型授权)中，4B 模型通过 22/22 道固定题，0.5B 只通过 7/22，且 8 次按偏好填写都失败了。依赖偏好时建议先使用 4B 并核对预览。试验没有执行模型提出的操作。
 
 ### 在本机准备模型
 

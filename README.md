@@ -45,6 +45,7 @@ AirPilot binds a task to one window, checks the target again after approval and 
 
 - **[Local commands and speech](docs/voice.md)** cover English and Mandarin input, push-to-talk, continuous listening, WAV transcription and spoken replies. Continuous listening submits recognized phrases automatically.
 - **[Optional planners](docs/models.md)** include Ollama, LM Studio, OpenAI, Anthropic, Gemini, OpenRouter and OpenAI-compatible servers. The default runs direct commands locally. No model weights ship in the ZIP.
+- **[Custom instructions](docs/models.md#custom-instructions)** let you save a response style or default values for a provider. You can read the full text or leave it out of a task when you approve model access.
 - **[MCP proposals](docs/bridge.md)** let a local client suggest text for your review. The bridge is off by default. The client cannot approve an action or read the screen.
 
 When you allow a model for a task, it can receive your request, recent steps, the selected window's title and control contents. Window images are optional. Avoid sensitive windows. Settings use Windows DPAPI for the current user. Saving recent commands is opt-in.
