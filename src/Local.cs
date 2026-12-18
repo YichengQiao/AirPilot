@@ -13,9 +13,29 @@ namespace AirPilot
             return Regex.Match(value, expr, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
                 TimeSpan.FromMilliseconds(150));
         }
+        static bool Apostrophe(string text,int i)
+        {
+            // In ‘原文’然后 the closing quote borders two Chinese letters.
+            return text[i]=='’' && i>0 && i+1<text.Length && text[i-1]<128 && text[i+1]<128 &&
+                char.IsLetterOrDigit(text[i-1]) && char.IsLetterOrDigit(text[i+1]);
+        }
         static string Clean(string text)
         {
-            return (text ?? "").Trim().Trim('“','”','「','」','"','‘','’');
+            string value = (text ?? "").Trim();
+            if (value.Length < 2) return value;
+            // Only unwrap a single literal delimited as in Commands. A final
+            // sentence mark belongs to the command only outside that pair.
+            int pair = "“「\"‘".IndexOf(value[0]);
+            if (pair < 0) return value;
+            char close = "”」\"’"[pair];
+            int end = value.Length - 1;
+            if (".。!！?？".IndexOf(value[end]) >= 0) end--;
+            if (end < 1 || value[end] != close) return value;
+            for (int i = 1; i < end; i++) {
+                if (Apostrophe(value,i)) continue;
+                if (value[i] == close || value[i] == value[0]) return value;
+            }
+            return value.Substring(1, end - 1);
         }
         static string Key(string value)
         {
@@ -33,7 +53,7 @@ namespace AirPilot
         }
         static List<Node> Matches(Shot shot,string name,bool edit)
         {
-            name = Clean(name).TrimEnd('。','!','！');
+            name = (name ?? "").Trim().Trim('“','”','「','」','"','‘','’').TrimEnd('。','!','！');
             var candidates = shot.Nodes.Where(n => n.Enabled && (!edit || n.Editable)).ToList();
             if (name.StartsWith("#"))
             {
@@ -88,7 +108,7 @@ namespace AirPilot
             for (int i=0; i<input.Length; i++)
             {
                 char ch = input[i];
-                if (closing != '\0') { if (ch == closing) closing='\0'; continue; }
+                if (closing != '\0') { if (ch == closing && !Apostrophe(input,i)) closing='\0'; continue; }
                 if (ch == '"' || ch == '“' || ch == '「' || ch == '‘')
                 {
                     closing = ch == '“' ? '”' : ch == '「' ? '」' : ch == '‘' ? '’' : '"';

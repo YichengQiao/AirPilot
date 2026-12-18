@@ -64,7 +64,14 @@ namespace AirPilot
         // it to a planner or let the general parser pick a different target.
         internal static bool TryParse(string request, out Step intent)
         {
+            string unused;
+            return TryParse(request,out intent,out unused);
+        }
+
+        internal static bool TryParse(string request,out Step intent,out string originalValue)
+        {
             intent = null;
+            originalValue=null;
             if (String.IsNullOrWhiteSpace(request)) return false;
             try {
                 string s = Regex.Replace(request.Trim(), @"\A(?:请帮我|请(?!问)|帮我|please +) *", "", Options, Limit);
@@ -74,6 +81,7 @@ namespace AirPilot
                     return parts.Any(Suspected) || Suspected(Regex.Replace(route, Controls, "", Options, Limit));
                 if (!parts.Any(Suspected)) return false;
                 if (parts.Length != 1 || request.Length > 640) return true;
+                string original=s;
                 s = s.TrimEnd('。', '.', '!', '！').TrimEnd();
                 if (Is(s, @"\A(?:(?:点击|点一下|点|单击) *(?:" + Zh + @"|(?:高亮的|这个|那个)按钮)|click +(?:" + En + @"|(?:this|that|the +highlighted) +button))\z"))
                     intent = new Step { Op = "click" };
@@ -86,15 +94,16 @@ namespace AirPilot
                     @"|(?:what(?: +is|['’]s) +in|read) +" + EnField + @")[?？]?\z"))
                     intent = new Step { Op = "read" };
                 else {
-                    intent = Edit(s);
+                    intent = Edit(s,original,out originalValue);
                     if (intent == null && GeneralQuestion(s)) return false;
                 }
                 return true;
             } catch (RegexMatchTimeoutException) { return true; }
         }
 
-        static Step Edit(string s)
+        static Step Edit(string s,string original,out string originalValue)
         {
+            originalValue=null;
             var m = Regex.Match(s, @"\A(?:" +
                 @"(?:在|往|向)? *" + ZhField + @" *(?:(?<add>追加)|输入|填入|填写|写入) *[:：]? *" +
                 @"|(?:把|将) *" + ZhField + @" *(?:改成|改为|设为) *" +
@@ -102,13 +111,19 @@ namespace AirPilot
                 @")(?<value>.+)\z|\A(?:type|put|write|(?<add>append)) +(?<value>.+?) +" +
                 @"(?:here|there|(?:in|into|to) +" + EnField + @")\z", Options, Limit);
             if (!m.Success) return null;
-            string value = m.Groups["value"].Value.Trim();
-            if (Is(value, @"\A" + Quoted + @"\z")) value = value.Substring(1, value.Length - 2);
+            var capture=m.Groups["value"];
+            string value = capture.Value.Trim();
+            bool quoted=Is(value, @"\A" + Quoted + @"\z");
+            if (quoted) value = value.Substring(1, value.Length - 2);
             else if (!Is(value, @"\A[\p{L}\p{N}][\p{L}\p{N}\p{M} _@.-]*\z") ||
                 Is(value, Zh + @"|不|别|勿|没|取消|停止|暂停|撤销|等等|然后|接着|并|再|或者|还是|点击|按下|保存|提交|发送|删除|输入|填入|追加|改成|改为|" +
                     @"\b(?:no|not|never|stop|cancel|undo|wait|then|and|or|but|instead|unless|if|maybe|click|press|save|submit|send|delete|type|fill|append|change|toggle|here|there|it|this|that)\b"))
                 return null;
             if (String.IsNullOrWhiteSpace(value) || value.Length > 512) return null;
+            // Only “fill it with api.” ends in the value. In “type api here.”
+            // and “fill it with ‘api’.” the period belongs to the instruction.
+            originalValue=!quoted && capture.Index+capture.Length==s.Length
+                ? original.Substring(capture.Index).Trim():value;
             return new Step { Op = m.Groups["add"].Success ? "append" : "set", Text = value };
         }
 
@@ -139,8 +154,8 @@ namespace AirPilot
             }
             switch (intent.Op) {
                 case "set": case "append":
-                    if (!field || !n.Editable || String.IsNullOrWhiteSpace(intent.Text) || intent.Text.Length > 512 ||
-                        Is(intent.Text, Controls) || (intent.Op == "append" && n.Value.Length + intent.Text.Length > 512)) return null;
+                    if (!field || !n.Editable || !DictationLine.VisibleLine(intent.Text,512) ||
+                        (intent.Op == "append" && n.Value.Length + intent.Text.Length > 512)) return null;
                     return new Step { Op = intent.Op, Id = n.Id, Text = intent.Text };
                 case "read": if (!field) return null; break;
                 case "click": if (!button) return null; break;

@@ -27,6 +27,18 @@ static class GuideReplyTests
 
     static void Grammar()
     {
+        foreach (var sample in new[] {
+            new[] { "请在这里填入 api。", "api", "api。" },
+            new[] { "Please fill it with api.", "api", "api." },
+            new[] { "Type api here.", "api", "api" },
+            new[] { "Append api. here!", "api.", "api." },
+            new[] { "Fill it with ‘api’.", "api", "api" },
+            new[] { "在这里追加「  X！  」。", "  X！  ", "  X！  " }
+        }) {
+            Step intent;string literal;
+            Check(GuideReply.TryParse(sample[0],out intent,out literal) && intent!=null &&
+                intent.Text==sample[1] && literal==sample[2],"Wrong original value "+sample[0]);
+        }
         foreach (string s in new[] { "点击它", "请点这里。", "点一下那个", "点击此处", "点击那个按钮",
             "Click it.", "Please click that!", "Click here", "Click that button." })
             Expect(s, "click");
@@ -115,6 +127,36 @@ static class GuideReplyTests
                 Value = value, ValueHash = Convert.ToBase64String(sha.ComputeHash(Encoding.Unicode.GetBytes(value))) };
     }
 
+    static void NamedLiterals()
+    {
+        var scene = new Shot();
+        var field = Field();
+        scene.Nodes.Add(field);
+        foreach (var sample in new[] {
+            new[] { "Fill Notes with “api”.", "set", "api" },
+            new[] { "Append Notes with \"  api.  \"!", "append", "  api.  " },
+            new[] { "Fill Notes with ‘Don’t.’", "set", "Don’t." },
+            new[] { "Fill Notes with ‘Don’t wait then click Save’.", "set", "Don’t wait then click Save" },
+            new[] { "Type \"Click it then stop\".", "set", "Click it then stop" },
+            new[] { "在备注填入「api.」。", "set", "api." },
+            new[] { "在备注追加“  具体时间？ ”！", "append", "  具体时间？ " },
+            new[] { "填入「第一行\n第二行」", "set", "第一行\n第二行" },
+            new[] { "在备注填入“「原样」”", "set", "「原样」" }
+        }) {
+            field.Name = sample[0][0] < 128 ? "Notes" : "备注";
+            var step = Local.Parse(scene, sample[0], null);
+            Check(Local.Commands(sample[0]).Length == 1 && step != null && step.Id == field.Id &&
+                step.Op == sample[1] && step.Text == sample[2], "Incorrect quoted value: " + sample[0]);
+        }
+        field.Name = "Notes";
+        Check(Local.Commands("在备注填入‘原文’然后点击保存").Length==2,"A closing quote swallowed the next step.");
+        foreach (string value in new[] { "api.", "What?", "备注。", "‘unfinished", "api”", "“api」。",
+            "“api”..", "“a” and “b”", "\"a\" \"b\"", "「incomplete。", "“", "’" }) {
+            var step = Local.Parse(scene, "Fill “Notes” with " + value, null);
+            Check(step != null && step.Id == field.Id && step.Text == value, "Damaged literal: " + value);
+        }
+    }
+
     static void Binding()
     {
         var set = Expect("Type Hi here", "set", "Hi");
@@ -124,6 +166,9 @@ static class GuideReplyTests
         var toggle = Expect("toggle it", "toggle");
         var mark = Expect("再标一次", "highlight");
         var field = Field("备注");
+        Check(GuideReply.Bind(new Step { Op="set",Text="👩‍💻" },field)!=null &&
+            GuideReply.Bind(new Step { Op="set",Text="a\u200db" },field)==null &&
+            GuideReply.Bind(new Step { Op="append",Text="abc\u202e" },field)==null,"Unsafe or broken Unicode edit");
         var button = new Node { Id = 4, Name = "Save", Role = "button", RuntimeKey = "42,4", Enabled = true };
         var box = new Node { Id = 5, Name = "Notify", Role = "checkbox", RuntimeKey = "42,5", Enabled = true, Value = "Off" };
         set.X = set.Y = 90; set.Id = 100; set.Why = "stale";
@@ -197,6 +242,7 @@ static class GuideReplyTests
             Grammar();
             Location(false);
             Location(true);
+            NamedLiterals();
             Binding();
             NamedSpeech();
             Console.WriteLine("PASS bilingual guide replies, help questions, role disambiguation and safe binding");
