@@ -80,7 +80,7 @@ namespace AirPilot
             if(!PanelBounds(hwnd,out r) || !work.Contains(System.Drawing.Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom)) ||
                 Screen.FromHandle(hwnd).DeviceName!=monitor.DeviceName || LabWindowDpi(hwnd)!=LabDpi(monitor) ||
                 Math.Abs(VisualTreeHelper.GetDpi(this).PixelsPerInchX-LabDpi(monitor))>0.1)return false;
-            foreach(FrameworkElement child in new FrameworkElement[]{mini,input,mic,send,stopLabel}) {
+            foreach(FrameworkElement child in new FrameworkElement[]{mini,input,mic,handsFree,send,stopLabel}) {
                 if(!child.IsVisible || child.ActualWidth<1 || child.ActualHeight<1)return false;
                 var tl=child.PointToScreen(new Point());
                 var br=child.PointToScreen(new Point(child.ActualWidth,child.ActualHeight));
@@ -89,15 +89,17 @@ namespace AirPilot
             return true;
         }
 
-        internal async Task DisplayPanelLab()
+        internal async Task DisplayPanelLab(bool primaryOnly)
         {
             Require(demo && Preferences.Isolated && shortcuts==null && job==null && target==null &&
                 !recording && !live,"Isolated panel only.");
             var hwnd=new WindowInteropHelper(this).Handle;
-            Require(hwnd!=IntPtr.Zero && LabDpi(LabScreen(true))!=LabDpi(LabScreen(false)),
+            using(var owner=System.Diagnostics.Process.GetCurrentProcess())FixtureDesktop.CheckWindow(hwnd,owner.Id);
+            Require(!primaryOnly || FixtureDesktop.PrivateWorker,"Primary panel check needs the separate desktop.");
+            Require(hwnd!=IntPtr.Zero && (primaryOnly || LabDpi(LabScreen(true))!=LabDpi(LabScreen(false))),
                 "Two different display scales are required.");
             labTimer.Start();
-            foreach(bool primary in new[]{false,true}) {
+            foreach(bool primary in primaryOnly?new[]{true}:new[]{false,true}) {
                 var screen=LabScreen(primary);
                 var work=screen.WorkingArea;
                 if(!compact)mini.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));

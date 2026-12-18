@@ -268,7 +268,7 @@ namespace AirPilot
             host.Loaded+=async delegate {
                 try {
                     if(args.Length>7 && bool.Parse(args[7]))host.CheckLocalVoices(args[2]=="zh");
-                    if(id==1007) await host.DisplayPanelLab();
+                    if(id==1007 || id==1008) await host.DisplayPanelLab(id==1008);
                     else if(id==22) await host.SheetLab();
                     else await Run(host,args[0],args[1],args[2],id);
                     result=0;
@@ -588,6 +588,7 @@ namespace AirPilot
                 await PlaceSpeechFixture(initial,labMonitor=="primary",id) :
                 await MoveFixture(initial,labMonitor=="primary");
             if(FixtureDesktop.IsCheckboxStateCase(id)) { await CheckboxStateLab(initial,id);return; }
+            if(FixtureDesktop.IsListeningControlCase(id)) { await ListeningControlLab(initial,id);return; }
             if(FixtureDesktop.IsSwitchCase(id)) { await WindowSwitchLab(initial,id);return; }
             if(FixtureDesktop.IsToggleCase(id)) { await VoiceToggleLab(initial,id);return; }
             if(id==1211) { await SpokenHandoffLab(initial);return; }

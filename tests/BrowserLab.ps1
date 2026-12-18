@@ -1,4 +1,4 @@
-# Each case gets an isolated WPF session. 22 and 1007 don't need Edge.
+# Each case gets an isolated WPF session. 22, 1007 and 1008 don't need Edge.
 [CmdletBinding()]
 param(
     [ValidateSet('both','zh','en')][string]$Language='both',
@@ -8,10 +8,10 @@ param(
     [ValidateRange(701,740)][int[]]$DictationCase,
     [ValidateRange(801,843)][int[]]$VoiceScrollCase,
     [ValidateRange(901,915)][int[]]$TrailCase,
-    [ValidateRange(1001,1007)][int[]]$DisplayCase,
+    [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateRange(1301,1361)][int[]]$SwitchCase,
+    [ValidateRange(1301,1372)][int[]]$SwitchCase,
     [ValidateRange(1401,1434)][int[]]$VoiceToggleCase,
     [switch]$HandoffAudioOnly,
     [switch]$PrivateDesktop,
@@ -52,8 +52,8 @@ if (!$Bilingual -and ($VoiceToggleCase | Where-Object { $_ -in 1402,1410,1411,14
 if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$SwitchCase)) {
     throw 'Window switch cases require -PrivateDesktop and one or more case numbers.'
 }
-if (($SwitchCase | Where-Object { $_ -in 1301,1312,1321,1333,1346,1360 }) -and !$Bilingual) {
-    throw 'Spoken window switching, copying and checkbox commands require -Bilingual with both local recognizers running.'
+if (($SwitchCase | Where-Object { $_ -in 1301,1312,1321,1333,1346,1360,1362 }) -and !$Bilingual) {
+    throw 'Spoken window switching, copying, checkbox and listening commands require -Bilingual with both local recognizers running.'
 }
 if (!$PrivateDesktop -and ($VoiceScrollCase -ge 817)) {
     throw 'Voice scroll cases 817 through 843 require -PrivateDesktop.'
@@ -64,13 +64,17 @@ if (!$PrivateDesktop -and ($DictationCase -ge 719)) {
 if (!$Bilingual -and ($DictationCase | Where-Object { $_ -in 720,721,723,724,730 -or $_ -ge 732 })) {
     throw 'Dictation cases 720, 721, 723, 724, 730 and 732 through 740 require -Bilingual with both local recognizers running.'
 }
+$panelOnly=$DisplayCase -and $DisplayCase.Count -eq 1 -and $DisplayCase[0] -in 1007,1008
+if (($DisplayCase -contains 1008) -and !$PrivateDesktop) {
+    throw 'The primary display panel check requires -PrivateDesktop.'
+}
 if ($PrivateDesktop) {
     # Resolve conflicting selectors before any optional fixture preparation.
     $selectors=@($PSBoundParameters.Keys | Where-Object { $_ -ne 'BuildOnly' -and $_ -match '(Case|Only)$' })
     if ($ManualTakeover -or $AttendedDrive -or $selectors.Count -ne 1 -or
-        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase','VoiceScrollCase','VoiceToggleCase' -or
-        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase -or $VoiceToggleCase)) {
-        throw 'Choose exactly one guide, dictation, handoff, revision, window switch, voice scroll or voice toggle group for the separate desktop.'
+        $selectors[0] -notin 'GuideCase','DictationCase','HandoffCase','RevisionCase','SwitchCase','VoiceScrollCase','VoiceToggleCase','DisplayCase' -or
+        !($GuideCase -or $DictationCase -or $HandoffCase -or $RevisionCase -or $SwitchCase -or $VoiceScrollCase -or $VoiceToggleCase -or $panelOnly)) {
+        throw 'Choose one guide, dictation, handoff, revision, window switch, voice scroll, voice toggle group or display panel case 1007 or 1008 for the separate desktop.'
     }
     if (!$Bilingual -and ($VoiceScrollCase | Where-Object { $_ -in 802,817,820,831,832,834,835,836,840,841,842 })) {
         throw 'Spoken scrolling requires -Bilingual with both local recognizers running.'
@@ -145,6 +149,7 @@ $labSources+="$PSScriptRoot\FixtureDesktop.cs"
 $labSources+="$PSScriptRoot\VoiceScrollLab.cs"
 $labSources+="$PSScriptRoot\VoiceToggleLab.cs"
 $labSources+="$PSScriptRoot\CheckboxStateLab.cs"
+$labSources+="$PSScriptRoot\ListeningControlLab.cs"
 $labSources+="$PSScriptRoot\ScrollTraceLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"
 $code=[IO.File]::ReadAllText("$base\src\CalcWorker.py")+[Environment]::NewLine+[IO.File]::ReadAllText("$PSScriptRoot\CalcFixture.py")
@@ -168,7 +173,6 @@ if ($HandoffAudioOnly) {
     if ($failed) { throw "$failed audio-only checks failed." }
     return
 }
-$panelOnly=$DisplayCase -and $DisplayCase.Count -eq 1 -and $DisplayCase[0] -eq 1007
 $edge=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
     Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 if (!$edge) {
@@ -178,7 +182,7 @@ if (!$edge) {
 $languages=if ($Language -eq 'both') { 'zh','en' } else { $Language.ToLowerInvariant() }
 $log=Join-Path $out ('results-'+[guid]::NewGuid().ToString('N')+'.tsv')
 "language`tcase`tstatus`tfirst_review_ms`tresult_ms`tapproved`tcancelled`tevents`tfirst_marker_ms" | Set-Content -LiteralPath $log -Encoding UTF8
-if ($panelOnly) { Write-Output "Panel - $log" }
+if ($panelOnly) { $edge='unused'; Write-Output "Panel - $log" }
 elseif ($edge -eq 'unused') { Write-Output "Calc - $log" }
 else { Write-Output "Edge $((Get-Item -LiteralPath $edge).VersionInfo.ProductVersion) - $log" }
 $failed=0

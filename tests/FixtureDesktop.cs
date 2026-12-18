@@ -58,7 +58,11 @@ namespace AirPilot
         }
 
         internal static bool IsCheckboxStateCase(int test) { return test>=1346 && test<=1361; }
-        internal static bool IsSwitchCase(int test) { return (test>=1301 && test<=1345) || IsCheckboxStateCase(test); }
+        internal static bool IsListeningControlCase(int test) { return test>=1362 && test<=1372; }
+        internal static bool IsSwitchCase(int test)
+        {
+            return (test>=1301 && test<=1345) || IsCheckboxStateCase(test) || IsListeningControlCase(test);
+        }
         internal static bool IsToggleCase(int test) { return test>=1401 && test<=1434; }
         internal static bool IsSpokenToggle(int test)
         {
@@ -81,7 +85,7 @@ namespace AirPilot
         }
         internal static bool RequiresPrivateDesktop(int test)
         {
-            return IsSwitchCase(test) || IsToggleCase(test) || (IsScrollCase(test) && test>=817) || (IsDictationCase(test) && test>=719);
+            return test==1008 || IsSwitchCase(test) || IsToggleCase(test) || (IsScrollCase(test) && test>=817) || (IsDictationCase(test) && test>=719);
         }
 
         internal static string ScrollPage(string page,int test)
@@ -112,10 +116,11 @@ namespace AirPilot
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
                 ((test==720 || test==721 || test==723 || test==724 || test==730 || (test>=732 && test<=740) || IsSpokenScroll(test) || test==1109 || test==1211 ||
-                  test==1301 || test==1312 || test==1321 || test==1333 || test==1346 || test==1360 || IsSpokenToggle(test)) && !bilingual) ||
+                  test==1301 || test==1312 || test==1321 || test==1333 || test==1346 || test==1360 ||
+                  test==1362 || IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
-                !(test>=501 && test<=515 || IsDictationCase(test) || IsScrollCase(test) ||
+                !(test==1007 || test==1008 || test>=501 && test<=515 || IsDictationCase(test) || IsScrollCase(test) ||
                   test>=1101 && test<=1115 || test>=1201 && test<=1215 || IsSwitchCase(test) || IsToggleCase(test)))
                 throw new InvalidOperationException("Expected an isolated guidance, speech or window switch case.");
             var edge=new[]{Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.ProgramFiles}
@@ -125,7 +130,8 @@ namespace AirPilot
             var fixture=ScrollPage(page,test);
             string log=Path.GetFileName(args[4]);
             Guid result;
-            if(!Named(GetProcessWindowStation(),"WinSta0") || !edge.Contains(args[0],StringComparer.OrdinalIgnoreCase) ||
+            if(!Named(GetProcessWindowStation(),"WinSta0") ||
+                (test==1007 || test==1008 ? args[0]!="unused" : !edge.Contains(args[0],StringComparer.OrdinalIgnoreCase)) ||
                 !string.Equals(page,args[1],StringComparison.OrdinalIgnoreCase) ||
                 log.Length!=44 || !Guid.TryParseExact(log.Substring(8,32),"N",out result) ||
                 !string.Equals(args[4],Path.Combine(root,"results-"+result.ToString("N")+".tsv"),StringComparison.OrdinalIgnoreCase) ||
@@ -151,7 +157,7 @@ namespace AirPilot
             string id=args[12];
             CheckDesktop(id);
             workerDesktop="AirPilotLab-"+id;
-            workerEdge=args[0];
+            workerEdge=args[0]=="unused"?null:args[0];
             if(IsSwitchCase(int.Parse(args[3])))switchId=id;
             var log=new StreamWriter(new FileStream(Log(id),FileMode.CreateNew,FileAccess.Write,FileShare.Read),
                 new UTF8Encoding(false)) { AutoFlush=true };
