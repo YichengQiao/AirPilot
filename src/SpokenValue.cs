@@ -10,9 +10,18 @@ namespace AirPilot
     internal sealed partial class Cockpit
     {
         Button transcriptEdit;
+        Func<int,long,ValueReply> recoverField;
+        long recoveryUntil;
+
+        async void ExpireRecovery(long deadline)
+        {
+            await Task.Delay(TimeSpan.FromMinutes(1));
+            if(recoveryUntil==deadline)recoverField=null;
+        }
 
         void RetireTranscriptEdit()
         {
+            recoverField=null;
             var old=transcriptEdit;
             if(old==null)return;
             transcriptEdit=null;
@@ -20,9 +29,9 @@ namespace AirPilot
             feed.Children.Remove(old);
         }
 
-        // A failed command is text only. Never infer a control name, submit a
-        // correction or carry an earlier field reference into the composer.
-        void OfferTranscriptEdit(string text,int phrase)
+        // The composer gets text only. A single explicit set may also supply
+        // its literal value to the next utterance, never a guessed target.
+        void OfferTranscriptEdit(string text,int phrase,Shot scene=null,Desktop.SpeechView origin=null)
         {
             if(phrase<=0 || !ListeningForCommands || !voice.CommandSession(phrase) ||
                 input.Text.Length!=0 || draftChangedAt>=voice.DetectedAt || !SpokenCommand.CanEdit(text))return;
@@ -46,6 +55,25 @@ namespace AirPilot
             },Ui.Panel,Ui.Violet,34,13);
             transcriptEdit=entry;
             entry.Name="EditTranscript";
+            string label=null;
+            string value=scene!=null && origin!=null && Desktop.CompleteControlTree(scene) &&
+                (mode=="preview" || mode=="background")?SpokenCommand.UnmatchedValue(text,out label):null;
+            if(value!=null && !Desktop.ProtectedTransferLabel(label)) {
+                var missed=new ValueReply { MissingRequest=text,Heard=value,Suggested=value,
+                    Field=new Step { Op="set",Text=value },Mode=mode,
+                    Initial=origin,Baseline=new Desktop.SpeechView(scene) };
+                long loaded=0;
+                missed.Expires=recoveryUntil=System.Diagnostics.Stopwatch.GetTimestamp()+60L*System.Diagnostics.Stopwatch.Frequency;
+                ExpireRecovery(recoveryUntil);
+                entry.Loaded+=delegate { loaded=System.Diagnostics.Stopwatch.GetTimestamp(); };
+                recoverField=(next,detected)=>loaded>0 && loaded<=detected && detected<=recoveryUntil && next==phrase+1 &&
+                    audio+1==voice.OnsetVersion && voice.CommandSession(next) && transcriptEdit==entry &&
+                    entry.IsLoaded && entry.IsEnabled && feed.Children.Contains(entry) &&
+                    generation==voiceGeneration && serial==dispatchSequence && draftChangedAt==draft &&
+                    chosen==target && windowPair==pair && input.Text.Length==0?missed:null;
+                Notice(L("一分钟内可说「改填」加字段全名，保留这段文字。",
+                    "Within a minute, say “Use [full field name] instead” to keep this text."));
+            }
             entry.HorizontalAlignment=HorizontalAlignment.Left;
             feed.Children.Add(entry.Margin(0,8,0,4));
             Bottom();
@@ -57,6 +85,7 @@ namespace AirPilot
         {
             internal readonly string Heard,Suggested;
             internal int Sound;
+            internal long LoadedAt;
             internal bool Edit,Revised;
             internal string Next;
 
@@ -70,11 +99,12 @@ namespace AirPilot
         // the field's identity and a digest of its original state.
         internal sealed class ValueReply
         {
-            internal string Heard,Suggested,Mode;
+            internal string Heard,Suggested,Mode,MissingRequest;
             internal Step Field;
-            internal Desktop.SpeechView Baseline;
+            internal Desktop.SpeechView Baseline,Initial;
             internal GuideAnchor Anchor;
             internal int Sound,Phrase;
+            internal long Expires;
             internal PairedField Pair;
         }
         SpokenValueChoice offeredValue;
@@ -111,7 +141,7 @@ namespace AirPilot
         }
 
         // The preview grants no input lease. Carry only the parsed edit and
-        // digests for this field, never an old UIA tree or a replayable prompt.
+        // field digests, never an old UIA tree or a replayable prompt.
         void OfferSpokenPreview(Shot scene,Node field,int phrase,Step step=null,SpokenValueChoice values=null,
             bool? desired=null,PairedWork paired=null)
         {
@@ -130,7 +160,7 @@ namespace AirPilot
                 preview.Edit=new ValueReply {
                     Heard=values.Heard,Suggested=values.Suggested,Mode="background",
                     Field=new Step { Op=step.Op,Id=field.Id,Text=step.Text },Anchor=anchor,
-                    Baseline=new Desktop.SpeechView(scene,field,field.ValueHash),
+                    Baseline=new Desktop.SpeechView(scene),
                     Sound=preview.Sound,Phrase=phrase,Pair=paired==null?null:paired.Field
                 };
             }
@@ -147,6 +177,9 @@ namespace AirPilot
                 Dispatch(L("核对语音预览","Review voice preview"),review:preview);
             },"#48467C",Ui.Ink,35,13);
             button.Name="ReviewSpokenPreview";
+            if(preview.Edit!=null && preview.Edit.Field.Op=="set")
+                button.ToolTip=L("可以说「核对这一步」，或说「改填」加字段全名。",
+                    "Say “Review this step” or “Use [full field name] instead”.");
             button.HorizontalAlignment=HorizontalAlignment.Left;
             RetireSpokenPreview();
             spokenPreview=preview;
@@ -161,7 +194,7 @@ namespace AirPilot
             if(pair==null || decision==null || decision.Task.IsCompleted || proposal==null || reviewing==null ||
                 job==null || job.IsCancellationRequested || (!atOnset && pair.Sound!=voice.OnsetVersion))return null;
             return new ValueReply { Heard=pair.Heard,Suggested=pair.Suggested,Mode=mode,
-                Field=new Step { Op=proposal.Op,Id=proposal.Id },Anchor=proposalAnchor,
+                Field=new Step { Op=proposal.Op,Id=proposal.Id,Text=proposal.Text },Anchor=proposalAnchor,
                 Pair=proposalPair,Baseline=baseline??new Desktop.SpeechView(reviewing) };
         }
 

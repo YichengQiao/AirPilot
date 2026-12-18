@@ -1,0 +1,105 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AirPilot
+{
+    internal sealed partial class Cockpit
+    {
+        ValueReply RefuseFieldChange()
+        {
+            Notice(L("请重新指定字段和文字。","Name the field and value again."),true);
+            return null;
+        }
+
+        // A follow-up can reuse a proposed literal, never an old approval.
+        // Resolve it locally before normal dispatch creates a fresh guided
+        // preview or review. No UIA object crosses the two utterances.
+        async Task<ValueReply> ResolveFieldChange(ValueReply before,string name,bool review,
+            Task<Desktop.SpeechView> heard,SpokenTurn spoken)
+        {
+            previous=null;
+            lastTyped="";
+            int sequence=++dispatchSequence,sound=voice.OnsetVersion,generation=voiceGeneration;
+            int selection=selectionGeneration,phrase=spoken==null?0:spoken.Phrase;
+            var chosen=target;
+            var pair=windowPair;
+            var route=commandRoute;
+            var priorMode=mode;
+            if(spoken==null)input.Clear();
+            long draft=draftChangedAt;
+            Func<bool> current=()=>!quitting && !picker && target==chosen && selectionGeneration==selection &&
+                dispatchSequence==sequence && priorMode==mode && windowPair==pair && commandRoute==route &&
+                voiceGeneration==generation && voice.OnsetVersion==sound && draft==draftChangedAt && input.Text.Length==0;
+            var running=job;
+            if(running!=null) {
+                CancelTask();
+                for(int i=0;i<160 && running==job;i++)await Task.Delay(25);
+            }
+            if(!current())return null;
+            Unmark();
+            if(job!=null || chosen==null || !ListeningForCommands || !voice.CommandSession(phrase) ||
+                before==null || before.Field.Op!="set" || (mode!="preview" && mode!="background") ||
+                (before.Pair!=null && !AtPairedField(before.Pair)) ||
+                (review?(mode!="preview" || spoken==null || !spoken.RevisingPreview):name==null))
+                return RefuseFieldChange();
+            Desktop.SpeechView onset;
+            Shot scene;
+            using(var owner=new CancellationTokenSource(TimeSpan.FromSeconds(8))) {
+                job=spokenReviewJob=owner;
+                Refresh();
+                try {
+                    onset=heard==null?null:await heard;
+                    if(!current() || owner.IsCancellationRequested)return null;
+                    if(spoken!=null && onset==null)return RefuseFieldChange();
+                    scene=await Snapshot(chosen,false,owner.Token,before.Pair!=null);
+                    if(!current() || owner.IsCancellationRequested || !voice.CommandSession(phrase))return null;
+                } catch(OperationCanceledException) {
+                    return null;
+                } catch(Exception) {
+                    return current()?RefuseFieldChange():null;
+                } finally {
+                    if(spokenReviewJob==owner)spokenReviewJob=null;
+                    if(job==owner)job=null;
+                    Refresh();
+                }
+            }
+            return BindFieldChange(before,name,review,onset,scene,sound,phrase);
+        }
+
+        ValueReply BindFieldChange(ValueReply before,string name,bool review,Desktop.SpeechView onset,
+            Shot scene,int sound,int phrase)
+        {
+            if((before.Expires>0 && System.Diagnostics.Stopwatch.GetTimestamp()>before.Expires) ||
+                !Desktop.CompleteControlTree(scene) || (before.Pair!=null && !AtPairedField(before.Pair)))
+                return RefuseFieldChange();
+
+            // Check both fields against the first offer and against the
+            // second onset. A missing label has no source field to check.
+            var old=before.Field;
+            var from=before.MissingRequest==null?Rules.Bound(scene,old):null;
+            if(before.MissingRequest==null && (from==null || !Desktop.TransferField(scene,from,false) ||
+                !before.Baseline.Unchanged(scene,old) || (onset!=null && !onset.Unchanged(scene,old)) ||
+                (before.Anchor!=null && (!before.Anchor.SamePlacement(scene,from) || !before.Anchor.Unchanged(scene,from)))))
+                return RefuseFieldChange();
+            var field=review?from:PairedCommand.FindField(scene,name);
+            if(field==null || (!review && field==from) || !Desktop.TransferField(scene,field,false))
+                return RefuseFieldChange();
+            var anchor=GuideAnchor.Create(scene,field.Id);
+            var step=new Step { Op="set",Id=field.Id,Text=old.Text };
+            if(anchor==null || !before.Baseline.Unchanged(scene,step) ||
+                (onset!=null && !onset.Unchanged(scene,step)) ||
+                (before.Initial!=null && !before.Initial.Unchanged(scene,step)))return RefuseFieldChange();
+            string suggested=before.Suggested;
+            if(before.MissingRequest!=null)
+                step.Text=suggested=SpokenCommand.DisplayValue(before.MissingRequest,field,before.Heard);
+            if(!CanReviewValue(field,step,step.Text) || !CanReviewValue(field,step,before.Heard) ||
+                !CanReviewValue(field,step,suggested))return RefuseFieldChange();
+            if(review)SelectMode("background");
+            var binding=before.Pair;
+            if(binding!=null && !review)binding=windowPair.Field=new PairedField(field.Name);
+            return new ValueReply { Mode=mode,Field=step,Heard=before.Heard,Suggested=suggested,
+                Sound=sound,Phrase=phrase,Anchor=anchor,Baseline=new Desktop.SpeechView(scene),Pair=binding };
+        }
+    }
+}

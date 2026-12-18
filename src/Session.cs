@@ -553,6 +553,11 @@ namespace AirPilot
             if(valueChoice!=null) {
                 valueChoice.Sound=sound;
                 offeredValue=valueChoice;
+                valueChoice.LoadedAt=0;
+                accept.Loaded+=delegate {
+                    if(decision==result && !token.IsCancellationRequested)
+                        valueChoice.LoadedAt=System.Diagnostics.Stopwatch.GetTimestamp();
+                };
                 AddValueChoices(row,buttons,valueChoice,proposal.Text,text=>{
                     // Finish the old decision synchronously. A stale routed
                     // click must never change a newer proposal or approve it.
@@ -655,6 +660,15 @@ namespace AirPilot
                 valueReply.Field.Text=originalValue.Value?valueReply.Heard:valueReply.Suggested;
                 if(valueReply.Anchor!=null)
                     guided=new GuidedRequest { Anchor=valueReply.Anchor,Intent=valueReply.Field };
+            }
+            string newName;
+            bool reviewStep;
+            if(fresh && valueReply==null && copy==null && SpokenCommand.FieldReply(request,out newName,out reviewStep)) {
+                var before=spoken!=null?spoken.Change:superseding?null:PendingValue(false);
+                valueReply=await ResolveFieldChange(before,newName,reviewStep,heard,spoken);
+                if(valueReply==null)return;
+                guided=new GuidedRequest { Anchor=valueReply.Anchor,Intent=valueReply.Field,RevisingPreview=mode=="preview" };
+                fresh=false;
             }
             string destination=null;
             bool redirect=fresh && TransferRequest.Redirect(request,out destination,copy!=null);
@@ -1121,7 +1135,7 @@ namespace AirPilot
                         foreach(var n in scene.Nodes.Where(n=>n.Enabled && (n.Editable || n.Role=="button" || n.Role=="checkbox")).Take(10))
                             feed.Children.Add(Ui.Txt("#"+n.Id+"    "+n.Name,12,Ui.Soft).Margin(19,3,3,0));
                         if(onset!=null && choices==null && correction==null && paired==null)
-                            OfferTranscriptEdit(transcript,spokenPhrase);
+                            OfferTranscriptEdit(transcript,spokenPhrase,scene,onset);
                         Bottom(); return;
                     }
                     if (!model || approvedSurface!=scene.Surface) {

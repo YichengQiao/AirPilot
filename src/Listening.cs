@@ -137,7 +137,7 @@ namespace AirPilot
             internal string Transcript;
             internal bool Interrupted,RevisingWrite,RevisingPreview,CancelPrefix,Typed;
             internal Step Draft;
-            internal ValueReply Value;
+            internal ValueReply Value,Change;
             internal GuideAnchor DraftAnchor;
             internal PairedField DraftPair;
             internal Desktop.SpeechView Original;
@@ -182,6 +182,8 @@ namespace AirPilot
         void SpeechBegan(int phrase,long detected=0)
         {
             if(!recording || !live || quitting)return;
+            if(detected==0)detected=System.Diagnostics.Stopwatch.GetTimestamp();
+            var missed=recoverField==null?null:recoverField(phrase,detected);
             RetireTranscriptEdit();
             if(toggling!=null) { ToggleHearing(phrase);return; }
             if(scrolling!=null) { ScrollHearing(phrase);return; }
@@ -189,7 +191,6 @@ namespace AirPilot
             if(PendingSpeech && spokenTurn.CancelPrefix) { Stop();return; }
             ClearCommandCaption();
             bool overlap=PendingSpeech;
-            if(detected==0)detected=System.Diagnostics.Stopwatch.GetTimestamp();
             var preview=RetireSpokenPreview(phrase,detected);
             var early=AdjacentHint(phrase,detected);
             var revision=TakeRevision(phrase);
@@ -223,6 +224,11 @@ namespace AirPilot
                 turn.Original=preview.Baseline;
             }
             if(!overlap && revision==null)turn.Value=PendingValue(true,turn.Original);
+            if(!overlap && revision==null && copy==null) {
+                if(job==null)turn.Change=preview??missed;
+                else if(offeredValue!=null && offeredValue.LoadedAt>0 && offeredValue.LoadedAt<=detected &&
+                    offeredValue.Sound+1==voice.OnsetVersion)turn.Change=turn.Value;
+            }
             takeover.Interrupt();
             if(job!=null)CancelTask();
             if(turn.Interrupted)previous=null;

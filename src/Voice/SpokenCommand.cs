@@ -30,6 +30,80 @@ namespace AirPilot
             @"\b(?:no|not|never|cannot|stop|cancel|pause|abort|undo|wait|then|and|or|but|instead|change|set|" +
             @"maybe|perhaps|unless|if|fill|append|type|click|press|open|close|submit|send|delete|save)\b", Options, TimeSpan.FromMilliseconds(100));
 
+        // A repair cannot introduce another action, an alternative or a
+        // reference that would require resolving earlier conversation.
+        static readonly Regex ExtraAction = new Regex(
+            @"或|并|吗|呢|改填|填到|改写到|核对|复制|粘贴|切回|切换|勾选|高亮|撤回|放弃|"+
+            @"\b(?:also|either|both|use|switch|toggle|check|review|copy|paste|highlight|drop)\b",
+            Options,TimeSpan.FromMilliseconds(60));
+
+        static bool ExplicitField(string name)
+        {
+            return !Ambiguous.IsMatch(name) && !ExtraAction.IsMatch(name) &&
+                !Regex.IsMatch(name,@"\A(?:在|把|将|到|请|请帮我|帮我)\z|窗口|它|这里|那里|这个|那个|任意|之前|字段|输入框|和|"+
+                    @"\b(?:it|that|this|there|here|window|app|field|other|the|next|previous|with|to|in|into)\b",
+                    Options,TimeSpan.FromMilliseconds(60));
+        }
+
+        // A missing field is repairable only when the verb and the literal
+        // value are explicit. Never infer either from similar sounding text.
+        internal static string UnmatchedValue(string text,out string label)
+        {
+            label=null;
+            if(!CanEdit(text) || text.Length>180)return null;
+            try {
+                var match=Regex.Match(text,@"\A(?:(?:请|请帮我)?(?:在|把|将)?(?<name>[\u3400-\u9fff]{1,32}?)(?:填入|写入|设为) *|"+
+                    @"(?:please +)?(?:fill|set) +(?<name>[a-z][a-z0-9 ]{0,47}?) +(?:with|to) +)"+
+                    @"(?<value>"+Value+@"[.。]?)\z",Options,TimeSpan.FromMilliseconds(60));
+                if(!match.Success || !ExplicitField(match.Groups["name"].Value.Trim()))return null;
+                string value=match.Groups["value"].Value;
+                if(Ambiguous.IsMatch(value) || ExtraAction.IsMatch(value))return null;
+                label=match.Groups["name"].Value.Trim();
+                return value;
+            } catch(RegexMatchTimeoutException) { return null; }
+        }
+
+        // true reserves a correction locally. A null destination and no
+        // review denotes an incomplete, negated or compound request.
+        internal static bool FieldReply(string text,out string destination,out bool review)
+        {
+            destination=null;
+            review=false;
+            bool? format;
+            if(string.IsNullOrWhiteSpace(text) || ValueReply(text,out format))return false;
+            var limit=TimeSpan.FromMilliseconds(60);
+            try {
+                string s=text.Trim(' ');
+                const string check=@"(?:(?:切换到后台|转到后台)核对(?:这一步|这个预览)?|核对(?:这一步|这个预览)|"+
+                    @"review +(?:this +step|(?:this +)?in +background)\b)";
+                const string lead=@"(?:(?:不[,，] *|请 *)?(?:改填到?|填到|改写到)|(?:no, +|please +)?(?:use|put +it +(?:in|into)) +)";
+                string route=Regex.Replace(s,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]","",Options,limit);
+                // Reserve common mishearings locally without translating a
+                // near-sounding verb into a field change or a time correction.
+                if(Regex.IsMatch(route,@"\A(?:请 *)?(?:改造|改道|改到) *(?:标题|备注|主题|姓名|名称|内容|描述|颜色|编号|标签)",
+                    Options,limit))return true;
+                bool checkHint=Regex.IsMatch(route,@"\A(?:(?:不要|别|不|请|do +not +|don['’]t +|please +) *)?"+check,Options,limit);
+                if(!checkHint && !Regex.IsMatch(route,@"\A(?:不要|别|不|do +not +|don['’]t +|never +)?"+lead,Options,limit))
+                    return false;
+                // Preserve unrelated 'use' instructions.
+                if(!checkHint && Regex.IsMatch(route,@"\buse\b",Options,limit) &&
+                    !Regex.IsMatch(route,@"\binstead\b",Options,limit))return false;
+                if(!CanEdit(text) || text.Length>112)return true;
+                if(checkHint) {
+                    review=Regex.IsMatch(s,@"\A(?:请 *|please +)?"+check+@" *[。！.!]?\z",Options,limit);
+                    return true;
+                }
+                var m=Regex.Match(s,@"\A(?:(?:不[,，] *|请 *)?(?:改填到?|填到|改写到) *(?<name>[\u3400-\u9fffA-Za-z][\u3400-\u9fffA-Za-z0-9 ]{0,47}?)"+
+                    @"(?:输入框|字段)?|(?:no, +|please +)?(?:use|put +it +(?:in|into)) +(?:the +)?"+
+                    @"(?<name>[a-z][a-z0-9 ]{0,47}?)(?: +field)?,? +instead) *[。！.!]?\z",Options,limit);
+                if(!m.Success)return true;
+                string name=m.Groups["name"].Value.Trim();
+                if(!ExplicitField(name))return true;
+                destination=name;
+                return true;
+            } catch(RegexMatchTimeoutException) { return true; }
+        }
+
         internal static string Review(string text)
         {
             if (String.IsNullOrEmpty(text) || text.Length > 240) return text;

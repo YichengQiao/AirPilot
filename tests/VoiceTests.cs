@@ -1665,6 +1665,65 @@ internal static partial class VoiceTests
         Console.WriteLine("PASS bounded English predecode, exact PCM reuse, changed tails, cancellation and route isolation");
     }
 
+    static void FieldReplyCheck()
+    {
+        var failures=new List<string>();
+        string destination,label;
+        bool review;
+        foreach(var pair in new[]{
+            new[]{"在颜色填入red。","red。"},new[]{"请帮我把项目写入 周五例会","周五例会"},
+            new[]{"将编号设为 B7","B7"},new[]{"Fill color with red.","red."},
+            new[]{"Please set First Name to Ann Lee","Ann Lee"},new[]{"FILL Code WITH iOS","iOS"}})
+            if(SpokenCommand.UnmatchedValue(pair[0],out label)!=pair[1] || string.IsNullOrWhiteSpace(label))
+                failures.Add("lost literal or label "+pair[0]);
+        foreach(var pair in new[]{new[]{"在验证码填入 123456","验证码"},new[]{"Fill Password with abc123","Password"}})
+            if(SpokenCommand.UnmatchedValue(pair[0],out label)==null || label!=pair[1])
+                failures.Add("lost label for protection check "+pair[0]);
+        foreach(var text in new[]{null,"","  ","填入 Red","在填入 Red","在这里填入 Red","Fill it with Red",
+            "再备注填住red。","Phil notes with red.","改成 Gold","Append Notes with Blue","在备注追加 Red",
+            "在颜色填入「改填标题」。","Fill Color with “Use Notes instead”.","Fill Color with Red?",
+            "不要在颜色填入 Red","在颜色填入 Red或Blue","在颜色填入 Red 再勾选置顶","在颜色填入 Red再切回原窗口",
+            "Fill Color with Red and save","Set First Name to Red or Blue","在颜色填入 A\u200bB",
+            "Fill Color with Red\n","Fill Color with "+new string('a',81)})
+            if(SpokenCommand.UnmatchedValue(text,out label)!=null || label!=null)failures.Add("unsafe fallback "+text);
+        foreach(var pair in new[]{
+            new[]{"改填标题。","标题"},new[]{"填到备注","备注"},new[]{"请改填到备注输入框！","备注"},
+            new[]{"改填备注","备注"},new[]{"填到标题。","标题"},new[]{"Use Notes instead","Notes"},
+            new[]{"不，改填标题字段","标题"},new[]{"Use title instead.","title"},
+            new[]{"Use the Title field instead","Title"},new[]{"Put it in Notes instead.","Notes"},
+            new[]{"No, put it into First Name instead!","First Name"}})
+            if(!SpokenCommand.FieldReply(pair[0],out destination,out review) || destination!=pair[1] || review)
+                failures.Add("wrong destination "+pair[0]);
+        foreach(var text in new[]{"切换到后台核对。","转到后台核对","请核对这一步！","Review in background",
+            "Review this in background.","Please review this step!"})
+            if(!SpokenCommand.FieldReply(text,out destination,out review) || destination!=null || !review)
+                failures.Add("missing review "+text);
+        foreach(var text in new[]{"不要改填标题","别核对这一步","改填","改填它","填到标题和备注","改填标题吗",
+            "改造标题。","改道备注。","改道标题","改到标题","改填到","改填标题再核对","改填标题再复制到备注",
+            "核对这一步然后点击保存","改填标题\u200b","核对\u202e这一步",
+            "Don't use Title instead.","Use it instead","Use Title or Notes instead","Put it in Notes instead?",
+            "Use Title instead then click Save","Do not review this step","Review in background and save",
+            "Review this step\n","Use Ti\u200btle instead","Use "+new string('X',120)+" instead"})
+            if(!SpokenCommand.FieldReply(text,out destination,out review) || destination!=null || review)
+                failures.Add("unsafe reply "+text);
+        foreach(var text in new[]{null,"","  ","用原文","用建议格式。","Use the original.","Please use the suggestion!",
+            "改成 Gold","改到三点半","Change to Gold.","复制标题到备注","Copy Title to Notes","切换窗口",
+            "核对发票金额","请核对订单","核对这张表","Review the last changes","Review this stepper",
+            "切回原窗口，然后高亮备注","Switch back to the previous window","Use keyboard shortcuts",
+            "在备注填入「改填标题」。","Fill Notes with Use Title instead.","在标题填入核对这一步",
+            "Fill Notes with Review this step.","“Review in Background”","「填到备注」"})
+            if(SpokenCommand.FieldReply(text,out destination,out review) || destination!=null || review)
+                failures.Add("intercepted another command "+text);
+        foreach(var text in new[]{"Use the original instead.","Use suggestion instead."}) {
+            bool? format;
+            if(!SpokenCommand.ValueReply(text,out format) || SpokenCommand.FieldReply(text,out destination,out review) ||
+                destination!=null || review)
+                failures.Add("format reply became a destination "+text);
+        }
+        Check(failures.Count==0,string.Join(" / ",failures));
+        Console.WriteLine("PASS bilingual missing-field literals, field corrections, review and competing commands");
+    }
+
     static void SpokenCorrections()
     {
         var shot = new Shot();
@@ -1878,6 +1937,7 @@ internal static partial class VoiceTests
                 return 0;
             }
             if(args.Length==1 && args[0]=="--segments-only") {
+                FieldReplyCheck();
                 BackgroundChecks();
                 WhisperQueueCheck();
                 ScrollCadenceCheck();
@@ -1897,6 +1957,7 @@ internal static partial class VoiceTests
             EndpointCheck(false);
             EndpointCheck(true);
             PreparedClientCheck();
+            FieldReplyCheck();
             SpokenCorrections();
             OnePhraseCheck();
             Console.WriteLine("PASS one-phrase capture, ignored tail buffers and independent microphone cancellation");
