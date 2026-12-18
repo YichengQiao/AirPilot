@@ -259,6 +259,16 @@ In Background with hands-free listening on, choose **Run all** for “Fill Title
 
 The countdown applies to the final button in a hands-free Background sequence. It stops if the marker disappears or a check detects a change to the approved form. Other steps retain the shorter pause of about 650 ms. Speech detection takes time and cannot undo a click. If saving must wait for your review, choose **Run once** instead. If the field changed, name it again and check the current value.
 
+### Find a field in a list
+
+In 0.3.0-dev, open the [long form](../tests/fixtures/delivery.html) from disk in Edge and choose English. The exercise runs locally and resets on reload. Use sample text only.
+
+1. In AirPilot choose that Edge window and select Background. Choose **Find** in the examples to replace just the field name, or say “Scroll the list to Delivery notes”. Hands-free listening must already be on for speech.
+2. Review the window, list and field. Approval scrolls the list once. If the field is already visible, AirPilot can highlight it immediately. Preview and Guide leave the list in place.
+3. While the highlight is visible, say “Type blue here” or type “Fill this with Blue”. Check the text and approve the edit separately. If 20 seconds pass, ask for the field again.
+
+AirPilot checks the names of off-screen edits locally. It does not read their hidden values. The first verified visible value becomes the reference for the next request. Check existing text before approving a replacement. The field must be a unique editable control directly inside a named scrollable container. A hidden or partly covered list, a virtualized field missing from Windows UI Automation, a protected control or a page change can prevent verification. [Windows tests](parity.md#长表单中的屏外输入框)
+
 ### Answer a question
 
 When several controls match, AirPilot labels up to 12 of them in the window and lists them in the same order in the panel. Say “Choose the second one” or type “Option 2”. For a pair in one row you can also say “Choose the right one”. The small numbers are positions in this list. The # numbers are control IDs.
@@ -537,6 +547,16 @@ Read the [per-clip results](voice-results.tsv). The recognizer heard “夏夜�
 在「后台」开启持续聆听，输入「在标题填入周一，然后点击保存」，选择「执行全部 2 步」。保存按钮旁和面板上会出现 3 秒倒计时。想改标题时，可以在点击前说「改成周五」。只要已核实上一步写入，读取下一步窗口信息期间也能接上改口。原来的保存步骤会取消。单独核对新标题后再确认，拒绝修改则保留「周一」。
 
 倒计时只用于持续聆听下后台整组任务的最后一次按钮点击。标注消失或复查发现表单变化时，会停止点击。其他步骤之间仍停顿约 650 毫秒。检测开口需要时间，已经发出的点击无法撤回。如果保存前必须由你核对，请选「确认执行」，只批准第一步。字段发生过变化时，请重新说出字段名并检查当前值。
+
+## 查找列表中的输入框
+
+0.3.0-dev 支持在列表中定位屏幕外的输入框。用 Edge 从本地仓库打开[长表单练习](../tests/fixtures/delivery.html)。练习页离线运行，刷新即可重来。请只用示例文字。
+
+1. 在 AirPilot 选择这个 Edge 窗口，切到「后台」。点示例里的「找字段」可直接替换字段名。也可以开启持续聆听，说「滚动列表，找到送货备注」。
+2. 核对窗口、列表和字段名。确认只允许这一次滚动。已经可见的字段会直接标出。预览和指引模式不会滚动列表。
+3. 趁标注还在，说「在这里填入周五」，或输入「在这里填入 Blue」，核对后单独批准写入。练习页用 Blue 显示完成提示。标注在 20 秒后结束，届时请重新定位。
+
+程序仅在本机比对屏外输入框的名称，不读取隐藏值。首次验证可见时的值会成为下一条指令的核对依据。覆盖已有内容前请先确认原文。输入框需要名称唯一、可编辑，且直接位于具名的可滚动容器内。列表被遮挡、虚拟列表未向 Windows 提供目标控件、目标受保护或换页时，可能无法定位。[查看实测与限制](parity.md#长表单中的屏外输入框)
 
 ## 回答澄清问题
 

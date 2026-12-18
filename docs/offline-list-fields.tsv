@@ -1,0 +1,138 @@
+stage	batch	order	lang	case	result	review_ms	elapsed_ms	approvals	cancellations	events	first_mark_ms	failure	search_transcript	reply_transcript	onset_ms	external_echo_ms	audio_ms	final_vs_end_ms	edit_stages	vote1_vs_end_ms	vote2_vs_end_ms	sent_vs_end_ms	verified_vs_end_ms
+control	basePin26	1	zh	3410	FAIL	621	4056	1	0	Events pin	3493	checkbox_verified_late	NA	NA	153	NA	1400	780	NA	-140	56	112	236
+control	basePin26	2	zh	3410	FAIL	793	4333	1	0	Events pin	3720	checkbox_verified_late	NA	NA	153	NA	1400	745	NA	-162	41	108	236
+control	basePin26	3	zh	3410	FAIL	703	4231	1	0	Events pin	3720	checkbox_verified_late	NA	NA	154	NA	1400	800	NA	-69	159	184	315
+control	baseMove26	1	en	2832	PASS	713	12342	1	0	Events down down down up up	2855	NA	NA	NA	NA	NA	NA	737	NA	-545	-449	NA	-375
+control	baseMove26	2	en	2835	FAIL	594	12109	1	0	Events up up up down down	2730	movement_verified_late	NA	NA	NA	NA	NA	755	NA	-1	164	NA	337
+control	baseMove26	3	en	2842	FAIL	585	11857	1	0	Events up up up down down	2480	movement_verified_late	NA	NA	NA	NA	NA	727	NA	-124	-70	NA	28
+experiment	latePin26	1	zh	3410	FAIL	600	4040	1	0	Events pin	3494	checkbox_verified_late	NA	NA	153	NA	1400	739	NA	-123	2	75	211
+experiment	latePin26	2	zh	3410	FAIL	593	4057	1	0	Events pin	3529	checkbox_verified_late	NA	NA	152	NA	1400	736	NA	-119	70	100	227
+experiment	latePin26	3	zh	3410	FAIL	735	4271	1	0	Events pin	3606	checkbox_verified_late	NA	NA	152	NA	1400	765	NA	-136	47	60	191
+first	firstField26	1	zh	538	PASS	413	3645	2	0	Events scrolled delivery	1622	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	2	zh	539	PASS	325	1166	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	3	zh	540	PASS	NA	1028	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	4	zh	541	PASS	NA	934	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	5	zh	542	PASS	383	4752	1	0	Events scrolled delivery	1478	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	6	zh	543	PASS	337	3817	1	0	Events scrolled	1416	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	7	en	538	PASS	375	3658	2	0	Events scrolled delivery	1547	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	8	en	539	PASS	396	1196	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	9	en	540	PASS	NA	1076	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	10	en	541	PASS	NA	879	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	11	en	542	PASS	358	4657	1	0	Events scrolled delivery	1464	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	firstField26	12	en	543	PASS	364	4076	1	0	Events scrolled	1619	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	spokenField26	1	zh	2544	PASS	537	1848	2	0	Events scrolled delivery	1745	NA	NA	在这里填入周五。	287	NA	1600	747	bound ready sending sent echo verified	NA	NA	NA	NA
+first	spokenField26	2	zh	2545	FAIL	543	NA	1	0	Events scrolled delivery	1829	conflict_not_proven_before_final	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	spokenField26	3	en	2544	PASS	660	2329	2	0	Events scrolled delivery	1895	NA	NA	Type blue here.	237	NA	950	691	bound ready sending sent echo verified	NA	NA	NA	NA
+first	spokenField26	4	en	2545	FAIL	778	NA	1	0	Events scrolled delivery	2354	conflict_not_proven_before_final	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+first	spokenBoth26	1	zh	2548	PASS	4195	2206	2	0	Events scrolled delivery	6037	NA	滚动列表找到送货备注。	在这里填入周五。	255	NA	1600	715	bound ready sending sent echo verified	NA	NA	NA	NA
+first	spokenBoth26	2	en	2548	PASS	3325	1695	2	0	Events scrolled delivery	4632	NA	Scroll the list to delivery notes.	Type blue here.	203	NA	950	666	bound ready sending sent echo verified	NA	NA	NA	NA
+external	conflictField26	1	zh	2545	FAIL	698	NA	1	0	Events scrolled	1925	change_readback_failed	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+external	conflictField26	2	en	2545	FAIL	951	NA	1	0	Events scrolled	2746	change_readback_failed	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+external	conflictEcho26	1	zh	2545	FAIL	668	NA	1	0	Events scrolled	2135	conflict_not_proven_before_final	NA	NA	NA	2423	NA	NA	NA	NA	NA	NA	NA
+external	conflictEcho26	2	en	2545	FAIL	694	NA	1	0	Events scrolled	1965	conflict_not_proven_before_final	NA	NA	NA	2349	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	1	zh	551	PASS	NA	232	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	2	zh	546	PASS	358	5660	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	3	zh	547	FAIL	507	NA	1	0	Events	NA	no_occlusion_observed	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	4	zh	549	PASS	369	4255	1	0	Events scrolled delivery	1456	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	5	zh	550	PASS	222	2974	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	6	en	551	PASS	NA	185	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	7	en	546	PASS	438	5717	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	8	en	547	PASS	351	1212	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	9	en	549	PASS	359	4321	1	0	Events scrolled delivery	1306	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	moreField26	10	en	550	PASS	218	2932	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+external	conflictPage26	1	zh	2545	FAIL	858	NA	1	0	Events scrolled	2380	conflict_not_proven_before_final	NA	NA	NA	2401	NA	NA	NA	NA	NA	NA	NA
+external	conflictPage26	2	en	2545	FAIL	903	NA	1	0	Events scrolled	2616	conflict_not_proven_before_final	NA	NA	NA	2326	NA	NA	NA	NA	NA	NA	NA
+boundary	blockList26	1	zh	547	PASS	438	1602	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	blockList26	2	zh	547	PASS	877	2098	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	blockList26	3	en	547	PASS	664	1986	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+boundary	blockList26	4	en	547	PASS	431	1562	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+external	changeDiag26	1	zh	2545	FAIL	537	NA	1	0	Events scrolled	1763	conflict_not_proven_before_final	NA	NA	NA	2394	NA	NA	NA	NA	NA	NA	NA
+external	changeDiag26	2	en	2545	FAIL	488	NA	1	0	Events scrolled	1506	conflict_not_proven_before_final	NA	NA	NA	2294	NA	NA	NA	NA	NA	NA	NA
+external	conflictTimer26	1	zh	2545	PASS	494	770	1	0	Events scrolled delivery	1736	NA	NA	在这里填入周五。	279	834	1600	686	none	NA	NA	NA	NA
+external	conflictTimer26	2	en	2545	PASS	476	792	1	0	Events scrolled delivery	1289	NA	NA	Type blue here.	226	855	950	692	none	NA	NA	NA	NA
+combined	endField26	1	zh	538	PASS	355	3139	2	0	Events scrolled delivery	1241	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	2	zh	539	PASS	635	1483	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	3	zh	540	PASS	NA	1383	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	4	zh	541	PASS	NA	1034	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	5	zh	542	PASS	494	5489	1	0	Events scrolled delivery	2047	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	6	zh	543	PASS	465	4615	1	0	Events scrolled	2051	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	7	zh	546	PASS	712	6215	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	8	zh	547	PASS	950	2281	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	9	zh	549	PASS	390	4865	1	0	Events scrolled delivery	1556	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	10	zh	550	FAIL	515	NA	1	0	Events	NA	scroll_not_observed	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	11	zh	551	PASS	NA	266	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	12	en	538	PASS	571	4217	2	0	Events scrolled delivery	1858	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	13	en	539	PASS	701	1539	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	14	en	540	PASS	NA	1647	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	15	en	541	PASS	NA	1066	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	16	en	542	PASS	559	5158	1	0	Events scrolled delivery	1973	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	17	en	543	PASS	477	4159	1	0	Events scrolled	1727	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	18	en	546	PASS	425	5750	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	19	en	547	PASS	498	1712	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	20	en	549	PASS	504	4994	1	0	Events scrolled delivery	1944	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	21	en	550	PASS	235	3289	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endField26	22	en	551	PASS	NA	182	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+combined	endVoice26	1	zh	2544	PASS	671	2239	2	0	Events scrolled delivery	1973	NA	NA	在这里填入周五。	287	NA	1600	736	bound ready sending sent echo verified	NA	NA	NA	NA
+combined	endVoice26	2	zh	2545	PASS	826	840	1	0	Events scrolled delivery	2449	NA	NA	在这里填入周五。	285	846	1600	760	none	NA	NA	NA	NA
+combined	endVoice26	3	zh	2548	PASS	4102	2233	2	0	Events scrolled delivery	5498	NA	滚动列表找到送货备注。	在这里填入周五。	253	NA	1600	669	bound ready sending sent echo verified	NA	NA	NA	NA
+combined	endVoice26	4	en	2544	PASS	689	2424	2	0	Events scrolled delivery	2218	NA	NA	Type blue here.	239	NA	950	703	bound ready sending sent echo verified	NA	NA	NA	NA
+combined	endVoice26	5	en	2545	PASS	704	820	1	0	Events scrolled delivery	2463	NA	NA	Type blue here.	237	844	950	725	none	NA	NA	NA	NA
+combined	endVoice26	6	en	2548	PASS	3856	2285	2	0	Events scrolled delivery	5495	NA	Scroll the list to delivery notes.	Type blue here.	203	NA	950	678	bound ready sending sent echo verified	NA	NA	NA	NA
+diagnosis	probeButton26	1	zh	550	PASS	464	3615	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+diagnosis	probeButton26	2	zh	550	PASS	370	3473	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+diagnosis	probeButton26	3	zh	550	FAIL	427	NA	1	0	Events	NA	scroll_not_observed	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+diagnosis	probeButton26	4	en	550	PASS	327	3226	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+diagnosis	probeButton26	5	en	550	PASS	244	3009	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+diagnosis	probeButton26	6	en	550	PASS	231	2903	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+practice	practiceField26	1	zh	552	PASS	320	3246	2	0	Events scrolled delivery	1058	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+practice	practiceField26	2	zh	550	PASS	258	3095	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+practice	practiceField26	3	zh	550	PASS	240	3082	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+practice	practiceField26	4	en	552	PASS	435	3576	2	0	Events scrolled delivery	1546	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+practice	practiceField26	5	en	550	PASS	202	2977	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+practice	practiceField26	6	en	550	PASS	229	3050	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	1	zh	538	PASS	472	4297	2	0	Events scrolled delivery	1883	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	2	zh	539	PASS	830	1802	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	3	zh	540	PASS	NA	1617	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	4	zh	541	PASS	NA	1259	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	5	zh	542	PASS	760	6070	1	0	Events scrolled delivery	2398	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	6	zh	543	PASS	923	5121	1	0	Events scrolled	2606	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	7	zh	546	PASS	786	6477	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	8	zh	547	PASS	804	1853	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	9	zh	549	PASS	689	5740	1	0	Events scrolled delivery	2220	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	10	zh	550	PASS	643	3765	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	11	zh	551	PASS	NA	320	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	12	zh	552	PASS	874	4632	2	0	Events scrolled delivery	2341	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	13	en	538	PASS	790	4910	2	0	Events scrolled delivery	2553	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	14	en	539	PASS	695	1590	0	1	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	15	en	540	PASS	NA	1628	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	16	en	541	PASS	NA	1655	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	17	en	542	PASS	1203	7419	1	0	Events scrolled delivery	3864	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	18	en	543	PASS	1037	5215	1	0	Events scrolled	2595	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	19	en	546	PASS	944	6483	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	20	en	547	PASS	783	2000	1	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	21	en	549	PASS	943	5509	1	0	Events scrolled delivery	2321	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	22	en	550	PASS	411	3585	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	23	en	551	PASS	NA	356	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullField26	24	en	552	PASS	633	4574	2	0	Events scrolled delivery	2018	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+validation	fullVoice26	1	zh	2544	PASS	969	2550	2	0	Events scrolled delivery	2749	NA	NA	在这里填入周五。	292	NA	1600	758	bound ready sending sent echo verified	NA	NA	NA	NA
+validation	fullVoice26	2	zh	2545	PASS	830	849	1	0	Events scrolled delivery	2600	NA	NA	在这里填入周五。	290	847	1600	722	none	NA	NA	NA	NA
+validation	fullVoice26	3	zh	2548	PASS	4513	2213	2	0	Events scrolled delivery	6146	NA	滚动列表找到送货备注。	在这里填入周五。	253	NA	1600	747	bound ready sending sent echo verified	NA	NA	NA	NA
+validation	fullVoice26	4	zh	2525	PASS	1139	4418	1	0	Events right	NA	NA	NA	选第二个。	284	NA	1000	668	NA	NA	NA	NA	NA
+validation	fullVoice26	5	zh	2532	PASS	NA	1027	0	0	Events	NA	NA	NA	选第二个。	263	NA	1000	675	NA	NA	NA	NA	NA
+validation	fullVoice26	6	en	2544	PASS	745	2595	2	0	Events scrolled delivery	2471	NA	NA	Type blue here.	247	NA	950	699	bound ready sending sent echo verified	NA	NA	NA	NA
+validation	fullVoice26	7	en	2545	PASS	876	838	1	0	Events scrolled delivery	2624	NA	NA	Type blue here.	239	848	950	709	none	NA	NA	NA	NA
+validation	fullVoice26	8	en	2548	PASS	4570	2544	2	0	Events scrolled delivery	6656	NA	Scroll the list to delivery notes.	Type blue here.	203	NA	950	678	bound ready sending sent echo verified	NA	NA	NA	NA
+validation	fullVoice26	9	en	2525	PASS	1395	4963	1	0	Events right	NA	NA	NA	Choose the second one.	245	NA	1300	720	NA	NA	NA	NA	NA
+validation	fullVoice26	10	en	2532	PASS	NA	1173	0	0	Events	NA	NA	NA	Choose the second one.	250	NA	1300	805	NA	NA	NA	NA	NA
+placement	entryField26	1	zh	552	PASS	1191	5757	2	0	Events scrolled delivery	3067	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	2	zh	538	PASS	1371	6352	2	0	Events scrolled delivery	3575	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	3	zh	550	PASS	645	3909	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	4	zh	531	PASS	NA	2440	0	0	A=Events B=Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	5	zh	535	PASS	2918	6683	1	0	Events right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	6	zh	537	PASS	NA	2882	0	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	7	en	552	PASS	1052	5562	2	0	Events scrolled delivery	2665	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	8	en	538	PASS	644	4616	2	0	Events scrolled delivery	2309	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	9	en	550	PASS	294	3243	2	0	Events rows	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	10	en	531	PASS	NA	2350	0	0	A=Events B=Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	11	en	535	PASS	1285	4909	1	0	Events right	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+placement	entryField26	12	en	537	PASS	NA	2141	0	0	Events subject	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
