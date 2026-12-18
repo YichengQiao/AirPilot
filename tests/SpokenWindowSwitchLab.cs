@@ -116,6 +116,104 @@ namespace AirPilot
             }
         }
 
+        // One final must retire its own source-window phrase before binding
+        // Notes in Edge. Practice deliberately has another Notes field.
+        async Task SpokenPairedCommand(Target browser,Target practice,VoiceRoute route,int generation,int id)
+        {
+            bool mark=id==1557;
+            string prompt=mark?L("切回上一个窗口，然后高亮备注","Switch back to the previous window and highlight Notes"):
+                L("切回上一个窗口，然后在备注填入 Red","Switch back to the previous window and fill Notes with Red");
+            var pcm=await Task.Run(()=>SpokenDesktop.Synthesize(Ui.Chinese,prompt));
+            if(!mark) {
+                input.Text=L("在标题填入 Old","Fill Title with Old");
+                Submit(true);
+                await WaitLab();
+                Require(decision!=null && proposal.Text=="Old" && reviewing.Target.Handle==practice.Handle,
+                    "Expected the original practice approval.");
+            }
+            var stale=decision;
+            var button=mark?null:SteeringApproval();
+            int version=voice.OnsetVersion;
+            string raw=null;
+            var run=new SpokenRun();
+            Action<int> began=n=>{
+                if(++run.Starts!=1 || n!=1)run.Error="Unexpected onset";
+                run.Onset=labTimer.ElapsedMilliseconds;
+            };
+            Action<int,string> final=(n,t)=>{
+                raw=t;
+                if(++run.Finals!=1 || n!=1)run.Error="Unexpected final";
+                run.Final=labTimer.ElapsedMilliseconds;
+            };
+            Action<int> missed=n=>run.Error="Missed phrase";
+            Action<string> error=message=>run.Error=message;
+            voice.PhraseStarted+=began;voice.PhraseReady+=final;
+            voice.PhraseMissed+=missed;voice.Error+=error;
+            try {
+                long start=labTimer.ElapsedMilliseconds;
+                labSpeech.Say(pcm,true);
+                long end=start+labSpeech.SpeechEnd;
+                await GuideWait(()=>run.Error!=null || run.Starts==1,"No paired onset.");
+                if(!mark) {
+                    await GuideWait(()=>stale.Task.IsCompleted,"Practice approval survived speech.");
+                    Require(!stale.Task.Result && run.Finals==0 && target.Handle==practice.Handle,
+                        "Speech did not revoke the old review before recognition.");
+                    cancellations++;
+                }
+                await GuideWait(()=>run.Error!=null || run.Finals==1,"No paired final.",25000);
+                Console.WriteLine("Paired transcript case={0} lang={1} [{2}]",id,L("zh","en"),raw);
+                bool alternate=Ui.Chinese && !mark && Words(raw)==Words("切回上一个窗口，然后再备注填入red。");
+                Require(run.Error==null && run.Onset>=start && run.Onset<end && run.Final>=end &&
+                    (Words(raw)==Words(prompt) || alternate),"Unexpected combined transcript / "+run.Error+" / "+raw);
+                await GuideWait(()=>target.Handle==browser.Handle || windowPair==null,
+                    "The paired return did not settle / "+raw,6500);
+                await WaitLab();
+                Require(target.Handle==browser.Handle && windowPair!=null && windowPair.There.Handle==practice.Handle &&
+                    voiceGeneration==generation && commandRoute==route && voice.CommandSession() && !voice.CommandSession(1) &&
+                    !PendingSpeech && heardViews.Count==0 && !recent.Contains(raw) && previous==null &&
+                    !takeover.Armed && input.Text.Length==0,"Stale command context or no switch / "+LabNotices());
+                string notes=L("备注","Notes");
+                if(mark) {
+                    Require(decision==null && tracking!=null && tracking.Window==target,"No live guide / "+LabNotices());
+                    var scene=await InspectLab("","","");
+                    await GuideWait(()=>CurrentGuide()!=null && NotesDrawn(scene),"No painted Notes marker in Edge.");
+                    firstVerifiedMark=labTimer.ElapsedMilliseconds-end;
+                } else {
+                    feed.UpdateLayout();
+                    Require(decision!=null && decision!=stale && LabNotices().Contains(WindowId(browser)) &&
+                        LabNotices().Contains(Description(reviewing,proposal)),"Missing new review / "+LabNotices());
+                    firstReview=labTimer.ElapsedMilliseconds-end;
+                    Require(offeredValue!=null && offeredValue.Suggested=="Red" &&
+                        offeredValue.Heard==(raw.Contains("red")?"red":"Red"),"Lost spoken text or formatting choice.");
+                    var fresh=decision;
+                    SwitchClick(button);
+                    Require(decision==fresh && !fresh.Task.IsCompleted && !SteeringApproval().IsEnabled,
+                        "Stale click or immediate double-click could authorize the other window.");
+                    await GuideWait(()=>SteeringApproval().IsEnabled,"New review never enabled.");
+                    CheckListeningButton(SteeringApproval());
+                    Ui.ToPng(frame,System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                        "paired-review-"+L("zh","en")+".png"),1.5);
+                }
+                Console.WriteLine("Paired result case={0} lang={1} audio_ms={2} onset_ms={3} final_vs_end_ms={4} "+
+                    "result_vs_end_ms={5} [{6}]",id,L("zh","en"),end-start,run.Onset-start,run.Final-end,
+                    mark?firstVerifiedMark:firstReview,raw);
+                if(mark) {
+                    input.Text=L("在这里填入 Orchid","Type Orchid here");
+                    Submit(true);
+                    await WaitLab();
+                    Require(proposalAnchor!=null,"The follow-up did not use the new guide.");
+                }
+                await ApproveLabText(notes,mark?"Orchid":"Red","","","");
+                await InspectPractice(practice,"","");
+                Require(run.Error==null && run.Starts==1 && run.Finals==1 && voice.OnsetVersion==version+1 &&
+                    recording && live && voice.CommandSession() && voiceGeneration==generation && !takeover.Armed,
+                    "Repeated phrase, recording restart or unexpected input.");
+            } finally {
+                voice.PhraseStarted-=began;voice.PhraseReady-=final;
+                voice.PhraseMissed-=missed;voice.Error-=error;
+            }
+        }
+
         internal async Task SpokenWindowSwitchLab(Target practice)
         {
             var fixture=target;

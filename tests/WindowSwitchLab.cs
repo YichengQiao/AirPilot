@@ -221,13 +221,18 @@ namespace AirPilot
                 gen=voiceGeneration;
                 CheckPairIdle(practice,route,gen,id!=1335);
                 if(id==1333)await SpokenPairReturn(browser,practice,route,gen);
+                else if(id==1557 || id==1558)await SpokenPairedCommand(browser,practice,route,gen,id);
+                else if(id>=1566)await GuardPairedCommand(app,browser,practice,route,gen,id);
+                else if(id>=1559)await TypedPairedCommand(app,browser,practice,route,gen,id);
                 else await PairReturnControls(app,browser,practice,route,gen,id,()=>stops);
                 await Task.Delay(350);
                 elapsed=labTimer.ElapsedMilliseconds;
                 Require(Volatile.Read(ref enumerations)==1 && stops==(id==1336?2:1) && recording && live &&
                     voice.CommandSession() && !voice.CaptureReleased && !picker && windowSwitch==null && job==null &&
-                    decision==null && !takeover.Armed && approvals==(id==1333?2:id==1341?1:0) &&
-                    cancellations==(id==1341 || id==1343?1:0),"Unexpected restart, approval, enumeration or late action.");
+                    decision==null && !takeover.Armed && approvals==(id==1333?2:
+                        id==1341 || id==1557 || id==1558 || id==1559 || id==1565 || id>=1570?1:0) &&
+                    cancellations==(id==1341 || id==1343 || id==1558 || id==1559 || id==1565 || id==1567?1:0),
+                    "Unexpected restart, approval, enumeration or late action.");
                 Console.WriteLine("Window pair case={0} lang={1} enumerations={2} stops={3} approvals={4} canceled={5}",
                     id,L("zh","en"),enumerations,stops,approvals,cancellations);
                 Stop();
@@ -235,11 +240,11 @@ namespace AirPilot
                 Require(windowPair==null && !recording && !live && previous==null && !PendingSpeech &&
                     heardViews.Count==0 && commandRoute==null,"Stop retained the paired windows or prior speech.");
                 Select(browser);
-                string notes=id==1333?"Red":id==1341?"New":"";
+                string notes=id==1333 || id==1558 || id==1559?"Red":id==1341?"New":id==1557?"Orchid":id==1565?"Blue":"";
                 if(id==1345)await InspectPractice(browser,"","");
                 else await InspectLab("",notes,notes==""?"":" notes");
                 if(id==1333)await InspectPractice(practice,"Blue","");
-                else if(id!=1337)CheckCopyExit(app,CopyPractice.Draft);
+                else if(id!=1337)CheckCopyExit(app,id==1570?CopyPractice.TitleCopy:CopyPractice.Draft);
             } finally {
                 voice.Stopped-=stopped;
                 availableWindows=available;
@@ -316,7 +321,8 @@ namespace AirPilot
                 }
             } else if(id==1340) {
                 foreach(string text in new[]{L("不要切回上一个窗口","Do not switch back to the previous window"),
-                    L("切回上一个窗口并在标题填入 Red","Switch back to the previous window and fill Title with Red")}) {
+                    L("切回上一个窗口并在标题填入 Red 然后点击保存",
+                        "Switch back to the previous window and fill Title with Red then click Save")}) {
                     input.Text=text;Submit(true);
                     await WaitLab();
                     CheckPairIdle(practice,route,gen);
