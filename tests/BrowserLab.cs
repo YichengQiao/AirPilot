@@ -795,6 +795,7 @@ namespace AirPilot
             if(FixtureDesktop.IsHintRefreshCase(id)) { await HintRefreshLab(initial,id);return; }
             if(id>=1548 && id<=1550) { await SpokenCaptionLab(initial,id);return; }
             if(id==1578 || id==1579) { await TranscriptEditLab(initial,id);return; }
+            if((id>=1581 && id<=1585) || (id>=1590 && id<=1599)) { await FieldChangeLab(initial,id);return; }
             if(FixtureDesktop.IsCaptionCase(id)) { await LiveCaptionLab(initial,id);return; }
             if(id>=1534 && id<=1539) { await PreviewRevisionLab(initial,id);return; }
             if(id>=1529 && id<=1533) { await PreviewCheckboxLab(initial,id);return; }
