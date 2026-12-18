@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using AirPilot;
+
+internal static partial class VoiceTests
+{
+    // 16 kHz mono. The seeded noise stays on through the speech, including
+    // every byte of the real 650 ms tail. The harmonic signal is deliberately
+    // weak enough to fall inside the candidate background band.
+    static byte[] AmbientFrame(Random random,int hz,int frame,int amplitude=0)
+    {
+        var pcm=new byte[1600];
+        for(int i=0;i<800;i++) {
+            double t=2*Math.PI*(800*frame+i)/16000.0;
+            double noise=hz<0?0:(2*random.NextDouble()-1)*Math.Sqrt(3)*(hz==0?215:45);
+            if(hz>0)noise+=330*Math.Sin(hz*t+0.7);
+            short sample=(short)Math.Round(noise+amplitude*(Math.Sin(147*t)+0.4*Math.Sin(294*t)));
+            pcm[2*i]=(byte)sample;
+            pcm[2*i+1]=(byte)(sample>>8);
+        }
+        return pcm;
+    }
+
+    static void BackgroundFrames(int hz)
+    {
+        var random=new Random(731+hz);
+        var frames=new List<byte[]>();
+        var finals=new List<byte[]>();
+        int starts=0,drafts=0,predictions=0;
+        using(var d=new SpeechSegments(true,finals.Add,_=>drafts++,()=>starts++,
+            fastPreview:true,screenBackground:true)) {
+            d.QuietTail+=_=>predictions++;
+            Action<int> add=amplitude=>{
+                byte[] pcm=AmbientFrame(random,hz,frames.Count,amplitude);
+                frames.Add((byte[])pcm.Clone());
+                d.Add(pcm);
+            };
+            for(int i=0;i<520;i++)add(0);
+            Check(starts==0 && drafts==0 && finals.Count==0 && d.Remaining()==null,
+                "Background alone started a command: "+hz);
+            for(int phrase=1;phrase<=2;phrase++) {
+                int begin=frames.Count-4;
+                add(180);
+                Check(starts==phrase-1,"One frame interrupted a command");
+                add(180);
+                Check(starts==phrase,"Delayed interruption under background: "+hz);
+                for(int i=0;i<12;i++)add(0);
+                Check(finals.Count==phrase-1,"Short gap split speech");
+                for(int i=0;i<8;i++)add(180);
+                int end=d.LastVoiced;
+                for(int i=0;i<12;i++)add(0);
+                Check(finals.Count==phrase-1 && d.LastVoiced==end && end==(frames.Count-begin-12)*1600,
+                    "Background changed voiced progress or shortened the tail");
+                add(0);
+                Check(finals.Count==phrase && finals.Last().SequenceEqual(frames.Skip(begin).SelectMany(a=>a)) &&
+                    d.Remaining()==null && predictions==0,"Changed PCM, predicted a nonzero tail or missed the boundary");
+                for(int i=0;i<7;i++)add(0);
+            }
+            Check(starts==2 && drafts>0,"Lost a fresh command or produced extra onsets");
+        }
+    }
+
+    // No HTTP listener, prewarm, partial decoder or final. Only give the
+    // capture worker a few frames, then cancel before the first boundary.
+    static void BackgroundRoute(bool english)
+    {
+        var random=new Random(91);
+        using(var source=new BlockingCollection<Action<byte[]>>())
+        using(var ui=new BlockingCollection<Action>())
+        using(var input=new VoiceInput((send,stop,live)=>{
+            source.Add(send);
+            while(!stop())Thread.Sleep(1);
+        }) {
+            Endpoint="http://127.0.0.1:1",HintEndpoint=english?"http://127.0.0.1:2":null,
+            Model=english?"whisper-1":"sensevoice",Language=english?"en-US":"zh-CN",
+            LocalDictationPreviews=true,Post=ui.Add
+        }) {
+            int revoked=0,announced=0,frozen=0;
+            input.RevokeInput=id=>()=>revoked++;
+            input.PhraseStarted+=id=>announced++;
+            for(int attempt=0;attempt<6;attempt++) {
+                input.LocalDictationPreviews=attempt!=2;
+                if(attempt==5)input.StartToggle(CancellationToken.None,_=>frozen++,(id,t,f,v)=>{});
+                else if(attempt==4)input.StartScrolling(CancellationToken.None,_=>frozen++);
+                else if(attempt==3)input.StartDictation(CancellationToken.None);
+                else input.Start(true);
+                Action<byte[]> send;
+                Check(source.TryTake(out send,3000),"Missing in-memory capture");
+                for(int i=0;i<4;i++)send(AmbientFrame(random,50,i));
+                if(attempt<2) {
+                    Check(input.OnsetVersion==attempt && revoked==attempt && ui.Count==0 && input.CommandLevel>0,
+                        "Background revoked input or hid the real meter level");
+                    send(AmbientFrame(random,-1,4,250));
+                    Check(revoked==attempt,"Early interruption");
+                    send(AmbientFrame(random,-1,5,250));
+                }
+                Check(input.OnsetVersion==attempt+1 && revoked==Math.Min(attempt+1,3) &&
+                    frozen==Math.Max(0,attempt-3) && ui.Count==1,
+                    "Lost synchronous revocation or changed custom/dictation/scroll/toggle behavior");
+                if(attempt==1)Next(ui)();
+                input.Cancel();
+                Check(SpinWait.SpinUntil(()=>input.CaptureReleased,3000),"Capture remained open");
+                while(ui.Count>0)Next(ui)();
+                Check(announced==(attempt==0?0:1),"Canceled command escaped its generation");
+            }
+        }
+    }
+
+    static void BackgroundChecks()
+    {
+        foreach(int hz in new[]{0,50,60})BackgroundFrames(hz);
+        var random=new Random(19);
+        var dc=Enumerable.Range(0,800).SelectMany(i=>BitConverter.GetBytes((short)180)).ToArray();
+        foreach(var frame in new[]{dc,AmbientFrame(random,-1,0,250)}) {
+            int onset=0;
+            using(var d=new SpeechSegments(true,_=>{},started:()=>onset++,screenBackground:true)) {
+                d.Add(frame);d.Add(frame);
+                Check(onset==1,"Weak structured sound was treated as silence");
+            }
+        }
+        BackgroundRoute(false);
+        BackgroundRoute(true);
+        Console.WriteLine("PASS low white noise, 50/60 Hz hum, weak speech, PCM, boundaries, cancellation and command scope");
+    }
+}

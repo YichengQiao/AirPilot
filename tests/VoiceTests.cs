@@ -1701,6 +1701,10 @@ internal static partial class VoiceTests
             "Fill Title with A. Change to A.", "在标题填入周五，改成", "在标题填入周五。改成周一？",
             "在标题填入周五，改成" + new string('字', 1000)
         }) Check(SpokenCommand.Review(text) == text, "Ambiguous transcript was rewritten: " + text);
+        foreach(var text in new[]{null,"","  ","a\rb","a\nb","a\tb","\u202eabc","a\u200bb","a\u2029b",new string('x',513)})
+            Check(!SpokenCommand.CanEdit(text),"Unsafe or overlong command entered the editor.");
+        foreach(var text in new[]{"再备注填住red。","Phil notes with red.",new string('字',512)})
+            Check(SpokenCommand.CanEdit(text),"A visible transcript was rejected.");
         var label=new Node { Name="Subject", Role="field", Editable=true, Enabled=true };
         bool? useOriginal;
         foreach(var reply in new[]{"保留原文。","用原文","请使用原文！","Use the original.","USE original","Keep the original!"})
@@ -1874,6 +1878,7 @@ internal static partial class VoiceTests
                 return 0;
             }
             if(args.Length==1 && args[0]=="--segments-only") {
+                BackgroundChecks();
                 WhisperQueueCheck();
                 ScrollCadenceCheck();
                 DictationPrefixCheck();
@@ -1896,6 +1901,7 @@ internal static partial class VoiceTests
             OnePhraseCheck();
             Console.WriteLine("PASS one-phrase capture, ignored tail buffers and independent microphone cancellation");
             CommandFeedbackCheck();
+            BackgroundChecks();
             OnsetTimestampCheck();
             PhraseOrderCheck(false, false);
             PhraseOrderCheck(true, false);

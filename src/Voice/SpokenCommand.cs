@@ -10,6 +10,12 @@ namespace AirPilot
     {
         const string Value = @"[\p{L}\p{Nd}][\p{L}\p{Nd} ]{0,79}";
         const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        internal static bool CanEdit(string text)
+        {
+            return !string.IsNullOrWhiteSpace(text) && text.Length<=512 &&
+                !Regex.IsMatch(text,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]",Options);
+        }
+
         static readonly Regex Correction = new Regex(
             @"\A(?:" +
                 @"(?<prefix>(?:请帮我|请|帮我)?(?:在|把|将|往|向)?(?:标题|备注|主题|姓名|名称|内容|描述)(?:填入|填写|输入|写入|设为) *)" +

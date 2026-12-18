@@ -184,18 +184,20 @@ namespace AirPilot
         const int EndSilence=650*32;
         const int RollingBytes=6*SpeechAudio.BytesPerSecond, DictationBytes=12*SpeechAudio.BytesPerSecond;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst, fullPreviewInterval;
-        readonly bool fastPreview,shortFrames,quickToggle;
+        readonly bool fastPreview,shortFrames,quickToggle,screenBackground;
         int nextPreview, quietPreview, pairedHints;
 
         internal SpeechSegments(bool live, Action<byte[]> emit, Action<byte[]> preview = null, Action started = null,
               bool fastPreview = false, bool scrollControl = false, bool independentDictation = false,
-              bool shareDecoder = false, bool fullDictation = false, bool shortFrames = false, bool toggleControl = false)
+              bool shareDecoder = false, bool fullDictation = false, bool shortFrames = false, bool toggleControl = false,
+              bool screenBackground = false)
         {
             this.live = live;
             this.emit = emit;
             this.preview = preview;
             if(started!=null)Started+=delegate { started(); };
             this.fastPreview = fastPreview;
+            this.screenBackground=screenBackground && live && !scrollControl && !fullDictation && !toggleControl;
             quickToggle=toggleControl && fastPreview && scrollControl && shortFrames;
             this.shortFrames=quickToggle || (shortFrames && fastPreview && scrollControl && !shareDecoder);
             // The separate local hint decoder can overlap the first two
@@ -238,6 +240,56 @@ namespace AirPilot
             }
             return 2*block;
         }
+        // A 50 ms frame spans exactly 2.5 or 3 mains cycles. The sine and
+        // cosine projections are orthogonal, regardless of starting phase.
+        // Require almost all energy to be explained by that one frequency.
+        static bool MainsHum(byte[] pcm,long energy,int hz)
+        {
+            double step=2*Math.PI*hz/16000, c=Math.Cos(step),s=Math.Sin(step);
+            double x=1,y=0,re=0,im=0;
+            for(int i=0;i<pcm.Length;i+=2) {
+                int sample=(short)(pcm[i] | pcm[i+1]<<8);
+                re+=sample*x;
+                im+=sample*y;
+                double next=x*c-y*s;
+                y=x*s+y*c;
+                x=next;
+            }
+            return 2*(re*re+im*im)>=0.94*800*energy;
+        }
+
+        // No calibration interval or moving threshold. Only classify a
+        // complete, low-energy command frame. A structured sound, including
+        // weak voiced speech, must retain the usual interruption path.
+        static bool Background(byte[] pcm,long power)
+        {
+            if(pcm.Length!=1600 || power>280*280)return false;
+            long energy=power*800, adjacent=0, block=0;
+            int previous=0;
+            bool steady=true;
+            for(int i=0;i<pcm.Length;i+=2) {
+                int sample=(short)(pcm[i] | pcm[i+1]<<8);
+                adjacent+=sample*previous;
+                previous=sample;
+                block+=sample*sample;
+                if(sample*sample>25*power)return false;
+                if((i+2)%400==0) {
+                    if(4*block<0.5*energy || 4*block>1.6*energy)steady=false;
+                    block=0;
+                }
+            }
+            if(adjacent>0.9*energy)return MainsHum(pcm,energy,50) || MainsHum(pcm,energy,60);
+            // White noise has similar energy in all four quarters and
+            // negligible correlation at several short sample offsets.
+            if(!steady || Math.Abs(adjacent)>0.18*energy)return false;
+            for(int lag=2;lag<=32;lag*=2) {
+                long correlation=0;
+                for(int i=2*lag;i<pcm.Length;i+=2)
+                    correlation+=(short)(pcm[i] | pcm[i+1]<<8)*(short)(pcm[i-2*lag] | pcm[i-2*lag+1]<<8);
+                if(Math.Abs(correlation)>0.18*energy)return false;
+            }
+            return true;
+        }
         internal void Add(byte[] pcm)
         {
             AddAt(pcm,Stopwatch.GetTimestamp());
@@ -247,7 +299,7 @@ namespace AirPilot
             long power = SpeechAudio.MeanSquare(pcm);
             var measured = FramePower;
             if (measured != null) measured(power);
-            bool loud = power >= 180 * 180;
+            bool loud = power >= 180 * 180 && !(screenBackground && Background(pcm,power));
             if (!live)
             {
                 speech.Write(pcm, 0, pcm.Length);

@@ -430,7 +430,7 @@ namespace AirPilot
         sealed class Session
         {
             readonly VoiceInput host;
-            readonly bool continuous, whisperPartials, localDictationPreviews, anticipateSilence, prepareClient;
+            readonly bool continuous, whisperPartials, localDictationPreviews, anticipateSilence, prepareClient, screenBackground;
             internal bool Continuous { get { return continuous; } }
             internal bool Commands { get { return continuous && DictationLimit==0 && Freeze==null; } }
             int level;
@@ -494,17 +494,19 @@ namespace AirPilot
                 endpoint = (host.Endpoint ?? "").Trim();
                 key = host.Key;
                 model = host.Model;
-                if (whisperPartials && language=="en-US" && model=="whisper-1" &&
-                    String.IsNullOrEmpty(key) && !String.IsNullOrWhiteSpace(host.HintEndpoint) &&
-                    host.HintEndpoint!=endpoint) hintEndpoint = host.HintEndpoint;
+                string hint=host.HintEndpoint;
+                bool separate=language=="en-US" && model=="whisper-1" &&
+                    String.IsNullOrEmpty(key) && !String.IsNullOrWhiteSpace(hint) && hint!=endpoint;
+                if(whisperPartials && separate)hintEndpoint=hint;
                 // Ordinary hands-free commands on the built-in bilingual
                 // route only. Keep live input and custom services unchanged.
                 anticipateSilence=continuous && file==null && dictationLimit==0 && freeze==null &&
                     host.LocalDictationPreviews && hintEndpoint!=null && LocalAudio(hintEndpoint) && LocalAudio(endpoint) &&
                     new Uri(hintEndpoint).Port!=new Uri(endpoint).Port;
-                prepareClient=whisperPartials && host.LocalDictationPreviews && file==null && LocalAudio(endpoint) &&
-                    (model=="sensevoice" || (hintEndpoint!=null && LocalAudio(hintEndpoint) &&
-                    new Uri(hintEndpoint).Port!=new Uri(endpoint).Port));
+                bool builtIn=host.LocalDictationPreviews && file==null && String.IsNullOrEmpty(key) && LocalAudio(endpoint) &&
+                    (model=="sensevoice" || (separate && LocalAudio(hint) && new Uri(hint).Port!=new Uri(endpoint).Port));
+                prepareClient=whisperPartials && builtIn;
+                screenBackground=Commands && builtIn;
                 if(Paired && !(host.LocalDictationPreviews && host.WhisperPartials && String.IsNullOrEmpty(key) &&
                     LocalAudio(endpoint) && (model=="sensevoice" || (language=="en-US" && model=="whisper-1" &&
                     host.HintEndpoint!=endpoint && LocalAudio(host.HintEndpoint)))))
@@ -961,7 +963,7 @@ namespace AirPilot
                     whisperPartials && (hintEndpoint!=null || string.Equals(model,"sensevoice",StringComparison.OrdinalIgnoreCase)),
                     scrollControl:Freeze!=null,independentDictation:DictationLimit>0 && hintEndpoint!=null,
                     shareDecoder:hintEndpoint==null,fullDictation:localDictationPreviews,shortFrames:ShortCapture,
-                    toggleControl:QuickToggle))
+                    toggleControl:QuickToggle,screenBackground:screenBackground))
                 {
                     detector.Started+=at=>host.Onset(this,++started,at);
                     if(Commands)detector.FramePower+=Measure;
