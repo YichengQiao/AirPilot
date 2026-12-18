@@ -27,6 +27,16 @@ namespace AirPilot
             var probe=ToggleProbe;
             if(probe!=null)probe(stage);
         }
+
+        // This difference check never supplies a snapshot to the worker.
+        // Removing only the new row must suffice to restore uniqueness.
+        internal static bool LabRowDifference(Shot scene,Node pin,Node row,bool overlap)
+        {
+            var other=new Shot();
+            other.Nodes.AddRange(scene.Nodes.Where(n=>n!=row));
+            return ToggleUnique(other,pin) && ToggleUnique(scene,pin)==!overlap &&
+                ToggleCandidate(scene,pin)==!overlap;
+        }
     }
 
     internal sealed partial class Cockpit
@@ -155,8 +165,25 @@ namespace AirPilot
                 "Preview or selection must lead to a separate background approval.");
         }
 
+        static Node CheckToggleRow(int id,Shot before,Shot after,Node original)
+        {
+            var pin=One(after,"checkbox",original.Name);
+            var row=One(after,id==1434?"treeitem":"listitem","Lab row");
+            int width=pin.X+pin.W-row.X;
+            int height=Math.Min(pin.Y+pin.H,row.Y+row.H)-Math.Max(pin.Y,row.Y);
+            Require(before.Surface==after.Surface && before.Sensitive==after.Sensitive &&
+                Rules.SameControl(original,pin) && !string.IsNullOrEmpty(row.RuntimeKey) && row.Enabled &&
+                !before.Nodes.Any(n=>n.Name=="Lab row" || n.RuntimeKey==row.RuntimeKey) &&
+                row.W>width && height>0 && (id==1433?width==0:width>0 && width*2<pin.W) &&
+                Desktop.LabRowDifference(after,pin,row,id!=1433),
+                "The new selectable row did not isolate the expected checkbox intersection.");
+            Console.WriteLine("Toggle row case={0} role={1} overlap_px={2} shared_height_px={3}",id,row.Role,width,height);
+            return row;
+        }
+
         async Task ChangeBoundToggle(int id,VoiceToggleSession session,string word,ToggleTrace trace)
         {
+            bool rowCase=id>=1432 && id<=1434;
             var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var owner=job;
@@ -180,19 +207,23 @@ namespace AirPilot
                 Require(pending() && !string.IsNullOrEmpty(doc.RuntimeKey) && doc.Value==labUrl,
                     "Checkbox not parked between binding and revalidation.");
                 var scene=await CheckPin(session.Field.RuntimeKey,false,false);
+                if(rowCase)Require(labUrl.EndsWith("&toggleVoice="+id,StringComparison.Ordinal) &&
+                    !scene.Nodes.Any(n=>n.Name=="Lab row") && Desktop.ToggleCandidate(scene,One(scene,"checkbox",session.Field.Name)),
+                    "Wrong checkbox row fixture or ineligible initial checkbox.");
                 var operation=id==1419?new Step { Op="toggle",Id=One(scene,"checkbox",session.Field.Name).Id }:
-                    new Step { Op="click",Id=One(scene,"button","Change lab address").Id };
+                    new Step { Op="click",Id=One(scene,"button",rowCase?"Add lab row":"Change lab address").Id };
                 Require(pending(),"The bound worker retired before the external change.");
                 var receipt=await Task.Run(()=>Desktop.Execute(scene,operation,false,lease));
                 if(id==1419)Require(receipt.Verified,"Could not arrange the independent checked-state change.");
-                else labUrl+="#changed";
+                else if(id==1420)labUrl+="#changed";
                 // Invoke can return before the browser updates the accessibility tree.
                 Shot changed=null;
                 for(int attempt=0;attempt<10 && pending();attempt++) {
                     await Task.Delay(50);
                     var observed=await Snapshot(target,false,lease);
                     string eventsExpected=id==1419?" pin":"";
-                    if(SameFixture(observed) && observed.Nodes.Any(n=>n.Role=="text" && n.Name=="Events"+eventsExpected)) {
+                    if(SameFixture(observed) && observed.Nodes.Any(n=>n.Role=="text" && n.Name=="Events"+eventsExpected) &&
+                        (!rowCase || observed.Nodes.Any(n=>n.Name=="Lab row"))) {
                         changed=InspectSnapshot(observed,"","",eventsExpected);
                         break;
                     }
@@ -200,13 +231,30 @@ namespace AirPilot
                 Require(changed!=null && pending() && One(changed,"document",doc.Name).RuntimeKey==doc.RuntimeKey &&
                     One(changed,"checkbox",session.Field.Name).RuntimeKey==session.Field.RuntimeKey,
                     "The original document, field or binding was lost during the external change.");
+                var row=rowCase?CheckToggleRow(id,scene,changed,session.Field):null;
+                if(rowCase)Desktop.ToggleTiming=stage=>trace.Timing.Enqueue(Tuple.Create(stage,labTimer.ElapsedMilliseconds));
                 release.TrySetResult(true);
+                if(id==1433) {
+                    await GuideWait(()=>trace.Receipts!=0 || job==null,"No verified change beside the adjacent row.",7000);
+                    Require(Volatile.Read(ref resumed)==1 && takeover.Owns(owner) && session==toggling &&
+                        !lease.IsCancellationRequested && session.Intent.Claimed && session.Verified &&
+                        trace.Stages.SequenceEqual(new[]{"bound","sent","verified"}) && trace.Checks==1 &&
+                        trace.Claims==1 && trace.Calls==1 && trace.Readbacks==1 && trace.Receipts==1,
+                        "A touching row prevented the single verified checkbox action.");
+                    var after=await CheckPin(session.Field.RuntimeKey,true,true);
+                    Require(Rules.SameControl(row,CheckToggleRow(id,scene,after,session.Field)),
+                        "The adjacent row changed during checkbox dispatch.");
+                    ToggleWords(1,word,true,0);
+                    return;
+                }
                 await GuideWait(()=>job==null && liveInputFlight==null,"Checkbox revalidation did not finish.",7000);
                 Require(Volatile.Read(ref resumed)==1 && !lease.IsCancellationRequested && work.IsFaulted &&
                     work.Exception.InnerException is InvalidOperationException && !session.Intent.Claimed &&
                     trace.Stages.SequenceEqual(new[]{"bound"}) && trace.Checks==0 && trace.Calls==0,
                     "Expected the original revalidation to fail before claim, without timeout, cancellation or retry.");
-            } finally { release.TrySetResult(true);trace.Bound=null; }
+                if(rowCase)Require(trace.Timing.Select(t=>t.Item1).SequenceEqual(new[]{"tree","request","cached","attributes"}),
+                    "The worker failed before reading the tree or got beyond candidate validation.");
+            } finally { release.TrySetResult(true);trace.Bound=null;if(rowCase)Desktop.ToggleTiming=null; }
         }
 
         // Gate the native worker after the field has been located but before
@@ -320,7 +368,7 @@ namespace AirPilot
                 ToggleWords(1,id==1428?word:L("勾选这个选项卡","Check this box office"),true,0);
                 return;
             }
-            if(id==1419 || id==1420) {
+            if(id==1419 || id==1420 || (id>=1432 && id<=1434)) {
                 await ChangeBoundToggle(id,session,word,trace);return;
             }
             if(id==1403 || id==1405 || id==1406 || id==1408 || id==1421 || id==1424) {
@@ -642,7 +690,7 @@ namespace AirPilot
                 }
                 await Task.Delay(650);
                 bool success=id==1401 || id==1402 || id==1410 || id==1412 || id==1413 || (id>=1415 && id<=1418) ||
-                    id==1421 || id==1428 || id==1431;
+                    id==1421 || id==1428 || id==1431 || id==1433;
                 int sent=success || id==1409?1:0;
                 bool changed=sent==1 || id==1404 || id==1419;
                 Console.WriteLine("Toggle result case={0} lang={1} controls={2} checks={3} claims={4} provider_calls={5} "+

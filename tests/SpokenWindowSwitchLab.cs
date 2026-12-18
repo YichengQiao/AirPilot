@@ -44,6 +44,78 @@ namespace AirPilot
                 watchingPicture==null,"Approval, reference, speech or marker crossed a window switch.");
         }
 
+        // The normal picker just started one new recording. Four independent
+        // utterances must stay in that recording, including both returns.
+        async Task SpokenPairReturn(Target browser,Target practice,VoiceRoute route,int generation)
+        {
+            bool cn=Ui.Chinese;
+            string note=L("在标题填入 Blue","Fill Title with Blue");
+            string edge=L("在备注填入 Red","Fill Notes with Red");
+            var clips=await Task.Run(()=>new[]{SpokenDesktop.Synthesize(cn,note),
+                SpokenDesktop.Synthesize(cn,ReturnCommand),SpokenDesktop.Synthesize(cn,edge)});
+            var run=new SpokenRun();
+            int version=voice.OnsetVersion;
+            string raw=null;
+            Action<int> began=n=>{
+                if(++run.Starts!=n || run.Finals+1!=n)run.Error="Unexpected phrase onset "+n;
+                run.Onset=labTimer.ElapsedMilliseconds;
+            };
+            Action<int,string> ready=(n,text)=>{
+                if(++run.Finals!=n || run.Starts!=n)run.Error="Unexpected phrase final "+n;
+                run.Final=labTimer.ElapsedMilliseconds;
+                raw=text;
+            };
+            Action<int> missed=n=>run.Error="Missing phrase "+n;
+            Action<string> error=message=>run.Error=message;
+            voice.PhraseStarted+=began;
+            voice.PhraseReady+=ready;
+            voice.PhraseMissed+=missed;
+            voice.Error+=error;
+            try {
+                for(int i=1;i<=4;i++) {
+                    bool returning=i%2==0;
+                    Require(target.Handle==(i<=2?practice.Handle:browser.Handle) && commandRoute==route &&
+                        voiceGeneration==generation && windowPair!=null && recording && live && !voice.CaptureReleased &&
+                        voice.CommandSession() && !picker && job==null && decision==null && input.Text.Length==0 &&
+                        run.Starts==i-1 && run.Finals==i-1 && run.Error==null &&
+                        (returning?previous!=null && previous.Text==(i==2?"Blue":"Red"):previous==null),
+                        "Unexpected speech session or edit context before paired phrase "+i);
+                    long start=labTimer.ElapsedMilliseconds;
+                    labSpeech.Say(clips[returning?1:i-1],true);
+                    long end=start+labSpeech.SpeechEnd;
+                    await GuideWait(()=>run.Error!=null || run.Finals>=i,"Missing paired-window speech.",25000);
+                    Require(run.Error==null && run.Starts==i && run.Finals==i && voice.CommandSession() &&
+                        version+i==voice.OnsetVersion && run.Onset>=start && run.Onset<end && run.Final>=end,
+                        "Missed, split or repeated pair command / "+run.Error);
+                    if(returning) {
+                        Require(Words(raw)==Words(ReturnCommand),"Unexpected spoken return / "+raw);
+                        await AwaitPairReturn(i==2?browser:practice,route,generation);
+                        Require(!voice.CommandSession(i),"An old phrase was still eligible after its window changed.");
+                    } else {
+                        await GuideWait(()=>decision!=null || picker,"No independent edit approval / "+raw,9000);
+                        Require(!picker && !takeover.Armed && approvals==(i==1?0:1),"Missing separate edit review.");
+                    }
+                    Console.WriteLine("Pair speech lang={0} phrase={1} generation={2} audio_ms={3} onset_ms={4} "+
+                        "final_vs_end_ms={5} {6}_vs_end_ms={7} [{8}]",L("zh","en"),i,voiceGeneration,end-start,
+                        run.Onset-start,run.Final-end,returning?"return":"review",labTimer.ElapsedMilliseconds-end,raw);
+                    if(i==1) {
+                        firstReview=labTimer.ElapsedMilliseconds-end;
+                        await ApprovePracticeTitle(practice,"Blue");
+                    } else if(i==2)await InspectLab("","","");
+                    else if(i==3)await ApproveLabText(L("备注","Notes"),"Red","","","");
+                    else await InspectPractice(practice,"Blue","");
+                }
+                Require(run.Error==null && run.Starts==4 && run.Finals==4 && voice.OnsetVersion==version+4 &&
+                    approvals==2 && cancellations==0,"Unexpected phrase or review after the second return.");
+                CheckPairIdle(practice,route,generation);
+            } finally {
+                voice.PhraseStarted-=began;
+                voice.PhraseReady-=ready;
+                voice.PhraseMissed-=missed;
+                voice.Error-=error;
+            }
+        }
+
         internal async Task SpokenWindowSwitchLab(Target practice)
         {
             var fixture=target;

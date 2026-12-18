@@ -30,6 +30,9 @@ namespace AirPilot
         [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint id);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out int pid);
         [DllImport("user32.dll")] static extern IntPtr GetProcessWindowStation();
+        [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+        static extern IntPtr SendMessageTimeout(IntPtr window,uint message,IntPtr parameter,string caption,
+            uint flags,uint milliseconds,out IntPtr result);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]
         static extern bool GetUserObjectInformation(IntPtr desk,int index,StringBuilder value,int size,out int used);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -54,8 +57,8 @@ namespace AirPilot
             }
         }
 
-        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1332; }
-        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1431; }
+        internal static bool IsSwitchCase(int test) { return test>=1301 && test<=1345; }
+        internal static bool IsToggleCase(int test) { return test>=1401 && test<=1434; }
         internal static bool IsSpokenToggle(int test)
         {
             return test==1402 || test==1410 || test==1411 || test==1417 || test==1418 ||
@@ -108,7 +111,7 @@ namespace AirPilot
                 (args[2]!="zh" && args[2]!="en") || !bool.TryParse(args[6],out sense) ||
                 !bool.TryParse(args[7],out bilingual) || (sense && bilingual) ||
                 ((test==720 || test==721 || test==723 || test==724 || test==730 || (test>=732 && test<=740) || IsSpokenScroll(test) || test==1109 || test==1211 ||
-                  test==1301 || test==1312 || test==1321 || IsSpokenToggle(test)) && !bilingual) ||
+                  test==1301 || test==1312 || test==1321 || test==1333 || IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||
                 !(test>=501 && test<=515 || IsDictationCase(test) || IsScrollCase(test) ||
@@ -196,6 +199,28 @@ namespace AirPilot
             CheckSwitchDesktop();
             return StartChild(typeof(BrowserLab).Assembly.Location,
                 (countEdits?"--copy-practice-worker ":"--practice-worker ")+switchId+(chinese?" zh":" en"),0x08000000);
+        }
+
+        // Change only the caption of this case's private Practice process.
+        // WM_SETTEXT goes to the verified top-level HWND, never an editor.
+        internal static void ChangePracticeCaption(Process child,Target note)
+        {
+            CheckSwitchDesktop();
+            child.Refresh();
+            var handle=new IntPtr(note.Handle);
+            CheckWindow(handle,child.Id);
+            if(child.HasExited || child.Id!=note.Pid || child.MainWindowHandle!=handle ||
+                child.StartTime.ToUniversalTime().Ticks!=note.Born || child.MainWindowTitle!=note.Title ||
+                !note.Title.StartsWith("AirPilot  /  ",StringComparison.Ordinal) || !Desktop.Current(note))
+                throw new InvalidOperationException("The private practice window changed.");
+            string caption=note.Title+" (changed)";
+            IntPtr result;
+            if(SendMessageTimeout(handle,0x000C,IntPtr.Zero,caption,0x0002,1500,out result)==IntPtr.Zero ||
+                result==IntPtr.Zero)throw new InvalidOperationException("Could not change the practice caption.");
+            child.Refresh();
+            CheckWindow(handle,child.Id);
+            if(child.MainWindowHandle!=handle || child.MainWindowTitle!=caption)
+                throw new InvalidOperationException("Unverified practice caption change.");
         }
 
         static Process StartChild(string exe,string arguments,int flags)

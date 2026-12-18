@@ -241,6 +241,30 @@
       document.body.append(route)
       route.onclick = () => history.replaceState(null, '', location.href.split('#')[0] + (location.hash ? '' : '#changed'))
     }
+    if (['1432','1433','1434'].includes(q.get('toggleVoice'))) {
+      const add = document.createElement('button')
+      add.style.cssText = 'position:fixed;top:10px;right:12px'
+      add.textContent = 'Add lab row'
+      document.body.append(add)
+      add.addEventListener('click', () => {
+        const tree = q.get('toggleVoice') === '1434'
+        const box = el('pin').getBoundingClientRect()
+        const left = Math.ceil(box.right * devicePixelRatio) / devicePixelRatio -
+          (q.get('toggleVoice') === '1433' ? 0 : 3)
+        const panel = document.createElement('div')
+        panel.setAttribute('role', tree ? 'tree' : 'listbox')
+        panel.setAttribute('aria-label', 'Lab choices')
+        panel.style.cssText = 'position:fixed;z-index:20;width:70px;left:' + left + 'px;top:' + box.top + 'px'
+        const row = document.createElement('div')
+        row.setAttribute('role', tree ? 'treeitem' : 'option')
+        row.setAttribute('aria-label', 'Lab row')
+        row.setAttribute('aria-selected', 'false')
+        row.style.cssText = 'background:royalblue;height:' + box.height + 'px'
+        row.tabIndex = 0
+        panel.append(row)
+        document.body.append(panel)
+      }, { once: true })
+    }
     if (q.get('watchScroll') === '1') {
       el('rows').addEventListener('scroll', () => log.value += ' scrolled', { once: true })
     }

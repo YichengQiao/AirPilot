@@ -101,11 +101,28 @@ namespace AirPilot
                 prefs.Provider=="local" && job==null && !recording,"Unexpected switch fixture.");
             var browser=target;
             Require(WindowLabel("A\u200bB")=="A B","Invisible word break in picker label.");
-            if(id>=1312) { await SpokenWindowCopyLab(initial,id);return; }
-            using(var app=FixtureDesktop.StartPractice(Ui.Chinese)) {
+            if(id>=1312 && id<=1332) { await SpokenWindowCopyLab(initial,id);return; }
+            using(var app=FixtureDesktop.StartPractice(Ui.Chinese,id>=1334)) {
                 try {
                     var practice=await WaitForPractice(app);
                     await InspectPractice(practice,"","");
+                    if(id==1345) {
+                        using(var other=FixtureDesktop.StartPractice(Ui.Chinese,true)) {
+                            try {
+                                var origin=await WaitForPractice(other);
+                                Require(origin.Title==practice.Title && origin.Pid!=practice.Pid &&
+                                    origin.Handle!=practice.Handle && origin.Born!=practice.Born,
+                                    "Expected independent identical-caption windows.");
+                                Select(origin);
+                                await WindowPairLab(app,origin,practice,id);
+                                CheckCopyExit(other,CopyPractice.Draft);
+                            } finally { FinishPractice(other); }
+                        }
+                        Select(browser);
+                        await InspectLab("","","");
+                        return;
+                    }
+                    if(id>=1333) { await WindowPairLab(app,browser,practice,id);return; }
                     availableWindows=()=>SwitchWindows(browser,practice);
                     if(id==1301) { await SpokenWindowSwitchLab(practice);return; }
                     prefs.PreferWindowsSpeech=false;
@@ -124,6 +141,324 @@ namespace AirPilot
                     await InspectLab("","","");
                     if(!app.HasExited)await InspectPractice(practice,id==1302?"New":"",id==1310?L("切换窗口","Switch windows"):"");
                 } finally { Stop();FinishPractice(app); }
+            }
+        }
+
+        static string ReturnCommand { get { return L("切回上一个窗口","Switch back to the previous window"); } }
+
+        void CheckPairIdle(Target expected,VoiceRoute route,int generation,bool paired=true,string draft="")
+        {
+            Require(target!=null && target.Handle==expected.Handle && target.Pid==expected.Pid && target.Born==expected.Born &&
+                target.Title==expected.Title && target.Name==expected.Name && targetName.Text==WindowTitle(expected) &&
+                AutomationProperties.GetHelpText(targetButton)==WindowScope(expected) && !picker && windowSwitch==null &&
+                (windowPair!=null)==paired && recording && live && voice.CommandSession() && !voice.CaptureReleased &&
+                voiceGeneration==generation && commandRoute==route && mode=="background",
+                "Unexpected pair, window, caption or recording restart / "+LabNotices());
+            Require(input.Text==draft && previous==null && !PendingSpeech && heardViews.Count==0 && spokenTurn==null &&
+                job==null && decision==null && reviewing==null && proposal==null && proposalAnchor==null && !takeover.Armed &&
+                choicesPending==null && tracking==null && overlay==null && fieldHint==null && trail==null &&
+                watchingPicture==null && !recent.Contains(ReturnCommand),
+                "A draft, approval, old reference, marker or return command crossed windows.");
+        }
+
+        async Task AwaitPairReturn(Target destination,VoiceRoute route,int generation)
+        {
+            await GuideWait(()=>target.Handle==destination.Handle && job==null && decision==null && !PendingSpeech,
+                "No direct return to the paired window.",6500);
+            CheckPairIdle(destination,route,generation);
+        }
+
+        async Task TypePairReturn(Target destination,VoiceRoute route,int generation)
+        {
+            Require(target.Handle!=destination.Handle && windowPair!=null,"Missing the other window.");
+            input.Text=ReturnCommand;
+            Submit(true);
+            await AwaitPairReturn(destination,route,generation);
+        }
+
+        async Task WindowPairLab(Process app,Target browser,Target practice,int id)
+        {
+            FixtureDesktop.CheckSwitchDesktop();
+            Require(FixtureDesktop.PrivateWorker && labSpeech!=null && labSpeech.KeepAlive && !labTimer.IsRunning &&
+                windowPair==null && Desktop.CopyLabRead==null && prefs.SpeechKey=="" && !prefs.Speak &&
+                voice.CaptureReleased && !live && !picker && commandRoute==null,"Unexpected paired-window fixture.");
+            if(id!=1333) { prefs.Bilingual=true;prefs.SelectLocalVoice(Ui.Chinese); }
+            Require(prefs.Bilingual && !prefs.PreferWindowsSpeech && prefs.Locale==(Ui.Chinese?"zh-CN":"en-US") &&
+                prefs.SpeechEndpoint==(Ui.Chinese?Preferences.MixedVoiceUrl:Preferences.LocalVoiceUrl) &&
+                prefs.SpeechModel==(Ui.Chinese?"sensevoice":"whisper-1"),"Unexpected paired-window audio route.");
+            var available=availableWindows;
+            int enumerations=0,stops=0;
+            Action stopped=()=>stops++;
+            voice.Stopped+=stopped;
+            availableWindows=()=>{
+                if(Interlocked.Increment(ref enumerations)!=1)throw new InvalidOperationException("Re-enumerated the pair.");
+                return SwitchWindows(browser,practice);
+            };
+            try {
+                await OpenLabSpeech();
+                var route=commandRoute;
+                int gen=voiceGeneration;
+                labTimer.Start();
+                SwitchClick(targetButton);
+                var row=await WaitForWindowRow(practice);
+                await GuideWait(()=>stops==1,"The picker did not stop the original capture.");
+                pop.UpdateLayout();
+                var option=Elements(pop).OfType<CheckBox>().Single(b=>b.Name=="AllowWindowReturn");
+                Require(option.IsVisible && option.IsEnabled && option.IsChecked==false && windowPair==null &&
+                    AutomationProperties.GetName(option).Contains(ReturnCommand) &&
+                    Elements(pop).OfType<TextBlock>().Any(t=>t.Text.Contains(WindowScope(browser))) &&
+                    WindowRow(browser)!=null && row.IsEnabled && AutomationProperties.GetName(row).Contains(WindowId(practice)),
+                    "Missing opt-in or incorrect window choice.");
+                if(id!=1335) {
+                    option.IsChecked=true;
+                    option.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                    Require(option.IsChecked==true && picker && windowPair==null && windowSwitch!=null &&
+                        target==browser && voice.CaptureReleased && !recording && !live && decision==null,
+                        "Pairing alone chose a target or reopened audio.");
+                }
+                await PickListeningTarget(practice);
+                Require(voiceGeneration==gen+2 && route!=null && stops==1,"Unexpected capture count at selection.");
+                gen=voiceGeneration;
+                CheckPairIdle(practice,route,gen,id!=1335);
+                if(id==1333)await SpokenPairReturn(browser,practice,route,gen);
+                else await PairReturnControls(app,browser,practice,route,gen,id,()=>stops);
+                await Task.Delay(350);
+                elapsed=labTimer.ElapsedMilliseconds;
+                Require(Volatile.Read(ref enumerations)==1 && stops==(id==1336?2:1) && recording && live &&
+                    voice.CommandSession() && !voice.CaptureReleased && !picker && windowSwitch==null && job==null &&
+                    decision==null && !takeover.Armed && approvals==(id==1333?2:id==1341?1:0) &&
+                    cancellations==(id==1341 || id==1343?1:0),"Unexpected restart, approval, enumeration or late action.");
+                Console.WriteLine("Window pair case={0} lang={1} enumerations={2} stops={3} approvals={4} canceled={5}",
+                    id,L("zh","en"),enumerations,stops,approvals,cancellations);
+                Stop();
+                await GuideWait(()=>voice.CaptureReleased && !voice.CommandSession() && job==null,"Capture not released.");
+                Require(windowPair==null && !recording && !live && previous==null && !PendingSpeech &&
+                    heardViews.Count==0 && commandRoute==null,"Stop retained the paired windows or prior speech.");
+                Select(browser);
+                string notes=id==1333?"Red":id==1341?"New":"";
+                if(id==1345)await InspectPractice(browser,"","");
+                else await InspectLab("",notes,notes==""?"":" notes");
+                if(id==1333)await InspectPractice(practice,"Blue","");
+                else if(id!=1337)CheckCopyExit(app,CopyPractice.Draft);
+            } finally {
+                voice.Stopped-=stopped;
+                availableWindows=available;
+                Desktop.CopyLabRead=null;
+                Stop();
+                labSpeech.KeepAlive=true;
+            }
+        }
+
+        async Task PairReturnControls(Process app,Target browser,Target practice,VoiceRoute route,int gen,int id,Func<int> stops)
+        {
+            if(id==1334) {
+                await TypePairReturn(browser,route,gen);
+                await TypePairReturn(practice,route,gen);
+            } else if(id==1335 || id==1336) {
+                if(id==1336) {
+                    Stop();
+                    await GuideWait(()=>stops()==2 && voice.CaptureReleased && !voice.CommandSession(),"Stop did not release the pair.");
+                    Require(windowPair==null && !recording && !live,"Stop retained the previous pair.");
+                    await OpenLabSpeech();
+                    Require(voiceGeneration==gen+2 && commandRoute!=null && windowPair==null,
+                        "A new command session inherited the previous pair.");
+                    route=commandRoute;gen=voiceGeneration;
+                }
+                input.Text=ReturnCommand;Submit(true);
+                string hint=L("请先配对两个窗口","Pair two windows first");
+                await GuideWait(()=>status.Text.Contains(hint) || LabNotices().Contains(hint),"No unpaired return hint.");
+                CheckPairIdle(practice,route,gen,false);
+            } else if(id==1337 || id==1342) {
+                await TypePairReturn(browser,route,gen);
+                Process replacement=null;
+                try {
+                    if(id==1337) {
+                        CheckCopyExit(app,CopyPractice.Draft);
+                        replacement=FixtureDesktop.StartPractice(Ui.Chinese,true);
+                        var other=await WaitForPractice(replacement);
+                        Require(other.Title==practice.Title && other.Pid!=practice.Pid && other.Born!=practice.Born,
+                            "Expected a new process with the same caption.");
+                    } else FixtureDesktop.ChangePracticeCaption(app,practice);
+                    int reads=0;
+                    Desktop.CopyLabRead=t=>Interlocked.Increment(ref reads);
+                    input.Text=ReturnCommand;Submit(true);
+                    await GuideWait(()=>windowPair==null,"Stale pair not forgotten.");
+                    await Task.Delay(350);
+                    CheckPairIdle(browser,route,gen,false);
+                    Require(Volatile.Read(ref reads)==0,"A changed or replacement window was inspected.");
+                    if(replacement!=null)CheckCopyExit(replacement,CopyPractice.Draft);
+                } finally {
+                    Desktop.CopyLabRead=null;
+                    if(replacement!=null)using(replacement)FinishPractice(replacement);
+                }
+            } else if(id==1338 || id==1339) {
+                // Two voiced frames create an actual onset and an eligible
+                // phrase ID. No quiet tail is sent to start a decoder.
+                int version=voice.OnsetVersion;
+                labSpeech.KeepAlive=false;
+                labSpeech.Say(Enumerable.Repeat((byte)60,3200).ToArray());
+                await GuideWait(()=>PendingSpeech && heardViews.ContainsKey(1),"No controlled onset.");
+                Require(await heardViews[1]!=null && voice.CommandSession(1) && voice.OnsetVersion==version+1,
+                    "Late callback did not belong to an eligible command phrase.");
+                if(id==1338) {
+                    await TypePairReturn(browser,route,gen);
+                    Require(!voice.CommandSession(1),"The original onset remained eligible after a typed return.");
+                    SpeechReady(1,ReturnCommand);
+                    SpeechReady(1,L("在标题填入 Late","Fill Title with Late"));
+                    await Task.Delay(350);
+                    CheckPairIdle(browser,route,gen);
+                } else {
+                    input.Text="Unsent draft";
+                    SpeechReady(1,ReturnCommand);
+                    await Task.Delay(350);
+                    CheckPairIdle(practice,route,gen,true,"Unsent draft");
+                    input.Clear();
+                }
+            } else if(id==1340) {
+                foreach(string text in new[]{L("不要切回上一个窗口","Do not switch back to the previous window"),
+                    L("切回上一个窗口并在标题填入 Red","Switch back to the previous window and fill Title with Red")}) {
+                    input.Text=text;Submit(true);
+                    await WaitLab();
+                    CheckPairIdle(practice,route,gen);
+                }
+            } else if(id==1341) {
+                input.Text=L("在标题填入 Old","Fill Title with Old");Submit(true);
+                await WaitLab();
+                Require(decision!=null && reviewing.Target.Handle==practice.Handle && proposal.Op=="set" &&
+                    Rules.Bound(reviewing,proposal).Name==L("标题","Title") && proposal.Text=="Old" && !takeover.Armed,
+                    "No pending practice approval.");
+                firstReview=labTimer.ElapsedMilliseconds;
+                var old=decision;
+                var stale=SteeringApproval();
+                var lease=job.Token;
+                input.Text=ReturnCommand;Submit(true);
+                SwitchClick(stale);
+                await AwaitPairReturn(browser,route,gen);
+                Require(old.Task.IsCompleted && !old.Task.Result && lease.IsCancellationRequested,
+                    "The pending approval was not revoked before switching.");
+                cancellations++;
+                input.Text=L("在备注填入 New","Fill Notes with New");Submit(true);
+                await WaitLab();
+                await CheckLabReview(L("备注","Notes"),"New","","","");
+                var fresh=decision;
+                SwitchClick(stale);
+                Require(fresh!=old && fresh==decision && !fresh.Task.IsCompleted && !takeover.Armed,
+                    "The old button authorized the new window.");
+                await ApproveLabText(L("备注","Notes"),"New","","","");
+            } else if(id==1343) {
+                var name=L("解除配对","Unpair windows");
+                Func<Button> unpair=()=>{
+                    feed.UpdateLayout();
+                    return Elements(feed).OfType<Button>().Single(b=>name.Equals(b.Content));
+                };
+                var stale=unpair();
+                await TypePairReturn(browser,route,gen);
+                var current=unpair();
+                Require(stale!=current && current.IsVisible && current.IsEnabled,"Missing fresh unpair control.");
+                SwitchClick(stale);
+                CheckPairIdle(browser,route,gen);
+                SwitchClick(current);
+                SwitchClick(current);
+                SwitchClick(stale);
+                CheckPairIdle(browser,route,gen,false);
+                input.Text=ReturnCommand;Submit(true);
+                CheckPairIdle(browser,route,gen,false);
+                // Ordinary speech is still accepted, with its own review.
+                labSpeech.KeepAlive=false;
+                labSpeech.Say(Enumerable.Repeat((byte)60,3200).ToArray());
+                await GuideWait(()=>PendingSpeech && heardViews.ContainsKey(1),"No speech after unpairing.");
+                Require(await heardViews[1]!=null && voice.CommandSession(1),"Unpairing lost the recording.");
+                SpeechReady(1,L("在标题填入 Old","Fill Title with Old"));
+                await WaitLab();
+                await CheckLabReview(L("标题","Title"),"Old","","","");
+                SwitchClick(current);
+                Require(decision!=null && !decision.Task.IsCompleted && !takeover.Armed,
+                    "A retired unpair button affected a subsequent approval.");
+                await Review("set",L("标题","Title"),"Old",true);
+                CheckPairIdle(browser,route,gen,false);
+            } else if(id==1344) {
+                await InterruptPairReturn(practice,route,gen);
+                await TypePairReturn(browser,route,gen);
+            } else if(id==1345) {
+                // Both process names and both captions match. Verify the
+                // visible identities together before exercising each return.
+                int reads=0;
+                Desktop.CopyLabRead=t=>Interlocked.Increment(ref reads);
+                try {
+                    foreach(var next in new[]{browser,practice}) {
+                        feed.UpdateLayout();
+                        var shown=LabNotices();
+                        Require(shown.Contains(WindowId(browser)) && shown.Contains(WindowId(practice)),
+                            "Identical captions lacked both native identities.");
+                        var before=target;
+                        await TypePairReturn(next,route,gen);
+                        Require(target!=next && target!=before && target.Pid!=before.Pid &&
+                            Volatile.Read(ref reads)==0,"A return used the caption or inspected a note.");
+                    }
+                } finally { Desktop.CopyLabRead=null; }
+            } else throw new Exception("Unexpected paired-window case.");
+        }
+
+        async Task InterruptPairReturn(Target practice,VoiceRoute route,int gen)
+        {
+            // Hold a real read from the previous speech turn. Its cancellation
+            // cannot finish this in-flight provider call until we release it.
+            var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var queued=new TaskCompletionSource<Action>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var post=voice.Post;
+            int version=voice.OnsetVersion,released=0,posted=0;
+            long detected=voice.DetectedAt;
+            try {
+                Desktop.CopyLabRead=t=>{
+                    if(t.Pid!=practice.Pid || t.Handle!=practice.Handle || Dispatcher.CheckAccess() ||
+                        !entered.TrySetResult(true) || !release.Task.Wait(3000))
+                        throw new InvalidOperationException("Unexpected or timed-out onset read.");
+                    Interlocked.Increment(ref released);
+                };
+                SpeechBegan(41);
+                await GuideWait(()=>entered.Task.IsCompleted,"No in-flight speech read.");
+                var held=speechRead;
+                var old=listeningViews.Token;
+                int sequence=dispatchSequence;
+                Require(PendingSpeech && held!=null && !held.IsCompleted && !old.IsCancellationRequested,
+                    "The initial speech observation was not parked.");
+                input.Text=ReturnCommand;Submit(true);
+                Require(old.IsCancellationRequested && dispatchSequence>sequence && !PendingSpeech &&
+                    target.Pid==practice.Pid && speechRead==held && !held.IsCompleted,
+                    "The return did not begin while the prior read was held.");
+                // Deliver only two PCM frames. Hold the UI notification so
+                // only the native onset version can supersede this return.
+                voice.Post=action=>{
+                    if(Interlocked.Increment(ref posted)==1)queued.TrySetResult(action);
+                    else post(action);
+                };
+                labSpeech.KeepAlive=false;
+                labSpeech.Say(Enumerable.Repeat((byte)60,3200).ToArray());
+                await GuideWait(()=>queued.Task.IsCompleted,"No queued interrupting onset.",2000);
+                Require(voice.OnsetVersion==version+1 && voice.CommandSession(1) && voice.DetectedAt==detected &&
+                    !PendingSpeech && speechRead==held && !held.IsCompleted && Volatile.Read(ref released)==0,
+                    "Interruption was not observed on the audio thread first.");
+                release.TrySetResult(true);
+                await GuideWait(()=>speechRead==null && Volatile.Read(ref released)==1,"Previous observation did not finish.");
+                await Task.Delay(150);
+                Require(held.Status==TaskStatus.RanToCompletion && held.Result==null && voice.DetectedAt==detected &&
+                    voice.CommandSession(1) && Volatile.Read(ref posted)==1,"The held callback was retired or delivered early.");
+                CheckPairIdle(practice,route,gen);
+                Desktop.CopyLabRead=null;
+                voice.Post=post;
+                post(queued.Task.Result);
+                await GuideWait(()=>PendingSpeech && heardViews.ContainsKey(1),"The newer phrase was lost.");
+                var view=await heardViews[1];
+                Require(view!=null && voice.DetectedAt>detected && view.SameWindow(await InspectPractice(practice,"","")),
+                    "The queued onset acquired the wrong window.");
+                SpeechMissed(1);
+                await GuideWait(()=>!PendingSpeech && speechRead==null,"The interrupting phrase did not retire.");
+                CheckPairIdle(practice,route,gen);
+            } finally {
+                release.TrySetResult(true);
+                Desktop.CopyLabRead=null;
+                voice.Post=post;
             }
         }
 
