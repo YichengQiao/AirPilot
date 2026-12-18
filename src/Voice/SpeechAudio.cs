@@ -211,7 +211,8 @@ namespace AirPilot
         readonly MemoryStream speech = new MemoryStream();
         readonly Queue<byte[]> lead = new Queue<byte[]>();
         int voiced, silence;
-        bool speaking, openingScroll, tailOffered;
+        bool speaking, openingScroll;
+        int tailOffers, resumedVoice;
         const int EndSilence=650*32;
         const int RollingBytes=6*SpeechAudio.BytesPerSecond, DictationBytes=12*SpeechAudio.BytesPerSecond;
         readonly int firstPreview, previewInterval, secondInterval, scrollBurst, fullPreviewInterval;
@@ -360,14 +361,17 @@ namespace AirPilot
                 }
             }
             else speech.Write(pcm, 0, pcm.Length);
-            if(loud)LastVoiced=(int)speech.Length;
+            if(loud) {
+                LastVoiced=(int)speech.Length;
+                if(tailOffers==1)resumedVoice+=pcm.Length;
+            }
             silence = loud ? 0 : silence + pcm.Length;
             if (silence >= EndSilence || speech.Length >= SpeechAudio.BytesPerSecond * 25)
             {
                 emit(speech.ToArray());
                 speech.SetLength(0);
                 LastVoiced=0;
-                tailOffered=false;
+                tailOffers=resumedVoice=0;
                 speaking = false;
                 openingScroll=false;
                 voiced = silence = 0;
@@ -427,7 +431,11 @@ namespace AirPilot
                 Buffer.BlockCopy(speech.GetBuffer(), length - count, snapshot, 0, count);
                 preview(snapshot);
             }
-            if(QuietTail!=null && !tailOffered && silence>=200*32 && silence<=350*32 &&
+            // A mid-sentence pause can consume the first prediction. Allow
+            // just one replacement after 350 ms of actual voiced audio. The
+            // intervening silence and synthetic padding earn no credit.
+            if(QuietTail!=null && (tailOffers==0 || (tailOffers==1 && resumedVoice>=350*32)) &&
+                silence>=200*32 && silence<=350*32 &&
                 LastVoiced+EndSilence<=RollingBytes) {
                 // Avoid spending a second inference on normal background
                 // noise. Require the last 100 ms to be exactly zero.
@@ -436,7 +444,7 @@ namespace AirPilot
                 for(int i=length-100*32;i<length;i++)if(samples[i]!=0)return;
                 var predicted=new byte[length+EndSilence-silence];
                 Buffer.BlockCopy(samples,0,predicted,0,length);
-                tailOffered=true;
+                tailOffers++;
                 QuietTail(predicted);
             }
         }

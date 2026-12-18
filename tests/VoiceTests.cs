@@ -1524,7 +1524,8 @@ internal static partial class VoiceTests
         } finally {hints.Stop();finals.Stop();}
     }
 
-    enum EarlyCase { Exact, BrokenQuiet, NoZeroPair, LastByte, Continued, Canceled, NoGrant, Failed }
+    enum EarlyCase { Exact, BrokenQuiet, NoZeroPair, LastByte, Continued, Canceled, NoGrant, Failed,
+        Resumed, ResumedLastByte, ResumedCancel }
 
     static void PredecodeBoundaries()
     {
@@ -1552,11 +1553,56 @@ internal static partial class VoiceTests
         }
     }
 
+    static void ResumedPredictions()
+    {
+        const int frame=1600;
+        var offers=new List<byte[]>();
+        var finals=new List<byte[]>();
+        using(var d=new SpeechSegments(true,finals.Add)) {
+            d.QuietTail+=offers.Add;
+            var loud=Enumerable.Repeat((byte)30,frame).ToArray();
+            var quiet=new byte[frame];
+            Action<int[]> send=runs=>{
+                foreach(int run in runs)
+                    for(int i=0;i<Math.Abs(run);i++)d.Add(run>0?loud:quiet);
+            };
+            send(new[]{10,-7,3,-1,3,-7}); // Only six voiced frames since prediction 1.
+            Check(offers.Count==1 && finals.Count==0,"Quiet frames rearmed an English prediction");
+            send(new[]{1,-4});
+            Check(offers.Count==2 && offers[1].Length==(10+7+3+1+3+7+1+13)*frame && finals.Count==0,
+                "Missing second prediction after 350 ms of actual voice");
+            send(new[]{8,-13});
+            Check(offers.Count==2 && finals.Count==1 && !WhisperQueue.SameAudio(offers[1],finals[0]),
+                "Third prediction or clipped final");
+            send(new[]{10,-7,7,-13});
+            Check(offers.Count==4 && finals.Count==2 && WhisperQueue.SameAudio(offers[3],finals[1]),
+                "Changed PCM or prediction budget did not reset");
+            send(new[]{10,-7,91,-13}); // Final would be 6050 ms.
+            Check(offers.Count==5 && finals.Count==3,"Second prediction exceeded the duration limit");
+            send(new[]{10,-7,7});
+            var noise=new byte[frame];noise[0]=1;
+            for(int i=0;i<13;i++)d.Add(noise);
+            Check(offers.Count==6 && finals.Count==4,"Nondigital tail triggered a second prediction");
+        }
+        var queue=new WhisperQueue(true);
+        int? id;int voiced;bool speculative;
+        queue.Anticipate(offers[0]);queue.Anticipate(offers[1]);
+        Check(queue.Take(CancellationToken.None,out id,out voiced,out speculative)==offers[1] && speculative,
+            "Unstarted prediction was not replaced");
+        queue.Anticipate(offers[2]);queue.Final(finals[1]);queue.Anticipate(offers[3]);
+        Check(queue.Take(CancellationToken.None,out id,out voiced,out speculative)==finals[1] && !speculative,
+            "Prediction displaced an already queued final");
+        queue.End();
+        Check(queue.Take(CancellationToken.None,out id,out voiced,out speculative)==null,"Stale prediction after end");
+    }
+
     // Keep the 50 ms source open after the speculative request. No predicted
     // transcript may escape as a draft, command or missed utterance.
     static void EnglishPredecode(EarlyCase kind)
     {
-        bool more=kind==EarlyCase.Continued, cancel=kind==EarlyCase.Canceled, grant=kind!=EarlyCase.NoGrant;
+        bool second=kind==EarlyCase.Resumed || kind==EarlyCase.ResumedLastByte || kind==EarlyCase.ResumedCancel;
+        bool more=kind==EarlyCase.Continued || second, cancel=kind==EarlyCase.Canceled || kind==EarlyCase.ResumedCancel;
+        bool grant=kind!=EarlyCase.NoGrant;
         const int frame=1600, speech=10, tail=13;
         bool attempt=grant && kind!=EarlyCase.NoZeroPair, failed=kind==EarlyCase.Failed;
         int cut=speech+(kind==EarlyCase.BrokenQuiet?7:4);
@@ -1577,9 +1623,11 @@ internal static partial class VoiceTests
         if(kind==EarlyCase.LastByte || !grant)frames.Last()[frame-1]=1;
         if(more) {
             frames.RemoveRange(cut,frames.Count-cut);
-            for(int i=0;i<2;i++)frames.Add(Enumerable.Repeat((byte)50,frame).ToArray());
+            for(int i=0;i<(second?7:2);i++)frames.Add(Enumerable.Repeat((byte)50,frame).ToArray());
             for(int i=0;i<tail;i++)frames.Add(new byte[frame]);
         }
+        byte[] replacement=second?frames.SelectMany(f=>f).ToArray():null;
+        if(kind==EarlyCase.ResumedLastByte)frames.Last()[frame-1]=1;
         byte[] actual=frames.SelectMany(f=>f).ToArray();
         var hints=new TcpListener(IPAddress.Loopback,0);
         var finals=new TcpListener(IPAddress.Loopback,0);
@@ -1588,6 +1636,7 @@ internal static partial class VoiceTests
             using(var decoded=new ManualResetEvent(false))
             using(var resume=new ManualResetEvent(false))
             using(var finish=new ManualResetEvent(false))
+            using(var complete=new ManualResetEvent(false))
             using(var release=new ManualResetEvent(false))
             using(var events=new BlockingCollection<Action>())
             using(var input=new VoiceInput((send,stop,live)=>{
@@ -1599,6 +1648,11 @@ internal static partial class VoiceTests
                 if(more) {
                     send(frames[next++]);send(frames[next++]);
                     Check(finish.WaitOne(5000),"Resumed speech hint blocked capture.");
+                    if(second) {
+                        for(;next<frames.Count-tail+4;next++)send(frames[next]);
+                        Check(complete.WaitOne(10000),"Second prediction blocked capture.");
+                        if(stop())return;
+                    }
                 }
                 for(;next<frames.Count;next++)send(frames[next]);
                 Check(release.WaitOne(5000),"Acoustic boundary did not release the source.");
@@ -1627,13 +1681,24 @@ internal static partial class VoiceTests
                         Check((failed || decoded.WaitOne(5000)) && events.Count==0 && input.CommandSession(1) &&
                             !input.CaptureReleased,"A prediction was not buffered until the acoustic boundary.");
                     }
-                    if(cancel)input.Cancel();
+                    if(cancel && !second)input.Cancel();
                     resume.Set();
                     if(more) {
                         Reply(hints,false,"en-US","Continued.","sensevoice");
                         Next(events)();
                         Check(seen.SequenceEqual(new[]{"hint 1 Continued."}),"Resumption escaped the first phrase.");
-                        seen.Clear();finish.Set();
+                        seen.Clear();decoded.Reset();finish.Set();
+                    }
+                    if(second) {
+                        Reply(hints,false,"en-US","Longer.","sensevoice");
+                        Next(events)();
+                        Check(seen.SequenceEqual(new[]{"hint 1 Longer."}),"Second pause changed the phrase");
+                        seen.Clear();
+                        Reply(finals,false,"en-US","Replacement.",expectedPcm:replacement);
+                        Check(decoded.WaitOne(5000) && events.Count==0 && input.CommandSession(1) &&
+                            !input.CaptureReleased,"Second prediction escaped before the real boundary");
+                        if(cancel)input.Cancel();
+                        complete.Set();
                     }
                     if(!cancel) {
                         Next(events)();
@@ -1641,18 +1706,18 @@ internal static partial class VoiceTests
                         seen.Clear();
                     }
                     release.Set();
-                    bool decode=!attempt || failed || !projected.SequenceEqual(actual);
+                    bool decode=!attempt || failed || !(second?replacement:projected).SequenceEqual(actual);
                     if(decode)Reply(finals,false,"en-US","Actual.",expectedPcm:actual);
                     if(!cancel)Next(events)();
                     Next(events)();
-                    string final=decode?"Actual.":"Predicted.";
+                    string final=decode?"Actual.":second?"Replacement.":"Predicted.";
                     var expected=cancel?new[]{"stopped"}:new[]{"ready 1 "+final,"final "+final,"stopped"};
                     Check(SpinWait.SpinUntil(()=>input.CaptureReleased,5000) && seen.SequenceEqual(expected) &&
-                        predictions==(attempt && !failed?1:0) && frames.SelectMany(f=>f).SequenceEqual(actual) &&
+                        predictions==(second?2:attempt && !failed?1:0) && frames.SelectMany(f=>f).SequenceEqual(actual) &&
                         !hints.Pending() && !finals.Pending() && events.Count==0,
                         "Unexpected predecode, changed PCM, stale or duplicate result: "+kind+" predictions="+
                         predictions+" "+String.Join(", ",seen));
-                } finally { resume.Set();finish.Set();release.Set(); }
+                } finally { resume.Set();finish.Set();complete.Set();release.Set(); }
             }
         } finally { hints.Stop();finals.Stop(); }
     }
@@ -1660,6 +1725,7 @@ internal static partial class VoiceTests
     static void EnglishPredecodeChecks()
     {
         PredecodeBoundaries();
+        ResumedPredictions();
         foreach(EarlyCase kind in Enum.GetValues(typeof(EarlyCase)))EnglishPredecode(kind);
         SlowFinalChecks();
         Console.WriteLine("PASS bounded English predecode, exact PCM reuse, changed tails, cancellation and route isolation");
@@ -2066,6 +2132,8 @@ internal static partial class VoiceTests
                 return 0;
             }
             if(args.Length==1 && args[0]=="--segments-only") {
+                PredecodeBoundaries();
+                ResumedPredictions();
                 SplitAtPauseCheck();
                 QuickCorrectionCheck();
                 FieldReplyCheck();
