@@ -1,0 +1,87 @@
+run	order	language	case	result	threads	walks	provider_calls	verified	events	audio_ms	claim_vs_end_ms	verified_vs_end_ms	claim_to_verified_ms	post_walk_ms	on_provider_ms	error
+initial	1	zh	2835	PASS	4	serial	5	5	Events up up up down down	1000	-99	-55	44	27.51	0.33	NA
+initial	2	zh	2842	PASS	4	serial	5	5	Events up up up down down	1300	-93	-63	30	18.32	0.31	NA
+initial	3	zh	2840	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+initial	4	zh	2836	PASS	4	serial	5	5	Events up up up down down	1475	-250	-201	49	23.29	0.37	NA
+initial	5	zh	2820	PASS	4	serial	5	5	Events down down down up up	3225	-2151	-2111	40	22.11	0.39	NA
+initial	6	zh	3410	FAIL	4	serial	1	1	Events pin	1400	128	269	141	NA	NA	First verified checkbox change was late.
+initial	7	zh	3435	PASS	4	serial	0	0	Events	1500	NA	NA	NA	NA	NA	NA
+initial	8	zh	3436	PASS	4	serial	0	0	Events	1500	NA	NA	NA	NA	NA	NA
+initial	9	en	2835	FAIL	4	serial	5	5	Events up up up down down	725	-42	14	56	26.41	7.84	First movement was late.
+initial	10	en	2842	FAIL	4	serial	5	5	Events up up up down down	950	35	74	39	23.06	0.43	First movement was late.
+initial	11	en	2840	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+initial	12	en	2836	PASS	4	serial	5	5	Events up up up down down	1325	-389	-335	54	34.85	0.45	NA
+initial	13	en	2820	PASS	4	serial	5	5	Events down down down up up	1925	-1118	-1084	34	16.19	0.35	NA
+initial	14	en	3410	FAIL	4	serial	1	1	Events pin	1100	-64	44	108	NA	NA	First verified checkbox change was late.
+initial	15	en	3435	PASS	4	serial	0	0	Events	1000	NA	NA	NA	NA	NA	NA
+initial	16	en	3436	PASS	4	serial	0	0	Events	1000	NA	NA	NA	NA	NA	NA
+probe	1	zh	2835	PASS	6	serial	5	5	Events up up up down down	1000	-79	-45	34	19.37	0.38	NA
+probe	2	zh	2842	PASS	6	serial	5	5	Events up up up down down	1300	-97	-62	35	15.80	0.31	NA
+probe	3	zh	2840	PASS	6	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+probe	4	zh	3410	FAIL	6	serial	1	1	Events pin	1400	86	223	137	NA	NA	First verified checkbox change was late.
+probe	5	en	2835	PASS	6	serial	5	5	Events up up up down down	725	-50	-5	45	19.78	7.89	NA
+probe	6	en	2842	PASS	6	serial	5	5	Events up up up down down	950	-62	-18	44	25.51	0.39	NA
+probe	7	en	2840	PASS	6	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+probe	8	en	3410	PASS	6	serial	1	1	Events pin	1100	-135	-36	99	NA	NA	NA
+repeat6	1	en	2835	PASS	6	serial	5	5	Events up up up down down	725	-51	-2	49	22.45	7.06	NA
+repeat6	2	en	2842	FAIL	6	serial	5	5	Events up up up down down	950	-40	6	46	27.07	0.60	First movement was late.
+repeat6	3	en	2840	PASS	6	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+repeat6	4	en	2842	PASS	6	serial	5	5	Events up up up down down	950	-75	-32	43	23.03	0.51	NA
+repeat6	5	en	2835	PASS	6	serial	5	5	Events up up up down down	725	-61	-19	42	20.76	7.74	NA
+repeat5	1	en	2835	PASS	5	serial	5	5	Events up up up down down	725	-62	-22	40	19.73	9.47	NA
+repeat5	2	en	2842	FAIL	5	serial	5	5	Events up up up down down	950	-23	25	48	21.97	0.52	First movement was late.
+repeat5	3	en	2840	PASS	5	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+repeat5	4	en	2842	FAIL	5	serial	5	5	Events up up up down down	950	19	56	37	22.10	0.56	First movement was late.
+repeat5	5	en	2835	FAIL	5	serial	5	5	Events up up up down down	725	-11	31	42	25.40	0.64	First movement was late.
+repeat4	1	en	2835	FAIL	4	serial	5	5	Events up up up down down	725	-28	15	43	25.48	0.57	First movement was late.
+repeat4	2	en	2842	PASS	4	serial	5	5	Events up up up down down	950	-53	-9	44	28.24	0.48	NA
+repeat4	3	en	2840	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+repeat4	4	en	2842	FAIL	4	serial	5	5	Events up up up down down	950	-1	45	46	23.19	0.41	First movement was late.
+repeat4	5	en	2835	FAIL	4	serial	5	5	Events up up up down down	725	-30	23	53	29.45	0.76	First movement was late.
+both	1	en	2835	FAIL	4	parallel-both	5	5	Events up up up down down	725	39	74	35	15.17	0.64	First movement was late.
+both	2	en	2842	PASS	4	parallel-both	5	5	Events up up up down down	950	-49	-8	41	16.52	0.62	NA
+both	3	en	2840	PASS	4	parallel-both	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+both	4	en	2842	FAIL	4	parallel-both	5	5	Events up up up down down	950	-22	12	34	17.55	0.55	First movement was late.
+both	5	en	2835	PASS	4	parallel-both	5	5	Events up up up down down	725	-51	-24	27	11.92	0.29	NA
+serial	1	en	2835	FAIL	4	serial	5	5	Events up up up down down	725	-38	4	42	22.86	0.70	First movement was late.
+serial	2	en	2842	FAIL	4	serial	5	5	Events up up up down down	950	0	36	36	18.80	0.60	First movement was late.
+serial	3	en	2840	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+serial	4	en	2842	FAIL	4	serial	5	5	Events up up up down down	950	-36	6	42	22.98	0.57	First movement was late.
+serial	5	en	2835	FAIL	4	serial	5	5	Events up up up down down	725	-41	6	47	28.71	0.53	First movement was late.
+after	1	en	2835	PASS	4	parallel-after	5	5	Events up up up down down	725	-47	-11	36	14.71	0.38	NA
+after	2	en	2842	PASS	4	parallel-after	5	5	Events up up up down down	950	-69	-25	44	21.47	0.32	NA
+after	3	en	2840	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+after	4	en	2842	FAIL	4	parallel-after	5	5	Events up up up down down	950	-1	63	64	28.46	0.60	First movement was late.
+after	5	en	2835	FAIL	4	parallel-after	5	5	Events up up up down down	725	7	36	29	16.33	0.43	First movement was late.
+guards	1	zh	844	PASS	4	parallel-after	1	1	Events down	NA	NA	NA	NA	NA	NA	NA
+guards	2	zh	845	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+guards	3	zh	846	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+guards	4	zh	837	PASS	4	parallel-after	0	0	Events changed	NA	NA	NA	NA	NA	NA	NA
+guards	5	zh	838	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+guards	6	zh	839	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+guards	7	zh	843	PASS	4	parallel-after	1	0	Events down changed	NA	NA	NA	NA	NA	NA	NA
+guards	8	en	844	PASS	4	parallel-after	1	1	Events down	NA	NA	NA	NA	NA	NA	NA
+guards	9	en	845	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+guards	10	en	846	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+guards	11	en	837	PASS	4	parallel-after	0	0	Events changed	NA	NA	NA	NA	NA	NA	NA
+guards	12	en	838	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+guards	13	en	839	PASS	4	parallel-after	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+guards	14	en	843	PASS	4	parallel-after	1	0	Events down changed	NA	NA	NA	NA	NA	NA	NA
+prompt	1	zh	2832	PASS	4	serial	5	5	Events down down down up up	1675	-277	-226	51	29.86	0.61	NA
+prompt	2	zh	2836	PASS	4	serial	5	5	Events up up up down down	1475	-251	-220	31	20.33	0.40	NA
+prompt	3	zh	2840	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+prompt	4	zh	2835	PASS	4	serial	5	5	Events up up up down down	1000	-89	-52	37	19.25	0.60	NA
+prompt	5	zh	2842	PASS	4	serial	5	5	Events up up up down down	1300	-58	-13	45	23.37	0.55	NA
+prompt	6	en	2832	PASS	4	serial	5	5	Events down down down up up	1500	-447	-401	46	29.29	0.54	NA
+prompt	7	en	2836	PASS	4	serial	5	5	Events up up up down down	1325	-430	-386	44	24.52	0.57	NA
+prompt	8	en	2840	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+prompt	9	en	2835	PASS	4	serial	5	5	Events up up up down down	725	-53	-9	44	25.00	0.38	NA
+prompt	10	en	2842	FAIL	4	serial	5	5	Events up up up down down	950	4	41	37	17.98	0.49	First movement was late.
+final-checks	1	zh	844	PASS	4	serial	1	1	Events down	NA	NA	NA	NA	NA	NA	NA
+final-checks	2	zh	845	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final-checks	3	zh	846	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final-checks	4	zh	843	PASS	4	serial	1	0	Events down changed	NA	NA	NA	NA	NA	NA	NA
+final-checks	5	en	844	PASS	4	serial	1	1	Events down	NA	NA	NA	NA	NA	NA	NA
+final-checks	6	en	845	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final-checks	7	en	846	PASS	4	serial	0	0	Events	NA	NA	NA	NA	NA	NA	NA
+final-checks	8	en	843	PASS	4	serial	1	0	Events down changed	NA	NA	NA	NA	NA	NA	NA
