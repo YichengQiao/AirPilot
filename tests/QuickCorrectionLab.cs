@@ -102,11 +102,16 @@ namespace AirPilot
                     // This is the only independent fixture edit. Prove that the
                     // original field is still there and its first digest differs.
                     var baseline=heardViews[1].Result;
+                    var fresh=await InspectLab("","","");
+                    var titleField=One(fresh,"field",field.Name);
+                    Require(Desktop.CompleteControlTree(fresh) && Rules.SameControl(field,titleField) &&
+                        titleField.ValueHash==field.ValueHash && fresh.Surface==initial.Surface,
+                        "Title changed before the independent fixture edit.");
                     title="User text";log=" subject";
-                    var edit=new Step { Op="set",Id=field.Id,Text=title };
+                    var edit=new Step { Op="set",Id=titleField.Id,Text=title };
                     var receipt=await Task.Run(()=>{
                         Volatile.Write(ref fixtureThread,Thread.CurrentThread.ManagedThreadId);
-                        try { return Desktop.Execute(initial,edit,false,CancellationToken.None); }
+                        try { return Desktop.Execute(fresh,edit,false,CancellationToken.None); }
                         finally { Volatile.Write(ref fixtureThread,0); }
                     });
                     var current=One(await InspectLab(title,"",log),"field",field.Name);

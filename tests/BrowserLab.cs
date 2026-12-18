@@ -743,7 +743,10 @@ namespace AirPilot
             bool quickAudio=id==1801 || id==1802 || (id>=1811 && id<=1816);
             // These suites use the initial form for assertions only. Finish
             // selecting the mode before the two independent readiness reads.
-            bool backgroundForm=(fieldChange || quickAudio) && FixtureDesktop.PrivateWorker;
+            bool correctionSuite=id>=1801 && id<=1825;
+            bool pairedForm=(id>=1557 && id<=1577) ||
+                id==1580 || (id>=1586 && id<=1589);
+            bool backgroundForm=(fieldChange || correctionSuite || pairedForm) && FixtureDesktop.PrivateWorker;
             if(backgroundForm)SelectMode("background");
             // The window caption is assigned before the document's accessible
             // controls and renderer are ready. Only wait before the first request.
