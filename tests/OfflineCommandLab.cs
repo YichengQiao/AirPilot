@@ -108,7 +108,7 @@ namespace AirPilot
                     await GuideWait(()=>error!=null || finals==count,"Missing offline transcript.",25000);
                     // Keep a recognition miss red even if the panel safely
                     // returned the raw words for editing. Never approve it.
-                    if(merged && error!=null && finals==1 && transcriptEdit!=null) {
+                    if(merged && finals==1 && transcriptEdit!=null) {
                         var edit=await WaitTranscriptButton(false);
                         Require(stages.IsEmpty && approvals==0 && decision==null && job==null && previous==null &&
                             recoverField==null && spokenPreview==null && resolvingFill==null && offeredValue==null,
@@ -120,6 +120,7 @@ namespace AirPilot
                         Require(!voice.CommandSession(count) && stages.IsEmpty && decision==null && approvals==0 &&
                             !takeover.Armed,"Editing the failed transcript dispatched an action.");
                         Console.WriteLine("Offline recovery case={0} edit=verbatim writes=0 approvals=0",id);
+                        if(error==null)error="Independent pause check did not confirm the correction.";
                     }
                     Require(error==null && starts==count && closures==count && finals==count && voice.CommandSession(count) &&
                         voice.OnsetVersion==sound+count && previous==null && stages.IsEmpty && approvals==0 && decision==null,

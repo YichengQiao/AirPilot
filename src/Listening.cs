@@ -336,7 +336,7 @@ namespace AirPilot
             // A delayed final can supply a literal to the adjacent turn or
             // attest to a hint. It can never dispatch its own request.
             Task<Desktop.SpeechView> earlier;
-            if(PendingSpeech && !turn.Typed && turn.InterruptedFill!=null && turn.InterruptedFill.Phrase==phrase &&
+            if(!voice.UnconfirmedPause && PendingSpeech && !turn.Typed && turn.InterruptedFill!=null && turn.InterruptedFill.Phrase==phrase &&
                 heardViews.TryGetValue(phrase,out earlier) && earlier.Status==TaskStatus.RanToCompletion &&
                 earlier.Result==turn.InterruptedFill.First)
                 turn.InterruptedFill.Finish(original);
@@ -364,7 +364,7 @@ namespace AirPilot
             if(HandleTaskStop(original,false,phrase))return;
             if(HandleWindowReturn(original,false,phrase))return;
             turn.Transcript=original;
-            if(turn.Opening!=null && heard.Status==TaskStatus.RanToCompletion && heard.Result!=null) {
+            if(!voice.UnconfirmedPause && turn.Opening!=null && heard.Status==TaskStatus.RanToCompletion && heard.Result!=null) {
                 turn.Opening.First=heard.Result;
                 var parts=voice.PausedWords??SpokenCommand.InlineField(original);
                 if(parts!=null && !changeWindow) {
@@ -377,7 +377,7 @@ namespace AirPilot
                     return;
                 }
             }
-            if(!changeWindow && text==original && SpokenCommand.UnverifiedRevision(original)) {
+            if(!changeWindow && (voice.UnconfirmedPause || (text==original && SpokenCommand.UnverifiedRevision(original)))) {
                 previous=null;
                 ClearSpeechHint();
                 status.Text=L("未能核实改口 · 请重说或编辑转写","Correction unclear · repeat or edit transcript");

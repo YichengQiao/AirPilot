@@ -312,11 +312,12 @@ namespace AirPilot
         // weak voiced speech, must retain the usual interruption path.
         internal static bool CommandVoiced(byte[] pcm,long power)
         {
-            return power>=180*180 && !Background(pcm,power);
+            return power>=180*180 && !SteadyNoiseHz(pcm,power).HasValue;
         }
-        static bool Background(byte[] pcm,long power)
+        // Zero denotes white noise. A weak or ambiguous signal has no match.
+        internal static int? SteadyNoiseHz(byte[] pcm,long power)
         {
-            if(pcm.Length!=1600 || power>280*280)return false;
+            if(pcm.Length!=1600 || power<180*180 || power>280*280)return null;
             long energy=power*800, adjacent=0, block=0;
             int previous=0;
             bool steady=true;
@@ -325,23 +326,27 @@ namespace AirPilot
                 adjacent+=sample*previous;
                 previous=sample;
                 block+=sample*sample;
-                if(sample*sample>25*power)return false;
+                if(sample*sample>25*power)return null;
                 if((i+2)%400==0) {
                     if(4*block<0.5*energy || 4*block>1.6*energy)steady=false;
                     block=0;
                 }
             }
-            if(adjacent>0.9*energy)return MainsHum(pcm,energy,50) || MainsHum(pcm,energy,60);
+            if(adjacent>0.9*energy) {
+                if(MainsHum(pcm,energy,50))return 50;
+                if(MainsHum(pcm,energy,60))return 60;
+                return null;
+            }
             // White noise has similar energy in all four quarters and
             // negligible correlation at several short sample offsets.
-            if(!steady || Math.Abs(adjacent)>0.18*energy)return false;
+            if(!steady || Math.Abs(adjacent)>0.18*energy)return null;
             for(int lag=2;lag<=32;lag*=2) {
                 long correlation=0;
                 for(int i=2*lag;i<pcm.Length;i+=2)
                     correlation+=(short)(pcm[i] | pcm[i+1]<<8)*(short)(pcm[i-2*lag] | pcm[i-2*lag+1]<<8);
-                if(Math.Abs(correlation)>0.18*energy)return false;
+                if(Math.Abs(correlation)>0.18*energy)return null;
             }
-            return true;
+            return 0;
         }
         // A soft 25 ms syllable boundary can split a pair of otherwise
         // voiced 50 ms blocks. Keep the original energy test for onset only.

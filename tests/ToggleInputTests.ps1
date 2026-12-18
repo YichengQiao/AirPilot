@@ -6,7 +6,7 @@ $out=Join-Path $root '.build\toggle-input'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $exe=Join-Path $out 'ToggleInputTests.exe'
 & "$fx\csc.exe" /nologo /target:exe /optimize+ /warnaserror+ /platform:x64 /codepage:65001 /langversion:5 "/out:$exe" `
-    "/r:$fx\WPF\System.Speech.dll" "$root\src\Voice\VoiceInput.cs" "$root\src\Voice\SpeechAudio.cs" `
+    "/r:$fx\WPF\System.Speech.dll" "$root\src\Voice\VoiceInput.cs" "$root\src\Voice\SpeechAudio.cs" "$root\src\Voice\CommandNoise.cs" `
     "$root\src\Voice\WhisperQueue.cs" "$root\src\ToggleSpeech.cs" "$PSScriptRoot\ToggleInputTests.cs"
 if ($LASTEXITCODE) { throw 'Cannot compile voice toggle input tests.' }
 & $exe

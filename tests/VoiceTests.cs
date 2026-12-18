@@ -233,7 +233,7 @@ internal static partial class VoiceTests
     {
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
         var pending = listener.AcceptTcpClientAsync();
-        Check(pending.Wait(5000), "No transcription request");
+        Check(pending.Wait(5000), "No transcription request for "+model+" / "+locale+" / expected "+transcript);
         using (var client = pending.Result)
         using (var stream = client.GetStream())
         using (var reader = new StreamReader(stream, Encoding.GetEncoding(28591)))
@@ -1599,9 +1599,16 @@ internal static partial class VoiceTests
         }
     }
 
-    static void PortableCommands(bool granted)
+    static void PortableCommands(bool granted,bool noisy=false,bool conflict=false)
     {
         var pcm=PauseFrames(10,-7,7,-13);
+        if(noisy) {
+            var random=new Random(731);
+            pcm=Enumerable.Range(0,37).SelectMany(i=>AmbientFrame(random,0,i,
+                i<10 || (i>=17 && i<24)?3100:0)).ToArray();
+        }
+        byte[] expected=CommandNoise.ForRecognition(pcm,CancellationToken.None);
+        Check(noisy!=object.ReferenceEquals(pcm,expected),"Incorrect portable command noise fixture");
         byte[] left,right;
         Check(SpeechAudio.SplitAtPause(pcm,out left,out right),"Missing offline test pause");
         using(var ui=new BlockingCollection<Action>())
@@ -1611,15 +1618,15 @@ internal static partial class VoiceTests
             while(!stop())Thread.Sleep(1);
         }) {Model="sensevoice",Language="zh-CN",Post=ui.Add,CheckPause=SpokenCommand.CheckPause,
             WhisperPartials=granted,LocalDictationPreviews=granted}) {
-            const string full="在备注填入green改成gold。";
+            string full=conflict?"在备注填入green，改成gold。":"在备注填入green改成gold。";
             var seen=new List<string>();
             int halves=0,calls=0;
             input.PortableTranscribe=(audio,language,token)=>{
                 calls++;
                 Check(language=="zh-CN" && !token.IsCancellationRequested,"Route changed during a phrase");
-                if(audio.SequenceEqual(pcm))return full;
+                if(audio.SequenceEqual(expected))return full;
                 if(audio.SequenceEqual(left)) { halves++;return "在备注填入green。"; }
-                if(audio.SequenceEqual(right)) { halves++;return "改成gold。"; }
+                if(audio.SequenceEqual(right)) { halves++;return conflict?"改成go。":"改成gold。"; }
                 return audio.Length==16*1600?"在 备 注":"";
             };
             input.PhraseStarted+=id=>seen.Add("start "+id);
@@ -1629,7 +1636,8 @@ internal static partial class VoiceTests
             input.PhraseReady+=(id,text)=>{
                 var parts=input.PausedWords;
                 seen.Add("ready "+id+" "+text);
-                Check(granted?parts!=null && parts.First=="在备注填入green。" && parts.Next=="改成gold。":parts==null,
+                Check(input.UnconfirmedPause==conflict,"Wrong filtered correction status");
+                Check(granted && !conflict?parts!=null && parts.First=="在备注填入green。" && parts.Next=="改成gold。":parts==null,
                     "Wrong offline pause evidence");
             };
             input.Error+=message=>seen.Add("error");
@@ -1652,7 +1660,7 @@ internal static partial class VoiceTests
             seen.Clear();
             feed(pcm,10*1600,pcm.Length);
             Next(ui)();Next(ui)();
-            Check(seen.SequenceEqual(new[]{"closed 1","ready 1 "+full}) && input.PausedWords==null &&
+            Check(seen.SequenceEqual(new[]{"closed 1","ready 1 "+full}) && input.PausedWords==null && !input.UnconfirmedPause &&
                 halves==(granted?2:0) && (granted || calls==1),"Offline final, grant or snapshot changed");
             seen.Clear();
             var unclear=PauseFrames(4,-13);
@@ -1858,6 +1866,8 @@ internal static partial class VoiceTests
         var pcm=PauseFrames(5);
         PortableSingle(pcm);
         PortableCommands(true);
+        PortableCommands(true,true);
+        PortableCommands(true,true,true);
         PortableCommands(false);
         foreach(int count in new[]{1,2}) {
             int calls=0,released=0;
@@ -2123,7 +2133,10 @@ internal static partial class VoiceTests
     {
         PredecodeBoundaries();
         ResumedPredictions();
-        foreach(EarlyCase kind in Enum.GetValues(typeof(EarlyCase)))EnglishPredecode(kind);
+        foreach(EarlyCase kind in Enum.GetValues(typeof(EarlyCase))) {
+            try { EnglishPredecode(kind); }
+            catch(Exception ex) { throw new InvalidOperationException("English predecode "+kind,ex); }
+        }
         SlowFinalChecks();
         Console.WriteLine("PASS bounded English predecode, exact PCM reuse, changed tails, cancellation and route isolation");
     }

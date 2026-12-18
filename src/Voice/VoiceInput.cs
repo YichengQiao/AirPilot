@@ -75,6 +75,7 @@ namespace AirPilot
         Func<string,byte[],Func<byte[],string>,Parts> LocalPause { get; set; }
         internal Func<string,byte[],Func<byte[],string>,Parts> CheckPause { get; set; }
         internal Parts PausedWords { get; private set; }
+        internal bool UnconfirmedPause { get; private set; }
         internal event Action<int> CommandSegmentClosed;
         internal event Action<int> DictationSegmentClosed;
         internal event Action DictationCaptured;
@@ -343,7 +344,7 @@ namespace AirPilot
             },text);
         }
 
-        void Transcript(Session source,int phrase,string text,Parts parts=null)
+        void Transcript(Session source,int phrase,string text,Parts parts=null,bool unconfirmedPause=false)
         {
             ToggleResult(source,phrase,text,true,0);
             CheckDictationHalt(source,phrase,text,true);
@@ -354,8 +355,9 @@ namespace AirPilot
                 if(source.Retired(phrase))return;
                 OnCommandDecode(phrase,"delivered");
                 PausedWords=parts;
+                UnconfirmedPause=unconfirmedPause;
                 try { if(ready!=null)ready(phrase,value); }
-                finally { PausedWords=null; }
+                finally { PausedWords=null;UnconfirmedPause=false; }
                 if(final!=null && !source.Retired(phrase))final(value);
             },text);
         }
@@ -973,7 +975,8 @@ namespace AirPilot
                 }
             }
 
-            Parts RecheckPause(LoopbackWhisper stt,int number,string text,byte[] audio,bool early=false)
+            Parts RecheckPause(LoopbackWhisper stt,int number,string text,byte[] audio,bool early=false,
+                Action checking=null)
             {
                 var check=host.CheckPause;
                 // Only the built-in pure parser may see a tentative result.
@@ -985,6 +988,7 @@ namespace AirPilot
                     limit.CancelAfter(800);
                     try {
                         var parts=check(text,audio,clip=>{
+                            if(checking!=null)checking();
                             if(!host.CommandSession(number))return "";
                             limit.Token.ThrowIfCancellationRequested();
                             return Normalize(Decode(stt,clip,limit.Token));
@@ -1090,7 +1094,14 @@ namespace AirPilot
                             bool identical=WhisperQueue.SameAudio(predicted,chunk);
                             if(anticipateSilence)host.OnPredecodeCompared(completed+1,predicted!=null,identical);
                             host.OnCommandDecode(completed+1,identical?"reuse":"full_begin");
-                            string phrase=Normalize(identical?prepared:Decode(stt,chunk,cancel.Token));
+                            // Condition only a finished portable command. All
+                            // early audio, comparisons and split checks use the
+                            // capture, including its actual low-energy samples.
+                            var inputPcm=chunk;
+                            if(!identical && portable!=null && screenBackground && whisperPartials &&
+                                !Finishing && !Canceled && host.CommandSession(completed+1))
+                                inputPcm=CommandNoise.ForRecognition(chunk,cancel.Token);
+                            string phrase=Normalize(identical?prepared:Decode(stt,inputPcm,cancel.Token));
                             host.OnCommandDecode(completed+1,"ready");
                             ++completed; // Empty responses also consume their onset.
                             // Even successful private reads are valid only for the
@@ -1101,8 +1112,14 @@ namespace AirPilot
                             predicted=null;
                             prepared=null;
                             preparedParts=null;
-                            if (phrase.Length > 0) host.Transcript(this,completed,phrase,parts??RecheckPause(stt,completed,phrase,chunk));
-                            else host.Unclear(this,completed);
+                            if(phrase.Length==0) { host.Unclear(this,completed);continue; }
+                            // Punctuation introduced by filtering must not
+                            // overrule a failed independent check of the audio.
+                            bool checkedSplit=false;
+                            if(parts==null)parts=RecheckPause(stt,completed,phrase,chunk,
+                                checking:()=>checkedSplit=true);
+                            host.Transcript(this,completed,phrase,parts,
+                                inputPcm!=chunk && checkedSplit && parts==null);
                         }
                         input.GetAwaiter().GetResult();
                         // A source failure or manual finish is not a second

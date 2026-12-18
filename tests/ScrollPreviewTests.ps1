@@ -7,7 +7,7 @@ New-Item -ItemType Directory -Path $out -Force | Out-Null
 $exe=Join-Path $out 'ScrollPreviewTests.exe'
 & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /platform:x64 /warnaserror+ `
     "/r:$fx\WPF\System.Speech.dll" "/out:$exe" "$root\src\Voice\VoiceInput.cs" `
-    "$root\src\Voice\SpeechAudio.cs" "$root\src\Voice\WhisperQueue.cs" `
+    "$root\src\Voice\SpeechAudio.cs" "$root\src\Voice\CommandNoise.cs" "$root\src\Voice\WhisperQueue.cs" `
     "$root\src\ScrollMotion.cs" "$root\src\ScrollSpeech.cs" "$PSScriptRoot\ScrollPreviewTests.cs"
 if ($LASTEXITCODE) { throw 'Cannot build the scroll preview tests.' }
 & $exe

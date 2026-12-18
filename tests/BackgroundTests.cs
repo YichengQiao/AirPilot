@@ -168,8 +168,101 @@ internal static partial class VoiceTests
         }
     }
 
+    // Four or more foreground frames end immediately before a 650 ms tail.
+    // Use the same seeded white noise as the live tests. For hum, add just
+    // the mains tone so that changing 50 to 60 Hz is an independent control.
+    static byte[] AttenuationClip(int hz,int frames,int foreground)
+    {
+        const int frame=1600;
+        var random=new Random(731);
+        var pcm=new byte[frames*frame];
+        for(int n=0;n<frames;n++) {
+            bool strong=n>=frames-13-foreground && n<frames-13;
+            var block=AmbientFrame(random,hz==0?0:-1,n,strong?4200:0);
+            if(hz>0)for(int i=0;i<800;i++) {
+                double t=(800*n+i)*2*Math.PI/16000;
+                short sample=(short)(BitConverter.ToInt16(block,i*2)+Math.Round(330*Math.Sin(hz*t+0.7)));
+                block[i*2]=unchecked((byte)sample);
+                block[i*2+1]=unchecked((byte)(sample>>8));
+            }
+            Buffer.BlockCopy(block,0,pcm,n*frame,frame);
+        }
+        return pcm;
+    }
+
+    static void NoAttenuation(byte[] pcm,string label)
+    {
+        var copy=(byte[])pcm.Clone();
+        var result=CommandNoise.ForRecognition(pcm,CancellationToken.None);
+        Check(object.ReferenceEquals(result,pcm) && copy.SequenceEqual(pcm),
+            "Expected the untouched original for "+label);
+    }
+
+    static void AttenuationChecks()
+    {
+        const int frame=1600,tail=13*frame;
+        foreach(int hz in new[]{0,50,60}) {
+            foreach(int frames in new[]{20,40,160}) {
+                int voiced=frames==20?4:frames-17;
+                var pcm=AttenuationClip(hz,frames,voiced);
+                var original=(byte[])pcm.Clone();
+                var output=CommandNoise.ForRecognition(pcm,CancellationToken.None);
+                string label=hz+" Hz, "+frames+" frames";
+                Check(output!=null && !object.ReferenceEquals(output,pcm) && output.Length==pcm.Length &&
+                    pcm.SequenceEqual(original),"Missing independent full-size recognition copy "+label);
+                int end=pcm.Length-tail,begin=end-voiced*frame;
+                Func<byte[],long> floor=p=>SpeechAudio.MeanSquare(p.Skip(end).ToArray());
+                Func<byte[],long> speech=p=>SpeechAudio.MeanSquare(p.Skip(begin).Take(end-begin).ToArray());
+                // Require at least 3 dB less tail power and limit the loss
+                // of foreground power to 3 dB. These checks do not score ASR.
+                Check(floor(original)>0 && floor(output)*2<=floor(original),"No meaningful attenuation "+label);
+                Check(speech(output)*2>=speech(original),"Strong foreground was suppressed "+label);
+            }
+            NoAttenuation(AttenuationClip(hz,40,0),"background alone "+hz);
+            NoAttenuation(AttenuationClip(hz,20,3),"three foreground frames "+hz);
+        }
+        NoAttenuation(new byte[40*frame],"silence");
+        NoAttenuation(AttenuationClip(-1,40,23),"clean command");
+        NoAttenuation(AttenuationClip(0,19,4),"950 ms");
+        NoAttenuation(AttenuationClip(0,161,144),"8050 ms");
+        var hiss=AttenuationClip(0,40,23);
+        NoAttenuation(hiss.Skip(2).ToArray(),"incomplete 50 ms frame");
+        NoAttenuation(hiss.Skip(1).ToArray(),"incomplete PCM sample");
+        NoAttenuation(hiss.Take(hiss.Length-frame).ToArray(),"only 600 ms of background");
+        var quiet=(byte[])hiss.Clone();
+        for(int i=quiet.Length-tail;i<quiet.Length;i+=2) {
+            int sample=BitConverter.ToInt16(quiet,i)/5;
+            quiet[i]=unchecked((byte)sample);
+            quiet[i+1]=unchecked((byte)(sample>>8));
+        }
+        NoAttenuation(quiet,"quiet white tail");
+        var transient=(byte[])hiss.Clone();
+        int spike=transient.Length-6*frame+44;
+        // One 2400-count impulse, still inside the low RMS band as a whole.
+        transient[spike]=0x60;transient[spike+1]=0x09;
+        NoAttenuation(transient,"transient within white tail");
+        foreach(int from in new[]{0,50}) {
+            var mixed=AttenuationClip(from,40,23);
+            var other=AttenuationClip(60,40,23);
+            int start=mixed.Length-7*frame;
+            Buffer.BlockCopy(other,start,mixed,start,mixed.Length-start);
+            NoAttenuation(mixed,"background changes from "+from+" to 60 Hz");
+        }
+        using(var stop=new CancellationTokenSource()) {
+            var pcm=AttenuationClip(0,160,143);
+            var original=(byte[])pcm.Clone();
+            stop.Cancel();
+            bool canceled=false;
+            try { CommandNoise.ForRecognition(pcm,stop.Token); }
+            catch(OperationCanceledException ex) { canceled=ex.CancellationToken==stop.Token; }
+            Check(canceled && pcm.SequenceEqual(original),"Canceled recognition copy ignored the token or changed PCM");
+        }
+        Console.WriteLine("PASS bounded offline noise candidates, signal power, PCM identity, rejection and cancellation");
+    }
+
     static void BackgroundChecks()
     {
+        AttenuationChecks();
         foreach(int hz in new[]{0,50,60}) {
             BackgroundFrames(hz);
             foreach(int gap in new[]{0,1,2,7})BackgroundPause(hz,gap);
