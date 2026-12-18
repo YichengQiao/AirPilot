@@ -132,7 +132,7 @@ namespace AirPilot
                 if(e.Key==Key.Enter && Keyboard.Modifiers!=ModifierKeys.Shift) { e.Handled=true; Submit(true); }
             };
             input.TextChanged += delegate {
-                if(ListeningForCommands)draftChangedAt=Stopwatch.GetTimestamp();
+                if(ListeningForCommands)System.Threading.Interlocked.Exchange(ref draftChangedAt,Stopwatch.GetTimestamp());
                 if(input.Text.Length!=0) {
                     RetireSpokenPreview();
                     if(PendingSpeech && !spokenTurn.Typed) {

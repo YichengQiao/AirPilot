@@ -489,7 +489,7 @@ namespace AirPilot
         }
         async Task<bool> Ask(string title,string details,string yes,CancellationToken token,LocalSequence group=null,
             byte[] previewImage=null,bool drive=false,bool liveInput=false,CopyOffer offer=null,CheckBox reviewOption=null,
-            SpokenValueChoice valueChoice=null,InstructionReview instructions=null)
+            SpokenValueChoice valueChoice=null,InstructionReview instructions=null,bool paired=false)
         {
             token.ThrowIfCancellationRequested();
             // Review requires physical input. Keep the previous Drive lease
@@ -505,7 +505,7 @@ namespace AirPilot
             row.Children.Add(info.Margin(0,5,0,10));
             if(reviewOption!=null)row.Children.Add(reviewOption);
             if(instructions!=null)instructions.AddTo(row);
-            bool ready=previewImage==null && !liveInput && offer==null && instructions==null &&
+            bool ready=previewImage==null && !liveInput && offer==null && instructions==null && !paired &&
                 (valueChoice==null || !valueChoice.Revised);
             if(previewImage!=null)row.Children.Add(LocalPreview(previewImage).Margin(0,0,0,7));
             Action<bool> approve=allSteps=>{
@@ -894,13 +894,13 @@ namespace AirPilot
         internal async Task ProcessTask(Target chosen,string request,string actionMode,CancellationToken stop,Shot previewed=null,
             Shot original=null, Step correction=null,int selectedId=0,Desktop.SpeechView onset=null,
             Desktop.SpeechView pending=null,ControlChoices choices=null,GuidedRequest guided=null,VisualRequest visual=null,
-            ValueReply valueReply=null,int spokenPhrase=0)
+            ValueReply valueReply=null,int spokenPhrase=0,PairedWork paired=null)
         {
-            if (valueReply==null && visual==null && guided==null && choices==null && await TrySheetRequest(chosen,request,actionMode,stop,onset)) return;
+            if (paired==null && valueReply==null && visual==null && guided==null && choices==null && await TrySheetRequest(chosen,request,actionMode,stop,onset)) return;
             bool driving=actionMode=="drive";
             bool preview=actionMode=="preview", guide=actionMode=="guide";
             bool revisingPreview=preview && guided!=null && guided.RevisingPreview;
-            bool requireReview=previewed!=null || choices!=null || guided!=null;
+            bool requireReview=previewed!=null || choices!=null || guided!=null || paired!=null;
             var config=Planner.Snapshot(prefs.Profile());
             var mouseSpeed=prefs.MouseSpeed;
             var log=new StringBuilder();
@@ -918,7 +918,8 @@ namespace AirPilot
             for(int turn=0;turn<12;turn++) {
                 stop.ThrowIfCancellationRequested();
                 status.Text=L("正在读取所选窗口…","Reading window…");
-                Shot scene=await Snapshot(chosen,model && config.SendImage,stop);
+                Shot scene=await Snapshot(chosen,model && config.SendImage,stop,paired!=null);
+                if(paired!=null)paired.Check(stop);
                 if(onset!=null && !onset.SameWindow(scene)) {
                     Notice(L("说话期间窗口或标签页已改变，请重新发出指令。",
                         "The window or tab changed during speech. Please repeat the request."),true);return;
@@ -946,7 +947,7 @@ namespace AirPilot
                     await TryTransferRequest(scene,request,actionMode,stop,onset,choices.Direction);
                     return;
                 }
-                if(valueReply==null && guided==null && turn==0 && correction==null && choices==null) {
+                if(paired==null && valueReply==null && guided==null && turn==0 && correction==null && choices==null) {
                     WatchRequest watch;
                     if(WatchRequest.Recognize(request,out watch)) {
                         previous=null;
@@ -958,7 +959,14 @@ namespace AirPilot
                 Step step=null;
                 SpokenValueChoice valueChoice=null;
                 Desktop.ListItem listItem=null;
-                if(valueReply!=null) {
+                if(paired!=null) {
+                    step=paired.Resolve(scene);
+                    if(step==null) {
+                        Notice(L("已切回，但没有找到唯一且可核实的输入框。请核对字段全名。",
+                            "Switched back. No unique verified field. Check the full field name."),true);
+                        return;
+                    }
+                } else if(valueReply!=null) {
                     step=valueReply.Field;
                     if(!ValueReplyCurrent(valueReply) || !valueReply.Baseline.Unchanged(scene,step) ||
                         !CanReviewValue(Rules.Bound(scene,step),step,step.Text) ||
@@ -1129,7 +1137,8 @@ namespace AirPilot
                         msg=>UI(()=>{if (job!=null && !stop.IsCancellationRequested) status.Text=Short(msg,48);}),stop),stop);
                 }
                 stop.ThrowIfCancellationRequested();
-                if(valueReply==null && !model && plan==null && (choices==null?onset!=null:choices.Spoken) &&
+                if(valueReply==null && !model && plan==null &&
+                    (paired!=null?paired.Spoken:choices==null?onset!=null:choices.Spoken) &&
                     (step.Op=="set" || step.Op=="append")) {
                     var field=Rules.Bound(scene,step);
                     string heard=guided!=null && correction==null?guided.OriginalValue??step.Text:step.Text;
@@ -1175,6 +1184,9 @@ namespace AirPilot
                             (model || string.IsNullOrEmpty(step.Why)))) &&
                         GuideReply.Bind(new Step { Op="highlight" },node)!=null;
                     var anchor=!followable?null:guided!=null?guided.Anchor:GuideAnchor.Create(scene,node.Id);
+                    if(paired!=null && step.Op=="highlight" && anchor==null) {
+                        Notice(L("无法核实高亮目标。","Could not verify the highlight target."),true);return;
+                    }
                     if(anchor!=null && guided==null)MakeRoom(scene,node);
                     if(anchor!=null && guided==null && !await Task.Run(()=>Desktop.GuideVisible(scene,node.Id,stop),stop)) {
                         Notice(L("控件可能被遮挡或已变化。请移开遮挡并重新标注。",
@@ -1182,6 +1194,7 @@ namespace AirPilot
                         return;
                     }
                     stop.ThrowIfCancellationRequested();
+                    if(paired!=null)paired.Check(stop);
                     if(preview && spokenPhrase>0 && Rules.Writes(step))previous=null;
                     if(mark && anchor==null)Mark(scene,step,caption,8500);
                     if(restricted)Notice(L("敏感操作需要你亲自完成。","This action needs your direct input."),true);
@@ -1213,6 +1226,7 @@ namespace AirPilot
                     return;
                 }
                 int reviewSound=voice.OnsetVersion;
+                if(paired!=null)paired.Check(stop);
                 var reviewOwner=job;
                 bool reviewListening=recording && live;
                 if(valueReply!=null && !ValueReplyCurrent(valueReply))throw new OperationCanceledException(stop);
@@ -1229,6 +1243,7 @@ namespace AirPilot
                     string scope=WindowScope(scene.Target,site);
                     bool accept;
                     while(true) {
+                        if(paired!=null)paired.Check(stop);
                         if(mark) Mark(scene,step,action,60000);
                         try {
                             reviewing=scene; proposal=step; proposalAnchor=guided==null?null:guided.Anchor;
@@ -1244,13 +1259,13 @@ namespace AirPilot
                             }
                             accept=await Ask(progress+(driving?L("接管","Drive"):L("后台","Background"))+"  ·  "+scope,
                                 details,driving?L("允许接管一次","Allow Drive once"):L("确认执行","Run once"),stop,
-                                group,null,driving,valueChoice:valueChoice);
+                                group,null,driving,valueChoice:valueChoice,paired:paired!=null);
                         } finally {
                             if(progressPanel!=null)progressPanel.Visibility=Visibility.Visible;
                             reviewing=null; proposal=null; proposalAnchor=null; Unmark();
                         }
                         if(accept || valueChoice==null || (!valueChoice.Edit && valueChoice.Next==null))break;
-                        step=await ReviseSpokenValue(chosen,scene,step,valueChoice,guided,reviewSound,stop);
+                        step=await ReviseSpokenValue(chosen,scene,step,valueChoice,guided,reviewSound,stop,paired);
                         if(step==null) { previous=null;return; }
                         action=Description(scene,step);
                         valueChoice.Revised=true;
@@ -1264,11 +1279,16 @@ namespace AirPilot
                         sequenceAuthority=DriveAuthority(reviewOwner,stop,reviewSound,reviewListening,spokenPhrase);
                 }
                 stop.ThrowIfCancellationRequested();
+                if(paired!=null)paired.Check(stop);
                 if((driving || group!=null) && !takeover.Armed)throw new OperationCanceledException(stop);
                 Receipt receipt;
                 try {
                     int index=turn;
                     Func<Shot,bool> guard=null;
+                    if(paired!=null)guard=s=>{
+                        var fresh=paired.Resolve(s);
+                        return fresh!=null && fresh.Id==step.Id && fresh.Op==step.Op;
+                    };
                     if(guided!=null)guard=s=>GuideStillValid(s,guided,step,stop);
                     var progress=sequenceProgress;
                     bool countdown=group!=null && CountFinalClick(group,index);
@@ -1298,7 +1318,8 @@ namespace AirPilot
                                 group.MatchesPartial(s,index,prefix)),progress.Sending,sequenceAuthority),stop);
                         progress.Finish(receipt.Verified);
                     } else {
-                        var current=await Snapshot(chosen,false,stop);
+                        var current=await Snapshot(chosen,false,stop,paired!=null);
+                        if(paired!=null)paired.Check(stop);
                         if (!Rules.StillBound(scene,current,step) ||
                             (guard!=null && !(guided==null && !countdown?guard(current):await Task.Run(()=>guard(current),stop)))) {
                             EndRevisionOffer(job);
@@ -1314,7 +1335,8 @@ namespace AirPilot
                             // the dispatcher. Check again at the actual write.
                             Func<bool> editAllowed=null;
                             Action signal=null;
-                            if(valueReply!=null)
+                            if(paired!=null)editAllowed=paired.CanWrite;
+                            else if(valueReply!=null)
                                 editAllowed=()=>voice.OnsetVersion==valueReply.Sound && voice.CommandSession(valueReply.Phrase);
                             else if(onset!=null || live) {
                                 if(step.Op=="set" || step.Op=="append")
@@ -1334,7 +1356,7 @@ namespace AirPilot
                                 }
                             }
                             receipt=await Task.Run(()=>Desktop.Execute(scene,step,drive,stop,guard,listItem,signal,
-                                editAllowed,mouseSpeed,authority),stop);
+                                editAllowed,mouseSpeed,authority,paired!=null),stop);
                         }
                     }
                 } finally {

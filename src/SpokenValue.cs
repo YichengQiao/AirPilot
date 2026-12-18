@@ -208,7 +208,7 @@ namespace AirPilot
         }
 
         async Task<Step> ReviseSpokenValue(Target chosen,Shot scene,Step step,SpokenValueChoice values,
-            GuidedRequest guided,int sound,CancellationToken stop)
+            GuidedRequest guided,int sound,CancellationToken stop,PairedWork paired)
         {
             stop.ThrowIfCancellationRequested();
             if(sound!=voice.OnsetVersion)throw new OperationCanceledException(stop);
@@ -217,9 +217,10 @@ namespace AirPilot
                 Notice(L("编辑已超时，未写入。","Editing timed out. Nothing was written."));return null;
             }
             if(sound!=voice.OnsetVersion)throw new OperationCanceledException(stop);
-            var current=await Snapshot(chosen,false,stop);
+            var current=await Snapshot(chosen,false,stop,paired!=null);
+            if(paired!=null)paired.Check(stop);
             var field=Rules.Bound(current,step);
-            if(chosen!=target || !Rules.StillBound(scene,current,step) ||
+            if(chosen!=target || !Rules.StillBound(scene,current,step) || (paired!=null && paired.Resolve(current)==null) ||
                 !CanReviewValue(field,step,text) || Rules.Restricted(step,field) ||
                 (guided!=null && !await Task.Run(()=>GuideStillValid(current,guided,step,stop),stop))) {
                 Notice(L("编辑期间窗口或字段已变化，请重新指定。",

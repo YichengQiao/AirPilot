@@ -1796,21 +1796,57 @@ internal static class VoiceTests
     static void WindowReturnCheck()
     {
         bool allowed;
+        PairedCommand command;
         foreach(var request in new[]{"切回上一个窗口。","请切回上个窗口","返回上一个窗口","换回上个窗口",
             "切回原窗口","切回刚才的窗口","回到之前的窗口","切回上一窗口","Switch back to the previous window.",
             "Go back to the previous window","Please return to the last window!","Switch to the previous window",
             "Switch back to the other window, please.","Switch back","SWITCH BACK TO THE PREVIOUS WINDOW"})
-            Check(WindowReturn.Parse(request,out allowed) && allowed,"Missing standalone return: "+request);
+            Check(WindowReturn.Parse(request,out allowed,out command) && allowed && command==null,"Missing standalone return: "+request);
         foreach(var request in new[]{"不要切回上一个窗口","别切回原窗口","不要返回上一个窗口","切回上一个窗口吗？",
             "切回上一个窗口并保存","切回上一个窗口，在标题填入 Red","“切回上一个窗口”","切回上一个窗口\u200b",
             "Do not switch back to the previous window","Don't switch back","Switch back and save",
             "Go back to the previous window and click Send","Switch back?","Switchback","Switch back to Edge",
-            "Never return to the previous window","Switch back\nthen submit","Switch back to the previous window\0"})
-            Check(WindowReturn.Parse(request,out allowed) && !allowed,"Unsafe navigation: "+request);
+            "Never return to the previous window","Switch back\nthen submit","Switch back to the previous window\0",
+            "切回原窗口，然后高亮这里","切回原窗口，然后高亮第一个","切回原窗口，然后高亮#5",
+            "切回原窗口，然后高亮备注并点击保存","切回原窗口，然后输入密码","切回原窗口，然后在备注填入新值再发送",
+            "切回上一个窗口，然后在备注填入红色或蓝色","切回上一个窗口，然后在备注填入 Red 再勾选订阅",
+            "切回上一个窗口，然后在备注填入 Red 吗？","不要切回原窗口，然后在备注填入 Red",
+            "切回上一个窗口，然后在备注填入 Red\n","切回原窗口，然后在标题填入 Blue\u200b",
+            "Switch back and fill Notes with Red","Switch back to the previous window and highlight it",
+            "Switch back to the other window, then highlight Notes and click Save",
+            "Return to the previous window and click Delete","Switch back to the previous window and fill #4 with Red",
+            "Go back to the other window and fill Notes with Blue or Red",
+            "Go back to the other window and fill Notes with Red and save",
+            "Switch back to the previous window and fill Notes with Red then click Save",
+            "Go back to the other window and highlight Notes?","Switch back to the other window and fill Notes with Red\0"})
+            Check(WindowReturn.Parse(request,out allowed,out command) && !allowed && command==null,"Unsafe navigation: "+request);
         foreach(var request in new[]{null,"","切换窗口","切换到下一个窗口","返回上一个页面","上一个窗口在哪里",
             "在备注填入切回上一个窗口","Switch windows","Switch tabs","Go back to the previous page",
             "Type 'Switch back' in Notes","Fill Notes with Switch back","Switch black","Return to work"})
-            Check(!WindowReturn.Parse(request,out allowed) && !allowed,"Reserved unrelated text: "+request);
+            Check(!WindowReturn.Parse(request,out allowed,out command) && !allowed && command==null,"Reserved unrelated text: "+request);
+        foreach(var item in new[]{
+            new[]{"切回上一个窗口，然后高亮备注。","备注",null},new[]{"请切回原窗口并在标题填入蓝色","标题","蓝色"},
+            new[]{"返回之前的窗口，接着把备注改成 Red","备注","Red"},
+            new[]{"切回上一个窗口，然后再备注填入red。","备注","red"},
+            new[]{"Switch back to the previous window and highlight Notes.","Notes",null},
+            new[]{"Please go back to the last window, then set First Name to Eddy","First Name","Eddy"},
+            new[]{"Return to the other window and then fill Notes with Blue sky.","Notes","Blue sky"}}) {
+            Check(WindowReturn.Parse(item[0],out allowed,out command) && allowed && command!=null &&
+                command.Name==item[1] && command.Value==item[2],"Unexpected paired task: "+item[0]);
+            var field=new Node { Name=item[1]+" 2",Role="field",Enabled=true,Editable=true,Id=2,RuntimeKey="a" };
+            var scene=new Shot();
+            scene.Nodes.Add(field);
+            Check(command.Bind(scene)==null,"Partial field-name match");
+            field.Name=item[1].ToLowerInvariant();
+            var step=command.Bind(scene);
+            Check(step!=null && step.Id==2 && step.Op==(item[2]==null?"highlight":"set") &&
+                step.Text==(item[2]??""),"Wrong field operation");
+            field.ValueClipped=true;
+            Check(command.Bind(scene)==null,"Clipped value accepted");
+            field.ValueClipped=false;
+            scene.Nodes.Add(new Node { Name=item[1],Role="field",Enabled=false,Id=3 });
+            Check(command.Bind(scene)==null,"Duplicate name accepted");
+        }
         Console.WriteLine("PASS bilingual paired-window grammar, corrections and literal field values");
     }
 

@@ -351,14 +351,14 @@ namespace AirPilot
 
         internal static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
             Func<Shot,bool> stillApproved,ListItem listItem=null,Action sending=null,Func<bool> editAllowed=null,
-            PointerSpeed mouseSpeed=PointerSpeed.Fast,Action authorizeDrive=null)
+            PointerSpeed mouseSpeed=PointerSpeed.Fast,Action authorizeDrive=null,bool pinCaption=false)
         {
-            return Execute(shot,step,drive,token,stillApproved,listItem,sending,false,editAllowed,mouseSpeed,authorizeDrive);
+            return Execute(shot,step,drive,token,stillApproved,listItem,sending,false,editAllowed,mouseSpeed,authorizeDrive,pinCaption);
         }
 
         static Receipt Execute(Shot shot, Step step, bool drive, CancellationToken token,
             Func<Shot,bool> stillApproved,ListItem listItem,Action sending,bool requireValuePattern,Func<bool> editAllowed=null,
-            PointerSpeed mouseSpeed=PointerSpeed.Fast,Action authorizeDrive=null)
+            PointerSpeed mouseSpeed=PointerSpeed.Fast,Action authorizeDrive=null,bool pinCaption=false)
         {
             if(requireValuePattern && (drive || step.Op!="set" || stillApproved==null || listItem!=null || sending==null))
                 throw DictationStopped();
@@ -376,7 +376,7 @@ namespace AirPilot
                         current.Visible==null || current.Visible.Id!=step.Id || current.Position!=listItem.Position)
                         throw new InvalidOperationException("列表或项目已变化，未点击。 List changed. Click canceled.");
                     now=current.Scene;
-                } else now=ReadTree(shot.Target,token);
+                } else now=ReadTree(shot.Target,token,null,pinCaption);
                 if (!SameSurface(shot, now) || !Rules.StillBound(shot, now, step) ||
                     (stillApproved!=null && !stillApproved(now)))
                     throw new InvalidOperationException("Something changed. Preview the target again.");

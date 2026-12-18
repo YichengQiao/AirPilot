@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +17,27 @@ namespace AirPilot
             internal FrameworkElement Card;
         }
         ListeningPair windowPair;
+        // The navigation phrase has already been retired. Check the same
+        // recording and onset, never re-enable its old approval or context.
+        internal sealed class PairedWork
+        {
+            internal PairedCommand Command;
+            internal Func<bool> Current;
+            internal bool Spoken;
+            internal Func<bool> CanWrite;
+
+            internal void Check(CancellationToken stop)
+            {
+                if(stop.IsCancellationRequested || !Current())throw new OperationCanceledException(stop);
+            }
+
+            internal Step Resolve(Shot scene)
+            {
+                if(!Desktop.CompleteControlTree(scene))return null;
+                var step=Command.Bind(scene);
+                return step!=null && Desktop.TransferField(scene,Rules.Bound(scene,step),false)?step:null;
+            }
+        }
 
         static bool SameWindowChoice(Target a,Target b)
         {
@@ -45,10 +67,11 @@ namespace AirPilot
                 13,Ui.Soft).Margin(0,15,0,4));
             group.Children.Add(Ui.Wrap(WindowTitle(pair.There),14,Ui.Ink));
             group.Children.Add(Ui.Wrap(WindowId(pair.There),12,Ui.Muted).Margin(0,2,0,12));
-            group.Children.Add(Ui.Wrap(L("切回时会取消旧指令。停止聆听后配对失效。",
-                "Switching cancels earlier commands. The pair expires when listening stops."),12,Ui.Soft));
+            group.Children.Add(Ui.Wrap(L("也可以说「切回上一个窗口，然后高亮备注」。切回会取消旧指令，停止聆听会解除配对。",
+                "Try “Switch back to the previous window and highlight Notes”. Switching cancels earlier commands. Stop listening to unpair."),12,Ui.Soft));
             var end=Ui.Btn(L("解除配对","Unpair windows"),()=>{
                 if(windowPair!=pair)return;
+                CancelTask();
                 ForgetWindowPair();
                 Refresh();
                 Notice(L("已解除配对，仍在当前窗口聆听。","Windows unpaired. Still listening here."));
@@ -66,7 +89,8 @@ namespace AirPilot
         bool HandleWindowReturn(string text,bool typed,int phrase)
         {
             bool allow;
-            if(!WindowReturn.Parse(text,out allow))return false;
+            PairedCommand command;
+            if(!WindowReturn.Parse(text,out allow,out command))return false;
             if(!typed && !voice.CommandSession(phrase))return true;
             if(typed) {
                 input.Clear();
@@ -75,8 +99,8 @@ namespace AirPilot
                 if(job!=null)CancelTask();
             }
             if(!allow) {
-                Notice(L("未切换。请单独说「切回上一个窗口」。",
-                    "No switch. Say “Switch back to the previous window” on its own."),true);
+                Notice(L("未切换。请说「切回上一个窗口」，也可接「然后高亮备注」或「然后在备注填入蓝色」。",
+                    "No switch. Say “Switch back to the previous window”, optionally followed by “and highlight Notes” or “and fill Notes with Blue”."),true);
                 return true;
             }
             if(windowPair==null || !recording || !live || heldMic || commandRoute==null ||
@@ -85,13 +109,14 @@ namespace AirPilot
                     "Pair two windows first. While listening, open the window list, check the pairing option and choose another window."),true);
                 return true;
             }
-            ReturnToWindow(windowPair,phrase);
+            ReturnToWindow(windowPair,phrase,command,text);
             return true;
         }
 
-        async void ReturnToWindow(ListeningPair pair,int phrase)
+        async void ReturnToWindow(ListeningPair pair,int phrase,PairedCommand command,string text)
         {
             int sound=voice.OnsetVersion;
+            long draft=draftChangedAt;
             int sequence=++dispatchSequence;
             var from=target;
             int selection=++selectionGeneration;
@@ -106,7 +131,7 @@ namespace AirPilot
             // while audio continues. Any newer command supersedes this one.
             Func<bool> current=()=>windowPair==pair && target==from && selection==selectionGeneration &&
                 sequence==dispatchSequence && voiceGeneration==pair.Generation && recording && live &&
-                !quitting && !picker && commandRoute==route && input.Text.Length==0 &&
+                !quitting && !picker && commandRoute==route && input.Text.Length==0 && draftChangedAt==draft &&
                 voice.OnsetVersion==sound && voice.CommandSession(phrase);
             try {
                 for(int wait=0;wait<160 && (job!=null || speechRead!=null);wait++) {
@@ -138,8 +163,51 @@ namespace AirPilot
                     "A window changed. Pairing ended. Choose the windows again."),true);
                 return;
             }
-            windowPair=new ListeningPair { Here=pair.There,There=pair.Here,Generation=voiceGeneration };
+            var arrived=windowPair=new ListeningPair { Here=pair.There,There=pair.Here,Generation=voiceGeneration };
+            var destination=target;
             ShowWindowPair();
+            if(command==null)return;
+            var work=new PairedWork { Command=command,Spoken=phrase>0,
+                // Called on the native worker as close to the edit as possible.
+                // Never read controls or dispatcher-owned state on this path.
+                CanWrite=()=>{
+                    Desktop.CheckCopySource(arrived.Here);
+                    return Interlocked.Read(ref draftChangedAt)==draft && voice.OnsetVersion==sound && voice.CommandSession();
+                },
+                Current=()=>windowPair==arrived && target==destination && selection==selectionGeneration &&
+                    sequence==dispatchSequence && voiceGeneration==arrived.Generation && recording && live &&
+                    !quitting && !picker && commandRoute==route && draftChangedAt==draft &&
+                    voice.OnsetVersion==sound && voice.CommandSession() };
+            if(!work.Current() || job!=null)return;
+            // No replay or history. Keep the two identities and Unpair button
+            // on screen while the user checks the destination and new value.
+            Notice(text);
+            using(var owner=new CancellationTokenSource(TimeSpan.FromMinutes(2))) {
+                job=owner;
+                Refresh();
+                try {
+                    await ProcessTask(destination,command.Request,mode,owner.Token,paired:work);
+                } catch(OperationCanceledException) { previous=null; ReportInterruption(false); }
+                catch(Exception e) {
+                    previous=null;
+                    if(windowPair==arrived) {
+                        try { Desktop.CheckCopySource(arrived.Here); }
+                        catch(InvalidOperationException) {
+                            ForgetWindowPair();
+                            Notice(L("窗口已变化，配对已解除。请重新选择窗口。",
+                                "A window changed. Pairing ended. Choose the windows again."),true);
+                            return;
+                        }
+                    }
+                    Notice(Short(e.Message,380),true);
+                }
+                finally {
+                    takeover.Disarm();
+                    job=null;
+                    Refresh();
+                    if(IsActive)input.Focus();
+                }
+            }
         }
     }
 }
