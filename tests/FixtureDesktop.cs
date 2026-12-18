@@ -67,7 +67,8 @@ namespace AirPilot
         internal static bool IsCaptionCase(int test) { return test>=1540 && test<=1550; }
         internal static bool IsSwitchCase(int test)
         {
-            return (test>=1301 && test<=1345) || (test>=1557 && test<=1599) || IsCheckboxStateCase(test) || IsListeningControlCase(test) ||
+            return (test>=1301 && test<=1345) || (test>=1557 && test<=1599) || (test>=1801 && test<=1820) ||
+                IsCheckboxStateCase(test) || IsListeningControlCase(test) ||
                 IsFieldEditCase(test) || IsValueCase(test) || IsHintRefreshCase(test) || IsPreviewReviewCase(test) || IsCaptionCase(test);
         }
         internal static bool IsToggleCase(int test) { return test>=1401 && test<=1438; }
@@ -134,6 +135,7 @@ namespace AirPilot
                   test==1362 || test==1386 || test==1398 || test==1518 || test==1529 || test==1539 ||
                   (test>=1548 && test<=1550) || test==1557 || test==1558 || test==1573 || test==1578 || test==1581 || test==1582 || test==1590 ||
                   test==1592 || test==1608 || test==1613 || test==1704 || test==1709 ||
+                  test==1801 || test==1802 || test==1807 || test==1808 || (test>=1811 && test<=1816) ||
                   IsSpokenToggle(test)) && !bilingual) ||
                 args[8]!="False" || args[9]!="False" ||
                 !new[]{"auto","primary","secondary"}.Contains(args[10],StringComparer.OrdinalIgnoreCase) ||

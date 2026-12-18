@@ -11,7 +11,7 @@ param(
     [ValidateRange(1001,1008)][int[]]$DisplayCase,
     [ValidateRange(1101,1115)][int[]]$RevisionCase,
     [ValidateRange(1201,1215)][int[]]$HandoffCase,
-    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1599)})][int[]]$SwitchCase,
+    [ValidateScript({($_ -ge 1301 -and $_ -le 1399) -or ($_ -ge 1501 -and $_ -le 1599) -or ($_ -ge 1801 -and $_ -le 1820)})][int[]]$SwitchCase,
     [ValidateRange(1401,1438)][int[]]$VoiceToggleCase,
     [ValidateRange(1601,1613)][int[]]$PlannerCase,
     [ValidateRange(1701,1704)][int[]]$PointerCase,
@@ -71,7 +71,7 @@ if (!$Bilingual -and ($VoiceToggleCase | Where-Object { $_ -in 1402,1410,1411,14
 if ($PSBoundParameters.ContainsKey('SwitchCase') -and (!$PrivateDesktop -or !$SwitchCase)) {
     throw 'Window switch cases require -PrivateDesktop and one or more case numbers.'
 }
-$spokenSwitch=1301,1312,1321,1333,1346,1360,1362,1386,1398,1518,1529,1539,1548,1549,1550,1557,1558,1573,1578,1581,1582,1590,1592
+$spokenSwitch=1301,1312,1321,1333,1346,1360,1362,1386,1398,1518,1529,1539,1548,1549,1550,1557,1558,1573,1578,1581,1582,1590,1592,1801,1802,1807,1808,1811,1812,1813,1814,1815,1816
 if (($SwitchCase | Where-Object { $_ -in $spokenSwitch }) -and !$Bilingual) {
     throw 'Spoken window switching, copying, checkbox and listening commands require -Bilingual with both local recognizers running.'
 }
@@ -194,6 +194,10 @@ $labSources+="$PSScriptRoot\SpokenCaptionLab.cs"
 $labSources+="$PSScriptRoot\TranscriptEditLab.cs"
 $labSources+="$PSScriptRoot\FieldChangeLab.cs"
 $labSources+="$PSScriptRoot\PairedFieldChangeLab.cs"
+$labSources+="$PSScriptRoot\QuickAudioLab.cs"
+$labSources+="$PSScriptRoot\QuickCorrectionLab.cs"
+$labSources+="$PSScriptRoot\QuickRetirementLab.cs"
+$labSources+="$PSScriptRoot\PairedSpokenChangeLab.cs"
 $labSources+="$PSScriptRoot\ScrollTraceLab.cs"
 $labSources+="$PSScriptRoot\WatchLab.cs"
 $labSources+="$PSScriptRoot\InstructionSettingsLab.cs"
