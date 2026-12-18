@@ -14,12 +14,14 @@ namespace AirPilot
     {
         internal string Source, Destination;
         internal TransferKind Kind;
-        internal bool Outbound;
+        internal bool Outbound,Paired;
 
         const string ZhWindow = @"(?:另一个窗口|另一窗口|其他窗口|别的窗口|来源窗口|浏览器|Edge|纯文本文档|文本文档|记事本)";
         const string EnWindow = @"(?:another window|other window|source window|browser|Edge|(?:plain[ -]?)?text document|Notepad)";
         const string ZhOther = @"(?:另(?:外)?一(?:个)?|其他|其它|别的)窗口";
         const string EnOther = @"(?:another|(?:the +)?other) +window";
+        const string ZhPair = @"(?:已)?配对(?:的)?窗口";
+        const string EnPair = @"(?:the +)?paired +window";
         const string Label = @"[\p{L}\p{Nd}# _-]{1,48}?";
         const string Quoted = @"(?:""[^""]*""|“[^”]*”|‘[^’]*’|「[^」]*」|'[^']*')";
         const string ZhWrite = @"(?:填入|填写|写入|复制|拷贝|粘贴|追加|输入|改为|改成|替换为|设为)";
@@ -57,6 +59,22 @@ namespace AirPilot
                 @"(?:"+EnWrite+@"|\bwith|\bto|=)\s+(?:the\s+)?"+EnWindow+@"s?[,，]?\s+[\p{L}\p{Nd}#]").Success;
         }
 
+        // Reserve even a damaged window reference before an ordinary edit,
+        // picker or planner could claim it. Never repair it for execution.
+        internal static bool PairedIntent(string text)
+        {
+            if(string.IsNullOrWhiteSpace(text))return false;
+            try {
+                string s=string.Join(" ",Local.Commands(text).Where(c=>!QuotedValue(c)));
+                s=Regex.Replace(s,@"[\p{Cc}\p{Cf}]","",RegexOptions.None,TimeSpan.FromMilliseconds(100));
+                string compact=Regex.Replace(s,@"[\s\p{P}]+","",RegexOptions.None,TimeSpan.FromMilliseconds(100));
+                return Match(compact,@"配(?:对|對|队|兑)(?:的|另一个|其他|另一)?(?:窗口|应用)|(?:pair(?:ed|ing)?|pared|peared|linked)(?:windows?|apps?)").Success ||
+                    (Match(s,@"复制|拷贝|\b(?:copy|transfer)\b").Success &&
+                     (Match(compact,@"配对|配對|配兑|配队|配套窗口|(?:上一|前一)个?窗口|刚才的?窗口|(?:previous|last)window").Success ||
+                      Match(s,@"\b(?:pair(?:ed|ing)?|unpaired|pared|peared)\b").Success));
+            } catch(RegexMatchTimeoutException) { return true; }
+        }
+
         // Apply the same veto to parsed labels and to the manual picker.
         // Neither missing labels nor a second action may turn a refusal into
         // permission to choose arbitrary fields.
@@ -76,6 +94,11 @@ namespace AirPilot
             try {
                 string s=StripPrefix(text);
                 var commands=Local.Commands(s);
+                if(PairedIntent(text)) {
+                    if(commands.Length==1 && DictationLine.VisibleLine(text,200))
+                        request=ParseOutbound(s,true);
+                    return true;
+                }
                 // A connector may split the verb from the window reference.
                 // Exclude only complete literal edits, not the remaining steps.
                 if(!Suspected(string.Join(" ",commands.Where(c=>!QuotedValue(c)))))return false;
@@ -130,17 +153,21 @@ namespace AirPilot
                 @"if|when|after|before|unless|maybe|actually|this|that|it|here|there|another|other|the)\b").Success;
         }
 
-        static TransferRequest ParseOutbound(string s)
+        static TransferRequest ParseOutbound(string s,bool paired=false)
         {
             var m=Match(s,@"\A(?:把|将)? *(?:(?:当前|这个|本)窗口(?:中|里|内)?的 *)?(?<src>"+Label+
-                @") *(?:复制|拷贝)到 *"+ZhOther+@"(?:中|里|内)?的 *(?<dest>"+Label+@")\z");
+                @") *(?:复制|拷贝)到 *"+(paired?ZhPair:ZhOther)+@"(?:中|里|内)?的 *(?<dest>"+Label+@")\z");
             if(!m.Success)m=Match(s,@"\Acopy +(?:the +)?(?<src>"+Label+
                 @")(?: +from +(?:this|the +current) +window)? +(?:to|into) +(?:the +)?(?<dest>"+Label+
-                @") +in +"+EnOther+@"\z");
+                @") +in +"+(paired?EnPair:EnOther)+@"\z");
             if(!m.Success)return null;
             string source=m.Groups["src"].Value.Trim(), dest=m.Groups["dest"].Value.Trim();
             if(!OutboundField(source) || !OutboundField(dest))return null;
-            return new TransferRequest { Source=source, Destination=dest, Kind=TransferKind.Replace, Outbound=true };
+            if(paired && Match((source+" "+dest).Replace('_',' '),@"配对|上一个|那边|只要|请|切回|改填|顺便|帮我|同时|第.+个|"+
+                @"还是|也许|可能|除非|等等|等下|算了|接着|听写|确认|核对|高亮|选择|勾选|吗|呢|是否|"+
+                @"\b(?:pair(?:ed)?|previous|same|next|both|either|please|use|only|switch|highlight|toggle|choose|instead|"+
+                @"perhaps|wait|check|dictate|confirm|review|anything|something|any|whatever)\b").Success)return null;
+            return new TransferRequest { Source=source, Destination=dest, Kind=TransferKind.Replace, Outbound=true,Paired=paired };
         }
 
         const string RedirectZh=@"(?:改到|改(?:成|为)?(?:写|填|复制)到|改填|写到)";
@@ -197,7 +224,7 @@ namespace AirPilot
             try {
                 string s=StripPrefix(text);
                 TransferRequest parsed;
-                if(s.Length==0 || s.Length>200 || OtherDestination(s) || Match(s,@"[^\p{L}\p{Nd} #_-]").Success ||
+                if(s.Length==0 || s.Length>200 || PairedIntent(text) || OtherDestination(s) || Match(s,@"[^\p{L}\p{Nd} #_-]").Success ||
                     !Recognize(text,out parsed) || parsed!=null || Local.Commands(s).Length!=1)return false;
                 // "and" can be a misheard preposition between two labels.
                 // Discard both labels. Never treat this as a parsed direction.
@@ -317,6 +344,11 @@ namespace AirPilot
             TransferRequest transfer=direction;
             if(direction==null && !TransferRequest.Recognize(request,out transfer)) return false;
             previous=null;
+            // A paired transfer needs the dispatch-time listening lease.
+            if(transfer!=null && transfer.Paired) {
+                Notice(L("请在配对后重新发出复制指令。","Pair two windows and repeat the copy request."),true);
+                return true;
+            }
             if(transfer!=null && transfer.Outbound) {
                 await CopyToWindow(scene,transfer,actionMode,stop,onset);
                 return true;

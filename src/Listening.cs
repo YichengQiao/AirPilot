@@ -169,6 +169,7 @@ namespace AirPilot
         void EndListeningViews()
         {
             RetireResolvingFill(job);
+            ForgetTypedEdit();
             RetireTranscriptEdit();
             ClearCommandCaption();
             RetireSpokenPreview();
@@ -186,6 +187,7 @@ namespace AirPilot
         {
             if(!recording || !live || quitting)return;
             if(detected==0)detected=System.Diagnostics.Stopwatch.GetTimestamp();
+            ForgetTypedEdit();
             var missed=recoverField==null?null:recoverField(phrase,detected);
             RetireTranscriptEdit();
             if(toggling!=null) { ToggleHearing(phrase);return; }

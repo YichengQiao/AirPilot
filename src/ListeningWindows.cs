@@ -95,8 +95,8 @@ namespace AirPilot
                 var origin=eligible.FirstOrDefault(w=>SameWindowChoice(w,item.From));
                 if(origin!=null && eligible.Any(w=>w.Handle!=origin.Handle)) {
                     item.Origin=origin;
-                    string permission=L("配对两个窗口，聆听时可说「切回上一个窗口」",
-                        "Pair for this session. Say “Switch back to the previous window”.");
+                    string permission=L("配对两个窗口，聆听时可说「切回上一个窗口」。明确要求复制到配对窗口时，才在本机读取另一端字段。每次写入都要单独确认。",
+                        "Pair for this session. Say “Switch back to the previous window”. Only an explicit copy to the paired window reads its fields locally. Review each write separately.");
                     item.ReturnOption=new CheckBox { Name="AllowWindowReturn", IsChecked=false,
                         Content=Ui.Wrap(permission,13,Ui.Ink),Foreground=Ui.B(Ui.Ink),
                         HorizontalContentAlignment=HorizontalAlignment.Stretch };

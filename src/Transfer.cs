@@ -203,9 +203,11 @@ namespace AirPilot
         // All entry points share the same approval and revalidation boundary.
         // Natural-language requests stay inside the dispatcher's existing job.
         async Task ReviewTransfer(Shot from,Node field,Shot to,Node dest,TransferKind kind,string actionMode,
-            CancellationToken stop,bool changedField=false,TransferRequest direction=null,CopyOffer revision=null)
+            CancellationToken stop,bool changedField=false,TransferRequest direction=null,CopyOffer revision=null,
+            PairCopyLease paired=null)
         {
             stop.ThrowIfCancellationRequested();
+            if(paired!=null)paired.Check(stop,revision);
             Step step=null;
             if(!changedField)step=Desktop.PlanTransfer(from,field,to,dest,kind);
             else if(from==to && kind==TransferKind.Replace && Desktop.CompleteControlTree(from) &&
@@ -241,6 +243,7 @@ namespace AirPilot
                     Notice(action+" · "+details);
                     Notice(changedField?L("仅预览。切到后台后可重新等待下一次变化。",
                         "Preview only. Use Background to watch for the next change."):
+                        paired!=null?L("仅预览。切到后台后重新发出配对复制指令。","Preview only. Switch to Background and repeat the paired copy."):
                         outbound?L("仅预览。切到后台后重新选择目标以写入。","Preview only. Switch to Background and choose the destination again."):
                         L("仅预览。切到后台后重新选择来源以写入。","Preview only. Switch to Background and select the source again to write."));return;
                 }
@@ -257,6 +260,11 @@ namespace AirPilot
                         SourceStamp=Desktop.ChoiceStamp(from),DestinationStamp=Desktop.ChoiceStamp(to),
                         Generation=voiceGeneration,Sequence=dispatchSequence,Sound=reviewSound,
                         Expires=revision==null?Stopwatch.GetTimestamp()+60L*Stopwatch.Frequency:revision.Expires };
+                    if(paired!=null) {
+                        paired.Check(stop,offer);
+                        offer.Pair=paired.Pair;
+                        offer.Draft=paired.Draft;
+                    }
                     // Suggest only an actual, unique alternative on this form.
                     foreach(var name in new[]{L("标题","Title"),L("备注","Notes")}) {
                         var other=NamedTransferField(to,name,false);
@@ -272,8 +280,12 @@ namespace AirPilot
                     }
                 } finally { if(outbound)copyOffer=null; }
                 Unmark();
-                var fresh=await Snapshot(from.Target,false,stop,true);
-                if((revision!=null && Desktop.ChoiceStamp(fresh)!=revision.SourceStamp) ||
+                if(paired!=null)paired.Check(stop,offer);
+                Action checkRead=paired==null?null:(Action)(()=>paired.Check(stop,offer));
+                var fresh=await Snapshot(from.Target,false,stop,true,checkRead);
+                if(paired!=null)paired.Check(stop,offer);
+                if((paired!=null && (!Desktop.PairedPageReady(fresh) || Desktop.ChoiceStamp(fresh)!=offer.SourceStamp)) ||
+                    (revision!=null && Desktop.ChoiceStamp(fresh)!=revision.SourceStamp) ||
                     !Desktop.SameTransferSource(from,field,fresh) || (direction!=null &&
                     NamedTransferField(fresh,direction.Source,true)!=Rules.Bound(fresh,new Step {Id=field.Id}))) {
                     Notice(L("来源已变化，未复制。","Source changed. Nothing copied."),true);return;
@@ -282,6 +294,8 @@ namespace AirPilot
                 if(direction!=null)guard=now=>{
                     var targetField=NamedTransferField(now,direction.Destination,false);
                     return targetField!=null && targetField==Rules.Bound(now,step) &&
+                        (paired==null || (paired.Current() && offer.Current && Desktop.PairedPageReady(now) &&
+                            Desktop.PairedControl(now,targetField) && Desktop.ChoiceStamp(now)==offer.DestinationStamp)) &&
                         (revision==null || Desktop.ChoiceStamp(now)==revision.DestinationStamp);
                 };
                 if(changedField) {
@@ -296,7 +310,9 @@ namespace AirPilot
                 // can cancel this job. Recheck at the native send boundary.
                 Func<bool> editAllowed=null;
                 if(outbound)editAllowed=()=>voice.OnsetVersion==reviewSound && offer.Current;
-                var receipt=await Task.Run(()=>Desktop.Execute(to,step,false,stop,guard,editAllowed:editAllowed),stop);
+                if(paired!=null)editAllowed=()=>PairedCopyAtSend(paired,offer,from,field,stop);
+                var receipt=await Task.Run(()=>Desktop.Execute(to,step,false,stop,guard,editAllowed:editAllowed,
+                    pinCaption:paired!=null),stop);
                 stop.ThrowIfCancellationRequested();
                 if(changedField)previous=Desktop.FollowUp(to,step,receipt);
                 Notice(receipt.Verified?L("已写入并读回核对。","Copied and verified."):

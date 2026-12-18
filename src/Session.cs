@@ -547,6 +547,10 @@ namespace AirPilot
             Action<bool> approve=allSteps=>{
                 if(!ready || decision!=result || result.Task.IsCompleted || token.IsCancellationRequested ||
                     job==null || job.Token!=token || (allSteps && group==null))return;
+                if(offer!=null && offer.Pair!=null && offer.Draft!=Interlocked.Read(ref draftChangedAt)) {
+                    result.TrySetResult(false);
+                    return;
+                }
                 bool monitor=allSteps || drive || liveInput;
                 if(monitor && (drive || !demo) && !CanMonitorInput()) {
                     Notice(L("无法监测键鼠，已停止。","Cannot monitor input. Stopped."),true);
@@ -646,17 +650,18 @@ namespace AirPilot
                 ChooseListeningWindow(true);
                 return;
             }
+            var typedRevision=typed?TakeTypedEdit():null;
             // An onset can already be in the audio queue while the UI still
             // shows the previous turn. It must not cancel the new typed edit.
             if(typed && ListeningForCommands && ((PendingSpeech && spokenTurn.CancelPrefix) || !voice.RetireCommands())) {
                 Stop();
                 return;
             }
-            Dispatch(input.Text.Trim());
+            Dispatch(input.Text.Trim(),typedRevision:typedRevision);
         }
         async void Dispatch(string request, Shot previewed=null, int selectedId=0, Task<Desktop.SpeechView> heard=null,
             SpokenTurn spoken=null,GuidedRequest guided=null,int dictationId=0,Desktop.ScrollRegion scrollTarget=null,
-            int dictationCount=1,int toggleId=0,SpokenPreview review=null)
+            int dictationCount=1,int toggleId=0,SpokenPreview review=null,ValueReply typedRevision=null)
         {
             hintGeneration++;
             if(Local.StopWord(request)){Stop();return;}
@@ -667,9 +672,14 @@ namespace AirPilot
                 else toggleId=review.Id;
             }
             bool fresh=review==null && guided==null && previewed==null && selectedId==0 && dictationId==0 && scrollTarget==null;
+            if(fresh && TransferRequest.PairedIntent(request)) {
+                await DispatchPairedCopy(request,heard,spoken);
+                return;
+            }
             // A spoken correction belongs to the approval visible when that
             // phrase started. Never attach a late final to a newer review.
             var copy=!fresh?null:spoken!=null?spoken.Copy:PendingSpeech?null:PendingCopy();
+            int copySound=voice.OnsetVersion;
             bool superseding=spoken==null && PendingSpeech;
             if(superseding) {
                 previous=null;
@@ -699,10 +709,18 @@ namespace AirPilot
             string newName=null;
             bool reviewStep=false;
             var interrupted=fresh && spoken!=null?spoken.InterruptedFill:null;
-            string replacement=interrupted==null || interrupted.Field==null?null:SpokenCommand.QuickValue(request);
+            string replacement=typedRevision!=null || (interrupted!=null && interrupted.Field!=null)?
+                SpokenCommand.QuickValue(request):null;
+            if(typedRevision!=null && replacement==null && Local.IsFollowUp(request)) {
+                input.Clear();Unmark();RefuseFieldChange();return;
+            }
             if(fresh && valueReply==null && copy==null && (replacement!=null ||
                 SpokenCommand.FieldReply(request,out newName,out reviewStep))) {
-                var before=spoken!=null?spoken.Change:superseding?null:PendingValue(false);
+                var before=spoken!=null?spoken.Change:superseding?null:typedRevision??PendingValue(false);
+                if(typedRevision!=null && replacement!=null) {
+                    typedRevision.KeepField=true;
+                    typedRevision.Heard=typedRevision.Suggested=typedRevision.Field.Text=replacement;
+                }
                 if(before==null && interrupted!=null && !reviewStep)before=interrupted.Reply(request,replacement);
                 valueReply=await ResolveFieldChange(before,newName,reviewStep,heard,spoken);
                 if(valueReply==null)return;
@@ -893,7 +911,7 @@ namespace AirPilot
                     return;
                 }
                 if(redirect) {
-                    await RedirectCopy(copy,destination,actual,onset,source.Token);
+                    await RedirectCopy(copy,destination,actual,onset,source.Token,copySound,spoken==null?0:spoken.Phrase);
                     return;
                 }
                 if(tour) {
@@ -937,16 +955,22 @@ namespace AirPilot
                 if (IsActive) input.Focus();
             }
         }
-        async Task<Shot> Snapshot(Target t,bool image,CancellationToken stop,bool copySource=false)
+        async Task<Shot> Snapshot(Target t,bool image,CancellationToken stop,bool copySource=false,Action beforeRead=null)
         {
             var link=calc;
             if(link!=null && link.Owns(t)) {
+                if(beforeRead!=null)beforeRead();
                 if(copySource)Desktop.CheckCopySource(t);
                 var view=await link.View(stop);
                 if(copySource)Desktop.CheckCopySource(t);
                 return view;
             }
-            var work=Task.Run(()=>copySource?Desktop.CaptureCopySource(t,stop):Desktop.Capture(t,image,stop),stop);
+            var work=Task.Run(()=>{
+                // A newer utterance or draft can arrive while this read waits
+                // for a worker. Check its authority again before reading UIA.
+                if(beforeRead!=null)beforeRead();
+                return copySource?Desktop.CaptureCopySource(t,stop):Desktop.Capture(t,image,stop);
+            },stop);
             if (await Task.WhenAny(work,Task.Delay(8000,stop)) != work) {
                 stop.ThrowIfCancellationRequested();
                 throw new TimeoutException(L("读取窗口超时。","Window capture timed out."));
@@ -1281,7 +1305,7 @@ namespace AirPilot
                     }
                     stop.ThrowIfCancellationRequested();
                     if(paired!=null)paired.Check(stop);
-                    if(preview && spokenPhrase>0 && Rules.Writes(step))previous=null;
+                    if(preview && (spokenPhrase>0 || valueReply!=null) && Rules.Writes(step))previous=null;
                     if(mark && anchor==null)Mark(scene,step,caption,8500);
                     if(restricted)Notice(L("敏感操作需要你亲自完成。","This action needs your direct input."),true);
                     else if(guide || preview)Notice(guide?L("指引模式 · 不会操作","Guide only · no input"):L("仅预览 · 未写入","Preview only · no input"));
@@ -1292,7 +1316,8 @@ namespace AirPilot
                         var tracked=BeginGuide(scene,node,anchor,guided==null?null:guided.Hint);
                         if(guided!=null && Rules.Writes(step))OfferGuidedReview(tracked,guided,request);
                     } else if(preview && !restricted && valueChoice!=null) {
-                        OfferSpokenPreview(scene,node,spokenPhrase,step,valueChoice,paired:paired);
+                        OfferSpokenPreview(scene,node,spokenPhrase,step,valueChoice,paired:paired,
+                            typedOrdinal:valueReply==null?0:valueReply.TypedOrdinal);
                     } else if (preview && !restricted && Rules.Writes(step) && !live)
                     {
                         var run=Ui.Btn(L("切换到后台并重新预览","Review in Background"),()=>{

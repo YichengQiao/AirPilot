@@ -15,6 +15,8 @@ namespace AirPilot
             internal string Source,SourceStamp,DestinationStamp;
             internal int Generation,Sequence,Sound;
             internal long Shown,Expires;
+            internal ListeningPair Pair;
+            internal long Draft;
 
             internal bool Current
             {
@@ -41,15 +43,30 @@ namespace AirPilot
                 mode!="background" || target==null || target.Handle!=offer.From.Handle || target.Pid!=offer.From.Pid ||
                 target.Born!=offer.From.Born || target.Title!=offer.From.Title)return null;
             if(detected!=0 ? detected<offer.Shown : voice.OnsetVersion!=offer.Sound)return null;
+            if(offer.Pair!=null && (windowPair!=offer.Pair || !ListeningForCommands ||
+                (detected!=0 && (offer.Draft!=draftChangedAt || voice.OnsetVersion!=offer.Sound+1))))return null;
             return offer;
         }
 
         async Task RedirectCopy(CopyOffer offer,string destination,string actionMode,Desktop.SpeechView onset,
-            CancellationToken stop)
+            CancellationToken stop,int soundAtDispatch,int phrase)
         {
             if(offer==null || destination==null || actionMode!="background" || !offer.Current ||
                 offer.Generation!=voiceGeneration || (onset!=null && !onset.SameChoices(offer.SourceStamp))) {
                 Notice(L("请重新发起跨窗口复制。","Start a new cross-window copy."),true);
+                return;
+            }
+            if(offer.Pair!=null) {
+                var lease=BindCopyPair(offer.Pair,soundAtDispatch,phrase);
+                if(lease==null || !lease.Current() || (phrase!=0 && (offer.Draft!=lease.Draft || onset==null)) ||
+                    !SameWindowChoice(offer.From,offer.Pair.Here) || !SameWindowChoice(offer.To,offer.Pair.There)) {
+                    Notice(L("请重新发起跨窗口复制。","Start a new cross-window copy."),true);
+                    return;
+                }
+                spokenReviewJob=job;
+                ShowWindowPair();
+                await ReviewPairedCopy(new TransferRequest { Paired=true,Outbound=true,Source=offer.Source,
+                    Destination=destination,Kind=TransferKind.Replace },lease,onset,stop,offer);
                 return;
             }
             int sound=voice.OnsetVersion;

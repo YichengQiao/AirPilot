@@ -136,7 +136,7 @@ namespace AirPilot
                 if(ListeningForCommands)System.Threading.Interlocked.Exchange(ref draftChangedAt,Stopwatch.GetTimestamp());
                 if(input.Text.Length!=0) {
                     RetireTranscriptEdit();
-                    RetireSpokenPreview();
+                    TypeOverPreview();
                     if(PendingSpeech && !spokenTurn.Typed) {
                         spokenTurn.Typed=true;
                         ClearCommandCaption();
@@ -145,6 +145,7 @@ namespace AirPilot
                         ClearSpeechHint();
                     }
                 }
+                if(input.Text.Length==0)ForgetTypedEdit();
                 if (placeholder!=null) placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
                 if(send!=null)RefreshSend();
                 if(windowSwitch!=null && input.Text.Length!=0)HidePicker();
@@ -363,6 +364,7 @@ namespace AirPilot
         {
             if(job!=null)return;
             if(id!=mode) {
+                ForgetTypedEdit();
                 RetireTranscriptEdit();
                 dispatchSequence++;
                 ClearCommandCaption();

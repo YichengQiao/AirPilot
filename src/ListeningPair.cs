@@ -34,9 +34,9 @@ namespace AirPilot
                 frame.Pages.Contains("doc:"+doc.RuntimeKey) && frame.Pages.Contains("address:"+doc.ValueHash);
         }
 
-        internal static bool PairedControl(Shot scene,Node field)
+        internal static bool PairedControl(Shot scene,Node field,bool reading=false)
         {
-            return TransferField(scene,field,false) && (!PairedBrowser(scene) || TrailCandidate(scene,field.Id));
+            return TransferField(scene,field,reading) && (!PairedBrowser(scene) || TrailCandidate(scene,field.Id));
         }
 
         static partial void OnPairedScene(Shot scene);
@@ -137,6 +137,7 @@ namespace AirPilot
         void ForgetWindowPair()
         {
             RetireTranscriptEdit();
+            if(typedEdit!=null && typedEdit.Pair!=null)ForgetTypedEdit();
             var pair=windowPair;
             windowPair=null;
             if(spokenPreview!=null && spokenPreview.Edit!=null && spokenPreview.Edit.Pair!=null)RetireSpokenPreview();
@@ -158,8 +159,8 @@ namespace AirPilot
                 13,Ui.Soft).Margin(0,15,0,4));
             group.Children.Add(Ui.Wrap(WindowTitle(pair.There),14,Ui.Ink));
             group.Children.Add(Ui.Wrap(WindowId(pair.There),12,Ui.Muted).Margin(0,2,0,12));
-            group.Children.Add(Ui.Wrap(L("也可以说「切回上一个窗口，然后高亮备注」。切回会取消旧指令，停止聆听会解除配对。",
-                "Try “Switch back to the previous window and highlight Notes”. Switching cancels earlier commands. Stop listening to unpair."),12,Ui.Soft));
+            group.Children.Add(Ui.Wrap(L("也可说「把代号复制到配对窗口的备注」。核对后再写入，仍在当前窗口聆听。停止聆听即解除配对。",
+                "Try “Copy Code into Notes in the paired window”. Review before writing. Listening stays here. Stop listening to unpair."),12,Ui.Soft));
             var end=Ui.Btn(L("解除配对","Unpair windows"),()=>{
                 if(windowPair!=pair)return;
                 CancelTask();

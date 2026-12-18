@@ -165,7 +165,7 @@ namespace AirPilot
             internal Step Field;
             internal Desktop.SpeechView Baseline,Initial;
             internal GuideAnchor Anchor;
-            internal int Sound,Phrase;
+            internal int Sound,Phrase,TypedOrdinal;
             internal long Expires;
             internal PairedField Pair;
         }
@@ -185,6 +185,68 @@ namespace AirPilot
         }
         SpokenPreview spokenPreview;
         CancellationTokenSource spokenReviewJob;
+        // The first keystroke retires the clickable preview. One nonempty
+        // draft may keep the proposed set and its digests, never a UIA tree,
+        // permission to write, a hidden command, or an executable button.
+        ValueReply typedEdit;
+        FrameworkElement typedCue;
+        Func<bool> typedCurrent;
+
+        void ForgetTypedEdit()
+        {
+            typedEdit=null;
+            typedCurrent=null;
+            if(typedCue!=null)feed.Children.Remove(typedCue);
+            typedCue=null;
+        }
+
+        async void ExpireTypedEdit(long until)
+        {
+            await Task.Delay(TimeSpan.FromMinutes(1));
+            if(typedEdit!=null && typedEdit.Expires==until)ForgetTypedEdit();
+        }
+
+        void TypeOverPreview()
+        {
+            var old=spokenPreview;
+            if(old==null)return;
+            bool eligible=old.Edit!=null && old.Edit.Field.Op=="set" && old.Entry.IsEnabled &&
+                feed.Children.Contains(old.Entry) && ListeningForCommands && !PendingSpeech && !quitting &&
+                !picker && job==null && mode=="preview" && old.Sequence==dispatchSequence &&
+                old.Generation==voiceGeneration && old.Sound==voice.OnsetVersion &&
+                voice.CommandSession(old.ActivePhrase) && (old.Edit.Pair==null || AtPairedField(old.Edit.Pair)) &&
+                overlay!=null && overlay.Painted && overlay.InPlace && overlay.EditPaintedAt>0 &&
+                overlay.EditPaintedAt<=draftChangedAt;
+            RetireSpokenPreview();
+            if(!eligible)return;
+            var chosen=target;
+            var route=commandRoute;
+            var pair=windowPair;
+            int selection=selectionGeneration,sequence=dispatchSequence,generation=voiceGeneration;
+            typedEdit=old.Edit;
+            typedEdit.TypedOrdinal=old.Phrase;
+            typedEdit.Expires=System.Diagnostics.Stopwatch.GetTimestamp()+60L*System.Diagnostics.Stopwatch.Frequency;
+            typedCurrent=()=>target==chosen && commandRoute==route && windowPair==pair &&
+                selectionGeneration==selection && dispatchSequence==sequence && voiceGeneration==generation;
+            typedCue=Ui.Wrap(L("可键入「改成…」「改填…」或「核对这一步」。清空输入框即可取消关联。",
+                "Type “Change to…”, “Use … instead” or “Review this step”. Clear the draft to start fresh."),12,Ui.Mint);
+            feed.Children.Add(typedCue.Margin(0,8,0,0));
+            Bottom();
+            ExpireTypedEdit(typedEdit.Expires);
+        }
+
+        ValueReply TakeTypedEdit()
+        {
+            var edit=typedEdit;
+            if(edit==null)return null;
+            bool current=!quitting && !picker && job==null && mode=="preview" && ListeningForCommands &&
+                !PendingSpeech && typedCurrent() && feed.Children.Contains(typedCue) &&
+                System.Diagnostics.Stopwatch.GetTimestamp()<edit.Expires && voice.OnsetVersion==edit.Sound &&
+                voice.CommandSession(edit.Phrase) && (edit.Pair==null || AtPairedField(edit.Pair));
+            ForgetTypedEdit();
+            return current?edit:null;
+        }
+
         ValueReply RetireSpokenPreview(int nextPhrase=0,long detected=0)
         {
             var old=spokenPreview;
@@ -206,9 +268,9 @@ namespace AirPilot
         // The preview grants no input lease. Carry only the parsed edit and
         // field digests, never an old UIA tree or a replayable prompt.
         void OfferSpokenPreview(Shot scene,Node field,int phrase,Step step=null,SpokenValueChoice values=null,
-            bool? desired=null,PairedWork paired=null)
+            bool? desired=null,PairedWork paired=null,int typedOrdinal=0)
         {
-            int ordinal=paired!=null && paired.ArrivalPhrase>0?paired.ArrivalPhrase:phrase;
+            int ordinal=typedOrdinal>0?typedOrdinal:paired!=null && paired.ArrivalPhrase>0?paired.ArrivalPhrase:phrase;
             if(!ListeningForCommands || ordinal<=0 || !voice.CommandSession(phrase) || input.Text.Length!=0 ||
                 (paired!=null && (!paired.Current() || !AtPairedField(paired.Field))) ||
                 overlay==null || !Desktop.TrailCandidate(scene,field.Id))return;
@@ -244,8 +306,8 @@ namespace AirPilot
             },"#48467C",Ui.Ink,35,13);
             button.Name="ReviewSpokenPreview";
             if(preview.Edit!=null && preview.Edit.Field.Op=="set")
-                button.ToolTip=L("可以说「核对这一步」，或说「改填」加字段全名。",
-                    "Say “Review this step” or “Use [full field name] instead”.");
+                button.ToolTip=L("可以说或键入「核对这一步」「改成…」或「改填…」。",
+                    "Say or type “Review this step”, “Change to…” or “Use [field] instead”.");
             button.HorizontalAlignment=HorizontalAlignment.Left;
             RetireSpokenPreview();
             spokenPreview=preview;

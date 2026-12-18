@@ -38,10 +38,12 @@ namespace AirPilot
             }
             if(!current())return null;
             Unmark();
+            bool typedPreview=spoken==null && before!=null && before.TypedOrdinal>0;
             if(job!=null || chosen==null || !ListeningForCommands || !voice.CommandSession(phrase) ||
+                (typedPreview && (before.Sound!=sound || mode!="preview")) ||
                 before==null || before.Field.Op!="set" || (mode!="preview" && mode!="background") ||
                 (before.Pair!=null && !AtPairedField(before.Pair)) ||
-                (review?(mode!="preview" || spoken==null || !spoken.RevisingPreview):name==null && !before.KeepField))
+                (review?(mode!="preview" || (!typedPreview && (spoken==null || !spoken.RevisingPreview))):name==null && !before.KeepField))
                 return RefuseFieldChange();
             Desktop.SpeechView onset;
             Shot scene;
@@ -109,7 +111,8 @@ namespace AirPilot
             var binding=before.Pair;
             if(binding!=null && !review)binding=windowPair.Field=new PairedField(field.Name);
             return new ValueReply { Mode=mode,Field=step,Heard=before.Heard,Suggested=suggested,
-                Sound=sound,Phrase=phrase,Anchor=anchor,Baseline=new Desktop.SpeechView(scene),Pair=binding };
+                Sound=sound,Phrase=phrase,TypedOrdinal=before.TypedOrdinal,Anchor=anchor,
+                Baseline=new Desktop.SpeechView(scene),Pair=binding };
         }
     }
 }
