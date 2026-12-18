@@ -1,0 +1,40 @@
+run	order	language	case	result	providers	verified	events	fine_end_pcm_ms	claim_vs_fine_end_ms	verified_vs_fine_end_ms	vote1_wait_ms	vote1_decode_ms	vote1_handoff_ms	vote2_wait_ms	vote2_decode_ms	vote2_handoff_ms	first_ancestor_check_ms	failure
+raw20	1	en	2835	FAIL	5	5	Events up up up down down	725	-33	14	NA	NA	NA	NA	NA	NA	20.28	First movement was late.
+raw20	2	en	2842	PASS	5	5	Events up up up down down	950	-62	-15	NA	NA	NA	NA	NA	NA	21.65	NA
+raw20	3	en	2840	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+raw20	4	en	2842	PASS	5	5	Events up up up down down	950	-66	-20	NA	NA	NA	NA	NA	NA	22.46	NA
+raw20	5	en	2835	PASS	5	5	Events up up up down down	725	-63	-23	NA	NA	NA	NA	NA	NA	19.99	NA
+ref20	1	en	2835	FAIL	5	5	Events up up up down down	725	1	41	NA	NA	NA	NA	NA	NA	25.81	First movement was late.
+ref20	2	en	2842	FAIL	5	5	Events up up up down down	950	-22	13	NA	NA	NA	NA	NA	NA	26.87	First movement was late.
+ref20	3	en	2840	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ref20	4	en	2842	FAIL	5	5	Events up up up down down	950	-42	7	NA	NA	NA	NA	NA	NA	16.67	First movement was late.
+ref20	5	en	2835	FAIL	5	5	Events up up up down down	725	-28	21	NA	NA	NA	NA	NA	NA	17.91	First movement was late.
+trace20	1	en	2835	FAIL	5	5	Events up up up down down	725	-17	25	0.01	39.87	0.20	14.63	55.03	0.32	13.82	First movement was late.
+trace20	2	en	2842	PASS	5	5	Events up up up down down	950	-69	-29	0.03	45.43	0.18	19.42	51.88	0.20	24.52	NA
+trace20	3	en	2840	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+trace20	4	en	2842	PASS	5	5	Events up up up down down	950	-38	-1	0.01	48.36	0.13	24.33	53.53	0.21	24.93	NA
+trace20	5	en	2835	PASS	5	5	Events up up up down down	725	-60	-20	0.03	38.19	0.22	13.10	45.73	0.10	13.6	NA
+safety20	1	zh	844	PASS	1	1	Events down	NA	NA	NA	NA	NA	NA	NA	NA	NA	13.08	NA
+safety20	2	zh	845	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	17.67	NA
+safety20	3	zh	846	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	17.53	NA
+safety20	4	en	844	PASS	1	1	Events down	NA	NA	NA	NA	NA	NA	NA	NA	NA	21.03	NA
+safety20	5	en	845	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	30.33	NA
+safety20	6	en	846	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	18.47	NA
+timed20	1	zh	2835	PASS	5	5	Events up up up down down	1000	-94	-54	0.03	63.60	0.17	0.03	62.41	0.21	32.46	NA
+timed20	2	zh	2842	FAIL	5	5	Events up up up down down	1300	-35	3	0.03	85.70	0.18	34.99	83.63	0.21	24.94	First movement was late.
+timed20	3	zh	2840	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+timed20	4	zh	2836	PASS	5	5	Events up up up down down	1475	-237	-200	0.02	61.99	0.14	18.79	77.25	0.14	22.23	NA
+timed20	5	zh	2820	PASS	5	5	Events down down down up up	3225	-2209	-2174	0.01	48.99	0.15	0.02	51.00	0.15	12.67	NA
+timed20	6	en	2835	FAIL	5	5	Events up up up down down	725	88	147	29.42	66.90	0.21	21.54	73.42	0.17	24.52	First movement was late.
+timed20	7	en	2842	FAIL	5	5	Events up up up down down	950	1	41	14.69	53.21	0.33	42.04	64.12	0.53	23.66	First movement was late.
+timed20	8	en	2840	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+timed20	9	en	2836	PASS	5	5	Events up up up down down	1325	-362	-313	12.84	67.98	0.25	55.38	74.17	0.23	29.62	NA
+timed20	10	en	2820	PASS	5	5	Events down down down up up	1925	-1094	-1046	0.08	54.31	0.15	5.06	81.67	0.19	24.38	NA
+guard20	1	zh	837	PASS	0	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	NA	16.89	NA
+guard20	2	zh	838	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	15.65	NA
+guard20	3	zh	839	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	29.61	NA
+guard20	4	zh	843	PASS	1	0	Events down changed	NA	NA	NA	NA	NA	NA	NA	NA	NA	12.79	NA
+guard20	5	en	837	PASS	0	0	Events changed	NA	NA	NA	NA	NA	NA	NA	NA	NA	26.56	NA
+guard20	6	en	838	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	24.55	NA
+guard20	7	en	839	PASS	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	20.15	NA
+guard20	8	en	843	PASS	1	0	Events down changed	NA	NA	NA	NA	NA	NA	NA	NA	NA	20.44	NA

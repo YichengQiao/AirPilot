@@ -1,0 +1,21 @@
+run	language	case	result	raw_finals	approvals	cancellations	events	first_review_ms	elapsed_ms	first_verified_marker_ms	hold_release_vs_end_ms	hold_final_vs_release_ms	hold_submit_vs_end_ms	hold_verified_vs_submit_ms	verified_stops	manual_repair	failure
+hold20	zh	2111	PASS	高亮备注。	0	0	Events	NA	1152	1152	136	106	328	824	1	NA	NA
+hold20	en	2111	PASS	Highlight notes.	0	0	Events	NA	1281	1281	138	112	368	913	1	NA	NA
+fixed20	zh	2011	PASS	高亮备注。	0	0	Events	NA	1165	780	NA	NA	NA	NA	1	NA	NA
+fixed20	zh	2012	PASS	在标题填入blue。 | 改成gold。	2	0	Events subject subject	1152	4528	NA	NA	NA	NA	NA	1	NA	NA
+fixed20	zh	2013	PASS	在标题填入red。	2	0	Events subject subject	1162	2977	NA	NA	NA	NA	NA	1	NA	NA
+fixed20	zh	2014	PASS	改成A2。	2	0	Events notes notes	376	3980	NA	NA	NA	NA	NA	1	NA	NA
+fixed20	zh	2026	PASS	在标题填入old。 | 在备注填入new。	1	1	Events notes	1068	4090	NA	NA	NA	NA	NA	2	NA	NA
+fixed20	en	2011	PASS	Highlight notes.	0	0	Events	NA	1114	711	NA	NA	NA	NA	1	NA	NA
+fixed20	en	2012	PASS	Fill title with blue. | Change to gold.	2	0	Events subject subject	1127	4520	NA	NA	NA	NA	NA	1	NA	NA
+fixed20	en	2013	FAIL	Fhll title with red.	0	0	Events	NA	NA	NA	NA	NA	NA	NA	NA	NA	No approval for Title = [Red]. Last notice: Edit transcript
+fixed20	en	2014	PASS	Change to A2.	2	0	Events notes notes	346	3905	NA	NA	NA	NA	NA	1	NA	NA
+fixed20	en	2026	PASS	Fill title with old. | Fill notes with new.	1	1	Events notes	1159	4106	NA	NA	NA	NA	NA	2	NA	NA
+restarts20	zh	2126	PASS	在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在标题填入old。 | 在备注填入new。	1	20	Events notes	1114	58752	NA	NA	NA	NA	NA	21	NA	NA
+restarts20	en	2126	PASS	Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill title with old. | Fill notes with new.	1	20	Events notes	1144	49452	NA	NA	NA	NA	NA	21	NA	NA
+repair20	zh	2111	PASS	高亮备注。	0	0	Events	NA	2761	2761	1881	121	2061	700	1	NA	NA
+repair20	zh	2013	PASS	在标题填入red。	2	0	Events subject subject	1136	2897	NA	NA	NA	NA	NA	1	NA	NA
+repair20	en	2111	PASS	Highlight notes.	0	0	Events	NA	2767	2767	1766	165	2050	717	1	NA	NA
+repair20	en	2013	FAIL	Fhll title with red.	2	0	Events subject subject	1450	3017	NA	NA	NA	NA	NA	1	Red then Green	Initial spoken write required a manual edit. Typed recovery verified separately.
+release20	zh	2111	PASS	高亮备注。	0	0	Events	NA	2977	2977	1886	176	2154	823	1	NA	NA
+release20	en	2111	PASS	Highlight notes.	0	0	Events	NA	2688	2688	1757	134	1987	701	1	NA	NA
